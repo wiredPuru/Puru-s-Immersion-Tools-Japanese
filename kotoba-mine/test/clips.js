@@ -107,19 +107,25 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   await page.screenshot({ path: out + 'shot_clips_done.png' });
   // Run 3: ffmpeg route, all 3 clips, audio + video with burned subtitles + srt, no cards: commands only, then run them for real
   await page.click('#clipAll'); await page.selectOption('#clipHow', 'ffmpeg');
-  await page.check('#clipAudio'); await page.check('#clipVideo'); await page.check('#clipBurnJa'); await page.check('#clipSrt'); await page.uncheck('#clipCards');
+  await page.check('#clipAudio'); await page.check('#clipVideo'); await page.selectOption('#clipBurn', 'furi'); await page.selectOption('#clipSize', '0'); await page.check('#clipSoft'); await page.check('#clipSrt'); await page.uncheck('#clipCards');
+  const tmp = fs.mkdtempSync('/tmp/kmff-'); fs.copyFileSync(out + 'clips.webm', tmp + '/clips.webm');
+  await v(() => { window.__km.assFont = 'IPAPGothic'; }); // a proportional Japanese font this machine has (his Mac uses Hiragino Sans)
+  await page.fill('#clipPath', `"${tmp}/clips.webm"`); await page.press('#clipPath', 'Tab'); await page.waitForTimeout(200);
+  check('pasted file path becomes its folder', await page.inputValue('#clipPath') === tmp, await page.inputValue('#clipPath'));
   check('folder row hidden for ffmpeg', !(await page.isVisible('#clipWhere')));
   await page.click('#clipGo'); await page.waitForTimeout(300);
   const cmd = await page.inputValue('#clipCmd');
   console.log('  msg:', await page.textContent('#clipMsg'));
   check('no job for ffmpeg-only', !(await v(() => !!window.__km.clipRun)));
-  const tmp = fs.mkdtempSync('/tmp/kmff-'); fs.copyFileSync(out + 'clips.webm', tmp + '/clips.webm');
-  fs.writeFileSync(tmp + '/run.sh', cmd);
-  let ffout = ''; try { ffout = execSync('bash run.sh 2>&1', { cwd: tmp }).toString(); } catch (e) { ffout = 'FAILED ' + e.stdout; }
+  fs.writeFileSync('/tmp/km_run.sh', cmd);
+  let ffout = ''; try { ffout = execSync('bash /tmp/km_run.sh 2>&1', { cwd: '/' }).toString(); } catch (e) { ffout = 'FAILED ' + e.stdout; }
   const made = fs.existsSync(tmp + '/clips') ? fs.readdirSync(tmp + '/clips').sort() : [];
   console.log('  ffmpeg says:', ffout.trim().split('\n').slice(-2).join(' / '), '| made:', made.join(', '));
   check('script makes 3 mp3 + 3 mp4 + 3 srt, no temp files', made.filter(f => /\.mp3$/.test(f)).length === 3 && made.filter(f => /\.mp4$/.test(f)).length === 3 && made.filter(f => /\.ja\.srt$/.test(f)).length === 3 && !made.some(f => /^km_clip/.test(f)));
-  if (made.length) { const d = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${tmp}/clips/clips Clip 02.mp4"`).toString(); check('clip 2 video length ≈ clip', Math.abs(d - 12.2) < 0.6, d.toFixed(2)); }
+  if (made.length) { const d = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${tmp}/clips/clips Clip 02.mp4"`).toString(); check('clip 2 video length ≈ clip', Math.abs(d - 12.2) < 0.6, d.toFixed(2));
+    const st = execSync(`ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "${tmp}/clips/clips Clip 02.mp4"`).toString().trim().replace(/\n/g, ' ');
+    check('mp4 has video, audio and a Japanese subtitle track', /video/.test(st) && /audio/.test(st) && /mov_text,subtitle/.test(st), st);
+    execSync(`ffmpeg -v error -y -ss 1.8 -i "${tmp}/clips/clips Clip 01.mp4" -frames:v 1 -vf scale=960:-2 "${out}shot_clip_furigana_ffmpeg.png"`); }
   // card template preview (back)
   const back = model.cardTemplates[0].Back.replace(/\{\{#(\w+)\}\}|\{\{\/(\w+)\}\}/g, '').replace(/\{\{(\w+)\}\}/g, (_, f) => n0[f] || '');
   const pv = await ctx.newPage(); await pv.setViewportSize({ width: 800, height: 900 });

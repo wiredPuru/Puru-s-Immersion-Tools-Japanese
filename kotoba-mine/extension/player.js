@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurnJa: true, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
 };
@@ -3127,7 +3127,8 @@ async function recordScene(sc, opt, msg) {
     await new Promise(r => video.addEventListener('seeked', r, { once: true }));
     const vs = video.captureStream();
     let stream = vs, raf = 0;
-    if (opt.burnJa || opt.burnEn) {
+    const burn = opt.burn || (opt.burnJa ? (opt.burnEn ? 'jaEn' : 'ja') : opt.burnEn ? 'en' : 'none'), bh = burnHas(burn);
+    if (bh.ja || bh.en) {
       const W = video.videoWidth || 1280, H = video.videoHeight || 720;
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       const g = cv.getContext('2d');
@@ -3139,11 +3140,34 @@ async function recordScene(sc, opt, msg) {
         lines.forEach((l, k) => { const yy = y - (lines.length - 1 - k) * size * 1.25; g.strokeText(l, W / 2, yy); g.fillText(l, W / 2, yy); });
       };
       const at = (cues, t) => { const i = Subs.activeIndex(cues, t); return i >= 0 && t <= cues[i].end ? cues[i].text : ''; };
+      const rubyCache = new Map();
+      // Japanese with furigana: each reading centred over its kanji, measured with the real font
+      const drawRuby = (i, yb, size) => {
+        if (!rubyCache.has(i)) rubyCache.set(i, rubyLines(i));
+        const lines = rubyCache.get(i), font = n => `600 ${n}px "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif`;
+        g.textAlign = 'left'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.9)'; g.fillStyle = '#fff';
+        let y = yb;
+        for (let li = lines.length - 1; li >= 0; li--) {
+          const line = lines[li];
+          g.font = font(size);
+          const ws = line.map(p => g.measureText(p.t).width), lw = ws.reduce((a, b) => a + b, 0);
+          const f = size * Math.min(1, W * 0.94 / Math.max(1, lw)), rf = Math.round(f * 0.5);
+          g.font = font(f); const ws2 = line.map(p => g.measureText(p.t).width), lw2 = ws2.reduce((a, b) => a + b, 0);
+          let x = W / 2 - lw2 / 2;
+          line.forEach((p, k) => { g.font = font(f); g.lineWidth = f / 6; g.strokeText(p.t, x, y); g.fillText(p.t, x, y);
+            if (p.r) { g.font = font(rf); g.lineWidth = rf / 5; const rw = g.measureText(p.r).width, sx = Math.min(1, (ws2[k] * 1.15) / rw);
+              g.save(); g.translate(x + ws2[k] / 2, y - f * 0.95); g.scale(sx, 1); g.textAlign = 'center'; g.strokeText(p.r, 0, 0); g.fillText(p.r, 0, 0); g.restore(); }
+            x += ws2[k]; });
+          y -= f * 1.25 + rf * 1.1;
+        }
+      };
       const frame = () => {
         g.drawImage(video, 0, 0, W, H);
         const t = video.currentTime - S.offset, big = Math.round(H * 0.062), small = Math.round(H * 0.045);
-        const en = opt.burnEn ? at(S.enCues, video.currentTime - enShift()) : '';
-        if (opt.burnJa) draw(at(S.cues, t), H - big * 0.9 - (en ? small * 1.6 * en.split('\n').length : 0), big, '#fff');
+        const en = bh.en && S.enCues ? at(S.enCues, video.currentTime - enShift()) : '';
+        const yJa = H - big * 0.9 - (en ? small * 1.6 * en.split('\n').length : 0);
+        if (bh.furi) { const i = Subs.activeIndex(S.cues, t); if (i >= 0 && t <= S.cues[i].end && S.cues[i].text.trim()) drawRuby(i, yJa, big); }
+        else if (bh.ja) draw(at(S.cues, t), yJa, big, '#fff');
         if (en) draw(en, H - small * 0.9, small, '#ffe9a8');
         raf = requestAnimationFrame(frame);
       };
@@ -3222,7 +3246,10 @@ async function openClips() {
   $('#clipDeckRoot').value = s.clipDeck || `${s.deck}::Clips`;
   $('#clipCards').checked = s.clipCards; $('#clipBd').checked = s.clipBreakdown; $('#clipBd').disabled = s.aiMode === 'off';
   $('#clipAudio').checked = s.clipAudio; $('#clipVideo').checked = s.clipVideo;
-  $('#clipBurnJa').checked = s.clipBurnJa; $('#clipBurnEn').checked = false; $('#clipBurnEn').disabled = !S.enCues;
+  $('#clipBurn').value = BURN[s.clipBurn] ? s.clipBurn : 'furi'; $('#clipSize').value = String(s.clipSize || 0); $('#clipSoft').checked = !!s.clipSoft;
+  [...$('#clipBurn').options].forEach(o => o.disabled = /En$|^en$/.test(o.value) && !S.enCues);
+  S.videoDirs = (await chrome.storage.local.get('videoDirs')).videoDirs || {};
+  $('#clipPath').value = S.videoDirs[S.videoName] || '';
   $('#clipSrt').checked = s.clipSrt;
   $('#clipHow').value = s.clipFiles === 'browser' ? 'browser' : 'ffmpeg';
   $('#clipCmdBox').hidden = true;
@@ -3261,11 +3288,11 @@ function clipSummary() {
   $('#clipVideoTime').textContent = sec < 60 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
   $('#clipDeckEx').textContent = 'e.g. ' + clipDeckName($('#clipDeckRoot').value.trim() || `${S.settings.deck}::Clips`, $('#clipName').value.trim() || clipEpName(), (list[0] || { no: 1 }).no);
   if (!S.clipRun) $('#clipGo').textContent = list.length ? `Make ${list.length} clip${list.length === 1 ? '' : 's'}` : 'Make clips';
-  $('#clipBurnJa').disabled = $('#clipBurnEn').disabled = !$('#clipVideo').checked;
-  if (!S.enCues) $('#clipBurnEn').disabled = true;
+  $('#clipVOpts').hidden = !$('#clipVideo').checked;
   $('#clipBd').disabled = !$('#clipCards').checked || S.settings.aiMode === 'off';
   const ff = $('#clipHow').value === 'ffmpeg';
-  $('#clipVideoNote').hidden = ff; $('#clipWhere').hidden = ff;
+  $('#clipVideoNote').hidden = ff; $('#clipWhere').hidden = ff; $('#clipPathRow').hidden = !ff;
+  $('#clipSize').closest('label').hidden = $('#clipSoft').closest('label').hidden = !ff; // the in-browser recorder keeps the original size, subtitles only burned in
 }
 // ▶ on a clip row: watch it in a small player inside the dialog before making it
 function stopClipPreview() {
@@ -3299,6 +3326,16 @@ $('#dlgClips').addEventListener('close', stopClipPreview);
 $('#clipN').addEventListener('input', () => { stopClipPreview(); clearTimeout(S.clipT); S.clipT = setTimeout(() => renderClipList(true), 250); });
 $('#clipName').addEventListener('input', () => { renderClipFolder(); clipSummary(); });
 $('#clipDeckRoot').addEventListener('input', clipSummary);
+// where the video is on your Mac: a folder, or a file path (Finder: ⌥⌘C copies it); remembered per video
+$('#clipPath').addEventListener('change', async () => {
+  let v = $('#clipPath').value.trim().replace(/^['"]|['"]$/g, '').replace(/\\ /g, ' ');
+  if (v.endsWith('/' + S.videoName) || /\.(mkv|mp4|m4v|webm|mov|avi)$/i.test(v)) v = v.replace(/\/[^/]*$/, '');
+  v = v.replace(/\/+$/, '');
+  $('#clipPath').value = v;
+  S.videoDirs = (await chrome.storage.local.get('videoDirs')).videoDirs || {};
+  if (v) S.videoDirs[S.videoName] = v; else delete S.videoDirs[S.videoName];
+  await chrome.storage.local.set({ videoDirs: S.videoDirs });
+});
 $('#dlgClips').addEventListener('change', e => { if (e.target.matches('#clipList input, #clipCards, #clipVideo, #clipHow')) clipSummary(); });
 $('#clipAll').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = true); clipSummary(); };
 $('#clipNone').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = false); clipSummary(); };
@@ -3319,33 +3356,138 @@ function pcmSlice(cap, t0, a, b) {
   const s0 = Math.max(0, Math.floor((a - t0) * cap.rate)), s1 = Math.min(cap.pcm.length, Math.ceil((b - t0) * cap.rate));
   return Clipper.encodeMp3(cap.pcm.subarray(s0, Math.max(s0 + 1, s1)), cap.rate);
 }
-// ---- ffmpeg route: a script you paste into Terminal (in the folder with the video) ----
+// ---- ffmpeg route: a script you paste into Terminal. It finds the video itself (browsers never
+// tell a page where a file lives), using the folder you pasted, else Spotlight, else your home folder.
 const shq = v => "'" + String(v).replace(/'/g, "'\\''") + "'";
+const BURN = { none: 'None', ja: 'Japanese', furi: 'Japanese with furigana', jaEn: 'Japanese + English', furiEn: 'Japanese with furigana + English', en: 'English' };
+const burnHas = m => ({ ja: /^(ja|furi)/.test(m), furi: /^furi/.test(m), en: /En$|^en$/.test(m) });
+// Japanese line i as display lines of pieces {t, r?} (r = furigana over t)
+function rubyLines(i) {
+  const un = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const pieces = [];
+  const ws = wordsFor(i);
+  if (ws && ws.length) for (const w of ws) {
+    const re = /<ruby>(.*?)<rt>(.*?)<\/rt><\/ruby>|([^<]+)/g; let m; const html = JP.furiganaHTML(w);
+    while ((m = re.exec(html))) pieces.push(m[3] != null ? { t: un(m[3]) } : { t: un(m[1]), r: un(m[2]) });
+  } else pieces.push({ t: S.cues[i].text });
+  const lines = [[]];
+  for (const p of pieces) p.t.split('\n').forEach((sg, k) => { if (k) lines.push([]); if (sg) lines[lines.length - 1].push(k || !p.t.includes('\n') ? { ...p, t: sg } : { t: sg }); });
+  // a line break the tokenizer swallowed: fall back to the cue's own line breaks
+  if (lines.length === 1 && S.cues[i].text.includes('\n')) {
+    const want = S.cues[i].text.split('\n').map(l => l.replace(/\s/g, '').length), out = [[]]; let n = 0, li = 0;
+    for (const p of lines[0]) { if (n >= want[li] && li < want.length - 1) { out.push([]); li++; n = 0; } out[out.length - 1].push(p); n += p.t.replace(/\s/g, '').length; }
+    return out.filter(l => l.length);
+  }
+  // join neighbouring pieces without furigana into one run
+  return lines.filter(l => l.length).map(l => l.reduce((o, p) => { const last = o[o.length - 1]; if (last && !last.r && !p.r) last.t += p.t; else o.push({ ...p }); return o; }, []));
+}
+// .ass subtitles for a clip, furigana placed over each kanji word (libass has no ruby, so each reading is its own positioned line)
+function clipAss(c, mode, W0, H0) {
+  const H = 1080, W = Math.round((W0 || 1920) * 1080 / (H0 || 1080)); // a fixed 1080-high canvas keeps positions precise; libass scales it to the video
+  const has = burnHas(mode), t0 = sceneT0(c), t1 = sceneT1(c);
+  const fs = Math.round(H * 0.062), efs = Math.round(H * 0.045), bottom = Math.round(H * 0.045);
+  const tm = s => { const cs = Math.max(0, Math.round(s * 100)); return `${Math.floor(cs / 360000)}:${pad2(Math.floor(cs / 6000) % 60)}:${pad2(Math.floor(cs / 100) % 60)}.${pad2(cs % 100)}`; };
+  const ae = s => String(s).replace(/[{}]/g, '').replace(/\\/g, '＼');
+  const cw = ch => /[\u0000-ÿ]/.test(ch) ? (ch === ' ' ? 0.3 : 0.56) : /[｡-ﾟ]/.test(ch) ? 0.5 : 1;
+  // widths measured with the same font the video will use (Hiragino Sans on a Mac), in ems
+  const mc = (clipAss.cv || (clipAss.cv = document.createElement('canvas'))).getContext('2d');
+  const FONT = S.assFont || 'Hiragino Sans'; // S.assFont: tests use a font this machine has
+  mc.font = `bold 100px "${FONT}","Hiragino Kaku Gothic ProN",sans-serif`;
+  const wOf = s => { const m = mc.measureText(s).width / 100; return m > 0 ? m : [...s].reduce((a, ch) => a + cw(ch), 0); };
+  const ev = [];
+  if (has.ja) for (let i = c.a; i <= c.b; i++) {
+    const cue = S.cues[i], a = cue.start + S.offset - t0, b = Math.min(t1, cue.end + S.offset) - t0;
+    if (b <= 0 || !cue.text.trim()) continue;
+    const enN = has.en ? (enTextFor(i) || '').split('\n').filter(Boolean).length : 0;
+    let y = H - bottom - (enN ? efs * 1.3 * enN + efs * 0.3 : 0);
+    const lines = rubyLines(i);
+    for (let li = lines.length - 1; li >= 0; li--) {
+      const line = lines[li], lw = line.reduce((s, p) => s + wOf(p.t), 0);
+      const f = Math.round(fs * Math.min(1, (W * 0.94) / Math.max(1, lw * fs))), rf = Math.round(f * 0.5);
+      if (!has.furi) ev.push(`Dialogue: 1,${tm(a)},${tm(b)},JA,,0,0,0,,{\\an2\\pos(${Math.round(W / 2)},${Math.round(y)})\\fs${f}}${ae(line.map(p => p.t).join(''))}`);
+      else {
+        // each piece is placed on its own, so a reading always sits over its kanji whatever the font's widths
+        let x = W / 2 - lw * f / 2;
+        for (const p of line) {
+          const pw = wOf(p.t) * f;
+          ev.push(`Dialogue: 1,${tm(a)},${tm(b)},JA,,0,0,0,,{\\an2\\pos(${Math.round(x + pw / 2)},${Math.round(y)})\\fs${f}}${ae(p.t)}`);
+          if (p.r) {
+            const need = wOf(p.r) * rf, sx = need > pw * 1.15 ? Math.max(55, Math.round(100 * pw * 1.15 / need)) : 100;
+            ev.push(`Dialogue: 2,${tm(a)},${tm(b)},RT,,0,0,0,,{\\an2\\pos(${Math.round(x + pw / 2)},${Math.round(y - f * 1.02)})\\fs${rf}\\fscx${sx}}${ae(p.r)}`);
+          }
+          x += pw;
+        }
+      }
+      y -= f * 1.18 + (has.furi ? rf * 1.05 : 0);
+    }
+  }
+  if (has.en && S.enCues) {
+    const sh = enShift();
+    for (const e of S.enCues) {
+      const a = e.start + sh - t0, b = Math.min(t1, e.end + sh) - t0;
+      if (b <= 0 || a >= t1 - t0) continue;
+      ev.push(`Dialogue: 0,${tm(Math.max(0, a))},${tm(b)},EN,,0,0,${bottom},,${ae(e.text).replace(/\n/g, '\\N')}`);
+    }
+  }
+  const ol = Math.max(1, Math.round(fs / 13));
+  return `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${W}
+PlayResY: ${H}
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: JA,${FONT},${fs},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${ol},0,2,10,10,${bottom},1
+Style: RT,${FONT},${Math.round(fs / 2)},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(ol * 0.6))},0,2,10,10,0,1
+Style: EN,Helvetica,${efs},&H00A8E9FF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(ol * 0.8))},0,2,20,20,${bottom},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${ev.join('\n')}
+`;
+}
 function clipFfmpeg(list, name, want) {
-  const dir = safeName(name), inp = shq('../' + S.videoName), a = audioOrdinal();
-  const L = ['# Kotoba Mine clips: run this in Terminal in the folder that has ' + S.videoName.replace(/\n/g, ' '),
+  const dir = safeName(name), vn = S.videoName, a = audioOrdinal();
+  const W = video.videoWidth || 1920, H = video.videoHeight || 1080;
+  const folder = (S.videoDirs || {})[vn] || '';
+  const findPat = vn.replace(/([[\]*?\\])/g, '\\$1');
+  const L = ['# Kotoba Mine clips. Paste into Terminal (any folder).', '(',
+    `VIDEO=${shq(vn)}`,
+    folder ? `cd ${shq(folder)} 2>/dev/null` : 'true',
+    'if [ ! -f "$VIDEO" ]; then',
+    '  F=$(mdfind -name "$VIDEO" 2>/dev/null | awk -F/ -v n="$VIDEO" \'$NF==n\' | head -1)',
+    `  [ -n "$F" ] || F=$(find "$HOME" -type f -name ${shq(findPat)} 2>/dev/null | head -1)`,
+    '  [ -n "$F" ] || { echo "Could not find $VIDEO. In Kotoba Mine, paste its folder into Video folder and copy the commands again."; exit 1; }',
+    '  cd "$(dirname "$F")" || exit 1',
+    'fi',
+    'echo "Video: $PWD/$VIDEO"',
     `mkdir -p ${shq(dir)} && cd ${shq(dir)} || exit 1`];
   const FF = 'ffmpeg -nostdin -hide_banner -loglevel error -y';
+  const hb = burnHas(want.burn);
   for (const c of list) {
     const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBase(name, c.no), tmp = `km_clip${pad2(c.no)}`;
-    const subs = [];
-    if (want.srt || (want.video && want.burnJa)) { L.push(`cat > ${tmp}.ja.srt <<'KM_SRT_END'`, sceneSrt(c, false).trim(), 'KM_SRT_END'); }
-    if (want.video && want.burnEn) { L.push(`cat > ${tmp}.en.srt <<'KM_SRT_END'`, sceneSrt(c, true).trim(), 'KM_SRT_END'); }
-    if (want.audio) L.push(`echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i ${inp} -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}`);
+    const needSrt = want.srt || (want.video && want.soft);
+    if (needSrt) L.push(`cat > ${tmp}.ja.srt <<'KM_SUB_END'`, sceneSrt(c, false).trim(), 'KM_SUB_END');
+    if (want.video && want.burn !== 'none') L.push(`cat > ${tmp}.ass <<'KM_SUB_END'`, clipAss(c, want.burn, W, H).trim(), 'KM_SUB_END');
+    if (want.audio) L.push(`echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}`);
     if (want.video) {
-      if (want.burnJa) subs.push(`subtitles=${tmp}.ja.srt:force_style='FontName=Hiragino Sans,FontSize=22,Outline=2,MarginV=${want.burnEn ? 34 : 18}'`);
-      if (want.burnEn) subs.push(`subtitles=${tmp}.en.srt:force_style='FontSize=15,Outline=2,MarginV=10,PrimaryColour=&H00A8E9FF'`);
-      L.push(`echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${FF} -ss ${t0} -to ${t1} -i ${inp} -map 0:v:0 -map 0:a:${a} ${subs.length ? `-vf "${subs.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`);
+      const vf = [];
+      if (+want.size && +want.size < H) vf.push(`scale=-2:${+want.size}`);
+      if (want.burn !== 'none') vf.push(`ass=${tmp}.ass`);
+      const soft = want.soft ? `-i ${tmp}.ja.srt -map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ` : '';
+      L.push(`echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`);
     }
     if (want.srt) L.push(`mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
-    L.push(`rm -f ${tmp}.ja.srt ${tmp}.en.srt`);
+    L.push(`rm -f ${tmp}.ja.srt ${tmp}.ass`);
   }
-  L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'} in ${dir}`)}`);
+  L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'}`)} "in $PWD"`, '[ "$(uname)" = Darwin ] && open .', ')');
   return L.join('\n') + '\n';
 }
 function showClipCmd(cmd, name) {
   $('#clipCmd').value = cmd; $('#clipCmdBox').hidden = false;
-  $('#clipCmdCopy').onclick = () => navigator.clipboard.writeText(cmd).then(() => toast('ffmpeg commands copied. Paste them in Terminal in the folder with the video.', 'ok', 4000));
+  $('#clipCmdCopy').onclick = () => navigator.clipboard.writeText(cmd).then(() => toast('ffmpeg commands copied. Paste them into Terminal.', 'ok', 4000));
   $('#clipCmdSave').onclick = () => download(new Blob([cmd], { type: 'text/x-shellscript' }), safeName(name) + ' clips.sh');
 }
 async function clipWrite(run, name, blob) {
@@ -3370,7 +3512,7 @@ async function makeClips() {
   stopClipPreview();
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
-    video: $('#clipVideo').checked, burnJa: $('#clipBurnJa').checked, burnEn: $('#clipBurnEn').checked && !!S.enCues, srt: $('#clipSrt').checked };
+    video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked };
   const msg = (m, frac) => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.job) S.clipRun.job.update(m, frac); };
   if (!list.length) { msg('Pick at least one clip.'); return; }
   if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
@@ -3381,7 +3523,7 @@ async function makeClips() {
     const cmd = clipFfmpeg(list, name, want);
     navigator.clipboard.writeText(cmd).catch(() => {});
     showClipCmd(cmd, name);
-    if (!want.cards) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them in Terminal in the folder with the video (or Save as .sh).`); return; }
+    if (!want.cards) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them into Terminal (or Save as .sh).`); return; }
     want.audio = want.video = want.srt = false; // the script makes the files; here we only make cards
     want.ff = true;
   }
@@ -3465,7 +3607,7 @@ async function makeClips() {
       if (want.srt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); stats.files++; }
       if (want.video) {
         msg(`${tag}: recording the video in real time…`, fr(0.75));
-        const r = await recordScene(c, { burnJa: want.burnJa, burnEn: want.burnEn }, m => msg(`${tag}: ${m}`, fr(0.75)));
+        const r = await recordScene(c, { burn: want.burn }, m => msg(`${tag}: ${m}`, fr(0.75)));
         if (r) { await clipWrite(run, base + '.' + r.ext, r.blob); stats.files++; }
       }
       if (run.stop) break;

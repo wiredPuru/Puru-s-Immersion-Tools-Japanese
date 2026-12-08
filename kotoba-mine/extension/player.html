@@ -139,10 +139,13 @@
   <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBd"> AI breakdown on every card</label></div>
   <label class="chk"><input type="checkbox" id="clipAudio"> Audio (MP3)</label>
   <label class="chk"><input type="checkbox" id="clipVideo"> <span>Video<span id="clipVideoNote">, recorded in real time (<span id="clipVideoTime">0 min</span>; keep this tab open)</span></span></label>
-  <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBurnJa"> Japanese subtitles in the picture</label><label class="chk"><input type="checkbox" id="clipBurnEn"> English too</label></div>
+  <div class="pack-sub clip-vopts" id="clipVOpts"><label>Subtitles in the picture <select id="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>
+    <label>Size <select id="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
+    <label class="chk"><input type="checkbox" id="clipSoft"> Japanese subtitle track you can turn on and off</label></div>
   <label class="chk"><input type="checkbox" id="clipSrt"> Japanese subtitles (.srt) next to each clip</label>
   <div class="clip-where"><span>Make the files</span> <select id="clipHow"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></div>
-  <div id="clipCmdBox" hidden><p class="hint">Paste in Terminal in the folder that has the video. Files go into a folder named after the episode next to it.</p><textarea id="clipCmd" rows="5" readonly></textarea>
+  <div class="clip-where" id="clipPathRow"><span>Video folder</span> <input id="clipPath" placeholder="Optional: the script finds the video by itself"></div>
+  <div id="clipCmdBox" hidden><p class="hint">Paste into Terminal. It finds the video and puts the clips in a folder named after the episode, next to the video.</p><textarea id="clipCmd" rows="5" readonly></textarea>
     <div class="clip-where"><button type="button" class="btn small ghost" id="clipCmdCopy">Copy</button><button type="button" class="btn small ghost" id="clipCmdSave">Save as .sh</button></div></div>
   <div class="clip-where" id="clipWhere"><span>Save to</span> <b id="clipFolder">Downloads</b> <button type="button" class="btn small ghost" id="clipPick">Choose folder…</button><button type="button" class="icon" id="clipUnpick" title="Use Downloads instead" hidden>×</button></div>
   <div class="clip-where"><span>Decks</span> <input id="clipDeckRoot" list="deckNames"> <span class="hint" id="clipDeckEx"></span></div>
@@ -257,7 +260,9 @@
       <label class="chk"><input type="checkbox" name="clipBreakdown"> AI breakdown on every clip card</label>
       <label class="chk"><input type="checkbox" name="clipAudio"> Save each clip's audio (MP3)</label>
       <label class="chk"><input type="checkbox" name="clipVideo"> Save each clip's video (recorded in real time)</label>
-      <label class="chk"><input type="checkbox" name="clipBurnJa"> Japanese subtitles in the clip video</label>
+      <label>Subtitles in the clip video <select name="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>
+      <label>Clip video size (ffmpeg) <select name="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
+      <label class="chk"><input type="checkbox" name="clipSoft"> Japanese subtitle track you can turn on and off (ffmpeg)</label>
       <label class="chk"><input type="checkbox" name="clipSrt"> Japanese .srt next to each clip</label>
       <label>Make the files <select name="clipFiles"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></label>
       <button type="button" class="btn small ghost" id="setOpenClips">Cut this episode into clips…</button>

@@ -607,3 +607,6 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 #clipPvLine{font:18px var(--jp);min-height:27px}
 .clip-where[hidden],#clipVideoNote[hidden]{display:none}
 #clipCmd{width:100%;font:12px ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical}
+.clip-vopts{flex-wrap:wrap;align-items:center;gap:8px 16px}
+.clip-vopts[hidden],#clipVOpts label[hidden]{display:none}
+#clipPath{flex:1}
