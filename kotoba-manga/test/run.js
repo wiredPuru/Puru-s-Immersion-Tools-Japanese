@@ -96,6 +96,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.screenshot({ path: T + 'shot_result.png' });
   await page.mouse.move(...at(520, 200), { steps: 3 }); await page.waitForTimeout(500);
   await page.screenshot({ path: T + 'shot_modal.png' });
+  await page.mouse.move(560, 420, { steps: 4 }); await page.mouse.move(527, 408, { steps: 2 }); await page.waitForTimeout(1500);
+  await page.screenshot({ path: T + 'shot_modal_dict.png' });
+  await page.mouse.move(653, 373, { steps: 3 }); await page.mouse.click(653, 373); await page.waitForTimeout(1500);
+  await page.screenshot({ path: T + 'shot_modal_bd.png' });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.mouse.move(1050, 60, { steps: 3 }); await page.waitForTimeout(700);
   // Japanese view + hover dictionary
   await page.keyboard.press('j');

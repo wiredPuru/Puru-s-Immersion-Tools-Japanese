@@ -7,7 +7,7 @@
 
 const DEFAULTS = {
   translator: 'auto', deeplKey: '', quality: 'fast', mode: 'plain', show: 'en', modal: 'both', theme: 'light',
-  order: 'rtl', maxPages: 50, hub: 'https://huggingface.co', fontMax: 26, fontMin: 14, furigana: 'new', underline: true, kmId: '',
+  order: 'rtl', maxPages: 50, hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' },

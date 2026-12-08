@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kotoba Manga",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Draw boxes, circles or freehand shapes around Japanese text in manga and images, read it with on-device manga-ocr, and overlay the translation. Hover words for the Kotoba Mine dictionary.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1NyiQumzLCWcxFU28Mw7ImYWWUZoEKFCmAkkmnDocl0rAbvCDhLixrFMJmPdx/fA5vNDveDKoAgspe3dKw90L/FlioLGfBMmo7rck65nSd4C7r4LoTYfmJCvOsI1BczylL1wz+UiPNJF6S3OpGeBl789fkPErYvD71hxkDaRtc3GJLjVUpj9RC0NyRIl7sieMF1LWlraIYFjfyFu6/G6FtJbbNTqA2IlaQ5xJFoHb6GwMpRtqpsOmDJlO0muitkqqOqFHrZHyLokpDR/sCq+VtRIl/8Eie7t8tEtAivXd1iWxqX2RL4kZsQIKga9jW8eSYYcKQqzZ9SSisOL/9aYqwIDAQAB",
   "icons": {

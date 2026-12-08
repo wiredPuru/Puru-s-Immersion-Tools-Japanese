@@ -18,7 +18,7 @@ async function init() {
   S = await send({ type: 'mm-settings' });
   for (const id of ['mode', 'translator', 'modal', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
   for (const id of ['deeplKey', 'kmId']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
-  for (const id of ['fontMax', 'fontMin', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
+  for (const id of ['fontMax', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   $('underline').checked = !!S.underline; $('underline').onchange = () => save({ underline: $('underline').checked });
   drawKeys();
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => { await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd }); if (!document.body.classList.contains('full')) window.close(); });
