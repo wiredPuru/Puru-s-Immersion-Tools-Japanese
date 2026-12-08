@@ -4,10 +4,13 @@
 //  - translates (built-in Chrome translation runs in the page; DeepL, Google and Kotoba Mine AI here)
 //  - talks to Kotoba Mine for the dictionary, pitch, audio, known words and breakdowns
 'use strict';
+importScripts('lib/breakdown.js');
 
 const DEFAULTS = {
   translator: 'auto', deeplKey: '', quality: 'fast', mode: 'plain', show: 'en', modal: 'both', modalFuri: 'on', theme: 'light',
-  order: 'rtl', maxPages: 50, hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
+  order: 'rtl', maxPages: 50,
+  bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
+  bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' },
@@ -122,6 +125,61 @@ async function translate(lines, provider, s) {
   throw new Error('Unknown translator ' + provider);
 }
 
+// ---------------- breakdown: Kotoba Mine AI, your own API key, or Google word by word ----------------
+async function bdAnthropic(prompt, s) {
+  if (!s.bdAnthropicKey) throw new Error('No Anthropic API key in Kotoba Manga settings.');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': s.bdAnthropicKey.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: s.bdAnthropicModel || 'claude-haiku-5-5', max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Anthropic: ' + ((j.error && j.error.message) || res.status));
+  return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+}
+async function bdOpenai(prompt, s) {
+  if (!s.bdOpenaiModel) throw new Error('Set the model name for your OpenAI-compatible API in Kotoba Manga settings.');
+  const base = (s.bdOpenaiBase || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const headers = { 'content-type': 'application/json' };
+  if (s.bdOpenaiKey) headers.authorization = 'Bearer ' + s.bdOpenaiKey.trim();
+  const res = await fetch(base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model: s.bdOpenaiModel, messages: [{ role: 'user', content: prompt }] }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('API: ' + ((j.error && (j.error.message || j.error)) || res.status));
+  return ((j.choices || [])[0] || {}).message?.content || '';
+}
+// No AI: split into words (content word + its particles), Google-translate the sentence and each chunk.
+async function bdGoogle(sentence) {
+  const { words: [ws] } = await off({ type: 'mo-words', texts: [sentence] });
+  const chunks = [];
+  for (const w of ws) {
+    const last = chunks[chunks.length - 1];
+    if (!last || (w.content && last.hasContent)) chunks.push({ text: w.surface, base: w.content ? w.base : '', surf: w.content ? w.surface : '', hasContent: w.content });
+    else { last.text += w.surface; if (w.content && !last.hasContent) { last.hasContent = true; last.base = w.base; last.surf = w.surface; } }
+  }
+  const [t, ...mean] = await google([sentence, ...chunks.map(c => c.text)]);
+  return {
+    translation: t, literal: '', nuance: '', readings: [], source: 'google',
+    chunks: chunks.map((c, i) => ({ chunk: c.text, meaning: mean[i] || '', explanation: c.base && c.base !== c.surf ? 'from ' + c.base : '' })),
+  };
+}
+async function breakdown(msg) {
+  const s = await getSettings();
+  const order = [s.bdBy, s.bdFallback].filter((x, i, a) => x && x !== 'none' && a.indexOf(x) === i);
+  const errors = [];
+  for (const by of order) {
+    try {
+      if (by === 'kmai') return await km({ type: 'km-breakdown', sentence: msg.sentence, before: msg.before || [], after: msg.after || [] }, 200000);
+      if (by === 'google') return await bdGoogle(msg.sentence);
+      const prompt = Breakdown.breakdownPrompt(msg.sentence, (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
+      const text = by === 'anthropic' ? await bdAnthropic(prompt, s) : await bdOpenai(prompt, s);
+      const r = Breakdown.parseBreakdown(text);
+      if (!r.translation && !r.chunks.length) throw new Error('The answer had no breakdown in it.');
+      return { ...r, source: by };
+    } catch (e) { errors.push(e.message); }
+  }
+  throw new Error(errors.join(' · ') || 'Breakdown is turned off.');
+}
+
 // ---------------- messages ----------------
 let ocrTab = null;
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -138,7 +196,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-clear-models': return go(off({ type: 'mo-clear-models' }));
     case 'mm-words': return go(off({ type: 'mo-words', texts: msg.texts }));
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
-    case 'mm-breakdown': return go(km({ type: 'km-breakdown', sentence: msg.sentence, before: msg.before || [], after: msg.after || [] }, 200000));
+    case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null) })).catch(e => ({ statuses: null, error: e.message })));
     case 'mm-lookup': return go(km({ type: 'km-lookup', word: msg.word, reading: msg.reading, verbOrAdj: msg.verbOrAdj }));
     case 'mm-audio': return go(km({ type: 'km-audio', word: msg.word, reading: msg.reading, accent: msg.accent }).then(async r => { if (r.url) await off({ type: 'mo-play', url: r.url }); return r.url ? { ok: true, source: r.source } : { none: true }; }));

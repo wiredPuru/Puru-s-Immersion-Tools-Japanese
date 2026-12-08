@@ -33,14 +33,38 @@
 <div class="status" id="status"><div>Checking…</div></div>
 
 <fieldset><legend>TRANSLATION</legend>
-  <label class="row">Output <select id="mode"><option value="plain">Plain translation</option><option value="breakdown">Kotoba Mine breakdown (AI)</option></select></label>
+  <label class="row">Output <select id="mode"><option value="plain">Plain translation</option><option value="breakdown">Breakdown for every box</option></select></label>
   <label class="row">Translator <select id="translator">
-    <option value="auto">Auto (browser built-in, else DeepL key, else Google)</option>
+    <option value="auto">Auto (built-in → DeepL → Google)</option>
     <option value="builtin">Browser built-in (on-device)</option>
     <option value="deepl">DeepL (your API key)</option>
     <option value="google">Google Translate (no key)</option>
     <option value="kmai">Kotoba Mine AI</option></select></label>
   <label class="row">DeepL key <input type="password" id="deeplKey" placeholder="optional, free tier ends in :fx"></label>
+</fieldset>
+
+<fieldset><legend>BREAKDOWN</legend>
+  <label class="row">Breakdown by <select id="bdBy">
+    <option value="kmai">Kotoba Mine AI</option>
+    <option value="google">Google, word by word (no AI)</option>
+    <option value="anthropic">Claude API (your key)</option>
+    <option value="openai">OpenAI-compatible API (your key)</option></select></label>
+  <label class="row">If that fails <select id="bdFallback">
+    <option value="google">Google, word by word</option>
+    <option value="kmai">Kotoba Mine AI</option>
+    <option value="anthropic">Claude API</option>
+    <option value="openai">OpenAI-compatible API</option>
+    <option value="none">Show the error</option></select></label>
+  <div data-bd="anthropic">
+    <label class="row">Claude API key <input type="password" id="bdAnthropicKey" placeholder="sk-ant-…"></label>
+    <label class="row">Claude model <input type="text" id="bdAnthropicModel"></label>
+  </div>
+  <div data-bd="openai">
+    <label class="row">API base URL <input type="text" id="bdOpenaiBase" placeholder="https://api.openai.com/v1"></label>
+    <label class="row">API key <input type="password" id="bdOpenaiKey" placeholder="optional for local servers"></label>
+    <label class="row">Model <input type="text" id="bdOpenaiModel" placeholder="model name"></label>
+  </div>
+  <p class="hint">OpenAI-compatible also covers OpenRouter, Gemini's OpenAI endpoint, and local Ollama / LM Studio (http://localhost:11434/v1).</p>
 </fieldset>
 
 <fieldset><legend>OVERLAY</legend>

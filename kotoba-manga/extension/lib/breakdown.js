@@ -1,0 +1,62 @@
+// Breakdown prompt and parser, copied from Kotoba Mine (kotoba-mine/extension/js/ai.js) so the
+// breakdown also works through your own API key when Kotoba Mine isn't reachable.
+// Keep in step with Kotoba Mine if Anthony changes his breakdown rules there.
+'use strict';
+const Breakdown = (() => {
+  const BREAKDOWN_RULES = `You are a language API that does sentence breakdown-explanations.
+
+Output EXACTLY these parts, in this order, and nothing else:
+
+T: a natural English translation of the sentence.
+L: a literal, close-to-the-Japanese English translation.
+Then the word-by-word breakdown as numbered groups:
+#1 chunk
+#2 meaning
+#3 note
+N: the nuance, tone or implied meaning, in ONE short sentence (under 20 words).
+R: readings check. List every NAME written in kanji in the sentence, and any kanji word whose reading here is unusual or easy to misread, as kanji=reading in hiragana, with (name) after names, separated by commas. Example: R: 唯=ゆい(name), 一昨日=おととい. Write R: none if there are none.
+
+Rules for the word-by-word part:
+Break the sentence into small, contiguous chunks, in order, covering the whole sentence.
+Usually one chunk is one word with its particle. When several words work together as one phrase or set expression, keep them together as one chunk.
+'Chunk' MUST be in its original language, copied exactly from the sentence.
+'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
+'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise.
+Do NOT give parts of speech, grammar lessons, or grammar labels.
+ALWAYS count like so: #1 ... #2 ... #3 ... DO NOT count higher.
+DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
+DO NOT OUTPUT readings, brackets, or romaji/furigana/pronunciations anywhere except the R: line.
+DO NOT OUTPUT the original sentence.
+DO NOT OUTPUT quotation marks in the chunk or meaning.
+Apart from the chunks themselves, ONLY output English.`;
+
+  function breakdownPrompt(sentence, before, after) {
+    const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
+    return `${BREAKDOWN_RULES}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
+  }
+
+  // Parse T:/L:/N: lines and "#1 chunk / #2 meaning / #3 note" groups.
+  function parseBreakdown(text) {
+    const src = String(text || '').replace(/\r/g, '');
+    const grab = k => { const m = src.match(new RegExp('^\\s*' + k + '\\s*[:：]\\s*(.+)$', 'm')); return m ? m[1].trim() : ''; };
+    const res = { translation: grab('T'), literal: grab('L'), nuance: grab('N'), chunks: [], readings: [] };
+    for (const part of grab('R').split(/[,、，]/)) {
+      const m = part.trim().match(/^([^=＝\s]+)\s*[=＝]\s*([\u3040-\u30ffー]+)\s*(\(name\)|（name）|\(名前\))?\s*$/i);
+      if (m && /[\u4e00-\u9fff]/.test(m[1])) res.readings.push({ surface: m[1], reading: m[2], name: !!m[3] });
+    }
+    const body = src.replace(/^\s*[TLNR]\s*[:：].*$/gm, '');
+    let cur = null;
+    for (const part of body.split(/(?=#[123][\s.:)])/)) {
+      const m = part.match(/^#([123])[\s.:)]*([\s\S]*)$/);
+      if (!m) continue;
+      const val = m[2].trim().replace(/[,，]\s*$/, '');
+      if (m[1] === '1') { cur = { chunk: val.replace(/["“”「」]/g, ''), meaning: '', explanation: '' }; res.chunks.push(cur); }
+      else if (cur && m[1] === '2') cur.meaning = val.replace(/["“”]/g, '');
+      else if (cur && m[1] === '3') cur.explanation = val;
+    }
+    res.chunks = res.chunks.filter(c => c.chunk);
+    return res;
+  }
+
+  return { breakdownPrompt, parseBreakdown };
+})();

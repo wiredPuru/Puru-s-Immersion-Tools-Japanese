@@ -767,6 +767,7 @@
       box.appendChild(t);
     }
     row('N', d.nuance);
+    if (d.source === 'google') box.appendChild(el('div', 'hint', 'Word by word from Google (no AI). Set up another breakdown in Kotoba Manga settings.'));
     placeModal();
     if (cells.length) { // furigana + dictionary on the chunks too
       const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });

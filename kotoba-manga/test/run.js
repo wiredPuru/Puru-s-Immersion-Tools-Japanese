@@ -144,6 +144,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pop.goto(`chrome-extension://${KMG_ID}/popup.html`); await pop.waitForTimeout(2500);
   await pop.screenshot({ path: T + 'shot_popup.png', fullPage: true });
   console.log('popup status:', await pop.$eval('#status', e => e.innerText));
+  // breakdown fallbacks
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ settings: { ...s, aiMode: 'off' } }); });
+  const bd = await pop.evaluate(() => new Promise(r => chrome.runtime.sendMessage({ type: 'mm-breakdown', sentence: '先輩、何してるの？' }, r)));
+  console.log('fallback google:', JSON.stringify(bd).slice(0, 400));
+  await ctx.route('http://llm.test/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'T: Senpai, whatcha doing?\n#1 先輩、\n#2 senpai\n#3\nN: casual' } }] }) }));
+  await mgSW.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, bdBy: 'openai', bdOpenaiBase: 'http://llm.test/v1', bdOpenaiModel: 'local' } }); });
+  const bd2 = await pop.evaluate(() => new Promise(r => chrome.runtime.sendMessage({ type: 'mm-breakdown', sentence: '先輩、何してるの？' }, r)));
+  console.log('openai:', JSON.stringify(bd2).slice(0, 300));
+  await pop.reload(); await pop.waitForTimeout(1500); await pop.screenshot({ path: T + 'shot_popup.png', fullPage: true });
   console.log('errors:', log.length ? log.join('\n') : 'none');
   await ctx.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

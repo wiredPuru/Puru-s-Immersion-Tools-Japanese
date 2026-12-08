@@ -16,11 +16,13 @@ async function save(patch) {
 
 async function init() {
   S = await send({ type: 'mm-settings' });
-  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
-  for (const id of ['deeplKey', 'kmId']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
+  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
+  for (const id of ['deeplKey', 'kmId', 'bdAnthropicKey', 'bdAnthropicModel', 'bdOpenaiBase', 'bdOpenaiKey', 'bdOpenaiModel']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
   for (const id of ['fontMax', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   $('underline').checked = !!S.underline; $('underline').onchange = () => save({ underline: $('underline').checked });
   drawKeys();
+  const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });
+  $('bdBy').addEventListener('change', bdShow); $('bdFallback').addEventListener('change', bdShow); bdShow();
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => { await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd }); if (!document.body.classList.contains('full')) window.close(); });
   $('preload').onclick = async () => { $('preload').textContent = 'Downloading…'; $('preload').disabled = true; const r = await send({ type: 'mm-preload' }); $('preload').disabled = false; $('preload').textContent = r.error ? 'Failed: ' + r.error : 'Model ready ✓'; status(); };
   $('forgetPages').onclick = async () => {
