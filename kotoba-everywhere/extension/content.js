@@ -173,7 +173,38 @@
   function tokensOf(text) {
     return [...text.matchAll(WORD_RE)].map(m => ({ w: m[0], k: keyFor(m[0]), index: m.index, end: m.index + m[0].length }));
   }
+  // Boxes that clip text (YouTube titles: 2 lines, then cut) can't grow taller for ruby.
+  // There the furigana floats above the word instead, so the lines keep their height.
+  const tightCache = new WeakMap();
+  function isTight(el) {
+    if (!el) return false;
+    if (tightCache.has(el)) return tightCache.get(el);
+    let tight = false;
+    for (let e = el, d = 0; e && e !== document.body && d < 6 && !tight; e = e.parentElement, d++) {
+      const cs = getComputedStyle(e);
+      if (cs.webkitLineClamp && cs.webkitLineClamp !== 'none') tight = e;
+      else if (/hidden|clip/.test(cs.overflowY) && (cs.maxHeight !== 'none' || /nowrap/.test(cs.whiteSpace) || e.style.height || (cs.display !== 'inline' && e.scrollHeight > e.clientHeight + 1))) tight = e;
+      else if (/hidden|clip/.test(cs.overflowY) && cs.textOverflow === 'ellipsis') tight = e;
+    }
+    // room above the first line so its furigana isn't cut off at the top
+    if (tight) tight.classList.add('ke-tightbox');
+    tightCache.set(el, tight);
+    return tight;
+  }
+  function makeTight(span) {
+    if (span.classList.contains('ke-tight')) return;
+    span.classList.add('ke-tight');
+    for (const ruby of [...span.querySelectorAll('ruby')]) {
+      const rt = ruby.querySelector('rt');
+      const rb = document.createElement('span'); rb.className = 'ke-rb';
+      rb.appendChild(document.createTextNode(ruby.firstChild.nodeValue));
+      const ft = document.createElement('span'); ft.className = 'ke-rt'; ft.textContent = rt ? rt.textContent : '';
+      rb.appendChild(ft);
+      ruby.replaceWith(rb);
+    }
+  }
   function replaceNode(node) {
+    const parent = node.parentElement;
     const text = node.nodeValue;
     const tokens = tokensOf(text);
     const title = isTitleCase(tokens);
@@ -198,7 +229,9 @@
     }
     if (!frag) return;
     if (last < text.length) appendGap(frag, text.slice(last));
+    const made = [...frag.querySelectorAll('.ke-w')];
     node.replaceWith(frag);
+    if (made.length && S.furigana !== 'off' && isTight(parent)) made.forEach(makeTight);
   }
   function knownSpan(original, r) {
     const span = document.createElement('span');

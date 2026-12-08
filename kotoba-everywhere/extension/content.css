@@ -13,3 +13,11 @@
 .ke-pitch .ke-w.ke-pa-nakadaka { color: #e8851a; }
 .ke-pitch .ke-w.ke-pa-odaka { color: #1fa85a; }
 .ke-pitch .ke-w.ke-pa-kifuku { color: #9656e0; }
+/* furigana that floats above the word, for boxes that clip extra height (YouTube titles) */
+.ke-w.ke-tight .ke-rb { position: relative; display: inline; }
+.ke-w.ke-tight .ke-rt { position: absolute; left: 50%; bottom: calc(100% - 0.3em); transform: translateX(-50%); font-size: 0.5em; line-height: 1;
+  white-space: nowrap; opacity: 0.85; pointer-events: none; user-select: none; font-weight: normal; }
+.ke-furi-off .ke-w .ke-rt { display: none; }
+.ke-furi-hover .ke-w .ke-rt { visibility: hidden; }
+.ke-furi-hover .ke-w:hover .ke-rt { visibility: visible; }
+.ke-tightbox { padding-top: 0.5em !important; max-height: none !important; }

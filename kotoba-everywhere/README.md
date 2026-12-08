@@ -51,3 +51,7 @@ dictionary entries, pitch, frequency and word audio. Nothing leaves your browser
 ## Credits
 
 JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pronouncing Dictionary (katakana mode).
+
+## 1.0.1
+- Fixed lines being cut off in boxes that clip text (YouTube titles show 2 lines, then cut). Furigana there now floats above
+  the word instead of making the line taller, and the box gets a little room on top for the first line's furigana. Test: `test/clamp.js`.
