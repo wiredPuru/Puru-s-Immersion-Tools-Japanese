@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kotoba Mine</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header id="bar">
+  <div class="brand">言葉<span>Mine</span></div>
+  <label class="btn" title="Open a local video file (you can pick its subtitle files at the same time)">Open video<input type="file" id="pickVideo" multiple accept="video/*,.mkv,.mp4,.m4v,.webm,.mov,.srt,.ass,.ssa,.vtt" hidden></label>
+  <label class="btn" hidden title="Open an .srt / .ass / .vtt subtitle file">Open subtitles<input type="file" id="pickSubs" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
+  <label class="btn ghost" hidden title="Open English subtitles to show under the Japanese (dual subtitles)">EN subs<input type="file" id="pickSubsEn" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
+  <select id="audioTrack" hidden title="Audio tracks inside the MKV"></select>
+  <button class="btn ghost" id="btnSubs" type="button" title="Choose Japanese and English subtitles, import files, size and position (or right-click the video)">Subs ▾</button>
+  <div id="names"></div>
+  <div class="spacer"></div>
+  <button type="button" id="compChip" class="comp" hidden></button>
+  <button class="btn ghost" id="btnSync" title="Read your known and learning words from Migaku (open study.migaku.com in this browser and sign in first)">Sync Migaku</button>
+  <button class="btn ghost" id="btnTranscript" title="Show or hide the transcript (T)">Transcript</button>
+  <button class="btn ghost" id="btnBreakdown" hidden title="Sentence breakdown (B)">Breakdown</button>
+  <button class="btn ghost" id="btnDicts" hidden title="Install dictionaries (moves to Settings once one is installed)">Dictionaries</button>
+  <button class="btn ghost" id="btnFull" hidden title="Full screen (F, or double-click the video). Esc leaves.">⛶</button>
+  <button class="btn ghost" id="btnKeys" title="Hotkeys (?)">⌨ ?</button>
+  <button class="btn ghost" id="btnSettings">Settings</button>
+  <div id="barMore" hidden><button type="button" class="btn ghost" id="btnMore" title="More">⋯</button><div id="moreMenu" hidden></div></div>
+  <button type="button" id="statusChip"></button>
+</header>
+<div id="statusPanel" hidden></div>
+<div id="bdBackdrop"></div>
+
+<main id="main">
+  <section id="stage">
+    <div id="empty">
+      <h1>Drop a video and its subtitles here</h1>
+      <p>Local video (mp4, webm, most mkv) plus a Japanese .srt or .ass file.<br>
+      Hover a word to look it up, press <kbd>Q</kbd> to make an Anki card, <kbd>B</kbd> to break down the line.</p>
+      <div id="setup" hidden><div id="setupList"></div></div>
+      <p id="emptyDictHint" class="hint" hidden>No dictionaries yet. Open <b>Dictionaries</b> to download the free Japanese and English ones.</p>
+    </div>
+    <video id="video" playsinline></video>
+    <div id="subLayer"><div id="subGrip" title="Drag to move the subtitles. Right-click the subtitles for size and layout.">⋮⋮</div><div id="subLine"></div><div id="subEn"></div></div>
+    <div id="subMenu" hidden></div>
+    <div id="clipNote" hidden></div>
+    <div id="shadowBadge" hidden><span id="shTxt">Shadowing</span><button type="button" class="sh-x" title="Turn shadowing off (H)">✕</button></div>
+    <div id="primeBadge" hidden></div>
+    <div id="modeBadge" hidden title="Listening mode (N to change)"></div>
+    <button type="button" id="vctlToggle">Hide controls</button>
+    <div id="vctl">
+      <input type="range" id="vSeek" min="0" max="1000" value="0" step="1" title="Drag to move through the video">
+      <div class="vrow">
+        <button type="button" id="vPlay" title="Play / pause (Space)">▶</button>
+        <button type="button" id="vBack" title="Back 5 s (A)">↺5</button>
+        <button type="button" id="vFwd" title="Forward 5 s (D)">5↻</button>
+        <span id="vTime">0:00 / 0:00</span>
+        <span class="vsp"></span>
+        <button type="button" id="vJa" title="Japanese subtitles (J)">あ</button>
+        <select id="vRate" title="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <button type="button" id="vMute" title="Mute">🔊</button>
+        <input type="range" id="vVol" min="0" max="1" step="0.05" value="1" title="Volume">
+        <button type="button" id="vFull" title="Full screen (F)">⛶</button>
+      </div>
+    </div>
+    <button id="barShow" type="button" title="Show the top bar (X)">☰</button>
+  </section>
+  <aside id="side">
+    <div id="sideGrip" title="Drag to resize. Double-click to reset."></div>
+    <div id="transcriptHead">
+      <div class="tabs"><button type="button" class="tab on" data-tab="transcript">Transcript</button><button type="button" class="tab" data-tab="mine" title="Words to mine, from your Migaku level (M)">Mine</button><button type="button" class="tab" data-tab="queue" title="Words waiting to become cards (W adds the hovered word)">Queue <span id="queueCount"></span></button><button type="button" class="tab" data-tab="level" title="Your estimated level, and words and grammar to learn next (L)">Level</button><button type="button" class="tab" data-tab="library" title="Your episodes, comprehension, search across episodes, stats">Library</button></div>
+      <span id="followWrap"><button type="button" id="syncBtn" class="on" title="Sync: keep the line being played near the top of the transcript, with the line before it above. Scrolling or clicking a line turns it off.">⟳ Synced</button><input type="checkbox" id="followToggle" checked hidden></span>
+    </div>
+    <div id="lineFilterWrap"><select id="lineFilter" title="Show all lines, only lines where you know every word (to test your reading), or i+1 lines"><option value="all">All lines</option><option value="known">Known lines</option><option value="i1">i+1 lines</option></select>
+      <label class="chk" id="lineTestWrap" hidden title="Test yourself: furigana hidden until you hover, and Check shows the English"><input type="checkbox" id="lineTest"> Test myself</label></div>
+    <div id="sceneBar" hidden></div>
+    <div id="transcript"></div>
+    <div id="level" hidden></div>
+    <div id="queue" hidden><div id="queueHead"></div><div id="queueList"></div></div>
+    <div id="library" hidden></div>
+    <div id="mine" hidden>
+      <div id="mineHead"></div>
+      <div id="mineList"></div>
+    </div>
+    <div id="breakdown" hidden>
+      <div class="bd-head"><b>Sentence breakdown</b><button class="icon" id="bdClose" title="Close (B)">×</button></div>
+      <div id="bdBody"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="popup" hidden></div>
+<div id="toasts"></div>
+
+<dialog id="dlgScene"><form method="dialog" class="choose-form">
+  <h2>New scene</h2>
+  <p class="hint" id="sceneInfo"></p>
+  <label class="field">Name (also used for its Anki deck and exported files)<input id="sceneName" type="text"></label>
+  <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="sceneSave" type="button">Save scene</button></div>
+</form></dialog>
+<dialog id="dlgSceneEdit"><form method="dialog" class="choose-form">
+  <h2>Edit scene</h2>
+  <label class="field">Name<input id="sceneEditName" type="text"></label>
+  <div class="sc-range"><label class="field">First line #<input id="sceneEditA" type="number" min="1"></label><label class="field">Last line #<input id="sceneEditB" type="number" min="1"></label></div>
+  <p class="hint" id="sceneEditInfo"></p>
+  <div class="dlg-actions"><button type="button" class="btn ghost" id="sceneEditDel">Delete scene</button><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="sceneEditSave" type="button">Save</button></div>
+</form></dialog>
+<dialog id="dlgSceneAnki"><form method="dialog" class="choose-form">
+  <h2>Scene → Anki</h2>
+  <p class="hint">One card per line, in scene order. The cloze hides the whole line, with its English as the hint.</p>
+  <div id="sceneAnkiTypes"></div>
+  <label class="field">Deck (other card types go in subdecks)<input id="sceneAnkiDeck" type="text" list="deckNames"></label>
+  <label class="chk"><input type="checkbox" id="sceneAnkiBd"> Break down every line first (AI), so each card gets its breakdown and English</label>
+  <p class="hint" id="sceneAnkiMsg"></p>
+  <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button><button class="btn" id="sceneAnkiGo" type="button">Make cards</button></div>
+</form></dialog>
+<dialog id="dlgPack"><form method="dialog" class="choose-form">
+  <h2>Export scene pack</h2>
+  <p class="hint">Files go to your Downloads folder.</p>
+  <label class="chk"><input type="checkbox" id="packFull" checked> Scene audio (MP3)</label>
+  <label class="chk"><input type="checkbox" id="packCond" checked> Condensed audio: only the spoken lines (MP3)</label>
+  <label class="chk"><input type="checkbox" id="packJa" checked> Japanese subtitles timed to the clip (.ja.srt)</label>
+  <label class="chk"><input type="checkbox" id="packEn"> English subtitles timed to the clip (.en.srt)</label>
+  <label class="chk"><input type="checkbox" id="packVideo"> Video clip, recorded in real time (a 3-minute scene takes 3 minutes; keep this tab open)</label>
+  <div class="pack-sub"><label class="chk"><input type="checkbox" id="packBurnJa" checked> Japanese subtitles in the picture</label><label class="chk"><input type="checkbox" id="packBurnEn"> English too</label></div>
+  <h3>Or cut it instantly with ffmpeg (no quality loss, soft Japanese subtitles)</h3>
+  <p class="hint">Export the .ja.srt above first, then run this in Terminal in the folder that has the video. It cuts at the nearest keyframe, so it may start a moment early.</p>
+  <textarea id="packCmd" rows="3" readonly></textarea>
+  <p class="hint" id="packMsg"></p>
+  <div class="dlg-actions"><button type="button" class="btn ghost" id="packCopy">Copy ffmpeg command</button><span class="spacer"></span><button value="cancel" class="btn ghost">Close</button><button class="btn" id="packGo" type="button">Export</button></div>
+</form></dialog>
+<div id="recCover" hidden><div><p id="recMsg">Recording…</p><button class="btn" type="button" id="recStop">Stop</button></div></div>
+<dialog id="dlgFix"><form method="dialog" class="choose-form">
+  <h2>Fix readings and names</h2>
+  <p class="hint">For names and words the furigana gets wrong (like 唯 read ただ when it's the name Yui, ゆい). Fixes change the furigana, the pop-up, cards and pitch colours. Show: <b id="fixShow"></b></p>
+  <div class="sc-range"><label class="field">Word as written<input id="fixWord" type="text" placeholder="唯"></label><label class="field">Reading (kana)<input id="fixReading" type="text" placeholder="ゆい"></label></div>
+  <div class="sc-range"><label class="field">It is<select id="fixKind"><option value="name">A name</option><option value="word">A word</option></select></label>
+    <label class="field">For<select id="fixScope"><option value="show">This show</option><option value="global">Every show</option></select></label></div>
+  <label class="field">English (optional, used on cards)<input id="fixMeaning" type="text" placeholder="Yui (Hirasawa Yui, the guitarist)"></label>
+  <div class="dlg-actions"><button type="button" class="btn ghost" id="fixFind" title="Claude lists the names in this episode and how they're read; you tick the ones to keep">✨ Find names with AI</button><span class="spacer"></span><button class="btn" id="fixSave" type="button">Save fix</button></div>
+  <div id="fixMsg" class="hint"></div>
+  <h3>Fixes</h3><div id="fixList"></div>
+  <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button></div>
+</form></dialog>
+<dialog id="dlgSubSearch"><form method="dialog" class="ss-form">
+  <h2>Find subtitles online</h2>
+  <div class="ss-src"><button type="button" data-src="jimaku" class="on">Jimaku (Japanese anime)</button><button type="button" data-src="os">OpenSubtitles</button></div>
+  <div class="ss-row"><input id="ssQ" placeholder="Show or movie name"><label>Ep <input id="ssEp" type="number" min="0" style="width:64px"></label><label class="ss-os">S <input id="ssSeason" type="number" min="0" style="width:52px"></label>
+    <select id="ssLang" class="ss-os"><option value="ja">Japanese</option><option value="en">English</option></select><button class="btn small" type="submit" id="ssGo" value="">Search</button></div>
+  <div class="ss-key"><span id="ssKeyLab"></span> <input id="ssKey" type="password" placeholder="API key" autocomplete="off"> <a id="ssKeyLink" target="_blank" rel="noopener"></a></div>
+  <div id="ssMsg" class="hint"></div>
+  <div id="ssList"></div>
+  <div class="row"><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>
+</form></dialog>
+<dialog id="dlgLineEdit"><form method="dialog" class="choose-form">
+  <h2>Edit subtitle line</h2><p class="hint" id="lineEditInfo"></p>
+  <textarea id="lineEditText" rows="3" style="width:100%;box-sizing:border-box;font:20px var(--jp);background:#111;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
+  <p class="hint">Saved with this episode's subtitles in the Library.</p>
+  <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="lineEditSave" type="button">Save</button></div>
+</form></dialog>
+<dialog id="dlgKeys"><form method="dialog" id="keysForm">
+  <h2>Hotkeys</h2>
+  <p class="hint">Click a key, then press the new key. Changes save right away. Esc or click outside to close.</p>
+  <div id="keysList"></div>
+  <div id="keysMsg" class="hint"></div>
+  <div class="row-end"><button type="button" class="btn ghost small" id="keysReset">Reset all to defaults</button><button class="btn small" value="close">Done</button></div>
+</form></dialog>
+<dialog id="dlgMigaku"><form method="dialog">
+  <h2>Send changes to Migaku</h2>
+  <p class="hint">Kotoba Mine saves a backup, writes these into Migaku's word list in this browser, and Migaku's own app sends them to your account the next time it opens. Words only move forward (new → learning → known), except your own K / I marks.</p>
+  <div id="mgSources"></div>
+  <div id="mgList" class="mg-list"></div>
+  <div id="mgMsg" class="mg-msg"></div>
+  <div class="row-end"><button type="button" class="btn ghost small" id="mgRestore">Restore a backup…</button><span class="spacer"></span><button type="button" class="btn ghost small" id="mgTest">Test with 1 word</button><button type="button" class="btn small" id="mgSend">Send all</button><button class="btn ghost small" value="close">Close</button></div>
+</form></dialog>
+<dialog id="dlgTeach">
+  <form method="dialog" class="choose-form">
+    <h2>Teach Kotoba Mine to update Migaku</h2>
+    <p class="hint">Kotoba Mine watches what Migaku sends while you change two words' statuses, so it can do the same later when you mark words known here or they mature in Anki. Nothing is sent anywhere by this step.</p>
+    <p id="teachMsg"></p>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button><button class="btn" id="teachGo" type="button" disabled>Finish</button></div>
+  </form>
+</dialog>
+<dialog id="dlgChoose">
+  <form method="dialog" class="choose-form">
+    <h2>Make card: <span id="chooseWord"></span></h2>
+    <p class="hint">Pick the card types for this mine and their decks. Decks that don't exist yet are created.</p>
+    <div id="chooseList"></div>
+    <datalist id="deckNames"></datalist>
+    <label class="chk"><input type="checkbox" id="chooseCtx"> Include the extra context lines</label>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="chooseGo" type="button">Make cards</button></div>
+  </form>
+</dialog>
+<dialog id="dlgSettings">
+  <form method="dialog" id="settingsForm">
+    <div class="set-top"><h2>Settings</h2><input id="setSearch" type="search" placeholder="Search settings…" autocomplete="off"></div>
+    <div class="set-tabs" id="setTabs"></div>
+    <p class="hint" id="setNoHits" hidden>No settings match.</p>
+    <fieldset><legend>Cards</legend>
+      <label>Word cards: the sentence on the front
+        <select name="wordFrontSentence"><option value="blur">Blurred (click to show)</option><option value="hide">Not there (word only)</option></select></label>
+      <label>AnkiConnect address <input name="ankiUrl"></label>
+      <label>Deck <input name="deck"></label>
+      <label>Tags (space separated) <input name="tags"></label>
+      <div class="ct-box"><b>Card types</b> <span class="hint">Each mine makes one card of every type you tick. Empty deck = your deck plus a subdeck.</span><div id="cardTypeList"></div></div>
+      <div class="row">
+        <label>Lines before (Q) <input name="ctxBefore" type="number" min="0" max="5"></label>
+        <label>Lines after (Q) <input name="ctxAfter" type="number" min="0" max="5"></label>
+      </div>
+      <div class="row">
+        <label>Lines before (Shift+Q) <input name="ctxBeforeExt" type="number" min="0" max="5"></label>
+        <label>Lines after (Shift+Q) <input name="ctxAfterExt" type="number" min="0" max="5"></label>
+      </div>
+      <div class="row">
+        <label>Audio padding before (s) <input name="padBefore" type="number" step="0.05" min="0" max="2"></label>
+        <label>Audio padding after (s) <input name="padAfter" type="number" step="0.05" min="0" max="2"></label>
+      </div>
+      <label>Cloze hint
+        <select name="clozeHint"><option value="english">Short English meaning, like [Facial]</option><option value="reading">Reading</option><option value="none">None</option></select></label>
+      <label class="chk"><input type="checkbox" name="colorCards"> Colour every word on the card by pitch accent</label>
+      <label class="chk"><input type="checkbox" name="furiganaCards"> Furigana on the card sentence</label>
+      <label class="chk"><input type="checkbox" name="wordAudio"> Add a native recording of the word (JapanesePod101)</label>
+      <label>Pitch pattern audio on cards
+        <select name="pitchAudio"><option value="voicevox">VOICEVOX voice if the app is running, otherwise a melody</option><option value="melody">Melody only</option><option value="off">Off</option></select></label>
+      <div class="row">
+        <label>VOICEVOX address <input name="voicevoxUrl"></label>
+        <label>VOICEVOX speaker id <input name="voicevoxSpeaker" type="number" min="0"></label>
+      </div>
+      <label class="chk"><input type="checkbox" name="aiOnCards"> Use AI on cards (English of the Japanese definition, sentence translation, usage note)</label>
+      <label class="chk"><input type="checkbox" name="openAfterAdd"> Open the new note in Anki's browser after adding</label>
+      <label class="chk"><input type="checkbox" name="ankiCheck"> Show in the pop-up whether a word already has an Anki card</label>
+      <label class="chk"><input type="checkbox" name="dupCheck"> Warn before making a card for a word that already has one</label>
+    </fieldset>
+    <fieldset><legend>Subtitles</legend>
+      <label>Japanese subtitle size (px) <input name="subSize" type="number" min="16" max="80"></label>
+      <label>English subtitle size (px) <input name="subEnSize" type="number" min="12" max="70"></label>
+      <label>Height on screen (% from the bottom) <input name="subBottom" type="number" min="0" max="85" step="0.5"></label>
+      <label>Japanese subtitles (J)
+        <select name="subJa"><option value="show">Show</option><option value="blur">Blur (hover to read)</option><option value="hide">Hide</option></select></label>
+      <label>English subtitles (E)
+        <select name="subEn"><option value="show">Show</option><option value="blur">Blur (hover to read)</option><option value="hide">Hide</option></select></label>
+      <label>English goes
+        <select name="subEnPos"><option value="below">Below the Japanese</option><option value="above">Above the Japanese</option></select></label>
+      <label>Pitch colours in subtitles
+        <select name="pitchColors"><option value="all">Every word</option><option value="off">Off</option></select></label>
+      <label>Furigana in subtitles
+        <select name="furigana"><option value="on">Always</option><option value="hover">Only while hovering the line</option><option value="off">Off</option></select></label>
+      <label>Subtitle shadow / outline (0–10) <input name="subShadow" type="number" min="0" max="10" step="1"></label>
+      <label>Dark box behind subtitles (% darkness, 0 = none) <input name="subBox" type="number" min="0" max="90" step="5"></label>
+      <label>Japanese timing for this video (s) <input name="_jpOff" type="number" step="0.1"></label>
+      <label>English timing for this video (s) <input name="_enOff" type="number" step="0.1"></label>
+      <label class="chk"><input type="checkbox" name="hideBar"> Hide the top bar (X)</label>
+      <p class="hint">Changes here show on the video right away. Cancel puts them back.</p>
+    </fieldset>
+    <fieldset><legend>AI</legend>
+      <label>Route
+        <select name="aiMode"><option value="companion">Claude companion artifact (your Claude subscription)</option><option value="apikey">Anthropic API key (pay per use)</option><option value="off">Off</option></select></label>
+      <label>Companion artifact link <input name="companionUrl" placeholder="https://claude.ai/artifact/..."></label>
+      <label>API key <input name="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <div class="row">
+        <label>API model <input name="apiModel"></label>
+        <label>Effort <select name="apiEffort"><option>low</option><option>medium</option><option>high</option></select></label>
+      </div>
+      <label class="chk"><input type="checkbox" name="autoBreakdownAI"> Ask AI automatically when the breakdown panel opens</label>
+    </fieldset>
+    <fieldset><legend>Player</legend>
+      <label>Sentence breakdown shows as
+        <select name="bdDisplay"><option value="modal">A window in the middle of the screen</option><option value="side">The side panel</option></select></label>
+      <label class="chk"><input type="checkbox" name="pauseOnHover"> Pause while hovering a subtitle</label>
+      <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
+      <label>Clicking a line in the transcript
+        <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
+      <label>Listening mode (N)
+        <select name="listenMode"><option value="normal">Normal</option><option value="prime">Prime listening: the English shows first, then the line plays</option><option value="primePlus">Prime listening + i+1: same, but i+1 lines stop on the Japanese until you press play</option></select></label>
+      <label>Prime: English shows for (s, plus a little per word) <input name="primeSec" type="number" min="0.3" max="6" step="0.1"></label>
+      <label class="chk"><input type="checkbox" name="primeHideJa"> Prime: hide the Japanese while the line plays (pure listening)</label>
+      <label class="chk"><input type="checkbox" name="shadowRecord"> Shadowing (H): record me and play me back</label>
+      <label>Shadowing: go to the next line <select name="shadowAdvance"><option value="manual">When I press Space (or click)</option><option value="auto">By itself after a pause</option></select></label>
+      <label>Shadowing pause, if it moves on by itself (× line length) <input type="number" name="shadowPause" min="0.5" max="4" step="0.1"></label>
+    </fieldset>
+    <fieldset><legend>Migaku / Anki</legend>
+      <label class="chk"><input type="checkbox" name="ankiSync"> Sync also reads your Anki cards (mature = known, reviewed = learning)</label>
+      <label>Anki cards to read (Anki search) <input name="ankiKnownQuery" placeholder="deck:*"></label>
+      <label>Field that holds the word (first one found) <input name="ankiWordFields"></label>
+      <label class="chk"><input type="checkbox" name="markDue"> Highlight words that are due in Anki today</label>
+      <button type="button" class="btn small" id="btnMigakuSend">Send changes to Migaku…</button>
+      <button type="button" class="btn small ghost" id="btnTeach">Teach Kotoba Mine to update Migaku…</button>
+      <label class="chk"><input type="checkbox" name="markStatus"> Underline new and learning words (after Sync Migaku)</label>
+      <label>Sentence length for recommendations
+        <select name="mineLength"><option value="auto">Auto, from your known word count</option><option value="short">Short (about 10 characters)</option><option value="medium">Medium (about 18)</option><option value="long">Long (about 28)</option></select></label>
+      <label class="chk"><input type="checkbox" name="mineLearning"> Count learning words as understood when picking i+1 lines</label>
+    </fieldset>
+    <fieldset><legend>Dictionaries</legend>
+      <p class="hint">Pop-up dictionaries and frequency lists: install, remove, reorder, turn on or off.</p>
+      <div class="row"><button class="btn small" type="button" id="setDicts">Manage dictionaries…</button></div>
+    </fieldset>
+    <fieldset><legend>Hotkeys</legend>
+      <div id="hotkeyList"></div>
+      <p class="hint">Click a box and press the key you want.</p>
+    </fieldset>
+    <div id="settingsDirty" class="dirty-bar" hidden><span>You changed some settings. Save them?</span><button type="button" class="btn small" data-d="save">Save</button><button type="button" class="btn small ghost" data-d="discard">Discard</button><button type="button" class="btn small ghost" data-d="keep">Keep editing</button></div>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button value="save" class="btn" id="saveSettings">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgDicts">
+  <form method="dialog">
+    <h2>Dictionaries</h2>
+    <p class="hint">Japanese (国語) dictionaries are shown first in the pop-up, then English ones. Any Yomitan-format .zip works.</p>
+    <div id="dictList"></div>
+    <h3>Get free dictionaries</h3>
+    <div class="dl-row">
+      <div><b>Japanese Wiktionary (日本語→日本語)</b><br><span class="hint">Monolingual, CC BY-SA, about 14 MB.</span></div>
+      <button type="button" class="btn" data-dl="ja">Download</button>
+    </div>
+    <div class="dl-row">
+      <div><b>JMdict (Japanese→English)</b><br><span class="hint">The standard free J-E dictionary, CC BY-SA, about 20 MB.</span></div>
+      <button type="button" class="btn" data-dl="en">Download</button>
+    </div>
+    <div class="dl-row">
+      <div><b>JPDB frequency list</b><br><span class="hint">How common each word is in anime, dramas, novels and games (jpdb.io). Used for the level estimate. About 6 MB.</span></div>
+      <button type="button" class="btn" data-dl="jpdb">Download</button>
+    </div>
+    <div class="dl-row">
+      <div><b>BCCWJ frequency list</b><br><span class="hint">Frequency in written Japanese (books, news, the web). About 19 MB.</span></div>
+      <button type="button" class="btn" data-dl="bccwj">Download</button>
+    </div>
+    <div class="dl-row">
+      <div><b>Import a Yomitan dictionary</b><br><span class="hint">Any monolingual, bilingual or frequency .zip you have.</span></div>
+      <label class="btn">Choose .zip<input type="file" id="pickDict" accept=".zip" hidden></label>
+    </div>
+    <div id="dictProgress" class="hint"></div>
+    <div class="dlg-actions"><button value="close" class="btn">Done</button></div>
+  </form>
+</dialog>
+
+<script src="lib/kuromoji.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/lame.js"></script>
+<script src="js/jp.js"></script>
+<script src="js/subs.js"></script>
+<script src="js/mkv.js"></script>
+<script src="js/dictdb.js"></script>
+<script src="js/anki.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/wordaudio.js"></script>
+<script src="lib/sql-wasm.js"></script>
+<script src="js/migaku.js"></script>
+<script src="js/grammar.js"></script>
+<script src="js/migaku-write.js"></script>
+<script src="js/library.js"></script>
+<script src="js/folders.js"></script>
+<script src="js/subsearch.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

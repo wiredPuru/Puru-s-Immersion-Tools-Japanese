@@ -1,0 +1,53 @@
+# Kotoba Everywhere
+
+Swaps English words on every web page for the Japanese words you already know in **Kotoba Mine**,
+with furigana on top and the English on hover. It replaces **Katakana Everything** (its katakana mode
+and wide spaces are built in), so remove that one.
+
+## Install
+
+1. Update **Kotoba Mine** to **0.18.0** (adds the private link this extension reads from). Reload it in `chrome://extensions`.
+2. Unzip `kotoba-everywhere.zip`, then in the same browser as Kotoba Mine: `chrome://extensions` → Developer mode → **Load unpacked** → pick the `extension` folder.
+3. Remove Katakana Everything.
+4. Click the 言 icon: it should say **Connected · N words**. If it doesn't find Kotoba Mine, paste Kotoba Mine's ID under "Kotoba Mine connection".
+
+Both must be in the same browser (Kotoba Mine lives in Helium for Migaku, so install this there too).
+
+## What it does
+
+- **Your words only.** Known words from Kotoba Mine (Migaku sync, Anki sync, your K marks). Learning words are off by default; turn them on in the popup.
+- **Word types:** Nouns / Verbs / Adjectives / Adverbs toggles.
+- **Furigana:** on top (default), on hover, or off. Hover a word for the dictionary card; the original English is in the card.
+- **Verbs are conjugated to match:** ate → 食べた, is eating → 食べている, was eating → 食べていた, don't eat → 食べない,
+  didn't write → 書かなかった, have eaten → 食べた, was written → 書かれた, eats → 食べる. する nouns work too (studies → 勉強する).
+  な-adjectives get な before a noun (a quiet room → 静かな room).
+- **Words with several meanings** ("bank", "light", "watch"…): it uses the words around them to tell nouns from verbs
+  (my watch → 時計, I watch → 見る) and skips the rest. "Guess tricky words" makes it guess instead.
+- **Picks the usual word:** an English word only maps to your Japanese word when that's one of its main meanings, and a more
+  common Japanese word doesn't own that meaning (so "cry" won't become 叫ぶ if 泣く is the usual word). Frequency comes from
+  your Kotoba Mine frequency list (JPDB) or the bundled JPDB ranks.
+- **Hover card** (from Kotoba Mine): word with furigana, pitch graph and pattern colour, 🔊 word audio (JapanesePod101, else VOICEVOX;
+  click or press **R**), Known / Learning / Anki status, frequency, your English and 国語辞典 dictionaries, plus
+  **Mark known**, **Don't swap "word"** and **Hide 漢字**. Esc closes it.
+- **Pitch accent colours** (optional): Kotoba Mine's Migaku colours on the words.
+- **Katakana for everything else** (optional) and **wide spaces**: the old Katakana Everything.
+- **Every site by default**, with "On for this site" to turn a site off (YouTube, etc.). Turned-off sites and hidden words are listed in the popup.
+- Updates by itself when your words change in Kotoba Mine (and every 30 minutes); **Refresh** forces it.
+
+Inputs, text boxes and code blocks are never touched.
+
+## How the link works
+
+Kotoba Mine 0.18 answers only this extension's fixed ID (`fkmgenhfagaepfodeafnomflnelmamjk`) with: your word list,
+dictionary entries, pitch, frequency and word audio. Nothing leaves your browser.
+
+## Files
+
+- `extension/` — load this. `data/jmdict.json.gz` (JMdict slice + JPDB ranks), `data/katakana.tsv` (katakana mode).
+- `build/build_jmdict.py` — rebuilds the JMdict slice: `python3 build/build_jmdict.py jamdict.db extension/data/jmdict.json.gz jpdb_freq.zip`
+  (jamdict.db from the `jamdict-data` PyPI package; JPDB zip from Kuuuube/yomitan-dictionaries).
+- `test/run.js` (end to end with both extensions), `test/quality_page.js` (5,000 known words on a sample page).
+
+## Credits
+
+JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pronouncing Dictionary (katakana mode).

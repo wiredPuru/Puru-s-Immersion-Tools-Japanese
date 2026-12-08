@@ -1,0 +1,3805 @@
+'use strict';
+/* Kotoba Mine player: local video + Japanese subtitles, hover dictionary with
+   pitch accent, sentence breakdown, and one-key Anki cards. */
+
+const $ = s => document.querySelector(s);
+const esc = JP.esc;
+
+const DEFAULTS = {
+  ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
+  ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
+  clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
+  aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
+};
+for (const id of Object.keys(Anki.TYPES)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
+const HOTKEY_LABELS = {
+  toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
+  sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
+  card: 'Make card from hovered word', cardContext: 'Make card with extra context lines',
+  breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line',
+  playPause: 'Play / pause', back5: 'Back 5 s', fwd5: 'Forward 5 s', offMinus: 'Subtitles earlier', offPlus: 'Subtitles later',
+  autoPause: 'Toggle auto-pause', mine: 'Show the Mine list (words to mine)', level: 'Show your level and what to learn next', english: 'English subtitles: show / blur / hide', chooseCard: 'Make card, choosing types and decks', undoCard: 'Undo the last card', markKnown: 'Mark hovered word known (again: unmark)', markIgnore: 'Ignore hovered word (names, filler)', queue: 'Add hovered word to the mining queue', shadow: 'Shadowing mode on / off', help: 'Show this hotkey list', playWord: 'Hear the hovered word on its own'
+};
+const HOTKEY_GROUPS = [
+  ['Cards', ['card', 'cardContext', 'chooseCard', 'queue', 'undoCard']],
+  ['Words', ['playWord', 'markKnown', 'markIgnore', 'breakdown']],
+  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
+  ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
+  ['Scenes', ['sceneStart', 'sceneEnd']],
+  ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
+
+const S = {
+  settings: null, cues: [], words: new Map(), videoUrl: null, videoName: '', subName: '', offset: 0,
+  hover: null, hoverTimer: 0, resumeOnLeave: false, lastActive: -2, tokenizer: null, pitchReady: false,
+  bdCue: -1, hlTick: 0, queue: [], aiCache: new Map(), popupWord: null, frameVideo: null, autoPauseAt: null
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const video = $('#video');
+
+// ---------- settings ----------
+async function loadSettings() {
+  const st = await chrome.storage.local.get('settings');
+  S.settings = { ...DEFAULTS, ...(st.settings || {}), hotkeys: { ...DEFAULTS.hotkeys, ...((st.settings || {}).hotkeys || {}) } };
+  // v0.9.1: arrows move between lines (← →), ↓ replays, ↑ opens the breakdown. Keys you set yourself are kept.
+  if (((st.settings || {}).hkv || 1) < 2) {
+    const OLD = { breakdown: 'b', prevLine: 'a', nextLine: 'd', replay: 's', back5: 'ArrowLeft', fwd5: 'ArrowRight' };
+    const hk = S.settings.hotkeys;
+    for (const [k, v] of Object.entries(OLD)) if (hk[k] === v) hk[k] = DEFAULTS.hotkeys[k];
+    S.settings.hkv = 2; chrome.storage.local.set({ settings: S.settings });
+  }
+  // v0.9.3: the word is said only when you click 🔊 (or press R), not when the pop-up opens
+  if (((st.settings || {}).wav || 1) < 2) { S.settings.wordAudioHover = false; S.settings.wav = 2; chrome.storage.local.set({ settings: S.settings }); }
+  if (!S.settings.companionUrl) {
+    const { defaultCompanion } = await fetch(chrome.runtime.getURL('data/config.json')).then(r => r.json()).catch(() => ({}));
+    if (defaultCompanion) S.settings.companionUrl = defaultCompanion;
+  }
+  applySettings();
+}
+// Subtitle outline/shadow strength (0–10) and an optional dark box behind the lines (0–90 %)
+function subShadowVars() {
+  const L = Math.max(0, Math.min(10, +S.settings.subShadow || 0)), box = Math.max(0, Math.min(90, +S.settings.subBox || 0));
+  const a = Math.min(1, 0.55 + L * 0.05), blur = (1.5 + L * 0.7).toFixed(1);
+  const layers = L === 0 ? 'none' : [...Array(1 + Math.ceil(L / 2))].map(() => `0 0 ${blur}px rgba(0,0,0,${a})`).concat(`0 ${Math.round(1 + L / 3)}px ${Math.round(2 + L / 2)}px rgba(0,0,0,${a})`).join(',');
+  const root = document.documentElement.style;
+  root.setProperty('--sub-shadow', layers);
+  root.setProperty('--sub-stroke', (L <= 3 ? 0 : (L - 3) * 0.55 * (S.settings.subSize / 34)).toFixed(2) + 'px');
+  root.setProperty('--sub-en-stroke', (L <= 3 ? 0 : (L - 3) * 0.4 * (S.settings.subEnSize / 24)).toFixed(2) + 'px');
+  root.setProperty('--sub-box', `rgba(0,0,0,${box / 100})`);
+}
+async function saveSettings() { await chrome.storage.local.set({ settings: S.settings }); applySettings(); }
+function applySettings() {
+  document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
+  document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
+  document.documentElement.style.setProperty('--sub-bottom', S.settings.subBottom + '%');
+  subShadowVars();
+  document.body.classList.toggle('bar-hidden', !!S.settings.hideBar);
+  $('#modeBadge').hidden = S.settings.listenMode === 'normal'; $('#modeBadge').textContent = ({ prime: 'Prime listening', primePlus: 'Prime listening + i+1' })[S.settings.listenMode] || '';
+  document.body.classList.toggle('prime-hide-ja', S.settings.listenMode !== 'normal' && !!S.settings.primeHideJa);
+  const sl = $('#subLayer');
+  sl.classList.toggle('en-above', S.settings.subEnPos === 'above');
+  sl.classList.toggle('ja-blur', S.settings.subJa === 'blur');
+  sl.classList.toggle('ja-hide', S.settings.subJa === 'hide');
+  if ($('#vJa')) { $('#vJa').textContent = { show: 'あ', blur: 'あ̴', hide: 'あ̸' }[S.settings.subJa] || 'あ'; $('#vJa').classList.toggle('off', S.settings.subJa !== 'show'); $('#vJa').title = 'Japanese subtitles: ' + S.settings.subJa + ' (J to change)'; }
+  sl.classList.toggle('en-blur', S.settings.subEn === 'blur');
+  sl.classList.toggle('en-hide', S.settings.subEn === 'hide');
+  document.documentElement.style.setProperty('--side-w', clampSide(S.settings.sideWidth) + 'px');
+  document.body.classList.toggle('furi-hover', S.settings.furigana === 'hover');
+  document.body.classList.toggle('no-transcript', !S.settings.showTranscript);
+  document.body.classList.toggle('mark-status', !!S.settings.markStatus);
+  $('#btnTranscript').classList.toggle('on', !!S.settings.showTranscript);
+  Anki.setUrl(S.settings.ankiUrl);
+  Anki.setWordFront(S.settings.wordFrontSentence);
+  if (typeof placeBreakdown === 'function' && document.getElementById('bdBackdrop')) placeBreakdown();
+  AI.configure(S.settings);
+  renderSubtitle(true);
+}
+
+// ---------- resizable side panel ----------
+function clampSide(w) { return Math.round(Math.max(260, Math.min(+w || 380, Math.min(1000, window.innerWidth * 0.7)))); }
+(() => {
+  const grip = $('#sideGrip');
+  let drag = false;
+  grip.addEventListener('mousedown', e => { drag = true; grip.classList.add('drag'); document.body.classList.add('resizing'); e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    document.documentElement.style.setProperty('--side-w', clampSide(window.innerWidth - e.clientX) + 'px');
+  });
+  window.addEventListener('mouseup', e => {
+    if (!drag) return;
+    drag = false; grip.classList.remove('drag'); document.body.classList.remove('resizing');
+    S.settings.sideWidth = clampSide(window.innerWidth - e.clientX); saveSettings();
+  });
+  grip.addEventListener('dblclick', () => { S.settings.sideWidth = 380; saveSettings(); });
+  window.addEventListener('resize', () => S.settings && document.documentElement.style.setProperty('--side-w', clampSide(S.settings.sideWidth) + 'px'));
+})();
+
+// ---------- subtitle position (drag) + quick menu (right-click) ----------
+(() => {
+  let drag = null;
+  const start = e => { if (e.button !== 0) return; drag = { y: e.clientY, b: S.settings.subBottom }; document.body.classList.add('sub-drag'); $('#subGrip').classList.add('drag'); e.preventDefault(); };
+  $('#subGrip').addEventListener('mousedown', start);
+  $('#subEn').addEventListener('mousedown', start);
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    const h = $('#stage').clientHeight || 1;
+    S.settings.subBottom = Math.round(Math.max(0, Math.min(85, drag.b + (drag.y - e.clientY) / h * 100)) * 2) / 2;
+    document.documentElement.style.setProperty('--sub-bottom', S.settings.subBottom + '%');
+  });
+  window.addEventListener('mouseup', () => { if (!drag) return; drag = null; document.body.classList.remove('sub-drag'); $('#subGrip').classList.remove('drag'); saveSettings(); });
+})();
+function subMenuHTML() {
+  const s = S.settings;
+  const seg = (key, opts) => `<span class="seg">${opts.map(([v, l]) => `<button type="button" data-set="${key}" data-val="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+  const sgn = v => (v >= 0 ? '+' : '') + (+v).toFixed(1);
+  const step = (key, unit, delta) => `<span class="step"><button type="button" data-step="${key}" data-d="${-delta}">−</button><b>${key === 'jpOff' ? sgn(S.offset) : key === 'enOff' ? sgn(enShift()) : s[key]}${unit}</b><button type="button" data-step="${key}" data-d="${delta}">+</button></span>`;
+  const range = (key, lo, hi, unit) => `<span class="rng"><input type="range" data-range="${key}" min="${lo}" max="${hi}" value="${+s[key] || 0}"><b>${+s[key] || 0}${unit}</b></span>`;
+  return subSourcesHTML() + `<div class="mi"><span>Japanese size</span>${step('subSize', 'px', 2)}</div>
+    <div class="mi"><span>English size</span>${step('subEnSize', 'px', 2)}</div>
+    <div class="mi"><span>Height on screen</span>${step('subBottom', '%', 2)}</div>
+    <div class="mi"><span>Shadow / outline</span>${range('subShadow', 0, 10, '')}</div>
+    <div class="mi"><span>Dark box behind</span>${range('subBox', 0, 90, '%')}</div>
+    <hr>
+    <div class="mi"><span>Japanese timing</span>${step('jpOff', 's', 0.1)}</div>
+    <div class="mi"><span>English timing</span>${step('enOff', 's', 0.1)}</div>
+    <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
+    <hr>
+    <div class="mi"><span>Japanese</span>${seg('subJa', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
+    <div class="mi"><span>English</span>${seg('subEn', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
+    <div class="mi"><span>English goes</span>${seg('subEnPos', [['below', 'Below'], ['above', 'Above']])}</div>
+    <hr>
+    <div class="mi"><span>Furigana</span>${seg('furigana', [['on', 'On'], ['hover', 'Hover'], ['off', 'Off']])}</div>
+    <div class="mi"><span>Pitch colours</span>${seg('pitchColors', [['all', 'On'], ['off', 'Off']])}</div>
+    <hr>
+    <button class="act" type="button" data-act="reset">Reset size and position</button>`;
+}
+function subSourcesHTML() {
+  const src = S.subSrc || { jp: [], en: [] };
+  const item = (kind, v, label, on) => `<button type="button" class="src${on ? ' on' : ''}" data-src="${kind}" data-v="${esc(v)}" title="${esc(label)}"><i>${on ? '●' : '○'}</i>${esc(label)}</button>`;
+  const emb = (S.embedded || []);
+  const embLabel = t => 'Embedded: ' + trackLabel(t) + (MKV.isTextSub(t) ? '' : ' (picture subs)');
+  const jpEmbName = t => `${S.videoName} [${[t.language, t.name].filter(Boolean).join(' ') || 'track ' + t.number}]`;
+  const jp = [...emb.filter(MKV.isTextSub).map(t => item('jp-emb', t.number, embLabel(t), S.subName === jpEmbName(t))),
+    ...src.jp.filter(n => !emb.some(t => jpEmbName(t) === n)).map(n => item('jp-lib', n, n, S.subName === n))];
+  const en = [item('en-off', '', 'Off', !S.enCues),
+    ...emb.filter(MKV.isTextSub).map(t => item('en-emb', t.number, embLabel(t), S.enName === jpEmbName(t))),
+    ...src.en.filter(n => !emb.some(t => jpEmbName(t) === n)).map(n => item('en-lib', n, n, S.enName === n))];
+  return `<div class="mh">Japanese subtitles</div>${jp.join('') || '<div class="mi hint">None yet</div>'}
+    <label class="act imp">＋ Import Japanese file…<input type="file" id="menuJp" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
+    <div class="mh">English subtitles</div>${en.join('')}
+    <label class="act imp">＋ Import English file…<input type="file" id="menuEn" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
+    ${S.cues.length ? '<button class="act" type="button" data-act="fixes" title="Names and readings the tokenizer gets wrong (like 唯 → ゆい)">✎ Fix readings and names…</button>' : ''}
+    <button class="act" type="button" data-act="subSearch" title="Search Jimaku or OpenSubtitles and load the subtitles straight in">🔎 Find subtitles online…</button>
+    ${S.cues.length ? `<button class="act" type="button" data-act="genEn" title="Claude translates the Japanese lines into natural English that keeps the meaning and nuance. Saved for this episode.">✨ ${S.genEn ? 'Generating English…' : S.enName === genEnName() ? 'Regenerate English from the Japanese (AI)' : 'Generate English from the Japanese (AI)'}</button>` : ''}<hr>`;
+}
+// Files you used before that look like this episode (or your recent ones if no video)
+async function refreshSubSources() {
+  const key = S.videoName ? baseName(S.videoName) : null;
+  const eps = (await Library.all()).filter(e => !e.en).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  const enList = (await chrome.storage.local.get('enList')).enList || [];
+  const fit = n => !key || baseName(n) === key || (S.videoName && n.startsWith(S.videoName + ' ['));
+  const jp = eps.map(e => e.name).filter(fit).slice(0, 6), en = enList.map(x => x.name).filter(fit).slice(0, 6);
+  if (S.subName && !jp.includes(S.subName)) jp.unshift(S.subName);
+  if (S.enName && !en.includes(S.enName)) en.unshift(S.enName);
+  S.subSrc = { jp, en };
+}
+async function openSubMenuAsync(x, y) { await refreshSubSources(); openSubMenu(x, y); }
+function openSubMenu(x, y) {
+  const m = $('#subMenu');
+  m.innerHTML = subMenuHTML(); m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
+  m.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+  $('#menuEn').onchange = e => { e.target.files[0] && openSubs(e.target.files[0], true); m.hidden = true; };
+  $('#menuJp').onchange = e => { e.target.files[0] && openSubs(e.target.files[0], false, true); m.hidden = true; };
+}
+$('#subLayer').addEventListener('contextmenu', e => { e.preventDefault(); hidePopup(); openSubMenuAsync(e.clientX, e.clientY); });
+$('#stage').addEventListener('contextmenu', e => { if (e.target.closest('#subLayer,#popup')) return; e.preventDefault(); hidePopup(); openSubMenuAsync(e.clientX, e.clientY); });
+$('#btnSubs').onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openSubMenuAsync(r.left, r.bottom + 6); };
+$('#btnSubs').addEventListener('mousedown', e => e.stopPropagation());
+$('#subMenu').addEventListener('click', e => {
+  const s = S.settings, b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.src) { pickSource(b.dataset.src, b.dataset.v); return; }
+  if (b.dataset.act === 'fixes') { $('#subMenu').hidden = true; openFixDialog(null); return; }
+  if (b.dataset.act === 'subSearch') { $('#subMenu').hidden = true; openSubSearch(); return; }
+  if (b.dataset.act === 'genEn') { $('#subMenu').hidden = true; generateEnglish(S.enName === genEnName() && S.enCues && S.enCues.length >= S.cues.filter(c => JP.hasJapanese(c.text)).length); return; }
+  const lim = { subSize: [16, 90], subEnSize: [12, 70], subBottom: [0, 85], enOffset: [-10, 10] };
+  if (b.dataset.step === 'jpOff') { nudge(+b.dataset.d, true).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
+  if (b.dataset.step === 'enOff') { setEnShift(enShift() + +b.dataset.d).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
+  if (b.dataset.set === 'listenMode') { setListenMode(b.dataset.val, true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
+  if (b.dataset.set) s[b.dataset.set] = b.dataset.val;
+  else if (b.dataset.step) { const k = b.dataset.step, [lo, hi] = lim[k]; s[k] = Math.round(Math.max(lo, Math.min(hi, (+s[k] || 0) + +b.dataset.d)) * 10) / 10; }
+  else if (b.dataset.act === 'reset') Object.assign(s, { subSize: DEFAULTS.subSize, subEnSize: DEFAULTS.subEnSize, subBottom: DEFAULTS.subBottom, subShadow: DEFAULTS.subShadow, subBox: DEFAULTS.subBox });
+  else return;
+  saveSettings(); S.lastEn = -2; renderEnglish(true);
+  const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top);
+});
+$('#subMenu').addEventListener('input', e => {
+  const r = e.target.closest('[data-range]'); if (!r) return;
+  S.settings[r.dataset.range] = +r.value; r.nextElementSibling.textContent = r.value + (r.dataset.range === 'subBox' ? '%' : '');
+  subShadowVars(); clearTimeout(S.rangeT); S.rangeT = setTimeout(() => chrome.storage.local.set({ settings: S.settings }), 300);
+});
+document.addEventListener('mousedown', e => { if (!e.target.closest('#subMenu')) $('#subMenu').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#subMenu').hidden = true; });
+
+async function pickSource(kind, v) {
+  const m = $('#subMenu'); m.hidden = true;
+  if (kind === 'jp-emb' && S.videoFile) await loadEmbedded(S.videoFile, +v);
+  else if (kind === 'en-emb' && S.videoFile) await loadEmbedded(S.videoFile, +v, true);
+  else if (kind === 'jp-lib') { const ep = await Library.get(v); if (ep) loadCues(Library.toCues(ep), ep.name); else toast('That file is no longer saved. Import it again.', 'err'); }
+  else if (kind === 'en-lib') { const c = await enGet(v); if (c) loadEnglish(c, v); else toast('That file is no longer saved. Import it again.', 'err'); }
+  else if (kind === 'en-off') { englishOff(); toast('English subtitles off', '', 1500); }
+}
+
+// ---------- toasts ----------
+// Toasts: one stack in the corner, at most 3, no repeats, success fades fast
+function toast(msg, kind = '', ms, actions) {
+  if (ms === undefined) ms = kind === 'ok' ? 2200 : kind === 'err' ? 7000 : 3500;
+  const box = $('#toasts');
+  const same = [...box.children].find(t => t.dataset.msg === msg && !actions);
+  if (same) { clearTimeout(same._t); if (ms) same._t = setTimeout(() => same.remove(), ms); return same; }
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind; t.dataset.msg = msg;
+  t.textContent = msg;
+  if (actions) for (const [label, fn] of actions) {
+    const a = document.createElement('a'); a.textContent = ' ' + label; a.onclick = () => { fn(); t.remove(); }; t.append(' ', a);
+  }
+  const x = document.createElement('button'); x.className = 'tx'; x.type = 'button'; x.textContent = '×'; x.onclick = () => t.remove(); t.append(x);
+  box.appendChild(t);
+  const quiet = [...box.children].filter(c => !c.querySelector('a'));
+  while (box.children.length > 3 && quiet.length) quiet.shift().remove();
+  if (ms) t._t = setTimeout(() => t.remove(), ms);
+  return t;
+}
+
+// ---------- tokenizer ----------
+function buildTokenizer() {
+  return new Promise((res, rej) => kuromoji.builder({ dicPath: 'dict/' }).build((err, tk) => err ? rej(err) : res(tk)));
+}
+function wordsFor(i) {
+  if (S.words.has(i)) return S.words.get(i);
+  if (!S.tokenizer) return null;
+  const w = applyFixes(JP.groupTokens(S.tokenizer.tokenize(S.cues[i].text)));
+  for (const x of w) {
+    if (x.isContent && !x.fix) {
+      const p = JP.pitchFor(x.base, x.baseReading || (x.tokens.length === 1 ? x.reading : null), x.pos);
+      x.pitch = p;
+    }
+  }
+  S.words.set(i, w);
+  return w;
+}
+function wordSpans(i, colored) {
+  const words = wordsFor(i);
+  if (!words) return esc(S.cues[i].text);
+  return words.map((w, k) => {
+    if (!w.isJapanese) return esc(w.surface);
+    const pa = colored && w.pitch && w.pitch.pattern ? ' pa-' + w.pitch.pattern : '';
+    const inner = S.settings.furigana !== 'off' ? JP.furiganaHTML(w) : esc(w.surface);
+    let st = statusClass(wordStatus(i, k));
+    if (S.settings.markDue && w.isContent) { const a = Migaku.ankiInfo(wordKey(w)); if (a && a.due) st += ' st-due'; }
+    return `<span class="w ${w.isContent ? 'content' : 'fn'}${pa}${st ? ' ' + st : ''}" data-c="${i}" data-w="${k}">${inner}</span>`;
+  }).join('');
+}
+
+// ---------- files ----------
+function openVideo(file) {
+  if (S.videoUrl) URL.revokeObjectURL(S.videoUrl);
+  S.videoFile = file; S.mediaBlob = file; S.audioPick = null;
+  $('#audioTrack').hidden = true;
+  S.mkvBadCodec = false;
+  S.mkvProbe = (/\.(mkv|mka|webm)$/i.test(file.name) || file.type === 'video/x-matroska') ? inspectMkv(file) : Promise.resolve();
+  S.videoUrl = URL.createObjectURL(file);
+  S.videoName = file.name;
+  video.src = S.videoUrl;
+  S.embedded = [];
+  $('#stage').classList.add('has-video');
+  autoSubs(file).catch(e => console.warn('autoSubs', e));
+  updateNames();
+  S.enOffset = null;
+  chrome.storage.local.get(['offsets', 'enOffsets']).then(o => {
+    S.offset = (o.offsets || {})[file.name] || 0; showOffset();
+    const e = (o.enOffsets || {})[file.name];
+    S.enOffset = e != null ? e : S.offset + (S.settings.enOffset || 0); S.lastEn = -2;
+  });
+  video.play().catch(() => {});
+}
+async function readSubFile(file) {
+  const buf = await file.arrayBuffer();
+  let txt = new TextDecoder('utf-8').decode(buf);
+  if (txt.includes('\uFFFD')) { try { txt = new TextDecoder('shift_jis').decode(buf); } catch {} }
+  return txt;
+}
+// A dropped subtitle file with (almost) no Japanese in it is taken as the English track
+async function openSubs(file, forceEn, forceJp) {
+  const txt = await readSubFile(file);
+  const cues = Subs.parse(txt, file.name);
+  const all = cues.map(c => c.text).join('');
+  const jp = (all.match(/[\u3040-\u30ff\u4e00-\u9fff]/g) || []).length;
+  if (forceEn || (!forceJp && cues.length && jp / Math.max(1, all.length) < 0.05)) return loadEnglish(cues, file.name);
+  loadSubText(txt, file.name);
+}
+function loadEnglish(cues, name, quiet) {
+  if (!cues.length) { toast('No subtitle lines found in ' + name, 'err'); return; }
+  S.enCues = cues; S.enName = name; S.lastEn = -2; S.enFor = S.videoName || null;
+  if (S.settings.subEn === 'hide') { S.settings.subEn = 'show'; saveSettings(); }
+  updateNames(); renderEnglish(true);
+  enStore(name, cues);
+  if (S.videoName) subMemSet({ en: name });
+  if (!quiet) toast(`English subtitles loaded (${cues.length} lines). Right-click the subtitles to change how they show.`, 'ok', 4000);
+}
+function englishOff() { S.enCues = null; S.enName = ''; S.lastEn = -2; renderEnglish(true); updateNames(); if (S.videoName) subMemSet({ en: '' }); }
+
+// ---------- subtitle sources: remembered per video, embedded tracks, files you opened before ----------
+const baseName = n => String(n || '').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._ -](ja|jp|jpn|japanese|en|eng|english)$/i, '').toLowerCase().replace(/[\s._\-\[\]()]+/g, ' ').trim();
+async function subMemGet(v) { return ((await chrome.storage.local.get('subMemory')).subMemory || {})[v] || null; }
+async function subMemSet(patch) {
+  const v = S.videoName; if (!v) return;
+  const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
+  all[v] = { ...(all[v] || {}), ...patch };
+  const keys = Object.keys(all); if (keys.length > 500) delete all[keys[0]];
+  await chrome.storage.local.set({ subMemory: all });
+}
+async function enStore(name, cues) {
+  const list = (await chrome.storage.local.get('enList')).enList || [];
+  const next = [{ name, at: Date.now() }, ...list.filter(x => x.name !== name)];
+  const drop = next.splice(80);
+  await chrome.storage.local.set({ enList: next, ['en:' + name]: cues.map(c => [c.start, c.end, c.text]) });
+  if (drop.length) chrome.storage.local.remove(drop.map(x => 'en:' + x.name));
+}
+async function enGet(name) { const r = (await chrome.storage.local.get('en:' + name))['en:' + name]; return r ? r.map(([start, end, text]) => ({ start, end, text })) : null; }
+const isEnglishTrack = t => /^(eng|en|en-.*)$/i.test(t.language) || /english|英語/i.test(t.name);
+// Pick Japanese + English subtitles for a newly opened video, without asking
+async function autoSubs(file) {
+  const skip = S.skipAuto; S.skipAuto = false;
+  await S.mkvProbe;
+  if (S.videoFile !== file || skip) return;
+  const mem = await subMemGet(file.name) || {};
+  const key = baseName(file.name);
+  const emb = (S.embedded || []).filter(MKV.isTextSub);
+  const stale = n => !!(n && S.subFor && S.subFor !== file.name);
+  const loaded = [];
+  // Japanese
+  let jpDone = false;
+  if (mem.jp) {
+    if (mem.jp === S.subName) jpDone = true;
+    else { const ep = await Library.get(mem.jp); if (ep) { loadCues(Library.toCues(ep), ep.name, true); jpDone = true; loaded.push('Japanese: ' + ep.name); } }
+  }
+  if (!jpDone && (!S.subName || stale(S.subName))) {
+    const t = emb.find(MKV.isJapanese) || (emb.length === 1 && !isEnglishTrack(emb[0]) ? emb[0] : null);
+    if (t) { await loadEmbedded(file, t.number, false, true); jpDone = true; loaded.push('Japanese: embedded ' + trackLabel(t)); }
+    else {
+      const ep = (await Library.all()).filter(e => !e.en && baseName(e.name) === key).sort((a, b) => (b.opened || 0) - (a.opened || 0))[0];
+      if (ep) { loadCues(Library.toCues(ep), ep.name, true); jpDone = true; loaded.push('Japanese: ' + ep.name); }
+    }
+  }
+  if (!jpDone && !S.subName && emb.length) toast('This video has embedded subtitles. Right-click the subtitle area or use Subs ▾ to pick them.', '', 6000);
+  // English
+  if (mem.en === '') { if (S.enCues) englishOff(); }
+  else if (mem.en && mem.en !== S.enName) {
+    const c = await enGet(mem.en);
+    if (c) { loadEnglish(c, mem.en, true); loaded.push('English: ' + mem.en); }
+  } else if (!mem.en && (!S.enCues || (S.enFor && S.enFor !== file.name))) {
+    const t = emb.find(isEnglishTrack);
+    if (t) { await loadEmbedded(file, t.number, true, true); loaded.push('English: embedded ' + trackLabel(t)); }
+    else {
+      const list = (await chrome.storage.local.get('enList')).enList || [];
+      const m = list.find(x => baseName(x.name) === key);
+      if (m) { const c = await enGet(m.name); if (c) { loadEnglish(c, m.name, true); loaded.push('English: ' + m.name); } }
+      else if (S.enCues && S.enFor && S.enFor !== file.name) { S.enCues = null; S.enName = ''; renderEnglish(true); updateNames(); }
+    }
+  }
+  if (loaded.length) toast('Subtitles picked for you · ' + loaded.join(' · ') + '. Change them in Subs ▾.', 'ok', 5000);
+}
+const trackLabel = t => [...new Set([langName(t.language), t.name].filter(Boolean))].join(' · ') || 'track ' + t.number;
+function renderEnglish(force) {
+  const el = $('#subEn');
+  if (!S.enCues || !S.enCues.length) { if (el.textContent) el.textContent = ''; return; }
+  if (S.prime && !S.prime.plus) { const tx = enTextFor(S.prime.i); if (el.textContent !== tx) el.textContent = tx; S.lastEn = -3; return; }
+  const t = video.currentTime - enShift();
+  let i = Subs.activeIndex(S.enCues, t);
+  if (i >= 0 && t > S.enCues[i].end) i = -1;
+  if (!force && i === S.lastEn) return;
+  S.lastEn = i;
+  el.textContent = i >= 0 ? S.enCues[i].text : '';
+}
+// English timing is its own (per video); the top-bar offset only moves the Japanese
+function enShift() { return S.enOffset != null ? S.enOffset : S.offset + (S.settings.enOffset || 0); }
+async function setEnShift(v) {
+  S.enOffset = Math.round(Math.max(-60, Math.min(60, v)) * 10) / 10; S.lastEn = -2; renderEnglish(true);
+  if (S.videoName) { const o = (await chrome.storage.local.get('enOffsets')).enOffsets || {}; o[S.videoName] = S.enOffset; chrome.storage.local.set({ enOffsets: o }); }
+}
+// the English that goes with Japanese line i (any English line overlapping it in time)
+function enTextFor(i) {
+  const c = S.cues[i]; if (!c || !S.enCues) return '';
+  const a = c.start + S.offset - enShift(), b = c.end + S.offset - enShift();
+  const ov = e => Math.min(b, e.end) - Math.max(a, e.start);
+  let list = S.enCues.filter(e => ov(e) > 0 && (ov(e) >= 0.35 * (e.end - e.start) || ov(e) >= 0.5 * (b - a)));
+  if (!list.length) { // nothing overlaps well: the nearest English line that starts within a second
+    const near = S.enCues.filter(e => Math.abs(e.start - a) < 1).sort((x, y) => Math.abs(x.start - a) - Math.abs(y.start - a))[0];
+    list = near ? [near] : [];
+  }
+  return list.map(e => e.text).join('\n');
+}
+function loadSubText(txt, name) {
+  loadCues(Subs.parse(txt, name), name);
+}
+function loadCues(cues, name, quiet) {
+  if (!cues.length) { toast('No subtitle lines found in ' + name, 'err'); return; }
+  if (S.scene) { S.scene = null; renderSceneBar(); document.body.classList.remove('subs-hidden'); }
+  S.cues = cues; S.words.clear(); S.subName = name; S.lastActive = -2;
+  updateNames();
+  analyzeEpisode();
+  renderTranscript();
+  renderSubtitle(true);
+  loadQueue().then(() => S.tab === 'queue' && renderQueue());
+  Library.remember(S.subName, S.cues).catch(() => {});
+  S.subFor = S.videoName || null;
+  if (S.videoName) subMemSet({ jp: name });
+  if (S.tab && S.tab !== 'transcript') PANELS[S.tab]();
+  if (!quiet) toast(`Loaded ${cues.length} subtitle lines`, 'ok', 2500);
+}
+// ---------- MKV: embedded subtitles + codec check ----------
+const AUDIO_OK = /^A_(AAC|OPUS|VORBIS|FLAC|MPEG\/L3|MPEG\/L2|PCM)/;
+const VIDEO_OK = /^V_(MPEG4\/ISO\/AVC|VP8|VP9|AV1|MPEGH\/ISO\/HEVC)/;
+function ffmpegCmd(name, fixVideo, fixAudio) {
+  return `ffmpeg -i "${name}" -map 0 -c:v ${fixVideo ? 'libx264 -crf 20' : 'copy'} -c:a ${fixAudio ? 'aac -b:a 192k' : 'copy'} -c:s copy "${name.replace(/\.[^.]+$/, '')}.fixed.mkv"`;
+}
+function codecToast(msg, cmd) {
+  toast(msg, 'err', 0, [['Copy ffmpeg command', () => navigator.clipboard.writeText(cmd).then(() => toast('Command copied. Run it in Terminal, then open the .fixed.mkv', 'ok', 4000))], ['Dismiss', () => {}]]);
+}
+async function inspectMkv(file) {
+  let info;
+  try { info = await MKV.probe(file); } catch (e) { return; }
+  const v = info.tracks.find(t => t.kind === 'video'), a = info.tracks.filter(t => t.kind === 'audio');
+  const audioPick = a.length > 1 ? await setupAudioTracks(file, a) : a[0];
+  const badAudio = !!audioPick && !AUDIO_OK.test(audioPick.codec);
+  const badVideo = !!v && !VIDEO_OK.test(v.codec);
+  S.mkvBadCodec = badAudio || badVideo;
+  if (S.mkvBadCodec) {
+    const what = [badVideo && `video (${v.codec.replace(/^V_/, '')})`, badAudio && `audio (${audioPick.codec.replace(/^A_/, '')})`].filter(Boolean).join(' and ');
+    codecToast(`Chrome can't play this file's ${what}.${badAudio && !badVideo ? ' The video would play silently and cards would have no audio.' : ''} Convert it once with ffmpeg (copies everything else as is).`, ffmpegCmd(file.name, badVideo, badAudio));
+  }
+  S.embedded = info.tracks.filter(t => t.kind === 'subtitle');
+}
+async function loadEmbedded(file, num, asEnglish, quiet) {
+  const t = toast('Reading embedded subtitles… 0%', '', 0);
+  try {
+    const { track, cues } = await MKV.extractSubs(file, num, f => t.textContent = `Reading embedded subtitles… ${Math.round(f * 100)}%`);
+    t.remove();
+    if (!cues.length) { toast('That subtitle track is empty.', 'err'); return; }
+    const nm = `${file.name} [${[track.language, track.name].filter(Boolean).join(' ') || 'track ' + num}]`;
+    if (asEnglish) return loadEnglish(Subs.parse(MKV.toSRT(cues), 'x.srt'), nm, quiet);
+    loadCues(Subs.parse(MKV.toSRT(cues), 'x.srt'), nm, quiet);
+  } catch (e) { t.remove(); toast('Could not read embedded subtitles: ' + e.message, 'err', 8000); }
+}
+// ---------- MKV: choose the audio track ----------
+const langName = l => ({ jpn: 'Japanese', ja: 'Japanese', eng: 'English', en: 'English', und: '' })[String(l).toLowerCase()] ?? l;
+async function setupAudioTracks(file, tracks) {
+  const sel = $('#audioTrack');
+  const saved = (await chrome.storage.local.get('audioPicks')).audioPicks || {};
+  const ok = t => AUDIO_OK.test(t.codec);
+  const pick = tracks.find(t => t.number === saved[file.name]) ||
+    tracks.find(t => MKV.isJapanese(t) && ok(t)) || tracks.find(t => t.isDefault && ok(t)) || tracks.find(ok) || tracks[0];
+  sel.innerHTML = tracks.map((t, k) => `<option value="${t.number}"${ok(t) ? '' : ' disabled'}>🔊 ${esc([langName(t.language), t.name].filter(Boolean).join(' · ') || 'Audio ' + (k + 1))}${ok(t) ? '' : ` (${t.codec.replace(/^A_/, '')}: Chrome can't play)`}</option>`).join('');
+  sel.value = pick.number; sel.hidden = false;
+  await useAudioTrack(file, pick.number, true);
+  return pick;
+}
+async function useAudioTrack(file, num, first) {
+  const blob = await MKV.onlyAudio(file, num).catch(() => file);
+  if (S.videoFile !== file) return;
+  S.mediaBlob = blob; S.audioPick = num;
+  if (blob === file && first) return;
+  const t = video.currentTime, paused = video.paused;
+  if (S.videoUrl) URL.revokeObjectURL(S.videoUrl);
+  S.videoUrl = URL.createObjectURL(blob);
+  video.src = S.videoUrl;
+  await new Promise(r => video.addEventListener('loadedmetadata', r, { once: true }));
+  video.currentTime = t;
+  if (!paused) video.play().catch(() => {});
+}
+$('#audioTrack').onchange = async e => {
+  if (!S.videoFile) return;
+  const num = +e.target.value;
+  await useAudioTrack(S.videoFile, num);
+  const o = (await chrome.storage.local.get('audioPicks')).audioPicks || {}; o[S.videoFile.name] = num;
+  const keys = Object.keys(o); if (keys.length > 300) delete o[keys[0]];
+  chrome.storage.local.set({ audioPicks: o });
+  toast('Audio: ' + e.target.selectedOptions[0].textContent.replace('🔊 ', ''), 'ok', 2000);
+};
+video.addEventListener('error', async () => {
+  await S.mkvProbe;
+  if (S.mkvBadCodec) return; // already explained
+  const m = (video.error && video.error.message) || 'unsupported format';
+  codecToast(`Chrome can't play this video (${m}). Convert it once with ffmpeg:`, ffmpegCmd(S.videoName, true, true));
+});
+
+function updateNames() {
+  $('#names').textContent = [S.videoName, S.subName, S.enName && 'EN: ' + S.enName].filter(Boolean).join('  ·  ');
+}
+// Video and subtitle files can be opened together (pick several, or drop them); Japanese vs English is detected
+async function handleFiles(files) {
+  const vids = files.filter(f => f.type.startsWith('video/') || /\.(mkv|mp4|webm|mov|m4v)$/i.test(f.name));
+  const subs = files.filter(f => /\.(srt|ass|ssa|vtt|txt)$/i.test(f.name));
+  if (vids.length) { const v = vids.find(v => subs.some(s => baseName(s.name) === baseName(v.name))) || vids[0]; S.skipAuto = subs.length > 0; openVideo(v); if (subs.length) await S.mkvProbe; }
+  for (const f of subs) await openSubs(f);
+}
+$('#pickVideo').onchange = e => { handleFiles([...e.target.files]); e.target.value = ''; };
+$('#pickSubs').onchange = e => e.target.files[0] && openSubs(e.target.files[0]);
+$('#pickSubsEn').onchange = e => { e.target.files[0] && openSubs(e.target.files[0], true); e.target.value = ''; };
+const stage = $('#stage');
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) stage.classList.remove('drag'); }));
+document.addEventListener('drop', e => handleFiles([...e.dataTransfer.files]));
+
+// ---------- offset ----------
+function showOffset() { S.lastActive = -2; renderSubtitle(true); }
+async function nudge(d, quiet) {
+  S.offset = Math.round((S.offset + d) * 10) / 10; showOffset();
+  if (!quiet) toast('Japanese timing ' + (S.offset >= 0 ? '+' : '') + S.offset.toFixed(1) + ' s', 'info', 1200);
+  if (S.videoName) { const o = (await chrome.storage.local.get('offsets')).offsets || {}; o[S.videoName] = S.offset; chrome.storage.local.set({ offsets: o }); }
+}
+$('#barShow').onclick = () => { S.settings.hideBar = false; saveSettings(); };
+const subTime = () => video.currentTime - S.offset;
+const cueStartVideo = c => c.start + S.offset;
+// Play one line, then pause on it so the subtitle stays on screen.
+function playLineOnce(i) {
+  if (i < 0 || i >= S.cues.length) return;
+  const c = S.cues[i];
+  seekCue(i);
+  S.stopAt = { i, t: c.end + S.offset - 0.04 };
+}
+
+// ---------- subtitle + transcript ----------
+function activeCue() {
+  const t = subTime();
+  const i = Subs.activeIndex(S.cues, t);
+  if (i < 0) return -1;
+  return t <= S.cues[i].end ? i : -1;
+}
+function renderSubtitle(force) {
+  if (!S.cues.length) { $('#subLine').innerHTML = ''; return; }
+  const i = activeCue();
+  if (!force && i === S.lastActive) return;
+  if (S.hover && !force && i !== S.lastActive && $('#subLine').matches(':hover')) return; // keep line while hovering
+  S.lastActive = i;
+  $('#subLine').innerHTML = i >= 0 ? wordSpans(i, S.settings.pitchColors === 'all') : '';
+  highlightTranscript(i);
+}
+// top bar: share of this video's words you know, and lines you should be able to read
+function updateCompChip() {
+  const el = $('#compChip'); if (!el) return;
+  const m = S.mine;
+  if (!m || !m.total) { el.hidden = true; return; }
+  const pct = Math.round(100 * (m.known + m.learning) / m.total);
+  const kp = Math.round(100 * m.known / m.total);
+  el.hidden = false;
+  el.className = 'comp ' + (pct >= 90 ? 'g' : pct >= 80 ? 'y' : 'r');
+  el.innerHTML = `<b>${pct}%</b><span class="cw"> words</span> · <b>${m.knownLines.size}</b>/${m.spoken}<span class="cw"> lines</span>`;
+  el.title = `Words in this video (counting each time it's said, particles left out):\n` +
+    `  known ${kp}%, learning ${pct - kp}%, new ${100 - pct}%\n` +
+    `Lines where every word is known or learning: ${m.knownLines.size} of ${m.spoken}\n` +
+    `i+1 lines (one new word): ${m.i1.size}\nClick to list the lines you should know and test yourself.`;
+}
+function lineFilter() { return S.settings.lineFilter || 'all'; }
+function applyLineFilter() {
+  const f = lineFilter(), box = $('#transcript'), m = S.mine;
+  $('#lineFilter').value = f;
+  box.classList.toggle('filtered', f !== 'all');
+  box.classList.toggle('testing', f === 'known' && !!S.settings.lineTest);
+  $('#lineTestWrap').hidden = f !== 'known';
+  $('#lineTest').checked = !!S.settings.lineTest;
+  box.querySelectorAll('.cue').forEach(el => {
+    const i = +el.dataset.i;
+    const keep = f === 'all' || (m && (f === 'known' ? m.knownLines.has(i) : m.i1.has(i)));
+    el.classList.toggle('keep', !!keep);
+  });
+  let note = box.querySelector('.filter-note');
+  if (f === 'all') { note?.remove(); return; }
+  if (!note) { note = document.createElement('div'); note.className = 'filter-note'; box.prepend(note); }
+  note.textContent = !m ? 'Sync Migaku (or Anki) first so I know which words you know.'
+    : f === 'known' ? `${m.knownLines.size} lines where you know every word.${S.settings.lineTest ? ' Read each one, then click Check to see the English.' : ''}`
+    : `${m.i1.size} lines with exactly one new word.`;
+}
+function setLineFilter(f) {
+  S.settings.lineFilter = f; saveSettings();
+  if (S.tab !== 'transcript') showTab('transcript');
+  if (!S.settings.showTranscript) toggleTranscript();
+  applyLineFilter();
+}
+function lineCheck(i, el) {
+  const en = enTextFor(i) || (S.aiCache.get(S.cues[i].text) || {}).translation || '';
+  let box = el.querySelector('.check-en');
+  if (box) { box.remove(); return; }
+  box = document.createElement('div'); box.className = 'check-en';
+  box.innerHTML = en ? esc(en).replace(/\n/g, '<br>')
+    : 'No English for this line. <button type="button" class="linkish" data-bd>Break it down (B)</button>';
+  el.querySelector('.tx').after(box);
+}
+function renderTranscript() {
+  const box = $('#transcript');
+  box.innerHTML = S.cues.map((c, i) =>
+    `<div class="cue${S.mine && S.mine.i1.has(i) ? ' i1' : ''}${S.mine && S.mine.knownLines.has(i) ? ' kn' : ''}${S.aiCache.has(c.text) ? ' has-bd' : ''}" data-i="${i}"><time>${fmt(c.start)}</time><div class="tx" data-i="${i}">${esc(c.text)}</div><button type="button" class="check-btn" title="Show the English for this line">Check</button></div>`).join('');
+  // tokenise lazily as rows scroll into view
+  const io = new IntersectionObserver(entries => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      const tx = en.target.querySelector('.tx');
+      if (tx && !tx.dataset.tok && S.tokenizer) { tx.innerHTML = wordSpans(+tx.dataset.i, S.settings.pitchColors === 'all'); tx.dataset.tok = 1; }
+    }
+  }, { root: box, rootMargin: '200px' });
+  box.querySelectorAll('.cue').forEach(el => io.observe(el));
+  S.transcriptIO = io;
+  applySceneToTranscript();
+  applyLineFilter();
+}
+// Always highlight something: the line being said, or between lines the one just said
+function highlightTranscript(i) {
+  const box = $('#transcript');
+  const gap = i < 0;
+  if (gap) i = S.cues.length ? Subs.activeIndex(S.cues, subTime()) : -1;
+  const old = box.querySelector('.cue.active');
+  if (old && +old.dataset.i === i) { old.classList.toggle('gap', gap); return; }
+  old?.classList.remove('active', 'gap');
+  if (i < 0) return;
+  const el = box.querySelector(`.cue[data-i="${i}"]`);
+  if (!el) return;
+  el.classList.add('active'); el.classList.toggle('gap', gap);
+  if (S.sync !== false) syncScroll(el);
+}
+$('#lineFilter').onchange = e => setLineFilter(e.target.value);
+$('#lineTest').onchange = e => { S.settings.lineTest = e.target.checked; saveSettings(); applyLineFilter(); };
+$('#compChip').onclick = () => setLineFilter(lineFilter() === 'known' ? 'all' : 'known');
+$('#transcript').addEventListener('click', e => {
+  const chk = e.target.closest('.check-btn');
+  if (chk) { e.stopPropagation(); const c = chk.closest('.cue'); lineCheck(+c.dataset.i, c); return; }
+  if (e.target.closest('[data-bd]')) { e.stopPropagation(); openBreakdown(+e.target.closest('.cue').dataset.i); return; }
+  if (e.target.closest('.check-en')) return;
+  if (e.target.closest('.w')) return;
+  const c = e.target.closest('.cue'); if (!c || S.dragJustMade) return;
+  S.settings.transcriptClick === 'continue' ? seekCue(+c.dataset.i) : playLineOnce(+c.dataset.i);
+});
+function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+function seekCue(i, play = true) {
+  if (i < 0 || i >= S.cues.length) return;
+  S.stopAt = null;
+  video.currentTime = Math.max(0, cueStartVideo(S.cues[i]) - 0.05);
+  if (play) video.play().catch(() => {});
+}
+
+function loop() {
+  if (S.cues.length) {
+    if (S.stopAt && video.currentTime < cueStartVideo(S.cues[S.stopAt.i]) - 0.5) S.stopAt = null; // user jumped away
+    if (S.stopAt && !video.paused && video.currentTime >= S.stopAt.t) {
+      video.pause();
+      video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.t);
+      S.stopAt = null;
+    }
+    sceneTick();
+    primeTick();
+    renderSubtitle(false);
+    renderEnglish(false);
+    if (++S.hlTick % 10 === 0) highlightTranscript(activeCue()); // also catches seeks between lines
+    const now = performance.now();
+    if (!video.paused && S.lastTick) { S.watchAcc = (S.watchAcc || 0) + (now - S.lastTick) / 1000; if (S.watchAcc > 30) { logStat('watchSec', Math.round(S.watchAcc)); S.watchAcc = 0; saveProgress(); } }
+    S.lastTick = now;
+    if (S.shadow && !video.paused && !S.shadowBusy) {
+      // stop right at the end of the line, while its subtitle is still on screen
+      // (if a frame was missed and the line already ended, step back into it)
+      const a = activeCue(), last = S.shadowLast;
+      if (a >= 0 && a !== S.shadowDone && video.currentTime >= S.cues[a].end + S.offset - 0.08) { S.shadowDone = a; shadowTurn(a); }
+      else if (last != null && last !== a && last !== S.shadowDone && video.currentTime > S.cues[last].end + S.offset && video.currentTime - (S.cues[last].end + S.offset) < 1.5) { S.shadowDone = last; shadowTurn(last); }
+      if (!S.shadowBusy) S.shadowLast = a >= 0 ? a : S.shadowLast;
+    }
+    if (S.settings.autoPause && !video.paused) {
+      const i = activeCue();
+      if (i >= 0) S.autoPauseAt = i;
+      else if (S.autoPauseAt != null) { video.pause(); S.autoPauseAt = null; }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- hover + popup ----------
+function wordAt(el) {
+  const c = +el.dataset.c, k = +el.dataset.w;
+  const w = (wordsFor(c) || [])[k];
+  return w ? { cue: c, idx: k, w, el } : null;
+}
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('.w');
+  if (!el) return;
+  const h = wordAt(el);
+  if (!h) return;
+  document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover'));
+  el.classList.add('hover');
+  S.hover = h;
+  if (S.settings.pauseOnHover && el.closest('#subLine') && !video.paused) { video.pause(); S.resumeOnLeave = true; $('#subLine').classList.add('paused-hover'); }
+  clearTimeout(S.hoverTimer);
+  if (h.w.isContent) S.hoverTimer = setTimeout(() => showPopup(h), 110);
+});
+document.addEventListener('mouseout', e => {
+  const el = e.target.closest('.w');
+  if (el && !el.contains(e.relatedTarget)) clearTimeout(S.hoverTimer);
+});
+// The pop-up stays open when the mouse leaves the word, so you can reach 🔊 and the buttons.
+// It closes when you click the word again, click the video (or anywhere else), or press Esc.
+const popupOpen = () => !$('#popup').hidden;
+$('#subLine').addEventListener('mouseleave', e => {
+  if (popupOpen() || $('#popup').contains(e.relatedTarget)) return; // keep the video paused while the pop-up is up
+  leaveSubs();
+});
+function leaveSubs() {
+  $('#subLine').classList.remove('paused-hover');
+  if (S.resumeOnLeave && !popupOpen()) { S.resumeOnLeave = false; video.play().catch(() => {}); }
+}
+function closePopup(resume) {
+  hidePopup();
+  clearTimeout(S.hoverTimer);
+  $('#subLine').classList.remove('paused-hover');
+  if (resume && S.resumeOnLeave && !$('#subLine').matches(':hover')) { S.resumeOnLeave = false; video.play().catch(() => {}); }
+  else if (!resume) S.resumeOnLeave = false;
+}
+document.addEventListener('mousedown', e => {
+  if (!popupOpen() || e.button !== 0) return;
+  if (e.target.closest('#popup')) return;
+  const w = e.target.closest('.w');
+  if (w) {
+    const p = S.popupWord;
+    if (p && +w.dataset.c === p.cue && +w.dataset.w === p.idx) { closePopup(true); S.swallowClick = true; } // same word again: close
+    return; // another word: its pop-up opens on hover
+  }
+  const onStage = !!e.target.closest('#stage');
+  closePopup(onStage);
+  if (onStage) S.swallowClick = true; // this click only closes the pop-up
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && popupOpen()) closePopup(true); });
+function hidePopup() { $('#popup').hidden = true; S.popupWord = null; S.hover = null; document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover')); }
+
+function candidates(w) {
+  const c = [w.base, w.surface];
+  if (w.tokens.length > 1) c.push(w.tokens[0].surface_form);
+  c.push(JP.kataToHira(w.reading));
+  return [...new Set(c.filter(Boolean))];
+}
+
+async function lookupWord(w) {
+  if (w.fix) { // your own fix: show it first, plus any dictionary entries for the same spelling
+    const rows = w.fix.kind === 'name' ? [] : await DictDB.lookup([w.surface]).catch(() => []);
+    return { word: w.surface, reading: w.fix.reading, ja: rows.filter(r => r.kind === 'ja'), en: rows.filter(r => r.kind !== 'ja'), pitch: w.pitch || null, rows, fix: w.fix };
+  }
+  const rows = await DictDB.lookup(candidates(w)).catch(() => []);
+  const ja = rows.filter(r => r.kind === 'ja');
+  const en = rows.filter(r => r.kind !== 'ja');
+  // reading: prefer dictionary entries matching the head expression
+  const head = rows.find(r => r.e === w.base) || rows[0];
+  let reading = head ? head.r : JP.kataToHira(w.tokens.length === 1 ? w.reading : (w.baseReading || w.tokens[0].reading));
+  if (!reading || reading === '*') reading = JP.kataToHira(w.reading);
+  const word = head ? head.e : w.base;
+  const pitch = JP.pitchFor(word, reading, w.pos) || w.pitch || null;
+  return { word, reading: JP.kataToHira(reading), ja, en, pitch, rows };
+}
+
+function shortEnglish(en) {
+  if (!en.length) return '';
+  const txt = DictDB.toText(en[0].g).split('\n').map(s => s.trim()).filter(Boolean);
+  let first = txt.find(s => /[a-z]/i.test(s) && !/^[\[(（]/.test(s)) || txt[0] || '';
+  first = first.replace(/^\d+[.)]\s*/, '').split(/[;；]/)[0].replace(/\(.*?\)/g, '').trim();
+  return first.split(/\s+/).slice(0, 4).join(' ');
+}
+
+async function showPopup(h) {
+  const pop = $('#popup');
+  const info = await lookupWord(h.w);
+  if (S.hover !== h) return;
+  S.popupWord = { ...h, info };
+  wordStatusLine(h, info).then(x => { const el = $('#ppStatus'); if (el && S.popupWord && S.popupWord.info === info) el.innerHTML = x; });
+  freqHTML(info.word, info.reading).then(f => { const el = $('#ppFreq'); if (el && S.popupWord && S.popupWord.info === info) el.innerHTML = f; });
+  const pat = info.pitch && info.pitch.pattern;
+  const conj = h.w.tokens.length > 1 || h.w.surface !== h.w.base
+    ? `<div class="pp-form">${esc(h.w.surface)} → ${esc(h.w.base)}${h.w.tokens.length > 1 ? ' · ' + esc(h.w.tokens.slice(1).map(t => t.basic_form).join(' + ')) : ''}</div>` : '';
+  let html = `<div class="pp-head"><span class="pp-word ${pat ? 'pa-' + pat : ''}">${esc(info.word)}</span>`;
+  if (info.pitch) html += `<span class="pp-read ${pat ? 'pa-' + pat : ''}">${JP.pitchGraphHTML(info.pitch.reading, info.pitch.accent)}</span>`;
+  else if (info.reading && info.reading !== info.word) html += `<span class="pp-read">${esc(info.reading)}</span>`;
+  if (pat) html += `<span class="pp-pat pa-${pat}">${esc(JP.PATTERN_LABEL[pat])} [${info.pitch.accent}]</span>`;
+  if (info.word) html += `<button type="button" class="pp-say" id="ppSay" title="Hear the word on its own (${keyName(S.settings.hotkeys.playWord)})">🔊</button>`;
+  html += `</div><div class="pp-freq" id="ppFreq"></div><div class="pp-status" id="ppStatus"></div>${conj}`;
+  if (info.fix) html += `<div class="pp-sec pp-fix"><b>${info.fix.kind === 'name' ? 'Name' : 'Your reading'}</b> ${esc(info.reading)}${info.fix.meaning ? ' · ' + esc(info.fix.meaning) : ''}</div>`;
+  if (!info.rows.length && !info.fix) {
+    const none = !(await DictDB.listDicts()).length;
+    html += `<div class="pp-sec hint">${none ? 'No dictionaries installed yet. Open <b>Dictionaries</b> to download them.' : 'Not found in your dictionaries.'}</div>`;
+  }
+  if (info.ja.length) html += `<div class="pp-sec" id="ppJa"><h4><span>国語辞典</span><button class="btn small ghost" id="ppTranslate" type="button">English</button></h4></div><div id="ppJaEn"></div>`;
+  if (info.en.length) html += `<div class="pp-sec" id="ppEn"><h4><span>ENGLISH</span></h4></div>`;
+  html += `<div class="pp-actions"><button class="btn small" id="ppCard" type="button">Add card (${keyName(S.settings.hotkeys.card)})</button>
+    <button class="btn small ghost" id="ppCardCtx" type="button">With context (${keyName(S.settings.hotkeys.cardContext)})</button>
+    <button class="btn small ghost" id="ppQueue" type="button">Queue (${keyName(S.settings.hotkeys.queue)})</button>
+    <button class="btn small ghost" id="ppChoose" type="button">Choose type (${keyName(S.settings.hotkeys.chooseCard)})</button>
+    <button class="btn small ghost" id="ppBd" type="button">Break down (${keyName(S.settings.hotkeys.breakdown)})</button>
+    <button class="btn small ghost" id="ppFix" type="button" title="Wrong reading, or a name read as a word? Fix it for this show">✎ Fix reading</button></div>`;
+  pop.innerHTML = html;
+  const addEntries = (sec, list, max) => {
+    for (const r of list.slice(0, max)) {
+      const d = document.createElement('div'); d.className = 'pp-entry';
+      const hw = document.createElement('div');
+      hw.innerHTML = `<span class="hw">${esc(r.e)}</span>${r.r && r.r !== r.e ? '【' + esc(r.r) + '】' : ''} <span class="src">${esc(r.d)}</span>`;
+      d.appendChild(hw); d.appendChild(DictDB.renderGlossary(r.g)); sec.appendChild(d);
+    }
+  };
+  if (info.ja.length) addEntries($('#ppJa'), info.ja, 3);
+  if (info.en.length) addEntries($('#ppEn'), info.en, 3);
+  $('#ppCard').onclick = () => makeCard(h, false);
+  $('#ppSay') && ($('#ppSay').onclick = () => playWordAudio(info, true));
+  // the word is only said when you click 🔊 (or press R)
+  $('#ppCardCtx').onclick = () => makeCard(h, true);
+  $('#ppChoose').onclick = () => openCardChooser(h);
+  $('#ppQueue').onclick = () => queueAdd(h);
+  $('#ppBd').onclick = () => { holdAtLineEnd(h.cue); openBreakdown(h.cue); };
+  $('#ppFix').onclick = () => { closePopup(false); openFixDialog(h.w); };
+  const tr = $('#ppTranslate');
+  if (tr) tr.onclick = () => translateDef(info);
+  pop.hidden = false;
+  placePopup(h.el);
+}
+// The pop-up sits fully ABOVE the subtitles (both lines) so the sentence stays visible and you
+// can keep hovering other words. It is anchored by its bottom edge, so when the definitions
+// finish loading it grows upward, never down over the line; if it's taller than the space, it scrolls.
+function placePopup(el) {
+  const pop = $('#popup'); const r = el.getBoundingClientRect();
+  let top = r.top, bottom = r.bottom;
+  if (el.closest('#subLayer')) {
+    for (const id of ['#subLine', '#subEn']) {
+      const e = $(id); if (!e || !e.textContent.trim() || e.offsetParent === null) continue;
+      const b = e.getBoundingClientRect(); top = Math.min(top, b.top); bottom = Math.max(bottom, b.bottom);
+    }
+  }
+  const above = top - 16, below = innerHeight - bottom - 16;
+  const w = pop.getBoundingClientRect().width;
+  pop.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + 'px';
+  if (above >= 220 || above >= below) {
+    pop.style.top = 'auto'; pop.style.bottom = (innerHeight - top + 8) + 'px';
+    pop.style.maxHeight = Math.max(120, Math.min(560, above)) + 'px';
+  } else {
+    pop.style.bottom = 'auto'; pop.style.top = (bottom + 8) + 'px';
+    pop.style.maxHeight = Math.max(120, Math.min(560, below)) + 'px';
+  }
+}
+function jaDefText(info, n = 2) { return info.ja.slice(0, n).map(r => DictDB.toText(r.g)).join('\n\n'); }
+async function translateDef(info) {
+  const box = $('#ppJaEn');
+  box.innerHTML = '<div class="pp-en"><span class="spin"></span>Translating with Claude…</div>';
+  try {
+    const t = await AI.ask(AI.translateDefPrompt(info.word, jaDefText(info)));
+    box.innerHTML = ''; const d = document.createElement('div'); d.className = 'pp-en'; d.textContent = t; box.appendChild(d);
+  } catch (e) { aiError(e, box); }
+}
+function aiError(e, box) {
+  box.innerHTML = '';
+  const d = document.createElement('div'); d.className = 'pp-en'; d.textContent = e.message; box.appendChild(d);
+  if (e.needsConnect) {
+    const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = 'Open companion tab';
+    b.onclick = () => AI.focusCompanion().catch(err => toast(err.message, 'err'));
+    box.appendChild(b);
+  }
+}
+
+// ---------- breakdown ----------
+function toggleBreakdown() {
+  if (!$('#breakdown').hidden) { setBd(false); return; }
+  const i = S.hover ? S.hover.cue : (activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()));
+  if (i < 0) { toast('No subtitle line to break down yet.'); return; }
+  holdAtLineEnd(i);
+  openBreakdown(i);
+}
+// Let the line finish, then pause on it so the subtitle stays up while you read the breakdown.
+function holdAtLineEnd(i) {
+  const c = S.cues[i];
+  if (!c || video.paused) return;
+  const end = c.end + S.offset - 0.04;
+  if (video.currentTime >= end) { video.pause(); video.currentTime = Math.max(cueStartVideo(c), end); }
+  else S.stopAt = { i, t: end };
+}
+$('#btnBreakdown').onclick = toggleBreakdown;
+$('#bdClose').onclick = () => setBd(false);
+function setBd(on) { $('#breakdown').hidden = !on; document.body.classList.toggle('bd-open', on); }
+function toggleTranscript() { S.settings.showTranscript = !S.settings.showTranscript; saveSettings(); }
+$('#btnTranscript').onclick = toggleTranscript;
+
+function ctxLines(i, before, after) {
+  const b = [], a = [];
+  for (let k = Math.max(0, i - before); k < i; k++) b.push(S.cues[k].text);
+  for (let k = i + 1; k <= Math.min(S.cues.length - 1, i + after); k++) a.push(S.cues[k].text);
+  return { b, a };
+}
+function openBreakdown(i) {
+  hidePopup();
+  S.bdCue = i;
+  setBd(true);
+  $('#bdBody').innerHTML = `<div class="bd-sentence">${wordSpans(i, true)}</div>
+    <div class="bd-actions">
+      <button class="btn small" id="bdCardLine" type="button">Card for the whole line</button>
+      <button class="btn small ghost" id="bdAsk" type="button">Ask again</button>
+      <button class="btn small ghost" id="bdPlay" type="button">Play line</button>
+      <button class="btn small ghost" id="bdCopy" type="button">Copy line</button>
+      <button class="btn small ghost" id="bdEdit" type="button" title="Fix a typo or wrong kanji in this line">✎ Edit line</button>
+      <button class="btn small ghost" id="bdFix" type="button" title="Names and readings the tokenizer gets wrong">✎ Fix readings</button></div>
+    <div class="bd-ahead"><span>Break down ahead</span>
+      <select id="bdAheadN"><option value="10">next 10 lines</option><option value="30">next 30 lines</option><option value="100">next 100 lines</option><option value="all">the whole episode</option></select>
+      <button class="btn small ghost" id="bdAheadGo" type="button">${S.ahead ? 'Stop' : 'Start'}</button>
+      <span class="hint" id="bdAheadMsg">${S.ahead ? esc(S.ahead.msg || '') : ''}</span></div>
+    <div id="bdAI"></div>`;
+  $('#bdAsk').onclick = () => explain(i, true);
+  $('#bdCopy').onclick = () => navigator.clipboard.writeText(S.cues[i].text).then(() => toast('Copied', 'ok', 1500));
+  $('#bdPlay').onclick = () => playLineOnce(i);
+  $('#bdEdit').onclick = () => openLineEdit(i);
+  $('#bdFix').onclick = () => openFixDialog(null);
+  $('#bdAheadN').value = S.settings.aheadN || '10';
+  $('#bdAheadN').onchange = e => { S.settings.aheadN = e.target.value; saveSettings(); };
+  $('#bdAheadGo').onclick = () => S.ahead ? (S.ahead.stop = true) : breakdownAhead(i, $('#bdAheadN').value);
+  $('#bdCardLine').onclick = () => makeCard({ cue: i, chunk: null, line: true }, false);
+  if (S.aiCache.has(S.cues[i].text)) renderAI(i, S.aiCache.get(S.cues[i].text));
+  else if (S.settings.autoBreakdownAI && S.settings.aiMode !== 'off') explain(i, false);
+  else $('#bdAI').innerHTML = '<div class="bd-ai hint">Press "Ask again" to break this line down with Claude.</div>';
+}
+
+// One breakdown request per line, shared by the panel and card making.
+const bdInflight = new Map();
+function getBreakdown(i) {
+  const key = S.cues[i].text;
+  if (S.aiCache.has(key)) return Promise.resolve(S.aiCache.get(key));
+  if (bdInflight.has(key)) return bdInflight.get(key);
+  const { b, a } = ctxLines(i, 2, 1);
+  const p = AI.ask(AI.breakdownPrompt(key, b, a)).then(txt => {
+    const bd = AI.parseBreakdown(txt);
+    if (!bd.chunks.length && !bd.translation) throw new Error('Claude answered in an unexpected format. Press "Ask again".');
+    S.aiCache.set(key, bd);
+    saveBdCache();
+    return bd;
+  }).finally(() => bdInflight.delete(key));
+  bdInflight.set(key, p);
+  return p;
+}
+// Saved breakdowns, keyed by line text, so they survive reloads and re-opening an episode
+let bdSaveTimer = 0;
+function saveBdCache() {
+  clearTimeout(bdSaveTimer);
+  bdSaveTimer = setTimeout(() => {
+    const entries = [...S.aiCache.entries()].slice(-8000);
+    chrome.storage.local.set({ bdCache: entries });
+  }, 800);
+}
+async function loadBdCache() {
+  const st = await chrome.storage.local.get('bdCache');
+  for (const [k, v] of st.bdCache || []) S.aiCache.set(k, v);
+}
+function aheadMsg(m) { if (S.ahead) S.ahead.msg = m; const el = $('#bdAheadMsg'); if (el) el.textContent = m; }
+async function breakdownAhead(from, n) {
+  if (S.settings.aiMode === 'off') { toast('Turn on AI in Settings first.', 'err'); return; }
+  const end = n === 'all' ? S.cues.length : Math.min(S.cues.length, from + 1 + +n);
+  const todo = [];
+  for (let i = n === 'all' ? 0 : from + 1; i < end; i++) if (JP.hasJapanese(S.cues[i].text) && !S.aiCache.has(S.cues[i].text)) todo.push(i);
+  if (!todo.length) { toast('Those lines are already broken down.', 'ok', 2500); return; }
+  S.ahead = { stop: false, msg: '' };
+  const btn = () => $('#bdAheadGo');
+  if (btn()) btn().textContent = 'Stop';
+  let done = 0, failed = 0, next = 0;
+  aheadMsg(`0 / ${todo.length}`);
+  const worker = async () => {
+    while (!S.ahead.stop && next < todo.length) {
+      const i = todo[next++];
+      try { await Promise.race([getBreakdown(i), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), 90000))]); done++; }
+      catch (e) { failed++; if (e.needsConnect || (failed >= 4 && !done)) { S.ahead.stop = true; aiError(e, $('#bdAI') || document.createElement('div')); } }
+      aheadMsg(`${done} / ${todo.length}${failed ? ` (${failed} failed)` : ''}`);
+      markTranscriptBd(i);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  const stopped = S.ahead.stop;
+  S.ahead = null;
+  if (btn()) btn().textContent = 'Start';
+  aheadMsg(stopped ? `Stopped after ${done}` : `Done: ${done} lines ready${failed ? `, ${failed} failed` : ''}`);
+  toast(stopped ? `Stopped. ${done} lines broken down.` : `Breakdowns ready for ${done} lines.`, 'ok', 3500);
+}
+function markTranscriptBd(i) {
+  const el = document.querySelector(`#transcript .cue[data-i="${i}"]`);
+  if (el) el.classList.toggle('has-bd', S.aiCache.has(S.cues[i].text));
+}
+async function explain(i, force) {
+  const key = S.cues[i].text;
+  const box = $('#bdAI');
+  if (force) S.aiCache.delete(key);
+  if (S.aiCache.has(key)) return renderAI(i, S.aiCache.get(key));
+  box.innerHTML = '<div class="bd-ai"><span class="spin"></span>Asking Claude…</div>';
+  try {
+    const chunks = await getBreakdown(i);
+    if (S.bdCue === i) renderAI(i, chunks);
+  } catch (e) { if (S.bdCue === i) { box.innerHTML = '<div class="bd-ai"></div>'; aiError(e, box.firstChild); } }
+}
+function renderAI(i, bd) {
+  const box = $('#bdAI');
+  const d = document.createElement('div'); d.className = 'bd-ai';
+  const add = (parent, tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; parent.appendChild(e); return e; };
+  // Japanese in the panel follows the subtitle furigana setting (on / hover / off)
+  const furi = S.settings.furigana !== 'off';
+  const addJ = (parent, tag, cls, text) => { const e = add(parent, tag, cls, ''); e.innerHTML = furiText(text, furi); return e; };
+  if (bd.translation) { add(d, 'h4', '', 'TRANSLATION'); add(d, 'div', 'tr', bd.translation); }
+  if (bd.literal) { add(d, 'h4', '', 'LITERAL'); addJ(d, 'div', 'bd-lit', bd.literal); }
+  if (bd.chunks.length) add(d, 'h4', '', 'WORD BY WORD');
+  bd.chunks.forEach(c => {
+    const row = add(d, 'div', 'bd-chunk', '');
+    const top = add(row, 'div', 'bd-ctop', '');
+    const left = add(top, 'div', '', '');
+    addJ(left, 'span', 'bd-cjp', c.chunk);
+    add(left, 'span', 'bd-cmean', c.meaning);
+    const btn = add(top, 'button', 'btn small ghost', 'Make card');
+    btn.type = 'button'; btn.title = 'Cloze this chunk, with its English meaning in the brackets';
+    btn.onclick = () => makeCard({ cue: i, chunk: c }, false);
+    if (c.explanation) addJ(row, 'div', 'bd-cex', c.explanation);
+  });
+  if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
+  box.innerHTML = '';
+  const wrong = readingMismatches(i, bd);
+  if (wrong.length) {
+    const bar = add(box, 'div', 'bd-fixbar', '');
+    bar.innerHTML = `<b>Furigana looks wrong here</b>` + wrong.map((r, k) => `<div class="bd-fixrow"><span><b>${esc(r.surface)}</b> is read <b>${esc(r.reading)}</b>${r.name ? ' (a name)' : ''}, the subtitles show ${esc(r.have || '?')}</span>
+      <button class="btn small" type="button" data-fx="${k}" data-sc="show">Fix for this show</button><button class="btn small ghost" type="button" data-fx="${k}" data-sc="global">Everywhere</button></div>`).join('');
+    bar.onclick = async e => {
+      const b = e.target.closest('[data-fx]'); if (!b) return;
+      const r = wrong[+b.dataset.fx];
+      const chunk = bd.chunks.find(c => c.chunk.includes(r.surface));
+      const fix = { reading: r.reading, kind: r.name ? 'name' : 'word', meaning: r.name ? (r.meaning || '') : '' };
+      if (b.dataset.sc === 'global') S.fixes.global[r.surface] = fix; else (S.fixes.shows[showKey()] = S.fixes.shows[showKey()] || {})[r.surface] = fix;
+      await saveFixes();
+      toast(`Fixed: ${r.surface} → ${r.reading}${b.dataset.sc === 'global' ? ' (everywhere)' : ' (this show)'}`, 'ok');
+    };
+  }
+  box.appendChild(d);
+}
+// Readings Claude gave (R: line) that differ from what the subtitles show
+function readingMismatches(i, bd) {
+  const out = [];
+  const words = wordsFor(i) || [];
+  for (const r of bd.readings || []) {
+    const text = words.map(w => w.surface).join('');
+    const at = text.indexOf(r.surface); if (at < 0) continue;
+    let pos = 0, have = '';
+    for (const w of words) {
+      const a = pos, b = pos + w.surface.length; pos = b;
+      if (b <= at || a >= at + r.surface.length) continue;
+      if (w.fix) { have = null; break; }
+      have += JP.kataToHira(w.reading);
+    }
+    if (have === null) continue; // already fixed
+    const hk = JP.kataToHira(r.reading);
+    if (!have.startsWith(hk) && have !== hk) out.push({ ...r, reading: hk, have });
+  }
+  return out;
+}
+// Furigana for any Japanese inside a piece of text (English with Japanese mixed in is fine).
+function furiText(str, on = S.settings.furiganaCards) {
+  str = String(str || '');
+  if (!on || !S.tokenizer) return esc(str);
+  return str.split(/([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆ヶー]+)/).map((part, k) => {
+    if (k % 2 === 0 || !JP.hasKanji(part)) return esc(part);
+    return applyFixes(JP.groupTokens(S.tokenizer.tokenize(part))).map(w => JP.furiganaHTML(w)).join('');
+  }).join('');
+}
+// Same for rendered HTML (dictionary definitions): walks text nodes.
+function furiHTML(html) {
+  if (!S.settings.furiganaCards || !S.tokenizer) return html;
+  const box = document.createElement('div'); box.innerHTML = html;
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    if (!JP.hasKanji(n.nodeValue) || n.parentElement.closest('ruby')) continue;
+    const span = document.createElement('span'); span.innerHTML = furiText(n.nodeValue);
+    n.replaceWith(...span.childNodes);
+  }
+  return box.innerHTML;
+}
+function audioButton(file, label, cls = '') {
+  return `<span class="km-pa"><audio src="${file}" preload="none"></audio><button class="km-btn ${cls}" onclick="var a=this.previousElementSibling;a.currentTime=0;a.play();return false;">▶ ${label}</button></span>`;
+}
+
+function breakdownHTML(bd, highlight) {
+  if (!bd) return '';
+  let h = '';
+  if (bd.literal) h += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
+  if (bd.chunks.length) h += '<ol class="km-bd">' + bd.chunks.map(c =>
+    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}</li>`).join('') + '</ol>';
+  if (bd.nuance) h += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
+  return h;
+}
+
+// ---------- cards ----------
+function blobToB64(blob) {
+  return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(blob); });
+}
+async function frameAt(t) {
+  if (!S.frameVideo) { S.frameVideo = document.createElement('video'); S.frameVideo.muted = true; S.frameVideo.preload = 'auto'; }
+  const v = S.frameVideo;
+  if (v.dataset.url !== S.videoUrl) { v.src = S.videoUrl; v.dataset.url = S.videoUrl; await new Promise(r => v.onloadeddata = r); }
+  await new Promise(r => { v.onseeked = r; v.currentTime = t; });
+  return Clipper.frameFromVideo(v);
+}
+// Character ranges of each word in a line.
+function wordRanges(words) { let p = 0; return words.map(w => { const r = [p, p + w.surface.length]; p += w.surface.length; return r; }); }
+// Indices of words covered by a chunk of text in line i.
+function chunkIndices(i, chunkText) {
+  const words = wordsFor(i) || [];
+  const text = words.map(w => w.surface).join('');
+  const clean = s => s.replace(/[\s、。！？!?,.…「」『』]/g, '');
+  let at = text.indexOf(chunkText);
+  let len = chunkText.length;
+  if (at < 0) { const c = clean(chunkText); at = text.indexOf(c); len = c.length; }
+  if (at < 0 || !len) return new Set();
+  const set = new Set();
+  wordRanges(words).forEach(([a, b], k) => { if (a < at + len && b > at) set.add(k); });
+  return set;
+}
+function cardLineHTML(i, targetSet, hint) {
+  const words = wordsFor(i) || [];
+  const color = S.settings.colorCards;
+  let html = '';
+  words.forEach((w, k) => {
+    const pat = w.pitch && w.pitch.pattern;
+    const txt = S.settings.furiganaCards ? JP.furiganaHTML(w) : esc(w.surface);
+    const span = color && pat && w.isContent ? `<span class="pa-${pat}">${txt}</span>` : txt;
+    const inT = targetSet && targetSet.has(k);
+    const open = inT && !targetSet.has(k - 1), close = inT && !targetSet.has(k + 1);
+    html += (open ? '{{c1::' : '') + span + (close ? (hint ? '::' + hint.replace(/[:{}]/g, '') : '') + '}}' : '');
+  });
+  return html;
+}
+function withTimeout(p, ms) { return Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]); }
+let cardBusy = false;
+// target: a hover {cue, idx, w}, or {cue, chunk} from the breakdown, or {cue, line:true}
+async function makeCard(target, withContext, pick, opt = {}) {
+  if (!target) { toast('Hover over a word first, then press the card key.'); return; }
+  if (cardBusy) { toast('Still making the previous card…'); return; }
+  cardBusy = true;
+  const s = S.settings;
+  const ci = target.cue, cue = S.cues[ci];
+  const words = wordsFor(ci) || [];
+  const working = toast('Making card…', '', 0);
+  try {
+    // what is being clozed
+    let headWord = target.w, chunk = target.chunk || null, targetSet = null;
+    if (chunk) {
+      targetSet = chunkIndices(ci, chunk.chunk);
+      headWord = words.find((w, k) => targetSet.has(k) && w.isContent) || words.find((w, k) => targetSet.has(k));
+    } else if (target.line) {
+      headWord = words.find(w => w.isContent);
+    }
+    const info = headWord ? ((S.popupWord && S.popupWord.cue === ci && S.popupWord.idx === target.idx) ? S.popupWord.info : await lookupWord(headWord)) : { word: '', reading: '', ja: [], en: [], pitch: null };
+    if (!chunk && !target.line) targetSet = new Set(words.map((w, k) => (w.base === headWord.base && w.pos === headWord.pos && w.isContent) ? k : -1).filter(k => k >= 0));
+
+    // already have a card for this word? ask first
+    if (!opt.force && !target.line && info.word && s.dupCheck !== false) {
+      const r = await Anki.findWord(info.word).catch(() => null);
+      if (r && r.mine) {
+        working.remove();
+        if (opt.batch) return { dup: true, word: info.word };
+        toast(`You already have ${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''} for ${info.word}.`, 'warn', 0, [
+          ['Make anyway', () => makeCard(target, withContext, pick, { ...opt, force: true })],
+          ['Add this sentence to it', () => addExample(target, info, r.mineQuery)],
+          ['Show in Anki', () => Anki.guiBrowse(r.mineQuery)],
+          ['Cancel', () => {}]]);
+        return { dup: true, word: info.word };
+      }
+    }
+
+    // AI: the line's breakdown + card details, in parallel
+    let ai = null, bd = null;
+    if (s.aiMode !== 'off') {
+      working.textContent = 'Making card… asking Claude for the breakdown and English';
+      const wordForPrompt = chunk ? chunk.chunk : info.word;
+      [bd, ai] = await Promise.all([
+        withTimeout(getBreakdown(ci), 60000),
+        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null
+      ]);
+    }
+    if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
+
+    // English meaning for the cloze brackets
+    let hint = '';
+    if (s.clozeHint === 'english') {
+      hint = (target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || shortEnglish(info.en) || (chunk && chunk.meaning) || '';
+      hint = hint.split(/\s+/).slice(0, 6).join(' ');
+      if (target.scene) hint = (bd && bd.translation) || hint; // scene line cards: the whole line's English
+    } else if (s.clozeHint === 'reading') hint = info.reading;
+
+    const before = withContext ? +s.ctxBeforeExt : +s.ctxBefore;
+    const after = withContext ? +s.ctxAfterExt : +s.ctxAfter;
+    const lines = [];
+    for (let k = Math.max(0, ci - before); k <= Math.min(S.cues.length - 1, ci + after); k++) {
+      let set = null;
+      if (k === ci) set = target.line ? null : targetSet;
+      else if (!target.chunk && !target.line && headWord) set = new Set((wordsFor(k) || []).map((w, j) => (w.base === headWord.base && w.pos === headWord.pos && w.isContent) ? j : -1).filter(j => j >= 0));
+      const html = cardLineHTML(k, set, hint);
+      lines.push(k === ci ? html : `<span class="km-ctx">${html}</span>`);
+    }
+    let text = lines.join('<br>');
+    if (!text.includes('{{c1::')) text = `{{c1::${lines.join('<br>')}}}`; // whole-line card
+
+    working.textContent = 'Making card… capturing picture and audio';
+    const stamp = Date.now();
+    const base = `kotobamine_${stamp}`;
+    const startV = cueStartVideo(cue), endV = cue.end + S.offset;
+    const inLine = video.currentTime >= startV - 0.5 && video.currentTime <= endV + 0.5;
+    const pic = inLine ? await Clipper.frameFromVideo(video) : await frameAt((startV + endV) / 2);
+    const mp3 = await Clipper.record(S.videoUrl, startV - (+s.padBefore), endV + (+s.padAfter));
+
+    working.textContent = 'Making card… sending to Anki';
+
+    if (pic) await Anki.storeMedia(base + '.jpg', await blobToB64(pic));
+    await Anki.storeMedia(base + '.mp3', await blobToB64(mp3));
+
+    // word recording + every pitch pattern, hidden behind a toggle on the card
+    let wordAudioHTML = '', pitchAudioHTML = '', wordSound = '';
+    const audioWord = !target.line && headWord ? info.word : '';
+    const audioReading = info.pitch ? info.pitch.reading : info.reading;
+    if (audioWord && s.wordAudio) {
+      working.textContent = 'Making card… fetching word audio';
+      const wr = await WordAudio.get(audioWord, audioReading, info.pitch ? info.pitch.accent : null, { voicevoxUrl: s.pitchAudio === 'voicevox' ? s.voicevoxUrl : null, speaker: +s.voicevoxSpeaker });
+      const wb = wr && wr.blob;
+      if (wb) { await Anki.storeMedia(base + '_word.mp3', await blobToB64(wb)); wordSound = `[sound:${base}_word.mp3]`; wordAudioHTML = audioButton(base + '_word.mp3', esc(audioWord) + '（' + esc(audioReading) + '）'); }
+    }
+    if (audioWord && audioReading && s.pitchAudio !== 'off') {
+      working.textContent = 'Making card… voicing the pitch patterns';
+      const set = await WordAudio.pitchSet({ reading: audioReading, correct: info.pitch ? info.pitch.accents : [], isVerbOrAdj: ['動詞', '形容詞'].includes(headWord.pos),
+        mode: s.pitchAudio, voicevoxUrl: s.voicevoxUrl, speaker: +s.voicevoxSpeaker }).catch(() => []);
+      const btns = [];
+      for (const p of set) {
+        const f = `${base}_pa${p.accent}.mp3`;
+        await Anki.storeMedia(f, await blobToB64(p.blob));
+        if (p.isCorrect && !wordSound) wordSound = `[sound:${f}]`;
+        const name = JP.PATTERN_LABEL[p.pattern].split(' ')[0];
+        btns.push(audioButton(f, `<span class="pa-${p.pattern}">${name} [${p.accent}]</span>${p.isCorrect ? ' ✓' : ''}`, p.isCorrect ? 'km-correct' : ''));
+      }
+      if (btns.length) pitchAudioHTML = `<div class="km-pa-list">${btns.join('')}</div><div class="km-pa-note">${set[0].voice ? 'Voiced by VOICEVOX' : 'Melody only'}, said with が after the word. ✓ is this word's pitch.</div>`;
+    }
+
+    const pat = info.pitch && info.pitch.pattern;
+    const singleWord = !target.chunk || (targetSet && targetSet.size === 1);
+    const chunkReading = targetSet ? words.filter((w, k) => targetSet.has(k)).map(w => JP.kataToHira(w.reading)).join('') : '';
+    const freqTxt = !target.line ? (await DictDB.freqOf(target.chunk ? target.chunk.chunk : info.word, target.chunk ? null : info.reading).catch(() => []))
+      .filter(f => f.rank != null).map(f => `${freqName(f.dict)} ${f.mode === 'occurrence-based' ? '' : '#'}${Math.round(f.rank).toLocaleString()}`).join(' · ') : '';
+    // the sentence without cloze markup, target highlighted (front version: no furigana on the target)
+    const unCloze = (html, front) => html.replace(/\{\{c1::([\s\S]*?)(?:::([^}]*))?\}\}/g, (_, t) =>
+      `<span class="km-target">${front ? t.replace(/<rt>[\s\S]*?<\/rt>/g, '') : t}</span>`);
+    const fields = {
+      Sentence: target.line ? lines.join('<br>') : unCloze(text, false),
+      SentenceFront: target.line ? lines.join('<br>') : unCloze(text, true),
+      Hint: esc(hint || ''),
+      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || shortEnglish(info.en) || (chunk && chunk.meaning) || '')),
+      WordSound: wordSound,
+      Frequency: freqTxt,
+      Text: text,
+      Word: target.chunk ? target.chunk.chunk : target.line ? '' : info.word,
+      Reading: target.chunk ? chunkReading : target.line ? '' : info.reading,
+      PitchPattern: singleWord && pat ? `${JP.PATTERN_LABEL[pat]} [${info.pitch.accent}]` : '',
+      PitchGraph: singleWord && info.pitch ? `<span class="pa-${pat}">${JP.pitchGraphHTML(info.pitch.reading, info.pitch.accent)}</span>` : esc(target.chunk ? target.chunk.chunk : info.word),
+      MeaningJA: furiHTML(info.ja.slice(0, 2).map(r => DictDB.toHTML(r.g)).join('<hr>')),
+      MeaningEN: (ai && ai.definition_en ? `<div>${furiText(ai.definition_en).replace(/\n/g, '<br>')}</div>` : '') +
+        (info.en.length ? `<div class="km-jmdict">${info.en.slice(0, 2).map(r => DictDB.toHTML(r.g)).join('')}</div>` : ''),
+      SentenceEN: bd && bd.translation ? esc(bd.translation) : ai && ai.sentence_en ? esc(ai.sentence_en) : '',
+      AIExplanation: target.chunk ? furiText(target.chunk.meaning + (target.chunk.explanation ? ' — ' + target.chunk.explanation : '')) : ai ? furiText([ai.meaning_here, ai.note].filter(Boolean).join(' — ')) : '',
+      WordAudio: wordAudioHTML,
+      PitchAudio: pitchAudioHTML,
+      Breakdown: breakdownHTML(bd, target.chunk || chunk),
+      Picture: pic ? `<img src="${base}.jpg">` : '',
+      Audio: `[sound:${base}.mp3]`,
+      Source: esc(S.videoName.replace(/\.[^.]+$/, '')),
+      Timestamp: fmt(cue.start)
+    };
+    const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), ...(opt.tags || [])];
+    // every card type you turned on in Settings, if this mine has what it needs
+    const can = {
+      cloze: () => true,
+      listenCloze: () => !target.line || !!target.scene,
+      listen: () => true,
+      word: () => !target.line && !!fields.Word,
+      production: () => !!fields.SentenceEN,
+      pitch: () => !target.line && !!fields.PitchPattern && !!wordSound,
+      wordListen: () => !target.line && !!fields.Word && !!wordSound
+    };
+    let types = pick ? pick.types : Object.keys(Anki.TYPES).filter(t => s['ct_' + t]);
+    if (!types.length) types = ['cloze'];
+    const made = [], skipped = [], failed = [];
+    let id = null; const ids = [];
+    for (const t of types) {
+      if (!can[t]()) { skipped.push(t); continue; }
+      const T = Anki.TYPES[t];
+      const deck = (pick && pick.decks[t] || '').trim() || (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
+      working.textContent = 'Making card… sending to Anki (' + T.label.split(' (')[0] + ')';
+      try {
+        await Anki.ensureModel(t);
+        await Anki.ensureDeck(deck);
+        const nid = await Anki.addNote(deck, Anki.fieldsFor(t, fields), [...tags, 'km-' + t], t);
+        id = id || nid; ids.push(nid); made.push(T.label.split(' (')[0]);
+      } catch (e) {
+        // one type failing must not stop the others
+        failed.push(T.label.split(' (')[0] + ': ' + Anki.explainError(e.message));
+        console.error('Card type', t, e);
+      }
+    }
+    working.remove();
+    if (!made.length && failed.length) throw new Error(failed.join(' · '));
+    if (!made.length) throw new Error('None of your card types fit this mine (' + skipped.map(t => Anki.TYPES[t].label.split(' (')[0]).join(', ') + ' need a word, an English line or pitch audio).');
+    if (failed.length) toast('Some card types failed: ' + failed.join(' · '), 'err', 9000);
+    ankiFindCache.clear();
+    const minedKey = headWord && headWord.isContent ? wordKey(headWord) : '';
+    if (minedKey) await Migaku.markMined(minedKey).then(refreshStatus).catch(() => {});
+    S.lastMade = { ids, word: fields.Word || 'whole line', minedKey, files: [base + '.jpg', base + '.mp3'] };
+    logStat('cards', ids.length);
+    if (opt.batch) return { ok: true, ids, word: fields.Word };
+    toast(`${made.length > 1 ? made.length + ' cards' : 'Card'} added: ${fields.Word || 'whole line'}${hint ? ' [' + hint + ']' : ''}${made.length > 1 || types.length > 1 ? ' · ' + made.join(', ') : ''}${skipped.length ? ` (skipped ${skipped.map(t => Anki.TYPES[t].label.split(' (')[0]).join(', ')})` : ''}`, 'ok', 6000, [['Open in Anki', () => Anki.guiBrowseNote(id)], [`Undo (${keyName(S.settings.hotkeys.undoCard)})`, () => undoLastCard()]]);
+    if (s.openAfterAdd) Anki.guiBrowseNote(id).catch(() => {});
+    return { ok: true, ids };
+  } catch (e) {
+    working.remove();
+    if (opt.batch) return { err: e.message };
+    toast('Card failed: ' + e.message, 'err', 8000);
+    if (/reach Anki|HTTP 403/.test(e.message)) checkAnki();
+    console.error(e);
+  } finally { cardBusy = false; }
+}
+// Undo: delete the notes the last mine made (and forget it as mined)
+async function undoLastCard() {
+  const L = S.lastMade;
+  if (!L) { toast('Nothing to undo.'); return; }
+  try {
+    await Anki.invoke('deleteNotes', { notes: L.ids });
+    if (L.minedKey) await Migaku.unmarkMined(L.minedKey).then(refreshStatus).catch(() => {});
+    ankiFindCache.clear(); logStat('cards', -L.ids.length);
+    S.lastMade = null;
+    toast(`Removed ${L.ids.length} card${L.ids.length > 1 ? 's' : ''} for ${L.word}.`, 'ok', 3000);
+  } catch (e) { toast('Undo failed: ' + e.message, 'err'); }
+}
+// Add the current line as another example on the existing card(s)
+async function addExample(target, info, query) {
+  const t = toast('Adding this sentence to your card…', '', 0);
+  try {
+    const ci = target.cue, cue = S.cues[ci], words = wordsFor(ci) || [];
+    const set = new Set(words.map((w, k) => (w.base === target.w.base && w.isContent) ? k : -1).filter(k => k >= 0));
+    const line = cardLineHTML(ci, set, '').replace(/\{\{c1::([\s\S]*?)(?:::[^}]*)?\}\}/g, '<span class="km-target">$1</span>');
+    const base = `kotobamine_${Date.now()}_ex`;
+    const mp3 = await Clipper.record(S.videoUrl, cueStartVideo(cue) - (+S.settings.padBefore), cue.end + S.offset + (+S.settings.padAfter));
+    await Anki.storeMedia(base + '.mp3', await blobToB64(mp3));
+    const ex = `<div class="km-ex">${line} [sound:${base}.mp3] <span class="km-src">${esc(S.videoName.replace(/\.[^.]+$/, ''))} · ${fmt(cue.start)}</span></div>`;
+    const ids = await Anki.invoke('findNotes', { query });
+    const notes = await Anki.invoke('notesInfo', { notes: ids });
+    for (const n of notes) {
+      for (const f of ['Examples']) if (!n.fields[f]) { /* older note type: field gets added below */ }
+      await Anki.ensureModel(Object.keys(Anki.TYPES).find(k => Anki.TYPES[k].model === n.modelName) || 'cloze');
+      const cur = (n.fields.Examples && n.fields.Examples.value) || '';
+      await Anki.invoke('updateNoteFields', { note: { id: n.noteId, fields: { Examples: cur + ex } } });
+    }
+    t.remove(); toast(`Added the sentence to ${notes.length} card${notes.length > 1 ? 's' : ''} for ${info.word}.`, 'ok', 3500);
+  } catch (e) { t.remove(); toast('Could not add the sentence: ' + e.message, 'err'); }
+}
+
+
+// ---------- Migaku: word status + what to mine ----------
+// Content words worth tracking: no names, numbers, pronouns or grammar nouns.
+function isMineable(w) {
+  if (!w.isContent) return false;
+  const t = w.tokens[0];
+  if (t.pos === '名詞' && /^(固有名詞|数|代名詞|非自立|接尾)$/.test(t.pos_detail_1)) return false;
+  if (/^(感動詞|フィラー|接頭詞)$/.test(t.pos)) return false;
+  if (/^[぀-ヿー]$/.test(wordKey(w))) return false;
+  return true;
+}
+function wordKey(w) { return w.base && w.base !== '*' ? w.base : w.surface; }
+// Per-line statuses. NEW = not in Migaku at all, otherwise Migaku's own status.
+// Adjacent words that Migaku knows as one word (気持ち+悪い → 気持ち悪い) share it.
+function cueStatus(i) {
+  const ws = wordsFor(i);
+  if (!ws || !Migaku.has()) return null;
+  if (ws.st) return ws.st;
+  const st = ws.map(() => null), keys = ws.map(w => wordKey(w));
+  for (let k = 0; k < ws.length; k++) {
+    if (!ws[k].isJapanese) continue;
+    for (let n = 3; n >= 2; n--) {
+      const span = ws.slice(k, k + n);
+      if (span.length < n || !span.every(w => w.isJapanese) || !span.some(isMineable)) continue;
+      const form = span.slice(0, -1).map(w => w.surface).join('') + wordKey(span[n - 1]);
+      const hit = Migaku.status(form, span.map(w => w.surface).join(''));
+      if (hit && JP.hasKanji(form)) { for (let j = k; j < k + n; j++) { st[j] = hit; keys[j] = form; } k += n - 1; break; }
+    }
+  }
+  ws.forEach((w, k) => { if (!st[k] && isMineable(w)) st[k] = Migaku.status(wordKey(w), w.surface) || 'NEW'; });
+  ws.st = st; ws.keys = keys;
+  return st;
+}
+function wordStatus(i, k) { const st = cueStatus(i); return st ? st[k] : null; }
+function statusClass(st) {
+  return st === 'NEW' || st === 'UNKNOWN' ? 'st-new' : st === 'LEARNING' ? 'st-learning' : '';
+}
+function targetLength() {
+  const m = S.settings.mineLength;
+  if (m === 'short') return 10; if (m === 'medium') return 18; if (m === 'long') return 28;
+  const known = (Migaku.meta && Migaku.meta.counts && Migaku.meta.counts.KNOWN) || 0;
+  return known < 1500 ? 12 : known < 5000 ? 18 : 26;
+}
+// Score every line: which words are new, how hard it is, and pick the best
+// sentence for each new word (i+1 first, then fewest new words, then length).
+function analyzeEpisode() {
+  S.mine = null;
+  if (!S.tokenizer || !S.cues.length || !Migaku.has()) { updateCompChip(); return null; }
+  const countLearning = S.settings.mineLearning;
+  const want = targetLength();
+  let known = 0, learning = 0, total = 0;
+  const words = new Map(), lines = [];
+  S.cues.forEach((c, i) => {
+    const ws = wordsFor(i) || [];
+    const sts = cueStatus(i) || [];
+    const unk = new Map();
+    let content = 0, solid = true;
+    ws.forEach((w, k) => {
+      const st = sts[k];
+      if (!st) return;
+      if (k > 0 && ws.keys[k] === ws.keys[k - 1] && sts[k - 1] === st) return; // rest of a compound
+      content++; total++;
+      if (st === 'KNOWN' || st === 'IGNORED') { known++; return; }
+      if (st === 'LEARNING') { learning++; if (countLearning) return; }
+      solid = false;
+      const key = ws.keys[k];
+      if (!unk.has(key)) unk.set(key, k);
+      let e = words.get(key);
+      if (!e) words.set(key, e = { key, w, status: st, count: 0, cues: new Set() });
+      e.count++; e.cues.add(i);
+    });
+    const len = c.text.replace(/\s/g, '').length;
+    // 1 at the preferred length, falling off either side
+    const fit = Math.max(0, 1 - Math.abs(len - want) / want);
+    lines.push({ i, unk, content, len, fit, solid: solid && content > 0 });
+  });
+  // lines where every word is known or being learned: ones you should be able to read
+  const knownLines = new Set(lines.filter(l => l.solid).map(l => l.i));
+  const spoken = lines.filter(l => l.content > 0).length;
+  const i1 = new Set(lines.filter(l => l.unk.size === 1).map(l => l.i));
+  const list = [];
+  for (const e of words.values()) {
+    if (e.status === 'LEARNING') continue; // already being studied
+    let best = null;
+    for (const i of e.cues) {
+      const l = lines[i];
+      const score = (l.unk.size === 1 ? 100 : l.unk.size === 2 ? 40 : 0) - l.unk.size * 5 + l.fit * 20;
+      if (!best || score > best.score) best = { i, k: l.unk.get(e.key), n: l.unk.size, score };
+    }
+    if (best) list.push({ ...e, best });
+  }
+  list.sort((a, b) => (a.best.n === 1 ? 0 : 1) - (b.best.n === 1 ? 0 : 1) || b.count - a.count || b.best.score - a.best.score);
+  S.mine = { list, i1, known, learning, total, want, knownLines, spoken, lines };
+  S.mineRanks = null;
+  updateCompChip();
+  return S.mine;
+}
+$('#btnSync').onclick = async () => {
+  const b = $('#btnSync'); b.disabled = true;
+  const t = toast('Syncing…', '', 0);
+  const msgs = [];
+  try {
+    try {
+      const meta = await Migaku.sync(m => t.textContent = m);
+      msgs.push(`Migaku ${(meta.counts.KNOWN || 0).toLocaleString()} known, ${(meta.counts.LEARNING || 0).toLocaleString()} learning`);
+    } catch (e) {
+      toast('Migaku sync failed: ' + e.message, 'err', 10000, [['Open Migaku', () => chrome.tabs.create({ url: 'https://study.migaku.com/' })]]);
+    }
+    if (S.settings.ankiSync) {
+      try {
+        const am = await Migaku.syncAnki(S.settings.ankiKnownQuery, S.settings.ankiWordFields, m => t.textContent = m);
+        msgs.push(`Anki ${am.counts.KNOWN.toLocaleString()} mature, ${am.counts.LEARNING.toLocaleString()} learning, ${am.counts.DUE.toLocaleString()} due today`);
+      } catch (e) { toast('Anki sync failed: ' + e.message, 'err', 8000); }
+    }
+    t.remove();
+    if (msgs.length) {
+      const c = Migaku.combined();
+      toast(`Synced: ${msgs.join(' · ')}. Combined: ${c.known.toLocaleString()} known words.`, 'ok', 7000);
+    }
+    S.level = null; showSyncState(); refreshStatus(); if (S.tab === 'level') renderLevel();
+  } finally { b.disabled = false; }
+};
+function showSyncState() {
+  const b = $('#btnSync');
+  if (!Migaku.has()) { b.textContent = 'Sync'; b.title = 'Read your known and learning words from Migaku (open study.migaku.com in this browser) and Anki'; return; }
+  const c = Migaku.combined(), m = Migaku.meta, a = Migaku.ankiMeta;
+  b.textContent = `Known ✓ ${c.known.toLocaleString()}`;
+  b.title = `Combined known words: ${c.known.toLocaleString()} (learning ${c.learning.toLocaleString()})\n` +
+    `Migaku: ${c.migakuKnown.toLocaleString()} known${m ? ', synced ' + new Date(m.at).toLocaleString() : ', not synced'}\n` +
+    `Anki: ${c.ankiKnown.toLocaleString()} mature${a ? `, ${a.counts.DUE} due today, synced ${new Date(a.at).toLocaleString()}` : ', not synced'}\n` +
+    `Marked known here: ${c.marked.toLocaleString()}\nClick to sync again.`;
+  if (typeof checkMigaku === 'function' && typeof STATUS !== 'undefined') checkMigaku();
+}
+function refreshStatus() {
+  for (const ws of S.words.values()) delete ws.st;
+  analyzeEpisode();
+  S.lastActive = -2; renderSubtitle(true);
+  if (S.cues.length) renderTranscript();
+  if (S.tab === 'mine') renderMine();
+}
+const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary() };
+function showTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  for (const p of Object.keys(PANELS)) $('#' + p).hidden = p !== tab;
+  $('#followWrap').hidden = tab !== 'transcript';
+  $('#lineFilterWrap').hidden = tab !== 'transcript';
+  if (tab !== 'transcript' && !S.settings.showTranscript) { S.settings.showTranscript = true; saveSettings(); }
+  PANELS[tab]();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function levelNote(pct) {
+  if (pct >= 95) return 'Easy for you. Good for relaxed watching; few new words.';
+  if (pct >= 85) return 'A great fit for mining: most lines are i+1 or close.';
+  if (pct >= 70) return 'Challenging. Mine the i+1 lines and skip the rest.';
+  return 'Hard at your level. Expect lots of lines with several new words.';
+}
+function renderMine() {
+  const head = $('#mineHead'), box = $('#mineList');
+  if (!Migaku.has()) {
+    head.innerHTML = '<b>Sync Migaku first.</b><p class="hint">Sign in at study.migaku.com in this browser, then press <b>Sync Migaku</b> at the top. Kotoba Mine reads your known and learning words from there.</p>';
+    box.innerHTML = ''; return;
+  }
+  if (!S.cues.length) { head.innerHTML = '<p class="hint">Open subtitles to see which words to mine.</p>'; box.innerHTML = ''; return; }
+  if (!S.mine) analyzeEpisode();
+  const m = S.mine;
+  if (!m) { head.innerHTML = '<p class="hint">Still loading the tokenizer…</p>'; return; }
+  const pct = m.total ? Math.round(100 * m.known / m.total) : 0;
+  const pctL = m.total ? Math.round(100 * (m.known + m.learning) / m.total) : 0;
+  const n1 = m.list.filter(e => e.best.n === 1).length;
+  head.innerHTML = `<div><span class="big">${pct}%</span> of words known <span class="hint">(${pctL}% with learning)</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div>${esc(levelNote(pct))}</div>
+    <div class="hint">${m.list.length} new words · ${n1} with an i+1 line · ${m.i1.size} i+1 lines · aiming for ~${m.want}-character sentences</div>`;
+  const view = S.mineView === 'grammar' ? 'grammar' : 'words';
+  head.insertAdjacentHTML('beforeend', `<div class="mine-views">${[['words', 'Words & sentences'], ['grammar', 'Grammar']].map(([v, l]) => `<button type="button" data-view="${v}" class="${v === view ? 'on' : ''}">${l}</button>`).join('')}</div>`);
+  head.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.mineView = b.dataset.view; renderMine(); });
+  if (view === 'grammar') return renderMineGrammar(head, box);
+  return renderMineFiltered(head, box);
+  box.innerHTML = m.list.slice(0, 150).map((e, n) => {
+    const w = wordsFor(e.best.i)[e.best.k];
+    const badge = e.best.n === 1 ? '<span class="badge">i+1</span>' : `<span class="badge i2">i+${e.best.n}</span>`;
+    const line = wordSpans(e.best.i, S.settings.pitchColors === 'all').replace(`data-w="${e.best.k}"`, `data-w="${e.best.k}" data-t="1"`);
+    return `<div class="mine-row" data-n="${n}"><div class="mr-top"><span class="mr-word">${esc(e.key)}</span>${badge}${e.count > 1 ? `<span class="badge n">×${e.count}</span>` : ''}<span class="mr-mean" data-mean="${n}"></span><button class="btn small ghost" type="button" data-q="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-card="${n}" title="Make a card for this word from this line">Card</button></div><div class="mr-line">${line}</div></div>`;
+  }).join('') || '<p class="hint" style="padding:12px">No new words in this episode. Nice!</p>';
+  box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
+  // short English glosses, filled in as they come
+  m.list.slice(0, 150).forEach(async (e, n) => {
+    const info = await lookupWord(e.w).catch(() => null);
+    const el = box.querySelector(`[data-mean="${n}"]`);
+    if (el && info) el.textContent = shortEnglish(info.en);
+  });
+}
+// ---------- Mine filters: one panel for sentence type, word type, level and frequency ----------
+const MF_DEFAULT = { rec: true, newN: [1], pos: [], lv: [], top: 0, sort: 'best', dict: '' };
+const MF_POS = [['noun', 'Nouns'], ['verb', 'Verbs'], ['adj', 'Adjectives'], ['adv', 'Adverbs'], ['other', 'Other']];
+const MF_LV = ['N5', 'N4', 'N3', 'N2', 'N1', 'rare'];
+function mf() { return S.settings.mineFilters = { ...MF_DEFAULT, ...(S.settings.mineFilters || {}) }; }
+function posGroup(w) {
+  const t = w.tokens && w.tokens[0];
+  if (t && t.pos === '名詞' && t.pos_detail_1 === '形容動詞語幹') return 'adj';
+  return w.pos === '名詞' ? 'noun' : w.pos === '動詞' ? 'verb' : w.pos === '形容詞' || w.pos === '形容動詞' ? 'adj' : w.pos === '副詞' ? 'adv' : 'other';
+}
+function lvOf(rank) {
+  if (rank == null) return 'rare';
+  for (const [l, n] of JLPT_VOCAB) if (rank <= n) return l;
+  return 'rare';
+}
+// a line is a "recommended sentence": 3–8 words, no filler, names in brackets or sound effects
+function recLine(i) {
+  const c = S.cues[i], ws = wordsFor(i);
+  if (!ws || /[\[\(（【♪〈《]/.test(c.text) || hasFiller(ws)) return 0;
+  const n = lineUnits(ws).length;
+  return n >= 3 && n <= 8 ? n : 0;
+}
+async function mineRanks(dict) {
+  if (!dict) return new Map();
+  if (S.mineRanks && S.mineRanks.dict === dict) return S.mineRanks.map;
+  const map = await DictDB.freqRanks(dict, S.mine.list.map(e => e.key)).catch(() => new Map());
+  S.mineRanks = { dict, map };
+  return map;
+}
+async function renderMineFiltered(head, box) {
+  const F = mf(), m = S.mine;
+  const dicts = (await DictDB.freqDicts().catch(() => [])).filter(d => d.mode !== 'occurrence-based');
+  if (F.dict && !dicts.some(d => d.title === F.dict)) F.dict = '';
+  const dict = F.dict || (dicts[0] && dicts[0].title) || '';
+  const ranks = await mineRanks(dict);
+  const chip = (grp, val, label, on, tip) => `<button type="button" class="mf-chip${on ? ' on' : ''}" data-mf="${grp}" data-v="${val}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`;
+  // pick each word's best line under the current filters
+  const shown = [];
+  for (const e of m.list) {
+    if (F.pos.length && !F.pos.includes(posGroup(e.w))) continue;
+    const rank = ranks.get(e.key);
+    if (F.lv.length && !F.lv.includes(lvOf(rank))) continue;
+    if (F.top && !(rank != null && rank <= F.top)) continue;
+    let best = null;
+    for (const i of e.cues) {
+      const l = m.lines[i], unk = l.unk.size;
+      if (F.newN.length && !F.newN.includes(Math.min(unk, 3))) continue;
+      const rn = recLine(i);
+      if (F.rec && !rn) continue;
+      const score = -unk * 50 + (rn ? (rn <= 6 ? 30 : 15) : 0) + l.fit * 20;
+      if (!best || score > best.score) best = { i, k: l.unk.get(e.key), unk, score, n: rn || lineUnits(wordsFor(i) || []).length };
+    }
+    if (!best) continue;
+    shown.push({ ent: e, ...best, rank, pos: posGroup(e.w), lv: lvOf(rank) });
+  }
+  const by = { best: (a, b) => a.unk - b.unk || b.score - a.score || b.ent.count - a.ent.count,
+    common: (a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9), count: (a, b) => b.ent.cues.size - a.ent.cues.size || (a.rank ?? 1e9) - (b.rank ?? 1e9),
+    time: (a, b) => a.i - b.i };
+  shown.sort(by[F.sort] || by.best);
+  S.mineShown = shown;
+  const active = (F.rec ? 1 : 0) + F.newN.length + F.pos.length + F.lv.length + (F.top ? 1 : 0);
+  head.insertAdjacentHTML('beforeend', `<div class="mf">
+    <div class="mf-row"><span class="mf-lab">Sentences</span>${chip('rec', 1, '★ Recommended', F.rec, 'Lines of 3–8 words with no filler, names in brackets or sound effects')}${chip('newN', 1, 'i+1', F.newN.includes(1), 'Lines with exactly one new word')}${chip('newN', 2, 'i+2', F.newN.includes(2), 'Lines with two new words')}${chip('newN', 3, 'i+3+', F.newN.includes(3), 'Lines with three or more new words')}</div>
+    <div class="mf-row"><span class="mf-lab">Word type</span>${MF_POS.map(([v, l]) => chip('pos', v, l, F.pos.includes(v))).join('')}</div>
+    <div class="mf-row"><span class="mf-lab">Level</span>${dict ? MF_LV.map(v => chip('lv', v, v === 'rare' ? 'Rarer' : v, F.lv.includes(v), v === 'rare' ? `Ranked past ${JLPT_VOCAB[4][1].toLocaleString()} (or not in the list)` : `About ${v}, by ${freqName(dict)} rank`)).join('') : '<span class="hint">Download a frequency list in Dictionaries to filter by level.</span>'}</div>
+    ${dict ? `<div class="mf-row"><span class="mf-lab">Most common</span><select id="mfTop">${[[0, 'Any'], [1000, 'Top 1,000'], [2000, 'Top 2,000'], [5000, 'Top 5,000'], [10000, 'Top 10,000'], [20000, 'Top 20,000']].map(([v, l]) => `<option value="${v}"${F.top === v ? ' selected' : ''}>${l}</option>`).join('')}</select>${dicts.length > 1 ? `<select id="mfDict" title="Frequency list used for level and rank">${dicts.map(d => `<option value="${esc(d.title)}"${d.title === dict ? ' selected' : ''}>${esc(freqName(d.title))}</option>`).join('')}</select>` : `<span class="hint">${esc(freqName(dict))}</span>`}</div>` : ''}
+    <div class="mf-row"><span class="mf-lab">Sort</span><select id="mfSort">${[['best', 'Best sentence first'], ['common', 'Most common word first'], ['count', 'Most times in episode'], ['time', 'Order in episode']].map(([v, l]) => `<option value="${v}"${F.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      ${active ? '<button type="button" class="linkish" id="mfClear">Clear filters</button>' : ''}<button type="button" class="linkish" id="mfReset" title="Recommended + i+1">Recommended preset</button></div>
+    <div class="mf-count"><b>${shown.length}</b> of ${m.list.length} new words${shown.length ? ` <button class="btn small" type="button" id="mfQueue">Queue ${Math.min(shown.length, 50)}</button>` : ''}</div>
+  </div>`);
+  const save = () => { saveSettings(); renderMine(); };
+  head.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => {
+    const g = b.dataset.mf, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
+    if (g === 'rec') F.rec = !F.rec;
+    else { const a = F[g], j = a.indexOf(v); j >= 0 ? a.splice(j, 1) : a.push(v); }
+    save();
+  });
+  $('#mfTop') && ($('#mfTop').onchange = e => { F.top = +e.target.value; save(); });
+  $('#mfDict') && ($('#mfDict').onchange = e => { F.dict = e.target.value; save(); });
+  $('#mfSort').onchange = e => { F.sort = e.target.value; save(); };
+  $('#mfClear') && ($('#mfClear').onclick = () => { Object.assign(F, { rec: false, newN: [], pos: [], lv: [], top: 0 }); save(); });
+  $('#mfReset').onclick = () => { Object.assign(F, { rec: true, newN: [1], pos: [], lv: [], top: 0, sort: 'best' }); save(); };
+  $('#mfQueue') && ($('#mfQueue').onclick = () => {
+    let n = 0;
+    for (const x of shown.slice(0, 50)) { if (S.queue.some(q => q.key === x.ent.key)) continue; S.queue.push({ key: x.ent.key, cue: x.i, idx: x.k }); n++; }
+    saveQueue(); toast(`Queued ${n} word${n === 1 ? '' : 's'}.`, 'ok', 2500, [['Open Queue', () => showTab('queue')]]);
+  });
+  const LIMIT = 150;
+  box.innerHTML = shown.slice(0, LIMIT).map((x, n) => {
+    const line = wordSpans(x.i, S.settings.pitchColors === 'all').replace(`data-w="${x.k}"`, `data-w="${x.k}" data-t="1"`);
+    return `<div class="mine-row mf-item" data-mn="${n}"><div class="mr-top"><span class="mr-word">${esc(x.ent.key)}</span><span class="badge${x.unk === 1 ? '' : ' i2'}">i+${x.unk}</span><span class="badge n">${({ noun: 'noun', verb: 'verb', adj: 'adj', adv: 'adverb', other: 'other' })[x.pos]}</span>${dict ? `<span class="badge n" title="${esc(freqName(dict))} rank">${x.rank != null ? '#' + x.rank.toLocaleString() : 'rare'}${x.lv !== 'rare' ? ' · ' + x.lv : ''}</span>` : ''}${x.ent.cues.size > 1 ? `<span class="badge n">×${x.ent.cues.size}</span>` : ''}<span class="mr-mean" data-mfmean="${n}"></span><button class="btn small ghost" type="button" data-mfq="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-mfcard="${n}">Card</button></div><div class="mr-line">${line}</div></div>`;
+  }).join('') || `<p class="hint" style="padding:12px">No words match these filters.${active ? ' Try turning some off.' : ''}</p>`;
+  if (shown.length > LIMIT) box.insertAdjacentHTML('beforeend', `<p class="hint" style="padding:8px 12px">Showing the first ${LIMIT}. Narrow the filters to see the rest.</p>`);
+  box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
+  shown.slice(0, LIMIT).forEach(async (x, n) => {
+    const info = await lookupWord(wordsFor(x.i)[x.k]).catch(() => null);
+    const el = box.querySelector(`[data-mfmean="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en);
+  });
+}
+$('#mineList').addEventListener('click', e => {
+  const row = e.target.closest('.mf-item'); if (!row) return;
+  e.stopImmediatePropagation();
+  const x = S.mineShown[+row.dataset.mn];
+  if (e.target.closest('[data-mfq]')) { if (!S.queue.some(q => q.key === x.ent.key)) { S.queue.push({ key: x.ent.key, cue: x.i, idx: x.k }); saveQueue(); toast('Queued ' + x.ent.key, 'ok', 1500); } return; }
+  if (e.target.closest('[data-mfcard]')) { makeCard({ cue: x.i, idx: x.k, w: wordsFor(x.i)[x.k] }, false); return; }
+  playLineOnce(x.i);
+}, true);
+// ---------- recommended sentences: short (3–6 words), one new noun or verb, no filler ----------
+const TARGET_WEIGHT = { '名詞': 1, '動詞': 1, '形容詞': 0.7, '形容動詞': 0.7, '副詞': 0.4 };
+function lineUnits(ws) { return ws.filter(w => JP.hasJapanese(w.surface) && w.pos !== '記号'); }
+function hasFiller(ws) { return ws.some(w => w.tokens.some(t => t.pos === 'フィラー' || t.pos === '感動詞')); }
+function recommendSentences() {
+  const best = new Map(); // word -> best line for it
+  S.cues.forEach((c, i) => {
+    const ws = wordsFor(i); if (!ws || !ws.length) return;
+    if (/[\[\(（【♪〈《]/.test(c.text) || hasFiller(ws)) return;
+    const n = lineUnits(ws).length;
+    if (n < 3 || n > 9) return;
+    const sts = cueStatus(i) || [];
+    const unk = []; const seen = new Set();
+    ws.forEach((w, k) => { if ((sts[k] === 'NEW' || sts[k] === 'UNKNOWN') && isMineable(w)) { const key = wordKey(w); if (!seen.has(key)) { seen.add(key); unk.push(k); } } });
+    if (unk.length !== 1) return;
+    const k = unk[0], w = ws[k], t = w.tokens[0];
+    const pos = t.pos === '名詞' && t.pos_detail_1 === '形容動詞語幹' ? '形容動詞' : w.pos;
+    const wt = TARGET_WEIGHT[pos] || 0;
+    if (wt < 0.4) return;
+    const nv = ws.filter(x => x.isContent && (x.pos === '名詞' || x.pos === '動詞')).length;
+    const prev = S.cues[i - 1], next = S.cues[i + 1], dur = c.end - c.start;
+    const clean = (!prev || c.start - prev.end >= 0.2) && (!next || next.start - c.end >= 0.2);
+    const ent = S.mine && S.mine.list.find(e => e.key === wordKey(w));
+    const score = (n <= 6 ? 30 : n === 7 ? 18 : n === 8 ? 10 : 4) + wt * 30 + Math.min(3, nv) * 4 + (clean ? 8 : 0) + (dur >= 0.8 && dur <= 5 ? 4 : 0) + Math.min(9, ((ent && ent.count) || 1) * 3 - 3);
+    const key = wordKey(w);
+    if (!best.has(key) || best.get(key).score < score) best.set(key, { i, k, key, n, pos, score, clean });
+  });
+  return [...best.values()].sort((a, b) => b.score - a.score);
+}
+const POS_EN = { '名詞': 'noun', '動詞': 'verb', '形容詞': 'adjective', '形容動詞': 'na-adjective', '副詞': 'adverb' };
+function renderMineSentences(head, box) {
+  const recs = S.mineRecs = recommendSentences();
+  const top = Math.min(20, recs.length);
+  head.insertAdjacentHTML('beforeend', `<div class="hint">Lines of 3–6 words with exactly one new noun or verb (adjectives and adverbs rank lower), no filler, names or sound effects. Best first.</div>
+    ${top ? `<div class="mine-acts"><button class="btn small" type="button" id="queueRecs">Queue the top ${top} sentences</button></div>` : ''}`);
+  $('#queueRecs') && ($('#queueRecs').onclick = () => {
+    let n = 0;
+    for (const r of recs.slice(0, top)) { if (S.queue.some(q => q.key === r.key)) continue; S.queue.push({ key: r.key, cue: r.i, idx: r.k }); n++; }
+    saveQueue(); toast(`Queued ${n} sentence${n === 1 ? '' : 's'}.`, 'ok', 2500, [['Open Queue', () => showTab('queue')]]);
+  });
+  box.innerHTML = recs.slice(0, 80).map((r, n) => {
+    const line = wordSpans(r.i, S.settings.pitchColors === 'all').replace(`data-w="${r.k}"`, `data-w="${r.k}" data-t="1"`);
+    return `<div class="mine-row rec-row" data-r="${n}"><div class="mr-top"><span class="mr-word">${esc(r.key)}</span><span class="badge">${POS_EN[r.pos] || r.pos}</span><span class="badge n">${r.n} words</span>${r.clean ? '<span class="badge n">clean</span>' : ''}<span class="mr-mean" data-rmean="${n}"></span><button class="btn small ghost" type="button" data-rq="${n}">+ Queue</button><button class="btn small" type="button" data-rcard="${n}">Card</button></div><div class="mr-line">${line}</div></div>`;
+  }).join('') || '<p class="hint" style="padding:12px">No short i+1 sentences with a new noun or verb in this episode. Try "All new words".</p>';
+  box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
+  recs.slice(0, 80).forEach(async (r, n) => {
+    const info = await lookupWord(wordsFor(r.i)[r.k]).catch(() => null);
+    const el = box.querySelector(`[data-rmean="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en);
+  });
+}
+// ---------- grammar to learn from this episode, each with its best example line ----------
+async function renderMineGrammar(head, box) {
+  const known = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
+  const hits = Grammar.spot(S.cues);
+  const target = S.level && !S.level.err ? grammarLevelTarget(S.level) : null, ti = target ? Grammar.LEVELS.indexOf(target) : 0;
+  const lineScore = i => { const ws = wordsFor(i) || [], n = lineUnits(ws).length, sts = cueStatus(i) || [];
+    const unk = ws.filter((w, k) => (sts[k] === 'NEW' || sts[k] === 'UNKNOWN') && isMineable(w)).length;
+    return (n >= 3 && n <= 6 ? 20 : n <= 9 ? 8 : 0) - unk * 10 - (hasFiller(ws) ? 15 : 0) - (/[\[\(（【♪]/.test(S.cues[i].text) ? 10 : 0); };
+  const gs = Grammar.list.filter(g => !known.has(g.id) && (hits.get(g.id) || []).length).map(g => {
+    const ex = (hits.get(g.id) || []).map(i => ({ i, s: lineScore(i) })).sort((a, b) => b.s - a.s)[0];
+    const li = Grammar.LEVELS.indexOf(g.level);
+    return { g, n: hits.get(g.id).length, ex, li, d: Math.abs(li - ti) + (li < ti ? 0.5 : 0) };
+  }).sort((a, b) => a.d - b.d || b.n - a.n || b.ex.s - a.ex.s);
+  S.mineGrammar = gs;
+  head.insertAdjacentHTML('beforeend', `<div class="hint">Grammar points in this episode you haven't marked as known${target ? `, closest to your level (${target}) first` : ', easiest first'}. Each shows its clearest example line.</div>`);
+  box.innerHTML = gs.map((x, n) => `<div class="mine-row gr-rec" data-gr="${n}"><div class="mr-top"><span class="mr-word" style="font-size:16px">${esc(x.g.name)}</span><span class="badge n">${x.g.level}</span><span class="badge n">×${x.n}</span><span class="mr-mean">${esc(x.g.meaning)}</span><button class="btn small ghost" type="button" data-gknow2="${n}">I know this</button><button class="btn small" type="button" data-gcard="${n}">Card</button></div><div class="mr-line">${wordSpans(x.ex.i, S.settings.pitchColors === 'all')}</div></div>`).join('')
+    || '<p class="hint" style="padding:12px">No new grammar points spotted in this episode.</p>';
+}
+$('#mineList').addEventListener('click', async e => {
+  const rr = e.target.closest('.rec-row');
+  if (rr) {
+    const r = S.mineRecs[+rr.dataset.r];
+    if (e.target.closest('[data-rq]')) { if (!S.queue.some(q => q.key === r.key)) { S.queue.push({ key: r.key, cue: r.i, idx: r.k }); saveQueue(); toast('Queued ' + r.key, 'ok', 1500); } return; }
+    if (e.target.closest('[data-rcard]')) { makeCard({ cue: r.i, idx: r.k, w: wordsFor(r.i)[r.k] }, false); return; }
+    playLineOnce(r.i); e.stopImmediatePropagation(); return;
+  }
+  const gr = e.target.closest('.gr-rec');
+  if (gr) {
+    const x = S.mineGrammar[+gr.dataset.gr];
+    e.stopImmediatePropagation();
+    if (e.target.closest('[data-gknow2]')) { const st = await chrome.storage.local.get('grammarKnown'); const set = new Set(st.grammarKnown || []); set.add(x.g.id); await chrome.storage.local.set({ grammarKnown: [...set] }); renderMine(); return; }
+    if (e.target.closest('[data-gcard]')) { makeCard({ cue: x.ex.i, line: true }, false); return; }
+    playLineOnce(x.ex.i); return;
+  }
+});
+$('#mineList').addEventListener('click', e => {
+  if (e.target.closest('.rec-row,.gr-rec')) return;
+  const cardBtn = e.target.closest('[data-card]');
+  const row = e.target.closest('.mine-row');
+  if (!row) return;
+  const ent = S.mine.list[+row.dataset.n];
+  if (e.target.closest('[data-q]')) { queueMany([ent]); return; }
+  if (cardBtn) {
+    const w = wordsFor(ent.best.i)[ent.best.k];
+    makeCard({ cue: ent.best.i, idx: ent.best.k, w }, false);
+    return;
+  }
+  // clicking anywhere on the row (words too) plays the line
+  playLineOnce(ent.best.i);
+});
+
+
+// ---------- teach Kotoba Mine how Migaku saves a status change ----------
+async function teachMigaku(granted) {
+  const dlg = $('#dlgTeach'), msg = $('#teachMsg'), go = $('#teachGo');
+  dlg.showModal();
+  msg.innerHTML = 'Opening Migaku…'; go.disabled = true;
+  try {
+    const tab = await Migaku.findOrOpenTab(m => msg.textContent = m);
+    // reload so the page hook is in place, then wait for Migaku to finish loading
+    msg.textContent = 'Reloading Migaku so Kotoba Mine can watch it…';
+    await chrome.tabs.reload(tab.id);
+    for (let i = 0; i < 60; i++) { await sleep(500); const t = await chrome.tabs.get(tab.id); if (t.status === 'complete') break; }
+    await sleep(4000);
+    S.teach = { tab: tab.id, startedAt: Date.now(), granted, before: await Migaku.readRows().catch(() => null) };
+    if (granted) await chrome.runtime.sendMessage({ type: 'km-cap-start', tabId: tab.id });
+    try { await chrome.tabs.sendMessage(tab.id, { type: 'km-capture-clear' }); } catch {}
+    await chrome.tabs.update(tab.id, { active: true });
+    msg.innerHTML = '<b>Now, in the Migaku tab:</b> mark one word <b>known</b>, and set another word to <b>learning</b>. Wait about 10 seconds, then come back here and press <b>Finish</b>.' +
+      (granted ? '' : '<br><span class="hint">You said no to "read all sites", so only part of the traffic can be recorded. That may not be enough.</span>');
+    go.disabled = false;
+  } catch (e) { msg.textContent = 'Could not start: ' + e.message; }
+}
+$('#btnTeach').onclick = () => {
+  // must be asked right on the click
+  const ask = chrome.permissions.request({ origins: ['<all_urls>'] }).catch(() => false);
+  $('#dlgSettings').close('cancel');
+  ask.then(g => teachMigaku(g));
+};
+function rowsDiff(before, after, keyLen) {
+  if (!before || !after || before.error || after.error) return null;
+  const key = r => r.slice(0, keyLen).join('|');
+  const old = new Map((before.rows || []).map(r => [key(r), JSON.stringify(r)]));
+  const out = [];
+  for (const r of after.rows || []) if (old.get(key(r)) !== JSON.stringify(r)) out.push({ before: old.has(key(r)) ? JSON.parse(old.get(key(r))) : null, after: r });
+  return { cols: after.cols, changed: out.slice(0, 30) };
+}
+$('#teachGo').onclick = async () => {
+  const msg = $('#teachMsg'); $('#teachGo').disabled = true;
+  try {
+    for (let i = 8; i > 0; i--) { msg.textContent = `Giving Migaku a moment to send the change… ${i}`; await sleep(1000); }
+    const net = S.teach.granted ? await chrome.runtime.sendMessage({ type: 'km-cap-stop' }).catch(e => ({ ok: false, error: e.message })) : null;
+    let dump = null; try { dump = await chrome.tabs.sendMessage(S.teach.tab, { type: 'km-capture-dump' }); } catch (e) { dump = { ok: false, error: e.message }; }
+    const after = await Migaku.readRows().catch(() => null);
+    const B = S.teach.before, X = after && after.extra, BX = B && B.extra;
+    const cap = { at: new Date().toISOString(), version: chrome.runtime.getManifest().version, capture: 2,
+      network: net && net.ok ? net.log : [], networkError: net && !net.ok ? net.error : (S.teach.granted ? null : 'permission declined'),
+      pageRequests: dump && dump.ok ? dump.log : [], hookError: dump && !dump.ok ? dump.error : null,
+      table: after ? { cols: after.cols, tables: after.tables } : null,
+      changedRows: B && after ? rowsDiff({ rows: B.rows }, { rows: after.rows, cols: after.cols }, 4).changed : [],
+      changedHistory: BX && X ? rowsDiff(BX.wordHistory, X.wordHistory, 5) : null,
+      keyValue: BX && X ? rowsDiff(BX.keyValue, X.keyValue, 1) : null,
+      localSync: { before: BX && BX.LocalSync, after: X && X.LocalSync }, localData: { before: BX && BX.local_data, after: X && X.local_data },
+      localKeys: X && X.localKeys, pending: { before: BX && BX.pending, after: X && X.pending } };
+    await chrome.storage.local.set({ migakuCapture: cap });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(cap, null, 1)], { type: 'application/json' }));
+    a.download = 'kotoba-mine-migaku-capture.json'; a.click();
+    const reqs = cap.network.length + cap.pageRequests.length;
+    const writes = [...cap.network, ...cap.pageRequests].filter(r => r.method !== 'GET').length;
+    msg.innerHTML = `Recorded ${reqs} requests (${writes} that send data) and ${cap.changedRows.length} changed word${cap.changedRows.length === 1 ? '' : 's'} in Migaku's local list. Saved as <b>kotoba-mine-migaku-capture.json</b> in your Downloads. Your login isn't in it.<br><br>Send that file to Claude in the project thread so the write-back can be built from it.`;
+  } catch (e) { msg.textContent = 'Something went wrong: ' + e.message; }
+};
+
+// ---------- send changes to Migaku (marks, Anki maturity) ----------
+const MG = { opts: { useMarks: true, useAnkiKnown: true, useAnkiLearning: true, useMined: false }, list: [] };
+const MG_LABEL = { mark: 'your K / I marks', anki: 'Anki', mined: 'mined here' };
+async function readingOf(form) {
+  if (JP.isKana(form)) return JP.kataToHira(form);
+  const rows = await DictDB.lookup([form]).catch(() => []);
+  const r = rows.find(x => x.e === form && x.r) || rows.find(x => x.r);
+  if (r) return JP.kataToHira(r.r);
+  if (S.tokenizer) { const t = S.tokenizer.tokenize(form); if (t.length && t.every(x => x.reading)) return JP.kataToHira(t.map(x => x.reading).join('')); }
+  return '';
+}
+async function mgRender() {
+  const all = await MigakuWrite.plan({ useMarks: true, useAnkiKnown: true, useAnkiLearning: true, useMined: true });
+  const n = (why, st) => all.filter(c => c.why === why && (!st || c.status === st)).length;
+  const box = (k, label, count) => `<label class="chk"><input type="checkbox" data-mg="${k}" ${MG.opts[k] ? 'checked' : ''}> ${label} <span class="hint">(${count})</span></label>`;
+  $('#mgSources').innerHTML = box('useMarks', 'Words you marked with K / I here', n('mark')) + box('useAnkiKnown', 'Anki mature (21+ days) → known', n('anki', 'KNOWN')) +
+    box('useAnkiLearning', 'Anki reviewed, not mature → learning', n('anki', 'LEARNING')) + box('useMined', 'Words you mined here → learning', n('mined'));
+  MG.list = await MigakuWrite.plan(MG.opts);
+  const lbl = s => ({ KNOWN: 'known', LEARNING: 'learning', IGNORED: 'ignored', UNKNOWN: 'new', '': 'not in Migaku' })[s] ?? s;
+  $('#mgList').innerHTML = MG.list.length ? `<div class="hint">${MG.list.length} word${MG.list.length === 1 ? '' : 's'} will change:</div>` + MG.list.slice(0, 300).map(c => `<div class="mg-row"><b>${esc(c.form)}</b><span>${lbl(c.from)} → <i class="st-${c.status}">${lbl(c.status)}</i></span><span class="hint">${MG_LABEL[c.why]}</span></div>`).join('') + (MG.list.length > 300 ? `<div class="hint">…and ${MG.list.length - 300} more</div>` : '')
+    : '<p class="hint">Nothing to send. Migaku already has all of these.</p>';
+  $('#mgSend').textContent = `Send all ${MG.list.length}`; $('#mgSend').disabled = $('#mgTest').disabled = !MG.list.length;
+  $('#mgSources').querySelectorAll('[data-mg]').forEach(b => b.onchange = () => { MG.opts[b.dataset.mg] = b.checked; mgRender(); });
+}
+async function openMigakuSend() {
+  $('#dlgSettings').open && $('#dlgSettings').close('cancel');
+  $('#mgMsg').innerHTML = Migaku.meta ? '' : '<span class="warn">Sync once first, so Kotoba Mine knows what Migaku already has.</span>';
+  $('#dlgMigaku').showModal();
+  await mgRender();
+}
+async function mgSend(list) {
+  const msg = $('#mgMsg'); $('#mgSend').disabled = $('#mgTest').disabled = true;
+  try {
+    const out = await MigakuWrite.apply(list, { readingOf, onStatus: t => msg.textContent = t });
+    const sk = out.skipped.length ? ` Skipped ${out.skipped.length} (${out.skipped.slice(0, 5).map(x => x.form + ': ' + x.reason).join(', ')}).` : '';
+    msg.innerHTML = `Wrote ${out.done.length} change${out.done.length === 1 ? '' : 's'} into Migaku's word list (backup saved).${esc(sk)}<br><b>Now open Migaku and leave it open for about 30 seconds</b> so it sends them to your account.<br><button type="button" class="btn small" id="mgCheck">Open Migaku and check</button>`;
+    $('#mgCheck').onclick = () => mgCheck(out.done.map(c => c.form));
+    MG.lastSent = out.done.map(c => c.form);
+  } catch (e) {
+    if (e.code === 'tabs') {
+      msg.innerHTML = `${esc(e.message)} <button type="button" class="btn small" id="mgCloseTabs">Close ${e.tabs.length} Migaku tab${e.tabs.length === 1 ? '' : 's'}</button>`;
+      $('#mgCloseTabs').onclick = async () => { await chrome.tabs.remove(e.tabs.map(t => t.id)); msg.textContent = 'Closed. Press the button again.'; $('#mgSend').disabled = $('#mgTest').disabled = false; };
+    } else msg.textContent = 'Nothing was sent: ' + e.message;
+  } finally { if (!$('#mgCloseTabs')) { $('#mgSend').disabled = $('#mgTest').disabled = !MG.list.length; } }
+}
+async function mgCheck(forms) {
+  const msg = $('#mgMsg');
+  const tab = await chrome.tabs.create({ url: 'https://study.migaku.com/', active: false });
+  for (let i = 30; i > 0; i--) { msg.textContent = `Migaku is open in a background tab. Checking in ${i}s…`; await sleep(1000); }
+  const v = await MigakuWrite.verify(forms).catch(() => null);
+  if (!v) { msg.textContent = 'Could not read Migaku to check. Open Migaku yourself and look up one of the words.'; return; }
+  const rows = Object.entries(v);
+  const ok = rows.filter(([, r]) => r.length && r.every(x => x.synced)).length, missing = rows.filter(([, r]) => !r.length).map(([f]) => f);
+  msg.innerHTML = ok === rows.length ? `✓ Migaku sent all ${ok} to your account.` :
+    `${ok} of ${rows.length} sent so far.${missing.length ? ' Migaku dropped: ' + esc(missing.slice(0, 10).join('、')) + ' (restore the backup if anything looks wrong).' : ' Leave Migaku open a little longer and check again.'} <button type="button" class="btn small ghost" id="mgAgain">Check again</button>`;
+  $('#mgAgain') && ($('#mgAgain').onclick = () => { chrome.tabs.remove(tab.id).catch(() => {}); mgCheck(forms); });
+  try { await Migaku.sync(); showSyncState(); refreshStatus(); mgRender(); } catch {}
+}
+$('#btnMigakuSend').onclick = () => openMigakuSend();
+$('#mgSend').onclick = () => mgSend(MG.list);
+$('#mgTest').onclick = () => mgSend(MG.list.slice(0, 1));
+$('#mgRestore').onclick = async () => {
+  const b = await MigakuWrite.backups(); const msg = $('#mgMsg');
+  if (!b.length) { msg.textContent = 'No backups yet.'; return; }
+  msg.innerHTML = 'Put Migaku\'s word list back as it was before:<br>' + b.map(x => `<button type="button" class="btn small ghost" data-at="${x.at}">${new Date(x.at).toLocaleString()}</button>`).join(' ');
+  msg.querySelectorAll('[data-at]').forEach(btn => btn.onclick = async () => {
+    try { await MigakuWrite.restore(+btn.dataset.at); msg.textContent = 'Restored. Open Migaku; if it still shows the change, its server already has it, so change it back there.'; }
+    catch (e) { msg.textContent = 'Restore failed: ' + e.message; }
+  });
+};
+$('#dlgMigaku').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// ---------- stats + progress ----------
+function logStat(k, n) { Library.stat(k, n); }
+function saveProgress() { if (S.subName && video.duration) Library.update(S.subName, { pos: video.currentTime, dur: video.duration }).catch(() => {}); }
+
+// ---------- shadowing: line plays, it pauses for you to repeat (and records you) ----------
+function toggleShadow() {
+  S.shadow = !S.shadow; S.shadowCue = null; S.shadowLast = null; S.shadowDone = null;
+  $('#shadowBadge').hidden = !S.shadow; setShBadge('Shadowing');
+  if (!S.shadow) shadowCut(true); // turning it off ends any wait / recording / playback right away
+  toast(S.shadow ? 'Shadowing on' : 'Shadowing off', '', 1500);
+}
+async function shadowTurn(i) {
+  S.shadowBusy = true;
+  const c = S.cues[i], dur = Math.max(1.2, (c.end - c.start) * (+S.settings.shadowPause || 1.3) + 0.4);
+  const manual = S.settings.shadowAdvance !== 'auto';
+  video.pause();
+  video.currentTime = Math.max(cueStartVideo(c), c.end + S.offset - 0.04); // keep the line on screen
+  S.lastActive = -2; renderSubtitle(true);
+  const badge = $('#shadowBadge');
+  let rec = null, chunks = [];
+  if (S.settings.shadowRecord) {
+    try {
+      S.mic = S.mic || await navigator.mediaDevices.getUserMedia({ audio: true });
+      rec = new MediaRecorder(S.mic); rec.ondataavailable = e => chunks.push(e.data); rec.start(); badge.classList.add('rec');
+    } catch (e) { toast('Microphone not available, shadowing without recording.', '', 3000); S.settings.shadowRecord = false; }
+  }
+  const t0 = Date.now();
+  const go = keyName(S.settings.hotkeys.playPause);
+  await new Promise(res => {
+    S.shadowWait = () => { S.shadowWait = null; res(); };
+    const tick = () => {
+      if (!S.shadow || !S.shadowWait) { S.shadowWait = null; return res(); }
+      if (manual) { setShBadge(`Your turn${rec ? ' ● rec' : ''} · <b>${esc(go)}</b> ▸`); setTimeout(tick, 250); return; }
+      const left = Math.max(0, dur - (Date.now() - t0) / 1000);
+      setShBadge(`Your turn${rec ? ' (recording)' : ''}… ${left.toFixed(1)}s`);
+      if (left <= 0) { S.shadowWait = null; return res(); }
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+  const skip = S.shadowSkip;
+  if (rec && skip) { await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec'); rec = null; }
+  if (rec) {
+    await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec');
+    if (S.shadow && !S.shadowSkip) {
+      setShBadge(`You · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
+      const a = new Audio(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
+      S.shadowAudio = a;
+      await a.play().catch(() => {});
+      await new Promise(r => { S.shadowAudioEnd = r; a.onended = r; setTimeout(r, (dur + 1) * 1000); });
+      a.pause(); S.shadowAudio = null; S.shadowAudioEnd = null;
+    }
+  }
+  const cut = S.shadowSkip;
+  setShBadge('Shadowing');
+  S.shadowBusy = false; S.shadowSkip = false;
+  if (S.shadow && !skip && !cut) { video.currentTime = Math.max(video.currentTime, c.end + S.offset + 0.01); video.play().catch(() => {}); }
+}
+// jumping to another line while it waits for you (←/→, a transcript click, the scrub bar) skips this line's turn
+video.addEventListener('seeking', () => {
+  if (!(S.shadowWait || S.shadowAudio) || S.shadowDone == null) return;
+  const t = subTime(), c = S.cues[S.shadowDone];
+  if (t >= c.start - 0.3 && t <= c.end + 0.3) return; // same line (↓ replay)
+  shadowCut(true);
+});
+function setShBadge(html) { $('#shTxt').innerHTML = html; }
+// skip whatever shadowing is doing (waiting for you, or playing you back); cancel = don't resume either
+function shadowCut(cancel) {
+  if (cancel) S.shadowSkip = true;
+  if (S.shadowWait) S.shadowWait();
+  if (S.shadowAudio) { S.shadowAudio.pause(); S.shadowAudioEnd && S.shadowAudioEnd(); }
+}
+$('#shadowBadge').addEventListener('click', e => {
+  e.stopPropagation();
+  if (e.target.closest('.sh-x')) { if (S.shadow) toggleShadow(); return; }
+  shadowCut(false);
+});
+$('#shadowBadge').addEventListener('mousedown', e => e.stopPropagation());
+
+// ---------- library: episodes, comprehension, search, stats ----------
+function episodeComprehension(cues) {
+  let known = 0, total = 0, i1 = 0; const fresh = new Set();
+  for (const c of cues) {
+    const ws = JP.groupTokens(S.tokenizer.tokenize(c.text));
+    let unk = 0;
+    for (const w of ws) {
+      if (!isMineable(w)) continue;
+      const st = Migaku.status(wordKey(w), w.surface);
+      total++;
+      if (st === 'KNOWN' || st === 'IGNORED' || st === 'LEARNING') known++; else { unk++; fresh.add(wordKey(w)); }
+    }
+    if (unk === 1) i1++;
+  }
+  return { pct: total ? Math.round(100 * known / total) : 0, i1, fresh: fresh.size, at: Date.now() };
+}
+async function renderLibrary() {
+  const box = $('#library');
+  const [eps, stats] = await Promise.all([Library.all(), Library.stats()]);
+  const days = [...Array(14)].map((_, k) => { const d = new Date(Date.now() - (13 - k) * 864e5).toLocaleDateString('en-CA'); return [d, stats[d] || {}]; });
+  const maxC = Math.max(1, ...days.map(([, v]) => v.cards || 0));
+  const td = stats[Library.today()] || {};
+  let streak = 0; for (let k = 13; k >= 0; k--) { if ((days[k][1].cards || 0) > 0 || (days[k][1].watchSec || 0) > 300) streak++; else if (k < 13) break; }
+  const totalCards = Object.values(stats).reduce((a, v) => a + (v.cards || 0), 0);
+  eps.sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+  box.innerHTML = `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
+    <div class="lv-sec"><h4>Today</h4>
+      <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total</div>
+      <div class="lv-bars st-bars">${days.map(([d, v]) => `<div class="lv-bar" title="${d}: ${v.cards || 0} cards, ${Math.round((v.watchSec || 0) / 60)} min"><i style="height:${Math.round(100 * (v.cards || 0) / maxC)}%"></i><span>${d.slice(8)}</span></div>`).join('')}</div>
+    </div>
+    <div class="lv-sec"><h4>Search every episode</h4>
+      <div class="lib-search"><input id="libQ" placeholder="A word, or part of a line"><select id="libG"><option value="">or pick a grammar point…</option>${Grammar.LEVELS.map(l => `<optgroup label="${l}">${Grammar.list.filter(g => g.level === l).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      <div id="libResults"></div>
+    </div>
+    <div class="lv-sec"><h4>Scenes</h4><div id="libScenes"></div></div>
+    <div class="lv-sec"><h4>Episodes (${eps.length})</h4>
+      <p class="hint">Every subtitle file you open is kept here. Add more to check them before you watch.</p>
+      <div class="mine-acts"><label class="btn small">Add subtitle files<input type="file" id="libAdd" multiple accept=".srt,.ass,.ssa,.vtt" hidden></label><label class="btn small ghost">Add a folder<input type="file" id="libAddDir" webkitdirectory hidden></label>
+      ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}
+      ${S.videoFile ? '<button class="btn small ghost" type="button" id="libCondensed">Condensed audio of this episode</button>' : ''}</div>
+      <div id="libMsg" class="hint"></div>
+      <table class="lib-table"><tr><th>Episode</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th>Watched</th><th></th></tr>
+      ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</td>
+        <td>${ep.comp ? `<b class="${ep.comp.pct >= 90 ? 'g' : ep.comp.pct >= 80 ? 'y' : 'r'}">${ep.comp.pct}%</b>` : '–'}</td><td>${ep.comp ? ep.comp.i1 : '–'}</td><td>${ep.comp ? ep.comp.fresh : '–'}</td>
+        <td>${ep.dur ? Math.round(100 * ep.pos / ep.dur) + '%' : '–'}</td>
+        <td><button class="btn small ghost" type="button" data-open>Open</button><button class="icon" type="button" data-rm title="Remove from library">×</button></td></tr>`).join('')}</table>
+    </div>`;
+  renderLibraryScenes($('#libScenes'));
+  renderFolder($('#libFolder'));
+  const search = () => librarySearch($('#libQ').value.trim(), $('#libG').value);
+  $('#libQ').oninput = () => { clearTimeout(S.libT); S.libT = setTimeout(search, 300); };
+  $('#libG').onchange = () => { $('#libQ').value = ''; search(); };
+  const addFiles = async files => {
+    let n = 0;
+    for (const f of files) { if (!/\.(srt|ass|ssa|vtt)$/i.test(f.name)) continue; const cues = Subs.parse(await readSubFile(f), f.name); if (cues.length) { await Library.remember(f.name, cues, false); n++; } }
+    toast(`Added ${n} episode${n === 1 ? '' : 's'} to your library.`, 'ok', 2500); renderLibrary();
+  };
+  $('#libAdd').onchange = e => addFiles([...e.target.files]);
+  $('#libAddDir').onchange = e => addFiles([...e.target.files]);
+  $('#libComp') && ($('#libComp').onclick = async () => {
+    const list = await Library.all();
+    for (let k = 0; k < list.length; k++) {
+      $('#libMsg').textContent = `Checking ${k + 1} of ${list.length}…`;
+      await new Promise(r => setTimeout(r, 0));
+      const comp = episodeComprehension(Library.toCues(list[k]));
+      await Library.update(list[k].name, { comp });
+    }
+    renderLibrary();
+  });
+  $('#libCondensed') && ($('#libCondensed').onclick = async () => {
+    const msg = $('#libMsg');
+    try {
+      const r = await Library.condensed(S.mediaBlob || S.videoFile, S.cues, S.offset, m => msg.textContent = m);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob);
+      a.download = S.videoName.replace(/\.[^.]+$/, '') + ' (condensed).mp3'; a.click();
+      msg.textContent = `Saved: ${Math.round(r.seconds / 60)} min of speech from a ${Math.round(r.full / 60)} min episode.`;
+    } catch (e) { msg.textContent = 'Could not make condensed audio: ' + e.message + ' (very large files, or audio codecs Chrome can\'t decode such as AC-3, won\'t work).'; }
+  });
+}
+async function librarySearch(q, gid) {
+  const out = $('#libResults');
+  if (!q && !gid) { out.innerHTML = ''; return; }
+  const g = gid ? Grammar.list.find(x => x.id === gid) : null;
+  const eps = await Library.all();
+  const hits = [];
+  for (const ep of eps) for (let i = 0; i < ep.cues.length; i++) {
+    const t = ep.cues[i][2].replace(/\s/g, '');
+    const m = g ? t.match(g.re) : (t.includes(q) ? { index: t.indexOf(q), 0: q } : null);
+    if (m) hits.push({ ep: ep.name, i, t, m, start: ep.cues[i][0] });
+    if (hits.length >= 300) break;
+  }
+  hits.sort((a, b) => (b.ep === S.subName) - (a.ep === S.subName) || a.t.length - b.t.length);
+  out.innerHTML = `<p class="hint">${hits.length >= 300 ? '300+' : hits.length} line${hits.length === 1 ? '' : 's'} in ${new Set(hits.map(h => h.ep)).size} episode${new Set(hits.map(h => h.ep)).size === 1 ? '' : 's'}${g ? ` · ${esc(g.meaning)}` : ''}. Shortest first; this episode on top.</p>` +
+    hits.slice(0, 120).map(h => `<div class="gr-exl" data-ep="${esc(h.ep)}" data-i="${h.i}"><time>${fmt(h.start)}</time><span>${esc(h.t.slice(0, h.m.index))}<mark>${esc(h.m[0])}</mark>${esc(h.t.slice(h.m.index + h.m[0].length))}<br><span class="hint">${esc(h.ep.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</span></span></div>`).join('');
+}
+$('#library').addEventListener('click', async e => {
+  const hit = e.target.closest('#libResults .gr-exl');
+  if (hit) {
+    if (hit.dataset.ep === S.subName) playLineOnce(+hit.dataset.i);
+    else toast(`That line is in ${hit.dataset.ep}. Open the episode (Open below, then its video) to play it.`, '', 4000);
+    return;
+  }
+  const row = e.target.closest('tr[data-ep]'); if (!row) return;
+  if (e.target.closest('[data-rm]')) { await Library.remove(row.dataset.ep); renderLibrary(); return; }
+  if (e.target.closest('[data-open]')) {
+    const ep = await Library.get(row.dataset.ep);
+    loadCues(Library.toCues(ep), ep.name);
+    toast('Subtitles loaded. Open the matching video file to watch.', 'ok', 3500);
+  }
+});
+
+// ---------- mark words known / ignored while watching ----------
+async function markWord(h, status) {
+  if (!h || !h.w || !h.w.isContent) { toast('Hover over a word first.'); return; }
+  const key = wordKey(h.w);
+  const on = await Migaku.setMark(key, status);
+  for (const ws of S.words.values()) delete ws.st;
+  if (!Migaku.has()) toast('Marked. Sync once so Kotoba Mine knows your other words too.', '', 3000);
+  refreshStatus(); showSyncState();
+  if (S.popupWord && S.popupWord.idx === h.idx && S.popupWord.cue === h.cue) showPopup(h);
+  toast(on ? `${key}: marked ${status === 'KNOWN' ? 'known' : 'ignored'}` : `${key}: mark removed`, 'ok', 1800);
+  MigakuWrite.queue(key, on ? status : null);
+}
+
+// ---------- already have it? (Migaku + Anki) ----------
+const ankiFindCache = new Map();
+async function wordStatusLine(h, info) {
+  const parts = [];
+  if (Migaku.has()) {
+    const st = wordStatus(h.cue, h.idx) || Migaku.status(info.word, h.w.surface);
+    const lbl = { NEW: 'not in Migaku', UNKNOWN: 'unknown', LEARNING: 'learning', KNOWN: 'known', IGNORED: 'ignored' }[st];
+    const card = Migaku.hasCard(info.word) || Migaku.hasCard(wordKey(h.w));
+    const ms = Migaku.migakuStatus(info.word) || Migaku.migakuStatus(wordKey(h.w));
+    const mlbl = Migaku.meta ? ({ KNOWN: 'known', LEARNING: 'learning', UNKNOWN: 'unknown', IGNORED: 'ignored' }[ms] || 'not in Migaku') : null;
+    if (mlbl) parts.push(`<span class="ps ${ms === 'KNOWN' || ms === 'IGNORED' ? 'ok' : ms === 'LEARNING' ? 'mid' : 'no'}">Migaku: ${mlbl}${card ? ' · has a card' : ''}</span>`);
+    const mk = Migaku.mark(info.word) || Migaku.mark(wordKey(h.w));
+    if (mk) parts.push(`<span class="ps ok">Marked ${mk === 'KNOWN' ? 'known' : 'ignored'} here (${keyName(S.settings.hotkeys[mk === 'KNOWN' ? 'markKnown' : 'markIgnore'])} to undo)</span>`);
+    const ai = Migaku.ankiInfo(info.word) || Migaku.ankiInfo(wordKey(h.w));
+    if (ai) parts.push(`<span class="ps ${ai.status === 'KNOWN' ? 'ok' : ai.status ? 'mid' : 'no'}">Anki card: ${ai.status === 'KNOWN' ? 'mature' : ai.status ? 'young' : 'new'}${ai.ivl > 0 ? ` (${ai.ivl} d)` : ''}${ai.due ? ' · due today' : ''}</span>`);
+  }
+  if (S.settings.ankiCheck && info.word) {
+    let r = ankiFindCache.get(info.word);
+    if (!r) { r = await Anki.findWord(info.word).catch(() => ({ err: true })); if (!r.err) ankiFindCache.set(info.word, r); }
+    if (r.err) parts.push('<span class="ps dim">Anki: not reachable</span>');
+    else if (r.mine || r.other) parts.push(`<a class="ps ok" data-anki="${esc(r.mine ? r.mineQuery : r.anyQuery)}" title="Open in Anki's browser">Anki: ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' + ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''}</a>`);
+    else parts.push('<span class="ps no">Anki: no card yet</span>');
+  }
+  return parts.join('');
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-anki]'); if (!a) return;
+  Anki.guiBrowse(a.dataset.anki).catch(err => toast('Anki: ' + err.message, 'err'));
+});
+
+// ---------- frequency + level ----------
+function freqName(title) { return title.replace(/[_\s]?v?\d.*$/i, '').replace(/㋕/g, '') || title; }
+function freqBand(rank) {
+  return rank <= 1500 ? ['f1', 'very common'] : rank <= 5000 ? ['f2', 'common'] : rank <= 15000 ? ['f3', 'less common'] : rank <= 40000 ? ['f4', 'uncommon'] : ['f5', 'rare'];
+}
+async function freqHTML(word, reading) {
+  const fs = await DictDB.freqOf(word, reading).catch(() => []);
+  return fs.filter(f => f.rank != null).map(f => {
+    if (f.mode === 'occurrence-based') return `<span class="fq" title="${esc(f.dict)}: occurrences">${esc(freqName(f.dict))} ${Math.round(f.rank).toLocaleString()}</span>`;
+    const [cls, lbl] = freqBand(f.rank);
+    const kana = f.kanaRank != null ? ` · in kana #${Math.round(f.kanaRank).toLocaleString()}` : '';
+    return `<span class="fq ${cls}" title="${esc(f.dict)}: ${lbl}${kana}">${esc(freqName(f.dict))} #${Math.round(f.rank).toLocaleString()}</span>`;
+  }).join('');
+}
+const JLPT_VOCAB = [['N5', 800], ['N4', 1500], ['N3', 3750], ['N2', 6000], ['N1', 10000]];
+function isGrammarWord(term) {
+  if (!S.tokenizer) return false;
+  const toks = S.tokenizer.tokenize(term);
+  if (!toks.length) return true;
+  if (toks.every(t => /^(助詞|助動詞|記号|フィラー|感動詞)$/.test(t.pos) || (t.pos === '名詞' && t.pos_detail_1 === '非自立'))) return true;
+  if (toks.length === 1 && t0(toks).pos === '名詞' && /^(固有名詞|数|代名詞|非自立|接尾)$/.test(t0(toks).pos_detail_1)) return true;
+  if (!/[぀-ヿ一-鿿]/.test(term)) return true;
+  if (/^[぀-ヿー]$/.test(term)) return true;
+  return false;
+}
+function t0(a) { return a[0]; }
+async function computeLevel() {
+  if (!Migaku.has()) return { err: 'nosync' };
+  const dicts = (await DictDB.freqDicts()).filter(d => d.mode !== 'occurrence-based');
+  if (!dicts.length) return { err: 'nofreq' };
+  if (!S.tokenizer) return { err: 'tok' };
+  const d = dicts[0];
+  const top = await DictDB.freqTop(d.title, 30000);
+  const byE = new Map(), byR = new Map();
+  for (const x of top) {
+    byE.set(x.e, x);
+    const r = JP.kataToHira(x.r || '');
+    if (r) { if (!byR.has(r)) byR.set(r, []); byR.get(r).push(x); }
+  }
+  const grammarCache = new Map();
+  const isGram = t => { if (!grammarCache.has(t)) grammarCache.set(t, isGrammarWord(t)); return grammarCache.get(t); };
+  // 1) map each Migaku word onto a frequency-list entry
+  const RANK = { KNOWN: 3, IGNORED: 3, LEARNING: 2, UNKNOWN: 1 };
+  const entryStatus = new Map();
+  const known = { total: 0, matched: 0, viaReading: 0, rarer: 0, skipped: 0, missing: [] , rarerList: [] };
+  const unmatched = [];
+  for (const [form, status, sec] of Migaku.entries()) {
+    let x = byE.get(form), how = 'form';
+    const hira = JP.kataToHira(form);
+    if (!x && JP.isKana(form)) { x = (byR.get(hira) || [])[0]; how = 'reading'; }
+    if (!x && sec) {
+      const kanji = [...form].filter(ch => JP.hasKanji(ch));
+      x = (byR.get(sec) || []).find(c => kanji.length && kanji.some(k => c.e.includes(k)));
+      how = 'reading';
+    }
+    if (status === 'KNOWN') known.total++;
+    if (x) {
+      if (isGram(x.e)) { if (status === 'KNOWN') known.skipped++; continue; }
+      if ((RANK[status] || 0) > (RANK[entryStatus.get(x.e)] || 0)) entryStatus.set(x.e, status);
+      if (status === 'KNOWN') { known.matched++; if (how === 'reading') known.viaReading++; }
+    } else if (status === 'KNOWN') unmatched.push(form);
+  }
+  // 2) the rest: rarer than the top 30k, grammar/names, or not in the list at all
+  const ranks = await DictDB.freqRanks(d.title, unmatched);
+  for (const f of unmatched) {
+    if (isGram(f)) known.skipped++;
+    else if (ranks.has(f)) { known.rarer++; if (known.rarerList.length < 40) known.rarerList.push([f, ranks.get(f)]); }
+    else known.missing.push(f);
+  }
+  // 3) walk the list from most common down
+  const bands = Array.from({ length: 20 }, () => ({ known: 0, total: 0 }));
+  let est = 0, covKnown = 0, covAll = 0, knownCount = 0;
+  const toLearn = [];
+  for (const x of top) {
+    if (isGram(x.e)) continue;
+    const st = entryStatus.get(x.e) || Migaku.exact(x.e); // exact only, so nothing is counted twice
+    const k = st === 'KNOWN' || st === 'IGNORED' ? 1 : st === 'LEARNING' ? 0.5 : 0;
+    const w = 1 / Math.max(1, x.v);
+    covAll += w; covKnown += w * k; est += k; if (k === 1) knownCount++;
+    const b = Math.floor((x.v - 1) / 1000);
+    if (b < 20) { bands[b].total++; bands[b].known += k; }
+    if (!st || st === 'UNKNOWN') if (toLearn.length < 300) toLearn.push(x);
+  }
+  const frontier = bands.findIndex(b => b.total && b.known / b.total < 0.8);
+  let passed = null, next = 'N5';
+  for (const [lvl, n] of JLPT_VOCAB) { if (est >= n) { passed = lvl; next = null; } else { next = lvl; break; } }
+  return { dict: d.title, bands, est: Math.round(est), knownCount, coverage: covAll ? covKnown / covAll : 0, frontier, passed, next, toLearn, known };
+}
+function grammarLevelTarget(L) { return L.next || 'N1'; }
+async function renderLevel() {
+  const box = $('#level');
+  if (!S.level) { box.innerHTML = '<p class="hint" style="padding:12px">Working out your level…</p>'; S.level = await computeLevel().catch(e => ({ err: e.message })); }
+  const L = S.level;
+  if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div>'; return; }
+  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); return; }
+  if (L.err) { box.innerHTML = `<p class="hint" style="padding:12px">${esc(L.err === 'tok' ? 'Still loading the tokenizer…' : L.err)}</p>`; if (L.err === 'tok') S.level = null; return; }
+  const levelTxt = L.passed ? `Around ${L.passed}${L.next ? `, working toward ${L.next}` : ' or above'}` : 'Beginner, working toward N5';
+  const bars = L.bands.slice(0, 15).map((b, i) => {
+    const p = b.total ? Math.round(100 * b.known / b.total) : 0;
+    return `<div class="lv-bar" title="Words ${i * 1000 + 1}–${(i + 1) * 1000}: you know ${p}%"><i style="height:${p}%"></i><span>${i + 1}k</span></div>`;
+  }).join('');
+  // words to learn: new words in this episode, most common first
+  if (!S.mine) analyzeEpisode();
+  const epList = S.mine ? S.mine.list : [];
+  const ranks = epList.length ? await DictDB.freqRanks(L.dict, epList.map(e => e.key)).catch(() => new Map()) : new Map();
+  const words = epList.map(e => ({ e: e.key, r: '', v: ranks.get(e.key), ent: e }))
+    .sort((a, b) => (a.v ?? 1e9) - (b.v ?? 1e9) || b.ent.count - a.ent.count);
+  // grammar
+  const known = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
+  const hits = S.cues.length ? Grammar.spot(S.cues) : new Map();
+  const target = grammarLevelTarget(L), ti = Grammar.LEVELS.indexOf(target);
+  const gs = Grammar.list.filter(g => !known.has(g.id)).map(g => ({ g, hits: hits.get(g.id) || [], li: Grammar.LEVELS.indexOf(g.level) }));
+  const nextUp = gs.filter(x => x.li === ti && x.hits.length).sort((a, b) => b.hits.length - a.hits.length || a.g.order - b.g.order);
+  const review = gs.filter(x => x.li < ti && x.hits.length).sort((a, b) => b.li - a.li || b.hits.length - a.hits.length);
+  const later = gs.filter(x => x.li > ti && x.hits.length).sort((a, b) => a.li - b.li || b.hits.length - a.hits.length);
+  const gRow = x => `<div class="gr-row" data-g="${esc(x.g.id)}"><div class="gr-top"><b>${esc(x.g.name)}</b><span class="badge n">${x.g.level}</span>${x.hits.length ? `<span class="badge">×${x.hits.length} here</span>` : ''}<span class="mr-mean">${esc(x.g.meaning)}</span></div>
+    <div class="gr-act">${x.hits.length ? `<button class="btn small ghost" type="button" data-gex>Examples (${x.hits.length}) ▾</button>` : ''}<button class="btn small ghost" type="button" data-gai>Explain</button><button class="btn small ghost" type="button" data-gknow>I know this</button></div><div class="gr-ex" hidden></div><div class="gr-ai"></div></div>`;
+  box.innerHTML = `<div class="lv-sec">
+      <div class="lv-big">${esc(levelTxt)}</div>
+      <div><b>${L.knownCount.toLocaleString()}</b> of ${esc(freqName(L.dict))}'s 30,000 most common words are known in Migaku${L.est !== L.knownCount ? ` (score ${L.est.toLocaleString()}, with learning words counted as half)` : ''}.</div>
+      <div>Weighted by how often words come up, you know about <b>${Math.round(L.coverage * 100)}%</b> of the content words (not particles) in typical ${esc(freqName(L.dict))}-style content.</div>
+      ${(() => { const K = L.known; const pct = n => K.total ? ' (' + Math.round(100 * n / K.total) + '%)' : '';
+        return `<details class="lv-recon"><summary>Where your ${K.total.toLocaleString()} known Migaku words went</summary>
+        <table>
+          <tr><td>Found in the top 30,000</td><td>${K.matched.toLocaleString()}${pct(K.matched)}</td></tr>
+          ${K.viaReading ? `<tr><td class="sub">of which matched by reading (different spelling)</td><td>${K.viaReading.toLocaleString()}</td></tr>` : ''}
+          <tr><td>Rarer than the top 30,000</td><td>${K.rarer.toLocaleString()}${pct(K.rarer)}</td></tr>
+          <tr><td>Particles, grammar words, names (not counted)</td><td>${K.skipped.toLocaleString()}${pct(K.skipped)}</td></tr>
+          <tr><td>Not in the frequency list at all</td><td>${K.missing.length.toLocaleString()}${pct(K.missing.length)}</td></tr>
+        </table>
+        <p class="hint">The found count can be a little higher than the known count above when two Migaku spellings land on the same word.</p>
+        ${K.missing.length ? `<p class="hint">Not in the list (first 60): ${K.missing.slice(0, 60).map(esc).join('、')}</p><button class="btn small ghost" type="button" id="lvCopyMissing">Copy all ${K.missing.length.toLocaleString()} unmatched words</button>` : ''}
+        </details>`; })()}
+      <div class="lv-bars">${bars}</div>
+      <div class="hint">Each bar is a band of 1,000 words by frequency, from most common. ${L.frontier >= 0 ? `Your learning edge is around words ${(L.frontier * 1000 + 1).toLocaleString()}–${((L.frontier + 1) * 1000).toLocaleString()}.` : ''} Level is a rough guide from vocabulary size (${JLPT_VOCAB.map(([l, n]) => l + ' ≈ ' + n.toLocaleString()).join(', ')}).</div>
+    </div>
+    <div class="lv-sec"><h4>Words to learn from this episode</h4><p class="hint">New words in these subtitles, most common first (${esc(freqName(L.dict))} rank). Click one to play its best line. <span class="badge i1">i+1</span> = that line has only this one new word. ×N ▾ lists every line with the word.</p>
+      <label class="chk lw-i1only"><input type="checkbox" id="lwI1Only"${S.settings.levelI1Only ? ' checked' : ''}> Only words with an i+1 line (${words.filter(x => x.ent.best.n === 1).length})</label>
+      <div id="lvWords">${!S.cues.length ? '<p class="hint">Open subtitles to see words from the episode.</p>' : words.map((x, n) => `<div class="lw-row${x.ent.best.n === 1 ? ' is-i1' : ''}" data-n="${n}" data-cue="${x.ent.best.i}"><span class="lw-rank">${x.v != null ? '#' + Math.round(x.v).toLocaleString() : 'rare'}</span><span class="lw-word">${JP.furiganaHTML(x.ent.w)}</span>${x.ent.best.n === 1 ? `<span class="badge i1" title="Its best line has only this one new word. Click the row to play that line.">i+1</span>` : ''}${x.ent.cues.size > 1 ? `<button type="button" class="badge n lw-more" data-lwmore="${n}" title="Show every line with this word">×${x.ent.cues.size} ▾</button>` : ''}<span class="mr-mean" data-lwm="${n}"></span><button class="btn small ghost" type="button" data-lwcard="${n}">Card</button></div><div class="lw-lines" data-lwl="${n}" hidden></div>`).join('') || '<p class="hint">No new words in this episode.</p>'}</div>
+    </div>
+    ${S.cues.length && !nextUp.length && !review.length && !later.length ? '<div class="lv-sec"><p class="hint">No grammar points spotted in this episode (or you marked them all as known).</p></div>' : ''}
+    ${nextUp.length ? `<div class="lv-sec"><h4>Grammar in this episode at your next level: ${target}</h4><p class="hint">Mark the ones you know to hide them.</p>${nextUp.map(gRow).join('')}</div>` : ''}
+    ${review.length ? `<div class="lv-sec"><h4>Easier grammar in this episode</h4>${review.map(gRow).join('')}</div>` : ''}
+    ${later.length ? `<div class="lv-sec"><h4>Harder grammar in this episode</h4>${later.map(gRow).join('')}</div>` : ''}`;
+  S.levelWords = words;
+  $('#lvWords')?.classList.toggle('i1only', !!S.settings.levelI1Only);
+  const i1c = $('#lwI1Only'); if (i1c) i1c.onchange = () => { S.settings.levelI1Only = i1c.checked; saveSettings(); $('#lvWords').classList.toggle('i1only', i1c.checked); };
+  words.forEach(async (x, n) => {
+    const rows = await DictDB.lookup([x.e]).catch(() => []);
+    const el = box.querySelector(`[data-lwm="${n}"]`);
+    if (el) el.textContent = shortEnglish(rows.filter(r => r.kind !== 'ja'));
+  });
+}
+function box_on(el) { el.parentNode.querySelectorAll('.lw-line.on').forEach(x => x.classList.remove('on')); el.classList.add('on'); }
+$('#level').addEventListener('click', async e => {
+  if (e.target.id === 'lvCopyMissing') { navigator.clipboard.writeText(S.level.known.missing.join('\n')).then(() => toast('Copied', 'ok', 1500)); return; }
+  const lwc = e.target.closest('[data-lwcard]');
+  if (lwc) { const x = S.levelWords[+lwc.dataset.lwcard]; makeCard({ cue: x.ent.best.i, idx: x.ent.best.k, w: wordsFor(x.ent.best.i)[x.ent.best.k] }, false); return; }
+  const more = e.target.closest('[data-lwmore]');
+  if (more) {
+    const n = +more.dataset.lwmore, x = S.levelWords[n], box = $(`#level [data-lwl="${n}"]`);
+    if (!box.hidden) { box.hidden = true; more.textContent = more.textContent.replace('▴', '▾'); return; }
+    const i1 = S.mine ? S.mine.i1 : new Set();
+    box.innerHTML = [...x.ent.cues].sort((a, b) => a - b).map(i => `<div class="lw-line${i === x.ent.best.i ? ' best' : ''}" data-cue="${i}"><time>${fmt(S.cues[i].start)}</time>${i1.has(i) ? '<span class="badge i1">i+1</span>' : ''}<span class="lw-tx">${esc(S.cues[i].text)}</span></div>`).join('');
+    box.hidden = false; more.textContent = more.textContent.replace('▾', '▴'); return;
+  }
+  const ll = e.target.closest('.lw-line[data-cue]');
+  if (ll) { box_on(ll); playLineOnce(+ll.dataset.cue); return; }
+  const lw = e.target.closest('.lw-row[data-cue]');
+  if (lw) { playLineOnce(+lw.dataset.cue); return; }
+  const row = e.target.closest('.gr-row'); if (!row) return;
+  const g = Grammar.list.find(x => x.id === row.dataset.g);
+  const exLine = e.target.closest('.gr-exl');
+  if (exLine) {
+    row.querySelectorAll('.gr-exl.on').forEach(x => x.classList.remove('on'));
+    exLine.classList.add('on'); playLineOnce(+exLine.dataset.cue); return;
+  }
+  const exBtn = e.target.closest('[data-gex]');
+  if (exBtn) {
+    const list = row.querySelector('.gr-ex');
+    if (!list.hidden) { list.hidden = true; exBtn.textContent = exBtn.textContent.replace('▴', '▾'); return; }
+    const hits = Grammar.spot(S.cues).get(g.id) || [];
+    list.innerHTML = hits.map(i => {
+      const t = S.cues[i].text.replace(/\s/g, ''), m = t.match(g.re);
+      const line = m ? esc(t.slice(0, m.index)) + '<mark>' + esc(m[0]) + '</mark>' + esc(t.slice(m.index + m[0].length)) : esc(t);
+      return `<div class="gr-exl" data-cue="${i}" title="Jump to this line"><time>${fmt(S.cues[i].start)}</time><span>${line}</span></div>`;
+    }).join('');
+    list.hidden = false; exBtn.textContent = exBtn.textContent.replace('▾', '▴');
+    return;
+  }
+  if (e.target.closest('[data-gknow]')) {
+    const st = await chrome.storage.local.get('grammarKnown');
+    const set = new Set(st.grammarKnown || []); set.add(g.id);
+    await chrome.storage.local.set({ grammarKnown: [...set] });
+    row.remove(); toast(`Marked ${g.name} as known`, 'ok', 2000); return;
+  }
+  if (e.target.closest('[data-gai]')) {
+    const out = row.querySelector('.gr-ai'); const ex = (Grammar.spot(S.cues).get(g.id) || [])[0];
+    out.textContent = 'Asking Claude…';
+    const prompt = `Explain the Japanese grammar point 「${g.name}」 (${g.meaning}, JLPT ${g.level}) for a learner around ${S.level && S.level.passed || 'N5'}. ` +
+      `Plain text, English, at most 4 short lines: what it means, how to form it, one simple example sentence with its English.` +
+      (ex != null ? ` Then one line on how it is used in this line from the show: ${S.cues[ex].text}` : '') + ' No romaji, no markdown.';
+    try { const t = await AI.ask(prompt); out.innerHTML = furiText(String(t).trim()).replace(/\n/g, '<br>'); }
+    catch (err) { out.textContent = 'Could not ask Claude: ' + err.message; }
+  }
+});
+
+// ---------- sentence picker: best lines for a word ----------
+// Short, i+1, and "clean" (no other line overlapping or right next to it, so less crosstalk)
+function linesFor(key) {
+  const out = [];
+  const want = Math.min(16, targetLength());
+  S.cues.forEach((c, i) => {
+    const ws = wordsFor(i) || [];
+    const k = ws.findIndex(w => w.isContent && wordKey(w) === key);
+    if (k < 0) return;
+    const sts = cueStatus(i) || [];
+    const unk = new Set(ws.map((w, j) => (sts[j] === 'NEW' || sts[j] === 'UNKNOWN') ? (ws.keys ? ws.keys[j] : wordKey(w)) : null).filter(Boolean));
+    unk.delete(key);
+    const len = c.text.replace(/\s/g, '').length, dur = c.end - c.start;
+    const prev = S.cues[i - 1], next = S.cues[i + 1];
+    const clean = (!prev || c.start - prev.end >= 0.2) && (!next || next.start - c.end >= 0.2) && !/[\[\(（【♪]/.test(c.text);
+    const score = (unk.size === 0 ? 50 : unk.size === 1 ? 20 : 0) - unk.size * 6 + Math.max(0, 20 - Math.abs(len - want) * 1.5) + (clean ? 12 : 0) + (dur >= 0.8 && dur <= 5 ? 6 : 0);
+    out.push({ i, k, n: unk.size + 1, len, clean, score });
+  });
+  return out.sort((a, b) => b.score - a.score);
+}
+function lineBadges(l) {
+  return `${l.n === 1 ? '<span class="badge">i+1</span>' : `<span class="badge i2">i+${l.n}</span>`}${l.len <= 14 ? '<span class="badge n">short</span>' : ''}${l.clean ? '<span class="badge n">clean</span>' : ''}`;
+}
+
+// ---------- mining queue (batch) ----------
+async function loadQueue() { S.queue = ((await chrome.storage.local.get('mineQueue')).mineQueue || {})[S.subName] || []; updateQueueCount(); }
+async function saveQueue() {
+  const st = (await chrome.storage.local.get('mineQueue')).mineQueue || {};
+  if (S.queue.length) st[S.subName] = S.queue; else delete st[S.subName];
+  await chrome.storage.local.set({ mineQueue: st }); updateQueueCount();
+}
+function updateQueueCount() { $('#queueCount').textContent = S.queue && S.queue.length ? `(${S.queue.length})` : ''; }
+function queueAdd(h) {
+  if (!h || !h.w || !h.w.isContent) { toast('Hover over a word first.'); return; }
+  const key = wordKey(h.w);
+  if (S.queue.some(q => q.key === key)) { toast(`${key} is already queued.`, '', 1500); return; }
+  const best = linesFor(key)[0];
+  // keep the line you were on unless a clearly better one exists
+  const here = linesFor(key).find(l => l.i === h.cue);
+  const pick = best && here && best.score - here.score > 15 ? best : (here || best);
+  S.queue.push({ key, cue: pick ? pick.i : h.cue, idx: pick ? pick.k : h.idx });
+  saveQueue(); toast(`Queued ${key}${pick && pick.i !== h.cue ? ' (picked a shorter, cleaner line)' : ''}`, 'ok', 1800);
+  if (S.tab === 'queue') renderQueue();
+}
+function queueMany(entries) {
+  let n = 0;
+  for (const e of entries) {
+    if (S.queue.some(q => q.key === e.key)) continue;
+    const best = linesFor(e.key)[0] || { i: e.best.i, k: e.best.k };
+    S.queue.push({ key: e.key, cue: best.i, idx: best.k }); n++;
+  }
+  saveQueue(); toast(`Queued ${n} word${n === 1 ? '' : 's'}. Review them in the Queue tab.`, 'ok', 2500, [['Open Queue', () => showTab('queue')]]);
+}
+function renderQueue() {
+  const head = $('#queueHead'), box = $('#queueList');
+  if (!S.cues.length) { head.innerHTML = '<p class="hint" style="padding:12px">Open subtitles first.</p>'; box.innerHTML = ''; return; }
+  const q = S.queue || [];
+  head.innerHTML = `<div class="q-head"><b>${q.length} word${q.length === 1 ? '' : 's'} queued</b>
+    ${q.length ? `<button class="btn small" type="button" id="qMake" ${S.batchRun ? 'disabled' : ''}>Make all cards</button><button class="btn small ghost" type="button" id="qClear">Clear</button>` : ''}
+    ${S.batchRun ? '<button class="btn small ghost" type="button" id="qStop">Stop</button>' : ''}</div>
+    <p class="hint">Press ${keyName(S.settings.hotkeys.queue)} on a word while watching, or queue i+1 words from the Mine tab. Each card uses your card types from Settings. Pick a different line with "Lines".</p>
+    <div class="hint" id="qMsg">${esc(S.batchMsg || '')}</div>`;
+  box.innerHTML = q.map((it, n) => {
+    const ws = wordsFor(it.cue) || []; const w = ws[it.idx];
+    const alts = linesFor(it.key);
+    const cur = alts.find(l => l.i === it.cue) || { n: 0 };
+    const line = wordSpans(it.cue, S.settings.pitchColors === 'all').replace(`data-w="${it.idx}"`, `data-w="${it.idx}" data-t="1"`);
+    return `<div class="q-row${it.state ? ' ' + it.state : ''}" data-n="${n}">
+      <div class="mr-top"><span class="mr-word">${w ? JP.furiganaHTML(w) : esc(it.key)}</span>${cur.n ? lineBadges(cur) : ''}${it.state === 'dup' ? '<span class="badge i2">already has a card</span>' : it.state === 'err' ? `<span class="badge i2" title="${esc(it.err || '')}">failed</span>` : ''}
+      <span class="mr-mean" data-qm="${n}"></span>
+      ${alts.length > 1 ? `<button class="btn small ghost" type="button" data-alt="${n}">Lines (${alts.length}) ▾</button>` : ''}
+      ${it.state === 'dup' ? `<button class="btn small ghost" type="button" data-force="${n}">Make anyway</button>` : ''}
+      <button class="icon" type="button" data-del="${n}" title="Remove">×</button></div>
+      <div class="mr-line">${line}</div><div class="q-alts" hidden></div></div>`;
+  }).join('');
+  box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
+  q.forEach(async (it, n) => { const w = (wordsFor(it.cue) || [])[it.idx]; if (!w) return; const info = await lookupWord(w).catch(() => null); const el = box.querySelector(`[data-qm="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en); });
+  $('#qMake') && ($('#qMake').onclick = () => runQueue());
+  $('#qClear') && ($('#qClear').onclick = () => { S.queue = []; saveQueue(); renderQueue(); });
+  $('#qStop') && ($('#qStop').onclick = () => { S.batchStop = true; });
+}
+$('#queueList').addEventListener('click', async e => {
+  const row = e.target.closest('.q-row'); if (!row) return;
+  const n = +row.dataset.n, it = S.queue[n];
+  if (e.target.closest('[data-del]')) { S.queue.splice(n, 1); saveQueue(); renderQueue(); return; }
+  if (e.target.closest('[data-force]')) { const r = await makeCard({ cue: it.cue, idx: it.idx, w: wordsFor(it.cue)[it.idx] }, false, null, { batch: true, force: true }); if (r && r.ok) { S.queue.splice(n, 1); saveQueue(); } renderQueue(); return; }
+  const alt = e.target.closest('[data-alt]');
+  if (alt) {
+    const box = row.querySelector('.q-alts');
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = linesFor(it.key).map(l => `<div class="gr-exl${l.i === it.cue ? ' on' : ''}" data-pick="${l.i}" data-k="${l.k}"><time>${fmt(S.cues[l.i].start)}</time><span>${esc(S.cues[l.i].text)} ${lineBadges(l)}</span></div>`).join('');
+    box.hidden = false; return;
+  }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { it.cue = +pick.dataset.pick; it.idx = +pick.dataset.k; it.state = ''; saveQueue(); renderQueue(); playLineOnce(it.cue); return; }
+  if (!e.target.closest('button')) playLineOnce(it.cue);
+});
+async function runQueue() {
+  if (S.batchRun) return;
+  S.batchRun = true; S.batchStop = false;
+  const items = S.queue.filter(it => it.state !== 'dup');
+  let made = 0, dups = 0, errs = 0;
+  for (let k = 0; k < items.length && !S.batchStop; k++) {
+    const it = items[k];
+    S.batchMsg = `Making ${k + 1} of ${items.length}: ${it.key}…`; renderQueue();
+    while (cardBusy) await new Promise(r => setTimeout(r, 200));
+    const w = (wordsFor(it.cue) || [])[it.idx];
+    const r = w ? await makeCard({ cue: it.cue, idx: it.idx, w }, false, null, { batch: true }) : { err: 'line changed' };
+    if (r && r.ok) { made++; S.queue.splice(S.queue.indexOf(it), 1); }
+    else if (r && r.dup) { dups++; it.state = 'dup'; }
+    else { errs++; it.state = 'err'; it.err = r && r.err; }
+    await saveQueue();
+  }
+  S.batchRun = false;
+  S.batchMsg = `${S.batchStop ? 'Stopped. ' : ''}Made cards for ${made} word${made === 1 ? '' : 's'}${dups ? `, ${dups} already had cards` : ''}${errs ? `, ${errs} failed` : ''}.`;
+  renderQueue(); toast(S.batchMsg, made ? 'ok' : '', 5000);
+}
+
+// ---------- choose card types + decks for one mine (C) ----------
+function defaultDeck(t) { const T = Anki.TYPES[t]; return (S.settings['ctDeck_' + t] || '').trim() || (T.deck ? `${S.settings.deck}::${T.deck}` : S.settings.deck); }
+async function openCardChooser(target) {
+  if (!target) { toast('Hover over a word first, then press ' + keyName(S.settings.hotkeys.chooseCard) + '.'); return; }
+  S.chooseTarget = target;
+  const dlg = $('#dlgChoose');
+  $('#chooseWord').textContent = target.w ? target.w.surface : '';
+  $('#chooseList').innerHTML = Object.entries(Anki.TYPES).map(([id, T]) =>
+    `<div class="ct-row"><label class="chk"><input type="checkbox" data-ct="${id}" ${S.settings['ct_' + id] ? 'checked' : ''}> ${esc(T.label)}</label>
+     <input data-deck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('');
+  dlg.showModal();
+  Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
+}
+$('#chooseGo').onclick = e => {
+  e.preventDefault();
+  const types = [...document.querySelectorAll('#chooseList [data-ct]')].filter(c => c.checked).map(c => c.dataset.ct);
+  if (!types.length) { toast('Tick at least one card type.'); return; }
+  const decks = {}; document.querySelectorAll('#chooseList [data-deck]').forEach(i => decks[i.dataset.deck] = i.value);
+  $('#dlgChoose').close();
+  makeCard(S.chooseTarget, $('#chooseCtx').checked, { types, decks });
+};
+$('#dlgChoose').addEventListener('mousedown', e => {
+  if (e.target !== e.currentTarget) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+});
+$('#dlgChoose').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#chooseGo').click(); } });
+
+// ---------- the word on its own (native recording, or VOICEVOX) ----------
+let wordAudioEl = null;
+async function playWordAudio(info, userAsked) {
+  if (!info || !info.word || !userAsked) return; // only on 🔊 or R
+  const btn = $('#ppSay');
+  const reading = info.pitch ? info.pitch.reading : info.reading;
+  if (btn) btn.classList.add('busy');
+  const r = await WordAudio.get(info.word, reading, info.pitch ? info.pitch.accent : null, { voicevoxUrl: S.settings.pitchAudio === 'voicevox' ? S.settings.voicevoxUrl : null, speaker: +S.settings.voicevoxSpeaker }).catch(() => null);
+  const still = S.popupWord && S.popupWord.info === info;
+  if (btn) { btn.classList.remove('busy'); btn.classList.toggle('none', !r); }
+  if (!r) { if (userAsked) toast(`No recording found for ${info.word}. Install VOICEVOX (free) to hear any word with its pitch accent.`, '', 4000); return; }
+  if (btn) btn.title = 'Hear the word on its own · ' + r.source;
+  if (!still && !userAsked) return;
+  if (wordAudioEl) { wordAudioEl.pause(); URL.revokeObjectURL(wordAudioEl.src); }
+  wordAudioEl = new Audio(URL.createObjectURL(r.blob));
+  wordAudioEl.play().catch(() => {});
+}
+
+// ---------- your own word fixes: readings for names (唯 → ゆい) and words the tokenizer gets wrong ----------
+function showKey(name = S.videoName || S.subName) {
+  return String(name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】/g, ' ').replace(/[_.]+/g, ' ')
+    .replace(/\bS\d{1,2}\s*E\d{1,4}\b.*$/i, '').replace(/\s-\s*\d{1,4}\b.*$/, '').replace(/第\s*\d+\s*[話回].*$/, '').replace(/\b(?:EP?|Episode)\s*\d{1,4}\b.*$/i, '')
+    .replace(/#\d+.*$/, '').replace(/\s\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase() || 'unknown';
+}
+async function loadFixes() { S.fixes = (await chrome.storage.local.get('wordFixes')).wordFixes || { global: {}, shows: {} }; S.fixList = null; }
+async function saveFixes() { await chrome.storage.local.set({ wordFixes: S.fixes }); S.fixList = null; S.words.clear(); renderSubtitle(true); renderTranscript(); if (S.bdCue >= 0 && !$('#breakdown').hidden) openBreakdown(S.bdCue); }
+function fixList() {
+  if (S.fixList && S.fixListKey === showKey()) return S.fixList;
+  const F = S.fixes || { global: {}, shows: {} };
+  const all = { ...F.global, ...(F.shows[showKey()] || {}) };
+  S.fixListKey = showKey();
+  return (S.fixList = Object.entries(all).map(([surface, f]) => ({ surface, ...f })).sort((a, b) => b.surface.length - a.surface.length));
+}
+function applyFixes(words) {
+  const list = fixList(); if (!list.length) return words;
+  const out = [];
+  for (let k = 0; k < words.length; k++) {
+    let hit = null, end = k;
+    for (const f of list) {
+      let acc = '', m = k;
+      while (m < words.length && acc.length < f.surface.length) acc += words[m++].surface;
+      if (acc === f.surface) { hit = f; end = m - 1; break; }
+    }
+    if (!hit) { out.push(words[k]); continue; }
+    const toks = words.slice(k, end + 1).flatMap(w => w.tokens);
+    out.push({ tokens: toks, head: toks[0], surface: hit.surface, reading: JP.hiraToKata(hit.reading), base: hit.surface, baseReading: JP.hiraToKata(hit.reading),
+      pos: '名詞', isContent: true, isJapanese: true, fix: hit, pitch: JP.pitchFor(hit.surface, JP.hiraToKata(hit.reading), '名詞') || null });
+    k = end;
+  }
+  return out;
+}
+function openFixDialog(w) {
+  const f = w && w.fix;
+  $('#fixWord').value = f ? f.surface : w ? w.surface : '';
+  $('#fixReading').value = f ? f.reading : w ? JP.kataToHira(w.reading) : '';
+  $('#fixKind').value = f ? f.kind || 'name' : 'name';
+  $('#fixMeaning').value = f ? f.meaning || '' : '';
+  $('#fixScope').value = f && S.fixes.global[f.surface] && !(S.fixes.shows[showKey()] || {})[f.surface] ? 'global' : 'show';
+  $('#fixShow').textContent = showKey();
+  $('#fixMsg').textContent = '';
+  renderFixList();
+  $('#dlgFix').showModal();
+  $('#fixReading').focus(); $('#fixReading').select();
+}
+function renderFixList() {
+  const mine = S.fixes.shows[showKey()] || {}, glob = S.fixes.global;
+  const rows = [...Object.entries(mine).map(([s, f]) => [s, f, 'show']), ...Object.entries(glob).map(([s, f]) => [s, f, 'global'])];
+  $('#fixList').innerHTML = rows.length ? rows.map(([s, f, sc]) => `<div class="fx-row"><b>${esc(s)}</b><span>${esc(f.reading)}</span><span class="hint">${f.kind === 'name' ? 'name' : 'word'}${f.meaning ? ' · ' + esc(f.meaning) : ''}${sc === 'global' ? ' · everywhere' : ''}</span><button class="icon" type="button" data-fxdel="${esc(s)}" data-sc="${sc}" title="Remove">×</button></div>`).join('') : '<p class="hint">No fixes yet.</p>';
+}
+$('#fixSave').onclick = async () => {
+  const surface = $('#fixWord').value.trim(), reading = JP.kataToHira($('#fixReading').value.trim());
+  if (!surface || !reading) { $('#fixMsg').textContent = 'Fill in the word and its reading.'; return; }
+  if (!/^[぀-ゟ゠-ヿー]+$/.test(reading)) { $('#fixMsg').textContent = 'The reading must be in kana, like ゆい.'; return; }
+  const fix = { reading, kind: $('#fixKind').value, meaning: $('#fixMeaning').value.trim() };
+  const sk = showKey();
+  delete S.fixes.global[surface]; if (S.fixes.shows[sk]) delete S.fixes.shows[sk][surface];
+  if ($('#fixScope').value === 'global') S.fixes.global[surface] = fix; else (S.fixes.shows[sk] = S.fixes.shows[sk] || {})[surface] = fix;
+  await saveFixes(); renderFixList();
+  $('#fixMsg').textContent = `Saved: ${surface} → ${reading}`;
+};
+$('#fixList').onclick = async e => {
+  const b = e.target.closest('[data-fxdel]'); if (!b) return;
+  if (b.dataset.sc === 'global') delete S.fixes.global[b.dataset.fxdel]; else delete (S.fixes.shows[showKey()] || {})[b.dataset.fxdel];
+  await saveFixes(); renderFixList();
+};
+// Ask Claude for the show's names and how they're read, then you tick the ones to keep
+$('#fixFind').onclick = async () => {
+  if (!S.cues.length) { $('#fixMsg').textContent = 'Open the subtitles first.'; return; }
+  if (S.settings.aiMode === 'off') { $('#fixMsg').textContent = 'Turn on AI in Settings first.'; return; }
+  const kanjiLines = S.cues.map(c => c.text.replace(/\n/g, ' ')).filter(t => /[一-鿿]/.test(t));
+  const sample = kanjiLines.slice(0, 400).join('\n');
+  $('#fixMsg').textContent = 'Asking Claude for the names in this episode…'; $('#fixFind').disabled = true;
+  try {
+    const reply = await AI.ask(`These are Japanese subtitle lines from one episode of a show (file: "${S.videoName || S.subName}"). List every person, character, pet, place or group NAME that is written with kanji in these lines, with how it is read IN THIS SHOW. Japanese tokenizers often misread names as ordinary words (for example in K-On!, 唯 is the name Yui, read ゆい, not ただ), so include those especially. Only names that actually appear in the lines. One per line, in the form: kanji|reading in hiragana|English (romaji name and who it is, very short). Nothing else.\n\n${sample}`);
+    const found = [];
+    for (const line of String(reply).split('\n')) {
+      const m = line.replace(/^[\s\-*•\d.)]+/, '').split('|').map(x => x.trim());
+      if (m.length >= 2 && /[一-鿿]/.test(m[0]) && /^[぀-ゟー]+$/.test(m[1]) && m[0].length <= 10) found.push({ surface: m[0], reading: m[1], meaning: m[2] || '' });
+    }
+    const have = new Set(fixList().map(f => f.surface));
+    const fresh = found.filter(f => !have.has(f.surface) && S.cues.some(c => c.text.includes(f.surface)));
+    if (!fresh.length) { $('#fixMsg').textContent = found.length ? 'All the names Claude found are already fixed.' : 'Claude did not find any names written in kanji.'; return; }
+    $('#fixMsg').innerHTML = `<b>Names Claude found</b> (untick any that are wrong):<div class="fx-found">${fresh.map((f, k) => `<label class="chk"><input type="checkbox" data-k="${k}" checked> <b>${esc(f.surface)}</b> ${esc(f.reading)} <span class="hint">${esc(f.meaning)}</span></label>`).join('')}</div><button class="btn small" type="button" id="fixAddFound">Add the ticked names for this show</button>`;
+    $('#fixAddFound').onclick = async () => {
+      const sk = showKey(); S.fixes.shows[sk] = S.fixes.shows[sk] || {};
+      let n = 0;
+      document.querySelectorAll('.fx-found input:checked').forEach(i => { const f = fresh[+i.dataset.k]; S.fixes.shows[sk][f.surface] = { reading: f.reading, kind: 'name', meaning: f.meaning }; n++; });
+      await saveFixes(); renderFixList(); $('#fixMsg').textContent = `Added ${n} name${n === 1 ? '' : 's'}.`;
+    };
+  } catch (e) { $('#fixMsg').textContent = 'Could not ask Claude: ' + e.message; }
+  finally { $('#fixFind').disabled = false; }
+};
+
+// ---------- edit a subtitle line's text (typos, wrong kanji) ----------
+function openLineEdit(i) {
+  if (!S.cues[i]) return;
+  $('#lineEditText').value = S.cues[i].text;
+  $('#lineEditInfo').textContent = `Line ${i + 1} · ${fmt(S.cues[i].start)}`;
+  $('#lineEditSave').onclick = async () => {
+    const t = $('#lineEditText').value.trim(); if (!t) return;
+    S.cues[i].text = t; S.words.delete(i);
+    await Library.remember(S.subName, S.cues, false).catch(() => {});
+    $('#dlgLineEdit').close(); renderTranscript(); renderSubtitle(true);
+    if (!$('#breakdown').hidden && S.bdCue === i) openBreakdown(i);
+    toast('Line saved', 'ok');
+  };
+  $('#dlgLineEdit').showModal();
+}
+
+// ---------- English subtitles generated from the Japanese (AI), carrying meaning and nuance ----------
+const GEN_BATCH = 20;
+function genEnName() { return `${S.videoName || S.subName} [AI English]`; }
+function genPrompt(lines, before) {
+  return `Translate these subtitle lines from a Japanese show into English subtitles.
+Carry the overall meaning, tone and nuance: who is talking to whom, politeness or rudeness, teasing, sarcasm, what is implied but not said, and set phrases rendered the way an English speaker would say them. Do not translate word for word. Keep each line short enough to read as a subtitle. Keep names in romaji. When a sentence runs across two lines, split the English so each line still reads naturally. Sound effects or bracketed notes: translate briefly, like [door slams].
+${before.length ? `\nEarlier lines, for context only (do not translate these again):\n${before.map(([ja, en]) => `${ja}  →  ${en}`).join('\n')}\n` : ''}
+Lines to translate:
+${lines.map(([n, ja]) => `${n}: ${ja.replace(/\n/g, ' / ')}`).join('\n')}
+
+Reply with exactly one line per number, in the form "N: English", and nothing else.`;
+}
+async function generateEnglish(force) {
+  if (!S.cues.length) { toast('Open Japanese subtitles first.'); return; }
+  if (S.settings.aiMode === 'off') { toast('Turn on AI in Settings first.', 'err'); return; }
+  if (S.genEn) { toast('Already generating English…'); return; }
+  const name = genEnName();
+  const old = force ? null : await enGet(name);
+  const done = new Map(); // start time → English
+  if (old) for (const c of old) done.set(c.start.toFixed(2), c.text);
+  const todo = S.cues.map((c, i) => i).filter(i => JP.hasJapanese(S.cues[i].text) && !done.has(S.cues[i].start.toFixed(2)));
+  const build = () => S.cues.filter(c => done.has(c.start.toFixed(2))).map(c => ({ start: c.start, end: c.end, text: done.get(c.start.toFixed(2)) }));
+  const show = () => { const cues = build(); if (!cues.length) return; S.enCues = cues; S.enName = name; S.lastEn = -2; renderEnglish(true); updateNames(); };
+  await setEnShift(S.offset); // the English uses the Japanese line timings
+  if (!todo.length) { loadEnglish(build(), name); toast('English for this episode is already generated. Pick "Regenerate" in the Subs menu to make it again.', 'ok', 4000); return; }
+  if (S.settings.subEn === 'hide') { S.settings.subEn = 'show'; saveSettings(); }
+  S.genEn = { stop: false };
+  const t = toast('', '', 0, [['Stop', () => { S.genEn && (S.genEn.stop = true); }]]);
+  const msg = m => { t.firstChild.textContent = m; };
+  msg(`Generating English… 0 / ${todo.length} lines`);
+  show();
+  let n = 0, failed = 0, lastErr = '';
+  try {
+    for (let b = 0; b < todo.length && !S.genEn.stop; b += GEN_BATCH) {
+      const batch = todo.slice(b, b + GEN_BATCH);
+      const first = batch[0];
+      const before = [];
+      for (let k = Math.max(0, first - 4); k < first; k++) before.push([S.cues[k].text.replace(/\n/g, ' / '), done.get(S.cues[k].start.toFixed(2)) || '(not translated)']);
+      let reply = '';
+      for (let attempt = 0; attempt < 2 && !reply && !S.genEn.stop; attempt++) {
+        try { reply = await Promise.race([AI.ask(genPrompt(batch.map(i => [i + 1, S.cues[i].text]), before)), new Promise((_, rej) => setTimeout(() => rej(new Error('Claude took too long')), 150000))]); }
+        catch (e) { if (e.needsConnect) throw e; lastErr = e.message; console.warn('generate English batch', e); }
+      }
+      const got = new Map();
+      const txt = typeof reply === 'string' ? reply : (reply && (reply.text || JSON.stringify(reply))) || '';
+      for (const raw of txt.split('\n')) {
+        const line = raw.replace(/[*_`]/g, '').replace(/^\s*(?:line\s*)?/i, '');
+        const m = line.match(/^(\d+)\s*[:.)）：\-–]\s*(.+)$/);
+        if (m) got.set(+m[1], m[2].replace(/^["“]|["”]$/g, '').trim());
+      }
+      for (const i of batch) { const en = got.get(i + 1); if (en) { done.set(S.cues[i].start.toFixed(2), en); n++; } else failed++; }
+      await enStore(name, build());
+      show();
+      msg(`Generating English… ${n} / ${todo.length} lines${failed ? ` (${failed} missed${lastErr ? ': ' + lastErr : ''})` : ''}`);
+    }
+    const stopped = S.genEn.stop;
+    t.remove();
+    if (!build().length) { toast('Could not generate English' + (lastErr ? ': ' + lastErr : '') + '. Check the AI dot (top right).', 'err', 9000); return; }
+    loadEnglish(build(), name, true);
+    toast(stopped ? `Stopped. ${n} lines translated; run it again to finish the rest.` : `English subtitles ready (${build().length} lines)${failed ? `, ${failed} lines missed${lastErr ? ' (' + lastErr + ')' : ''}: run it again to fill them` : ''}. Saved for this episode.`, failed ? 'warn' : 'ok', failed ? 9000 : 5000);
+  } catch (e) {
+    t.remove();
+    toast('Could not generate English: ' + e.message, 'err', 8000);
+  } finally { S.genEn = null; }
+}
+
+// ---------- listening modes: prime (English first, then the line) and prime + i+1 ----------
+const MODE_NAMES = { normal: 'Normal', prime: 'Prime listening', primePlus: 'Prime listening + i+1' };
+function setListenMode(m, announce) {
+  S.settings.listenMode = MODE_NAMES[m] ? m : 'normal';
+  if (S.prime) endPrime(false);
+  S.primeDone = null;
+  saveSettings();
+  $('#modeBadge').hidden = S.settings.listenMode === 'normal';
+  $('#modeBadge').textContent = MODE_NAMES[S.settings.listenMode];
+  if (announce) toast(S.settings.listenMode === 'normal' ? 'Listening mode: normal' :
+    S.settings.listenMode === 'prime' ? 'Prime listening: each line\'s English shows first, then the line plays.' :
+    'Prime listening + i+1: English first; on i+1 lines it stops on the Japanese until you press play.', '', 3500);
+}
+function primeTick() {
+  const mode = S.settings.listenMode;
+  if (mode === 'normal' || video.paused || S.recording || S.shadowBusy || !S.cues.length || S.prime || video.seeking) return;
+  const t = subTime();
+  const i = Subs.activeIndex(S.cues, t + 0.12);
+  if (i < 0 || i === S.primeDone) return;
+  const c = S.cues[i];
+  // a busy page can miss the exact moment a line starts: catch it anywhere in its first part and go back to its start
+  if (t > c.start + Math.min(1.5, Math.max(0.35, (c.end - c.start) * 0.4))) { S.primeDone = i; return; }
+  S.primeDone = i;
+  if (!JP.hasJapanese(c.text)) return;
+  const plus = mode === 'primePlus' && !!(S.mine && S.mine.i1 && S.mine.i1.has(i));
+  const en = plus ? '' : enTextFor(i);
+  if (!plus && !en) return; // no English for this line: just play it
+  video.pause();
+  S.prime = { i, plus };
+  S.primeOwnSeek = true;
+  video.currentTime = c.start + S.offset + 0.02;
+  document.body.classList.add(plus ? 'prime-ja' : 'prime-en');
+  S.lastEn = -2; renderEnglish(true); renderSubtitle(true);
+  if (plus) primePopup(i);
+  if (!plus) {
+    const ms = Math.min(8000, (+S.settings.primeSec || 1.5) * 1000 + en.length * 45);
+    S.primeTimer = setTimeout(() => { if (S.prime && S.prime.i === i) endPrime(true); }, ms);
+  }
+}
+// prime + i+1: open the pop-up for the line's one new word right away; clicking the video closes it and plays on
+function primePopup(i) {
+  const l = S.mine && S.mine.lines && S.mine.lines[i];
+  const k = l && l.unk.size ? [...l.unk.values()][0] : -1;
+  const el = k >= 0 && $(`#subLine .w[data-c="${i}"][data-w="${k}"]`);
+  if (!el) return;
+  const h = wordAt(el); if (!h) return;
+  document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover'));
+  el.classList.add('hover');
+  S.hover = h; S.resumeOnLeave = true;
+  showPopup(h);
+}
+function endPrime(play) {
+  clearTimeout(S.primeTimer);
+  S.prime = null;
+  document.body.classList.remove('prime-en', 'prime-ja');
+  S.lastEn = -2; renderEnglish(true);
+  if (play) video.play().catch(() => {});
+}
+video.addEventListener('play', () => { if (S.prime) endPrime(false); });
+video.addEventListener('seeking', () => {
+  if (S.primeOwnSeek) { S.primeOwnSeek = false; return; }
+  S.primeDone = null; // you jumped (arrows, replay, transcript): prime that line again
+});
+
+// ---------- episode folders: open a video folder (+ subtitle folders), subtitles matched by name ----------
+const canPickDir = typeof window.showDirectoryPicker === 'function';
+async function scanFolders(h) {
+  const vids = [], subs = [];
+  if (h.video) for (const e of await Folders.walk(h.video)) (Folders.VIDEO.test(e.name) ? vids : subs).push(e);
+  for (const d of h.subs || []) for (const e of await Folders.walk(d)) if (Folders.SUB.test(e.name)) subs.push(e);
+  return { vids, subs };
+}
+async function setFolder(vids, subs, label) {
+  const over = (await chrome.storage.local.get('folderOver')).folderOver || {};
+  S.folder = { label, vids, subs, over, eps: await Folders.build(vids, subs) };
+  if (S.tab === 'library') renderLibrary();
+}
+async function folderFromHandles(h, ask) {
+  const all = [h.video, ...(h.subs || [])].filter(Boolean);
+  for (const d of all) {
+    let p = await d.queryPermission({ mode: 'read' });
+    if (p !== 'granted' && ask) p = await d.requestPermission({ mode: 'read' });
+    if (p !== 'granted') return false;
+  }
+  const { vids, subs } = await scanFolders(h);
+  await setFolder(vids, subs, [h.video && h.video.name, ...(h.subs || []).map(d => d.name)].filter(Boolean).join(' + '));
+  return true;
+}
+async function pickVideoFolder() {
+  if (!canPickDir) { $('#folderVidIn').click(); return; }
+  let d; try { d = await window.showDirectoryPicker({ id: 'km-video', mode: 'read' }); } catch { return; }
+  const h = { video: d, subs: [] };
+  await Folders.saveHandles(h); await folderFromHandles(h, true);
+  toast(`${S.folder.eps.length} episode${S.folder.eps.length === 1 ? '' : 's'} found in ${d.name}.`, 'ok', 3000);
+}
+async function pickSubFolder() {
+  if (!canPickDir) { $('#folderSubIn').click(); return; }
+  let d; try { d = await window.showDirectoryPicker({ id: 'km-subs', mode: 'read' }); } catch { return; }
+  const h = await Folders.loadHandles();
+  h.subs = [...(h.subs || []), d]; await Folders.saveHandles(h);
+  if (h.video) await folderFromHandles(h, true);
+  else { const subs = (await Folders.walk(d)).filter(e => Folders.SUB.test(e.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], d.name); }
+  const n = S.folder.eps.filter(e => e.ja || e.en).length;
+  toast(`Subtitles matched for ${n} of ${S.folder.eps.length} episodes.`, 'ok', 3000);
+}
+function epSub(ep, lang) {
+  const o = (S.folder.over[ep.name] || {})[lang];
+  if (o === '') return null; // you chose none
+  if (o) return S.folder.subs.find(s => s.path === o) || ep[lang];
+  return ep[lang];
+}
+async function openEpisode(k) {
+  const ep = S.folder && S.folder.eps[k]; if (!ep) return;
+  try {
+    const vf = await Folders.fileOf(ep), ja = epSub(ep, 'ja'), en = epSub(ep, 'en');
+    S.skipAuto = !!ja;
+    if (S.scene) exitScene();
+    englishOff(); // this episode's English (or none); embedded English may still be picked automatically
+    openVideo(vf);
+    await S.mkvProbe;
+    if (ja) await openSubs(await Folders.fileOf(ja), false, true);
+    if (en) await openSubs(await Folders.fileOf(en), true);
+    S.folder.cur = k;
+    if (S.tab === 'library') renderLibrary();
+  } catch (e) { toast('Could not open that episode: ' + e.message + ' (reconnect the folder in the Library tab)', 'err', 6000); }
+}
+function curEpisodeIndex() { return S.folder ? S.folder.eps.findIndex(e => e.name === S.videoName) : -1; }
+video.addEventListener('ended', () => {
+  const k = curEpisodeIndex();
+  if (k >= 0 && S.folder.eps[k + 1]) toast('Episode finished.', 'ok', 0, [['Next episode', () => openEpisode(k + 1)], ['Stay', () => {}]]);
+});
+async function renderFolder(box) {
+  if (!S.folder && canPickDir && !S.folderTried) {
+    S.folderTried = true;
+    const h = await Folders.loadHandles().catch(() => null);
+    if (h && h.video && await folderFromHandles(h, false).catch(() => false)) return; // re-renders
+    S.folderSaved = h && h.video ? h : null;
+  }
+  const F = S.folder, short = n => n.replace(/\.[a-z0-9]{2,4}$/i, '');
+  const acts = `<div class="mine-acts"><button class="btn small" type="button" id="fdVid">${F ? 'Change video folder' : 'Open video folder'}</button><button class="btn small ghost" type="button" id="fdSub">Add subtitle folder</button>
+    ${!F && S.folderSaved ? `<button class="btn small ghost" type="button" id="fdRe">Reconnect ${esc(S.folderSaved.video.name)}</button>` : ''}
+    ${F ? '<button class="btn small ghost" type="button" id="fdClear">Forget folders</button>' : ''}
+    <input type="file" id="folderVidIn" webkitdirectory hidden><input type="file" id="folderSubIn" webkitdirectory hidden></div>`;
+  if (!F) { box.innerHTML = acts + '<p class="hint">Pick the folder with your episodes, and the folder with your subtitle files if they are somewhere else. Japanese and English subtitles are found and matched to episodes by their names (S01E05, - 05, 第5話, [05] …).</p>'; }
+  else {
+    const k = curEpisodeIndex();
+    const opts = (ep, lang) => { const cur = epSub(ep, lang), list = F.subs.filter(s => s.lang === lang);
+      return `<select data-lang="${lang}" title="${esc(cur ? cur.path : 'none')}"><option value="*">${cur ? esc(short(cur.name)) : (lang === 'ja' ? 'embedded / none' : 'none')}</option>${list.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}</select>`; };
+    box.innerHTML = acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
+        <button class="btn small ghost" type="button" id="fdPrev"${k > 0 ? '' : ' disabled'}>◀ Previous</button><button class="btn small ghost" type="button" id="fdNext"${k >= 0 && k < F.eps.length - 1 || k < 0 && F.eps.length ? '' : ' disabled'}>${k < 0 ? 'Start ▶' : 'Next ▶'}</button></div>
+      <table class="lib-table fd-table"><tr><th>#</th><th>Episode</th><th>Japanese</th><th>English</th><th></th></tr>
+      ${F.eps.map((ep, i) => `<tr data-k="${i}"${i === k ? ' class="cur"' : ''}><td>${ep.ep != null ? (ep.season && new Set(F.eps.map(e => e.season)).size > 1 ? ep.season + '-' : '') + ep.ep : ''}</td><td title="${esc(ep.path)}">${esc(short(ep.name))}</td>
+        <td>${opts(ep, 'ja')}</td><td>${opts(ep, 'en')}</td><td><button class="btn small ghost" type="button" data-open>Open</button></td></tr>`).join('')}</table>`;
+    box.querySelector('.fd-table').onchange = async e => {
+      const sel = e.target.closest('select'); if (!sel) return;
+      const ep = F.eps[+sel.closest('tr').dataset.k];
+      const o = F.over[ep.name] = F.over[ep.name] || {};
+      if (sel.value === '*') delete o[sel.dataset.lang]; else o[sel.dataset.lang] = sel.value;
+      await chrome.storage.local.set({ folderOver: F.over });
+      renderFolder(box);
+    };
+    box.querySelector('.fd-table').onclick = e => { const b = e.target.closest('[data-open]'); if (b) openEpisode(+b.closest('tr').dataset.k); };
+    $('#fdPrev').onclick = () => openEpisode(k - 1);
+    $('#fdNext').onclick = () => openEpisode(k < 0 ? 0 : k + 1);
+    $('#fdClear').onclick = async () => { await Folders.saveHandles({ video: null, subs: [] }); S.folder = null; S.folderSaved = null; renderFolder(box); };
+  }
+  $('#fdVid').onclick = pickVideoFolder;
+  $('#fdSub').onclick = pickSubFolder;
+  $('#fdRe') && ($('#fdRe').onclick = async () => { if (!await folderFromHandles(S.folderSaved, true)) toast('Permission not given.', 'err'); });
+  $('#folderVidIn').onchange = async e => { const all = Folders.fromInput(e.target.files); await setFolder(all.filter(x => Folders.VIDEO.test(x.name)), all.filter(x => Folders.SUB.test(x.name)), 'Folder'); };
+  $('#folderSubIn').onchange = async e => { const subs = Folders.fromInput(e.target.files).filter(x => Folders.SUB.test(x.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], (S.folder ? S.folder.label + ' + ' : '') + 'subtitles'); };
+}
+
+// ---------- scenes: a few minutes to study, loop, card and take with you ----------
+const SCENE_PAD = [0.4, 0.6]; // seconds before the first line and after the last
+const sceneT0 = sc => Math.max(0, S.cues[sc.a].start + S.offset - SCENE_PAD[0]);
+const sceneT1 = sc => Math.min(video.duration || Infinity, S.cues[sc.b].end + S.offset + SCENE_PAD[1]);
+const safeName = n => String(n).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'scene';
+const sceneTagSlug = n => String(n).replace(/[\s:"]+/g, '_').slice(0, 60);
+function curCue() { const a = activeCue(); return a >= 0 ? a : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()); }
+async function scenesOf(name = S.subName) { const ep = name && await Library.get(name); return (ep && ep.scenes) || []; }
+async function saveScenes(list, name = S.subName) { await Library.update(name, { scenes: list }); }
+
+function sceneMark(which) {
+  if (!S.cues.length) { toast('Open a video with subtitles first.'); return; }
+  const i = curCue();
+  if (i < 0) { toast('No subtitle line here yet.'); return; }
+  if (which === 'a') {
+    S.markA = i; markTranscriptRange(i, i);
+    toast(`Scene starts at ${fmt(S.cues[i].start)}. Play to where it ends and press ${keyName(S.settings.hotkeys.sceneEnd)}.`, '', 4000);
+    return;
+  }
+  if (S.markA == null) { toast(`Press ${keyName(S.settings.hotkeys.sceneStart)} at the first line of the scene first.`); return; }
+  const a = Math.min(S.markA, i), b = Math.max(S.markA, i);
+  S.markA = null;
+  openSceneDialog({ a, b });
+}
+function markTranscriptRange(a, b) {
+  document.querySelectorAll('#transcript .cue.sel').forEach(el => el.classList.remove('sel'));
+  if (a == null) return;
+  for (let k = Math.min(a, b); k <= Math.max(a, b); k++) document.querySelector(`#transcript .cue[data-i="${k}"]`)?.classList.add('sel');
+}
+// drag across lines in the transcript to make a scene
+(() => {
+  const box = $('#transcript');
+  let from = null, moved = false;
+  box.addEventListener('mousedown', e => {
+    const c = e.target.closest('.cue'); if (!c || e.button !== 0) return;
+    from = +c.dataset.i; moved = false; e.preventDefault();
+  });
+  box.addEventListener('mouseover', e => {
+    if (from == null) return;
+    const c = e.target.closest('.cue'); if (!c) return;
+    if (+c.dataset.i !== from) moved = true;
+    if (moved) markTranscriptRange(from, +c.dataset.i);
+  });
+  document.addEventListener('mouseup', e => {
+    if (from == null) return;
+    const c = e.target.closest && e.target.closest('#transcript .cue');
+    const a = from; from = null;
+    if (!moved || !c) { if (moved) markTranscriptRange(null); return; }
+    S.dragJustMade = true; setTimeout(() => S.dragJustMade = false, 50);
+    const b = +c.dataset.i;
+    openSceneDialog({ a: Math.min(a, b), b: Math.max(a, b) });
+  });
+})();
+
+function openSceneDialog(sc) {
+  const ep = S.subName.replace(/\.(srt|ass|ssa|vtt)$/i, '').replace(/\[[^\]]*\]$/, '').trim();
+  const first = S.cues[sc.a].text.replace(/\s+/g, ' ').slice(0, 14);
+  const n = sc.b - sc.a + 1;
+  markTranscriptRange(sc.a, sc.b);
+  $('#sceneInfo').textContent = `${fmt(S.cues[sc.a].start)}–${fmt(S.cues[sc.b].end)} · ${n} line${n === 1 ? '' : 's'} · ${Math.round(S.cues[sc.b].end - S.cues[sc.a].start)} s`;
+  $('#sceneName').value = sc.name || `${ep.slice(0, 40)} ${fmt(S.cues[sc.a].start)} ${first}`.trim();
+  $('#sceneSave').onclick = async () => {
+    const name = $('#sceneName').value.trim() || 'Scene';
+    const list = await scenesOf();
+    const old = sc.id && list.find(x => x.id === sc.id);
+    if (old) Object.assign(old, { name, a: sc.a, b: sc.b });
+    else list.push(Object.assign(sc, { id: 'sc' + Date.now(), name, video: S.videoName, created: Date.now() }));
+    await saveScenes(list);
+    $('#dlgScene').close();
+    enterScene(old || sc);
+    toast(`Saved scene “${name}”. It's in the Library under this episode.`, 'ok', 3500);
+  };
+  $('#dlgScene').showModal();
+  $('#sceneName').select();
+}
+$('#dlgScene').addEventListener('close', () => { if (!S.scene) markTranscriptRange(null); });
+
+function enterScene(sc) {
+  S.scene = { ...sc, loop: true, rounds: 0 };
+  if (S.tab !== 'transcript') showTab('transcript');
+  applySceneToTranscript();
+  renderSceneBar();
+  seekCue(sc.a);
+}
+function exitScene() {
+  S.scene = null;
+  if (S.shadow) toggleShadow();
+  document.body.classList.remove('subs-hidden');
+  applySceneToTranscript(); renderSceneBar();
+}
+function applySceneToTranscript() {
+  const sc = S.scene;
+  $('#transcript').classList.toggle('scene-only', !!sc);
+  document.querySelectorAll('#transcript .cue').forEach(el => { const i = +el.dataset.i; el.classList.toggle('out', !!sc && (i < sc.a || i > sc.b)); el.classList.remove('sel'); });
+}
+function renderSceneBar() {
+  const bar = $('#sceneBar'), sc = S.scene;
+  bar.hidden = !sc;
+  if (!sc) return;
+  const n = sc.b - sc.a + 1;
+  bar.innerHTML = `<div class="sc-title"><b title="${esc(sc.name)}">🎬 ${esc(sc.name)}</b><span class="hint">${fmt(S.cues[sc.a].start)}–${fmt(S.cues[sc.b].end)} · ${n} lines${sc.rounds ? ` · heard ${sc.rounds}×` : ''}</span><button class="icon" type="button" id="scExit" title="Leave the scene">×</button></div>
+    <div class="sc-acts">
+      <button class="btn small${sc.loop ? '' : ' ghost'}" type="button" id="scLoop" title="Start again from the top when the scene ends">⟳ Loop ${sc.loop ? 'on' : 'off'}</button>
+      <button class="btn small${S.shadow ? '' : ' ghost'}" type="button" id="scLines" title="Plays one line, pauses for you to repeat it (shadowing, ${keyName(S.settings.hotkeys.shadow)})">Line by line</button>
+      <button class="btn small${document.body.classList.contains('subs-hidden') ? '' : ' ghost'}" type="button" id="scHide" title="Hide the subtitles to test your ears. Hover the subtitle area to peek.">Hide subs</button>
+      <button class="btn small ghost" type="button" id="scPack">Export pack</button>
+      <button class="btn small ghost" type="button" id="scEdit" title="Rename, or change where it starts and ends">Edit</button></div>`;
+  $('#scExit').onclick = exitScene;
+  $('#scLoop').onclick = () => { sc.loop = !sc.loop; renderSceneBar(); };
+  $('#scLines').onclick = () => { toggleShadow(); renderSceneBar(); };
+  $('#scHide').onclick = () => { document.body.classList.toggle('subs-hidden'); renderSceneBar(); };
+  $('#scPack').onclick = () => openScenePack(sc);
+  $('#scEdit').onclick = () => openSceneEdit(sc);
+}
+function openSceneEdit(sc) {
+  $('#sceneEditA').max = $('#sceneEditB').max = S.cues.length;
+  $('#sceneEditName').value = sc.name; $('#sceneEditA').value = sc.a + 1; $('#sceneEditB').value = sc.b + 1;
+  const show = () => { const a = +$('#sceneEditA').value - 1, b = +$('#sceneEditB').value - 1;
+    $('#sceneEditInfo').textContent = S.cues[a] && S.cues[b] && a <= b ? `${fmt(S.cues[a].start)} 「${S.cues[a].text.slice(0, 16)}」 → ${fmt(S.cues[b].end)} 「${S.cues[b].text.slice(0, 16)}」` : 'The first line must come before the last.'; };
+  $('#sceneEditA').oninput = $('#sceneEditB').oninput = show; show();
+  $('#sceneEditSave').onclick = async () => {
+    const a = +$('#sceneEditA').value - 1, b = +$('#sceneEditB').value - 1;
+    if (!S.cues[a] || !S.cues[b] || a > b) return;
+    const list = await scenesOf(); const it = list.find(x => x.id === sc.id);
+    if (it) { Object.assign(it, { name: $('#sceneEditName').value.trim() || it.name, a, b }); await saveScenes(list); }
+    Object.assign(S.scene, { name: $('#sceneEditName').value.trim() || sc.name, a, b });
+    $('#dlgSceneEdit').close(); applySceneToTranscript(); renderSceneBar();
+  };
+  $('#sceneEditDel').onclick = async () => {
+    await saveScenes((await scenesOf()).filter(x => x.id !== sc.id));
+    $('#dlgSceneEdit').close(); exitScene(); toast('Scene deleted.', '', 2000);
+  };
+  $('#dlgSceneEdit').showModal();
+}
+// loop + keep the scene in view (called from loop())
+function sceneTick() {
+  const sc = S.scene;
+  if (!sc || S.recording || video.paused || S.shadowBusy) return;
+  if (video.currentTime >= sceneT1(sc)) {
+    if (sc.loop) { video.currentTime = sceneT0(sc); sc.rounds++; renderSceneBar(); }
+    else { video.pause(); }
+  }
+}
+
+// ---------- scene → Anki: every line, in order, into its own deck ----------
+function openSceneAnki(sc) {
+  const s = S.settings;
+  const root = `${s.deck}::Scenes::${sc.name.replace(/::/g, ' ')}`;
+  $('#sceneAnkiTypes').innerHTML = Object.entries(Anki.TYPES).filter(([t]) => !['word', 'pitch', 'wordListen'].includes(t)).map(([t, T]) =>
+    `<label class="chk"><input type="checkbox" data-t="${t}"${s['ct_' + t] ? ' checked' : ''}> ${esc(T.label)}</label>`).join('');
+  $('#sceneAnkiDeck').value = root;
+  $('#sceneAnkiBd').checked = s.aiMode !== 'off'; $('#sceneAnkiBd').disabled = s.aiMode === 'off';
+  $('#sceneAnkiMsg').textContent = '';
+  $('#sceneAnkiGo').disabled = false;
+  $('#sceneAnkiGo').onclick = () => sceneToAnki(sc);
+  $('#dlgSceneAnki').showModal();
+}
+async function sceneToAnki(sc) {
+  const types = [...document.querySelectorAll('#sceneAnkiTypes input:checked')].map(x => x.dataset.t);
+  if (!types.length) { $('#sceneAnkiMsg').textContent = 'Pick at least one card type.'; return; }
+  const root = $('#sceneAnkiDeck').value.trim() || `${S.settings.deck}::Scenes::${sc.name}`;
+  const decks = {}; for (const t of types) decks[t] = (t === 'cloze' || types.length === 1) ? root : `${root}::${Anki.TYPES[t].deck || t}`;
+  const msg = m => $('#sceneAnkiMsg').textContent = m;
+  $('#sceneAnkiGo').disabled = true;
+  const lines = []; for (let i = sc.a; i <= sc.b; i++) if (JP.hasJapanese(S.cues[i].text)) lines.push(i);
+  try {
+    if ($('#sceneAnkiBd').checked) {
+      msg('Breaking down every line first…');
+      const iv = setInterval(() => { const el = $('#bdAheadMsg'); if (S.ahead) msg('Breaking down every line… ' + (S.ahead.msg || '')); }, 500);
+      await breakdownAhead(sc.a - 1, sc.b - sc.a + 1);
+      clearInterval(iv);
+    }
+    const slug = sceneTagSlug(sc.name);
+    let made = 0, failed = 0;
+    for (let k = 0; k < lines.length; k++) {
+      msg(`Making cards ${k + 1} of ${lines.length}…`);
+      while (cardBusy) await sleep(200);
+      const r = await makeCard({ cue: lines[k], line: true, scene: sc.id }, false, { types, decks }, { batch: true, force: true,
+        tags: ['km-scene', 'scene::' + slug, `scene::${slug}::${String(k + 1).padStart(3, '0')}`] });
+      if (r && r.ok) made++; else { failed++; console.warn('scene card', lines[k], r && r.err); }
+    }
+    msg(`Done: ${made} line${made === 1 ? '' : 's'} carded into ${root}${failed ? `, ${failed} failed (see the Queue tab message or try again)` : ''}. Anki shows new cards in the order they were made, so they come up in scene order.`);
+    toast(`Scene cards made: ${made} lines`, 'ok', 4000, [['Open in Anki', () => Anki.guiBrowse(`tag:"scene::${slug}"`)]]);
+  } catch (e) { msg('Stopped: ' + e.message); }
+  $('#sceneAnkiGo').disabled = false;
+}
+
+// ---------- scene pack: audio, condensed audio, subtitles, video clip ----------
+function srtTime(s) { const ms = Math.max(0, Math.round(s * 1000)); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; }
+function sceneSrt(sc, english) {
+  const t0 = sceneT0(sc), t1 = sceneT1(sc);
+  const shift = english ? enShift() : S.offset;
+  const src = english ? (S.enCues || []) : S.cues.slice(sc.a, sc.b + 1);
+  const out = src.filter(c => c.end + shift > t0 && c.start + shift < t1);
+  return out.map((c, k) => `${k + 1}\n${srtTime(c.start + shift - t0)} --> ${srtTime(Math.min(t1, c.end + shift) - t0)}\n${c.text}\n`).join('\n');
+}
+function audioOrdinal() { const sel = $('#audioTrack'); return sel.hidden ? 0 : Math.max(0, sel.selectedIndex); }
+function sceneFfmpeg(sc) {
+  const t0 = sceneT0(sc).toFixed(2), t1 = sceneT1(sc).toFixed(2), nm = safeName(sc.name);
+  return `ffmpeg -ss ${t0} -to ${t1} -i "${S.videoName}" -i "$HOME/Downloads/${nm}.ja.srt" -map 0:v:0 -map 0:a:${audioOrdinal()} -map 1:0 -c copy -c:s srt -metadata:s:s:0 language=jpn "${nm}.mkv"`;
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+function openScenePack(sc) {
+  $('#packEn').disabled = !S.enCues; $('#packEn').checked = !!S.enCues;
+  $('#packBurnEn').disabled = !S.enCues;
+  $('#packCmd').value = sceneFfmpeg(sc);
+  $('#packMsg').textContent = '';
+  $('#packGo').disabled = false;
+  $('#packGo').onclick = () => scenePack(sc);
+  $('#packCopy').onclick = () => navigator.clipboard.writeText($('#packCmd').value).then(() => toast('Command copied. Download the .ja.srt too, then run it in Terminal in the folder that has the video.', 'ok', 5000));
+  $('#dlgPack').showModal();
+}
+async function scenePack(sc) {
+  const nm = safeName(sc.name), msg = m => $('#packMsg').textContent = m;
+  const file = S.mediaBlob || S.videoFile;
+  if (!file) { msg('Open the video first.'); return; }
+  $('#packGo').disabled = true;
+  const got = [];
+  try {
+    if ($('#packJa').checked) { download(new Blob([sceneSrt(sc, false)], { type: 'text/plain' }), nm + '.ja.srt'); got.push('Japanese .srt'); }
+    if ($('#packEn').checked && S.enCues) { download(new Blob([sceneSrt(sc, true)], { type: 'text/plain' }), nm + '.en.srt'); got.push('English .srt'); }
+    if ($('#packFull').checked || $('#packCond').checked) {
+      const audio = await Library.decode(file, msg);
+      const t0 = sceneT0(sc), t1 = sceneT1(sc);
+      if ($('#packFull').checked) { const r = await Library.encode(audio, [[t0, t1]], m => msg('Scene MP3: ' + m)); download(r.blob, nm + '.mp3'); got.push(`scene MP3 (${Math.round(r.seconds)} s)`); }
+      if ($('#packCond').checked) { const r = await Library.encode(audio, Library.lineSegments(S.cues.slice(sc.a, sc.b + 1), S.offset, audio.duration), m => msg('Condensed MP3: ' + m)); download(r.blob, nm + ' (condensed).mp3'); got.push(`condensed MP3 (${Math.round(r.seconds)} s)`); }
+    }
+    if ($('#packVideo').checked) {
+      const r = await recordScene(sc, { burnJa: $('#packBurnJa').checked, burnEn: $('#packBurnEn').checked && !!S.enCues }, msg);
+      if (r) { download(r.blob, nm + '.' + r.ext); got.push(`video clip (.${r.ext})`); }
+    }
+    msg(got.length ? 'Saved to Downloads: ' + got.join(', ') + '.' : 'Pick something to export.');
+  } catch (e) { msg('Export failed: ' + e.message + (/decode/i.test(e.message) ? ' (Chrome can\'t decode this audio, e.g. AC-3. Use the ffmpeg command instead.)' : '')); }
+  $('#packGo').disabled = false;
+}
+// Record the scene in real time (the only way a browser can cut video), optionally with subtitles burned in.
+async function recordScene(sc, opt, msg) {
+  if (typeof video.captureStream !== 'function') throw new Error('this browser can\'t record video');
+  const t0 = sceneT0(sc), t1 = sceneT1(sc);
+  const wasShadow = S.shadow, wasAuto = S.settings.autoPause;
+  if (wasShadow) toggleShadow();
+  S.settings.autoPause = false; S.recording = true; hidePopup();
+  const cover = $('#recCover'); cover.hidden = false;
+  let stop = false; $('#recStop').onclick = () => { stop = true; };
+  try {
+    video.pause(); video.currentTime = t0;
+    await new Promise(r => video.addEventListener('seeked', r, { once: true }));
+    const vs = video.captureStream();
+    let stream = vs, raf = 0;
+    if (opt.burnJa || opt.burnEn) {
+      const W = video.videoWidth || 1280, H = video.videoHeight || 720;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d');
+      const draw = (text, y, size, color) => {
+        if (!text) return;
+        g.font = `600 ${size}px "Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif`;
+        g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = size / 6; g.strokeStyle = 'rgba(0,0,0,.9)'; g.fillStyle = color;
+        const lines = text.split('\n');
+        lines.forEach((l, k) => { const yy = y - (lines.length - 1 - k) * size * 1.25; g.strokeText(l, W / 2, yy); g.fillText(l, W / 2, yy); });
+      };
+      const at = (cues, t) => { const i = Subs.activeIndex(cues, t); return i >= 0 && t <= cues[i].end ? cues[i].text : ''; };
+      const frame = () => {
+        g.drawImage(video, 0, 0, W, H);
+        const t = video.currentTime - S.offset, big = Math.round(H * 0.062), small = Math.round(H * 0.045);
+        const en = opt.burnEn ? at(S.enCues, video.currentTime - enShift()) : '';
+        if (opt.burnJa) draw(at(S.cues, t), H - big * 0.9 - (en ? small * 1.6 * en.split('\n').length : 0), big, '#fff');
+        if (en) draw(en, H - small * 0.9, small, '#ffe9a8');
+        raf = requestAnimationFrame(frame);
+      };
+      frame();
+      stream = cv.captureStream(30);
+      vs.getAudioTracks().forEach(t => stream.addTrack(t));
+    }
+    const types = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 160e3 });
+    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.start(1000);
+    await video.play();
+    await new Promise(res => {
+      const tick = () => {
+        const left = t1 - video.currentTime;
+        $('#recMsg').textContent = `Recording the scene in real time… ${fmt(Math.max(0, video.currentTime - t0))} / ${fmt(t1 - t0)}`;
+        if (stop || left <= 0 || video.ended) return res();
+        setTimeout(tick, 100);
+      };
+      tick();
+    });
+    video.pause();
+    await new Promise(r => { rec.onstop = r; rec.stop(); });
+    cancelAnimationFrame(raf);
+    if (stop) { msg('Recording stopped.'); return null; }
+    return { blob: new Blob(chunks, { type: rec.mimeType }), ext: /mp4/.test(rec.mimeType) ? 'mp4' : 'webm' };
+  } finally {
+    S.recording = false; S.settings.autoPause = wasAuto; cover.hidden = true;
+    if (wasShadow) toggleShadow();
+  }
+}
+// Library: the scenes of every episode
+async function renderLibraryScenes(box) {
+  const eps = (await Library.all()).filter(ep => ep.scenes && ep.scenes.length);
+  if (!eps.length) { box.innerHTML = `<p class="hint">No scenes yet. Press ${keyName(S.settings.hotkeys.sceneStart)} at the first line and ${keyName(S.settings.hotkeys.sceneEnd)} at the last, or drag across lines in the transcript.</p>`; return; }
+  box.innerHTML = eps.map(ep => `<div class="sc-ep"><div class="hint">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</div>${ep.scenes.map(sc =>
+    `<div class="sc-row" data-ep="${esc(ep.name)}" data-id="${sc.id}"><span>🎬 ${esc(sc.name)}</span><span class="hint">${fmt(ep.cues[sc.a][0])}–${fmt(ep.cues[sc.b][1])} · ${sc.b - sc.a + 1} lines</span>
+      <button class="btn small ghost" type="button" data-scopen>Open</button><button class="icon" type="button" data-scdel title="Delete scene">×</button></div>`).join('')}</div>`).join('');
+  box.onclick = async e => {
+    const row = e.target.closest('.sc-row'); if (!row) return;
+    const list = await scenesOf(row.dataset.ep), sc = list.find(x => x.id === row.dataset.id); if (!sc) return;
+    if (e.target.closest('[data-scdel]')) { await saveScenes(list.filter(x => x !== sc), row.dataset.ep); if (S.scene && S.scene.id === sc.id) exitScene(); renderLibraryScenes(box); return; }
+    if (row.dataset.ep !== S.subName || !S.videoFile) { toast(`Open ${sc.video || 'that episode\'s video'} first, then open the scene here.`, '', 5000); return; }
+    enterScene(sc);
+  };
+}
+
+// ---------- hotkeys ----------
+function keyName(k) { const A = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; return k === ' ' ? 'Space' : A[k] || (k.length === 1 ? (k === k.toUpperCase() && /[A-Z]/.test(k) ? 'Shift+' + k : k.toUpperCase()) : k); }
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const hk = S.settings.hotkeys;
+  const k = e.key;
+  const is = name => hk[name] === k;
+  const hoverOrActive = () => S.hover || null;
+  let handled = true;
+  if (is('help')) openKeys();
+  else if (is('playWord')) { if (S.popupWord) playWordAudio(S.popupWord.info, true); else toast('Hover over a word first.'); }
+  else if (is('chooseCard')) openCardChooser(hoverOrActive());
+  else if (is('undoCard')) undoLastCard();
+  else if (is('markKnown')) markWord(hoverOrActive(), 'KNOWN');
+  else if (is('markIgnore')) markWord(hoverOrActive(), 'IGNORED');
+  else if (is('queue')) queueAdd(hoverOrActive());
+  else if (is('shadow')) { toggleShadow(); if (S.scene) renderSceneBar(); }
+  else if (is('fullscreen')) toggleFullscreen();
+  else if (is('toggleBar')) { S.settings.hideBar = !S.settings.hideBar; saveSettings(); }
+  else if (is('listenMode')) { const o = ['normal', 'prime', 'primePlus']; setListenMode(o[(o.indexOf(S.settings.listenMode) + 1) % 3], true); }
+  else if (is('sceneStart')) sceneMark('a');
+  else if (is('sceneEnd')) sceneMark('b');
+  else if (is('cardContext')) makeCard(hoverOrActive(), true);
+  else if (is('card')) makeCard(hoverOrActive(), false);
+  else if (is('breakdown') || ((k === 'b' || k === 'B') && !Object.values(hk).includes(k))) toggleBreakdown(); // B always works too, unless you gave it to something else
+  else if (is('transcript')) toggleTranscript();
+  else if (is('mine')) showTab(S.tab === 'mine' ? 'transcript' : 'mine');
+  else if (is('japanese')) cycleJa();
+  else if (is('english')) { const o = ['show', 'blur', 'hide']; S.settings.subEn = o[(o.indexOf(S.settings.subEn) + 1) % 3]; saveSettings(); toast('English subtitles: ' + S.settings.subEn, '', 1500); }
+  else if (is('level')) showTab(S.tab === 'level' ? 'transcript' : 'level');
+  else if (is('playPause') && (S.shadowWait || S.shadowAudio)) shadowCut(false);
+  else if (is('playPause')) video.paused ? video.play() : video.pause();
+  else if (is('prevLine')) { const i = Subs.activeIndex(S.cues, subTime() - 0.3); seekCue(activeCue() >= 0 ? Math.max(0, activeCue() - 1) : i); }
+  else if (is('nextLine')) { const i = Subs.activeIndex(S.cues, subTime()); seekCue(i + 1); }
+  else if (is('replay') && S.shadowWait && S.shadowDone != null) playLineOnce(S.shadowDone);
+  else if (is('replay')) { const i = activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()); seekCue(i); }
+  else if (is('back5')) video.currentTime = Math.max(0, video.currentTime - 5);
+  else if (is('fwd5')) video.currentTime += 5;
+  else if (is('offMinus')) nudge(-0.1);
+  else if (is('offPlus')) nudge(0.1);
+  else if (is('autoPause')) { S.settings.autoPause = !S.settings.autoPause; saveSettings(); toast('Auto-pause ' + (S.settings.autoPause ? 'on' : 'off'), '', 1500); }
+  else handled = false;
+  if (handled) e.preventDefault();
+});
+video.addEventListener('click', () => { if (S.swallowClick) { S.swallowClick = false; return; } video.paused ? video.play() : video.pause(); });
+document.addEventListener('click', () => setTimeout(() => { S.swallowClick = false; }, 0));
+
+// ---------- hotkey quick menu (?) ----------
+function renderKeys(flash) {
+  const hk = S.settings.hotkeys;
+  $('#keysList').innerHTML = HOTKEY_GROUPS.map(([g, names]) => `<h3>${g}</h3>` + names.map(n =>
+    `<div class="hk${flash === n ? ' flash' : ''}"><span>${esc(HOTKEY_LABELS[n])}</span><button type="button" class="key" data-k="${n}">${esc(keyName(hk[n]))}</button></div>`).join('')).join('');
+}
+function openKeys() { $('#keysMsg').textContent = ''; renderKeys(); $('#dlgKeys').showModal(); }
+let keyWait = null;
+$('#keysList').addEventListener('click', e => {
+  const b = e.target.closest('button.key'); if (!b) return;
+  document.querySelectorAll('#keysList button.key.wait').forEach(x => { x.classList.remove('wait'); x.textContent = keyName(S.settings.hotkeys[x.dataset.k]); });
+  keyWait = b.dataset.k; b.classList.add('wait'); b.textContent = 'Press a key…';
+});
+$('#dlgKeys').addEventListener('keydown', e => {
+  if (!keyWait) return;
+  if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+  e.preventDefault(); e.stopPropagation();
+  const name = keyWait; keyWait = null;
+  if (e.key === 'Escape') { renderKeys(); return; }
+  const hk = S.settings.hotkeys, old = hk[name];
+  const clash = Object.keys(hk).find(n => n !== name && hk[n] === e.key);
+  hk[name] = e.key;
+  if (clash) hk[clash] = old;
+  saveSettings(); renderKeys(name);
+  $('#keysMsg').textContent = clash ? `${keyName(e.key)} was used for "${HOTKEY_LABELS[clash]}", so the two keys were swapped (that one is now ${keyName(old)}).` : `${HOTKEY_LABELS[name]}: ${keyName(e.key)}`;
+}, true);
+$('#keysReset').onclick = () => { S.settings.hotkeys = { ...DEFAULTS.hotkeys }; saveSettings(); renderKeys(); $('#keysMsg').textContent = 'All hotkeys reset.'; };
+$('#dlgKeys').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('#dlgKeys').addEventListener('cancel', e => { if (keyWait) e.preventDefault(); });
+$('#dlgKeys').addEventListener('close', () => { keyWait = null; });
+
+// ---------- settings dialog ----------
+const form = $('#settingsForm');
+$('#cardTypeList').innerHTML = Object.entries(Anki.TYPES).map(([id, T]) =>
+  `<div class="ct-row"><label class="chk"><input type="checkbox" name="ct_${id}"> ${esc(T.label)}</label>
+   <input name="ctDeck_${id}" placeholder="${esc(T.deck ? 'Deck::' + T.deck : 'Deck')}" title="Deck for this type. Empty = your deck${T.deck ? '::' + esc(T.deck) : ''}"></div>`).join('');
+$('#btnSettings').onclick = () => {
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in S.settings)) continue;
+    if (el.type === 'checkbox') el.checked = !!S.settings[el.name]; else el.value = S.settings[el.name];
+  }
+  form.elements._jpOff.value = S.offset; form.elements._enOff.value = enShift();
+  const list = $('#hotkeyList'); list.innerHTML = '';
+  for (const [name, label] of Object.entries(HOTKEY_LABELS)) {
+    const row = document.createElement('div'); row.className = 'hk';
+    const inp = document.createElement('input'); inp.readOnly = true; inp.dataset.hk = name; inp.dataset.key = S.settings.hotkeys[name]; inp.value = keyName(S.settings.hotkeys[name]);
+    inp.addEventListener('keydown', ev => { ev.preventDefault(); ev.stopPropagation(); if (['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'Escape'].includes(ev.key)) return; inp.dataset.key = ev.key; inp.value = keyName(ev.key); });
+    row.append(Object.assign(document.createElement('span'), { textContent: label }), inp);
+    list.appendChild(row);
+  }
+  $('#settingsDirty').hidden = true;
+  previewSnap();
+  $('#dlgSettings').showModal();
+  setTab(S.setTab || 'Player');
+  settingsSnap = formState();
+};
+// Clicking outside the dialog or pressing Escape closes it; asks first if something changed
+let settingsSnap = '';
+function formState() {
+  return JSON.stringify([[...form.elements].filter(el => el.name).map(el => el.type === 'checkbox' ? el.checked : el.value),
+    [...form.querySelectorAll('[data-hk]')].map(i => i.dataset.key)]);
+}
+function tryCloseSettings() {
+  const dlg = $('#dlgSettings');
+  if (formState() === settingsSnap) { dlg.close('cancel'); return; }
+  $('#settingsDirty').hidden = false;
+  $('#settingsDirty').scrollIntoView({ block: 'nearest' });
+}
+$('#dlgSettings').addEventListener('cancel', e => { e.preventDefault(); tryCloseSettings(); });
+for (const id of ['#dlgSettings', '#dlgDicts']) {
+  $(id).addEventListener('mousedown', e => {
+    if (e.target !== e.currentTarget) return; // only the backdrop, not the content
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+    id === '#dlgSettings' ? tryCloseSettings() : e.currentTarget.close('close');
+  });
+}
+$('#settingsDirty').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.d === 'keep') { $('#settingsDirty').hidden = true; return; }
+  $('#dlgSettings').close(b.dataset.d === 'save' ? 'save' : 'cancel');
+});
+$('#dlgSettings').addEventListener('close', () => {
+  if ($('#dlgSettings').returnValue !== 'save') return;
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in DEFAULTS)) continue;
+    S.settings[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value.trim();
+  }
+  form.querySelectorAll('[data-hk]').forEach(inp => S.settings.hotkeys[inp.dataset.hk] = inp.dataset.key);
+  const jo = +form.elements._jpOff.value || 0, eo = +form.elements._enOff.value || 0;
+  if (Math.abs(jo - S.offset) > 0.001) nudge(jo - S.offset);
+  if (Math.abs(eo - enShift()) > 0.001) setEnShift(eo);
+  if (S.prime) endPrime(false);
+  saveSettings();
+  S.words.clear(); if (S.cues.length) { analyzeEpisode(); renderTranscript(); }
+  toast('Settings saved', 'ok', 1500);
+});
+
+// ---------- Settings: tabs, search, live preview ----------
+const SET_ORDER = ['Player', 'Subtitles', 'Cards', 'AI', 'Migaku / Anki', 'Dictionaries', 'Hotkeys'];
+(() => {
+  const fs = [...form.querySelectorAll(':scope > fieldset')];
+  fs.sort((a, b) => SET_ORDER.indexOf(a.querySelector('legend').textContent) - SET_ORDER.indexOf(b.querySelector('legend').textContent));
+  const anchor = $('#setNoHits');
+  for (const f of fs.reverse()) anchor.after(f);
+  $('#setTabs').innerHTML = SET_ORDER.map(n => `<button type="button" class="set-tab" data-tab="${esc(n)}">${esc(n)}</button>`).join('');
+})();
+function setTab(name) {
+  S.setTab = name;
+  $('#setSearch').value = '';
+  form.querySelectorAll(':scope > fieldset').forEach(f => { f.hidden = f.querySelector('legend').textContent !== name; f.querySelectorAll('.set-hide').forEach(x => x.classList.remove('set-hide')); });
+  document.querySelectorAll('.set-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $('#setNoHits').hidden = true;
+  $('#dlgSettings').classList.toggle('preview', name === 'Subtitles');
+}
+$('#setTabs').onclick = e => { const b = e.target.closest('.set-tab'); if (b) setTab(b.dataset.tab); };
+$('#setSearch').addEventListener('input', () => {
+  const q = $('#setSearch').value.trim().toLowerCase();
+  if (!q) { setTab(S.setTab || 'Player'); return; }
+  document.querySelectorAll('.set-tab').forEach(b => b.classList.remove('on'));
+  let hits = 0;
+  form.querySelectorAll(':scope > fieldset').forEach(f => {
+    let any = false;
+    f.querySelectorAll('label, .ct-box, .hk, button.btn, .row').forEach(el => {
+      if (el.closest('.row') && el.matches('label')) return; // rows are judged as a whole
+      const ok = el.textContent.toLowerCase().includes(q) || [...el.querySelectorAll('option')].some(o => o.textContent.toLowerCase().includes(q));
+      el.classList.toggle('set-hide', !ok); if (ok) any = true;
+    });
+    if (f.querySelector('legend').textContent.toLowerCase().includes(q)) { any = true; f.querySelectorAll('.set-hide').forEach(x => x.classList.remove('set-hide')); }
+    f.hidden = !any; if (any) hits++;
+  });
+  $('#setNoHits').hidden = hits > 0;
+  $('#dlgSettings').classList.remove('preview');
+});
+// live preview of how subtitles look; Cancel restores
+const PREVIEW = ['subSize', 'subEnSize', 'subBottom', 'subJa', 'subEn', 'subEnPos', 'subShadow', 'subBox', 'pitchColors', 'furigana', 'hideBar', 'bdDisplay'];
+function previewSnap() { S.prevSnap = { s: Object.fromEntries(PREVIEW.map(k => [k, S.settings[k]])), off: S.offset, en: enShift() }; }
+form.addEventListener('input', e => {
+  const el = e.target; if (!el.name) return;
+  if (PREVIEW.includes(el.name)) { S.settings[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value; applySettings(); }
+  else if (el.name === '_jpOff' && el.value !== '') { S.offset = Math.round(+el.value * 10) / 10; showOffset(); }
+  else if (el.name === '_enOff' && el.value !== '') { S.enOffset = Math.round(+el.value * 10) / 10; S.lastEn = -2; renderEnglish(true); }
+});
+$('#dlgSettings').addEventListener('close', () => {
+  const P = S.prevSnap; S.prevSnap = null;
+  if (!P || $('#dlgSettings').returnValue === 'save') return;
+  Object.assign(S.settings, P.s); applySettings();
+  S.offset = P.off; showOffset(); S.enOffset = P.en; S.lastEn = -2; renderEnglish(true);
+});
+
+// ---------- breakdown as a window in the middle (or the side panel) ----------
+function placeBreakdown() {
+  const modal = S.settings.bdDisplay !== 'side', bd = $('#breakdown');
+  document.body.classList.toggle('bd-modal', modal);
+  if (modal && bd.parentElement !== document.body) document.body.appendChild(bd);
+  if (!modal && bd.parentElement !== $('#side')) $('#side').appendChild(bd);
+}
+$('#bdBackdrop').addEventListener('mousedown', () => setBd(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('bd-modal') && !$('#breakdown').hidden && $('#popup').hidden && !document.querySelector('dialog[open]')) setBd(false); });
+
+// ---------- status chip: Anki / AI / Migaku ----------
+const STATUS = { anki: { s: 'wait', t: 'Checking…' }, ai: { s: 'wait', t: 'Checking…' }, migaku: { s: 'wait', t: 'Checking…' }, dict: { s: 'wait', t: 'Checking…' } };
+function setStatus(k, s, t) { STATUS[k] = { s, t }; renderStatusChip(); renderSetup(); }
+function renderStatusChip() {
+  const dot = k => `<i class="sd ${STATUS[k].s}"></i>`;
+  $('#statusChip').innerHTML = `${dot('anki')}<span class="lbl">Anki </span>${dot('ai')}<span class="lbl">AI </span>${dot('migaku')}<span class="lbl">Migaku</span>`;
+  $('#statusChip').title = ['anki', 'ai', 'migaku'].map(k => `${({ anki: 'Anki', ai: 'AI', migaku: 'Migaku' })[k]}: ${STATUS[k].t}`).join('\n') + '\nClick for details';
+  if (!$('#statusPanel').hidden) renderStatusPanel();
+}
+async function checkAnki() {
+  try { const v = await Anki.invoke('version'); setStatus('anki', 'ok', 'Connected' + (v != null ? ` (AnkiConnect v${v})` : '')); }
+  catch (e) { setStatus('anki', 'bad', /forbidden|403/.test(e.message) ? 'AnkiConnect refused this extension (add it to webCorsOriginList)' : 'Not reachable: is Anki open with AnkiConnect installed?'); }
+}
+async function checkAI() {
+  const s = S.settings;
+  if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
+  if (s.aiMode === 'apikey') return setStatus('ai', s.apiKey ? 'ok' : 'bad', s.apiKey ? 'Using your API key' : 'No API key set');
+  if (!s.companionUrl) return setStatus('ai', 'bad', 'No companion link set');
+  try { const r = await AI.ensureCompanion(false); setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
+  catch (e) { setStatus('ai', 'warn', 'Companion tab not open yet (opens by itself when needed)'); }
+}
+function checkMigaku() {
+  if (!Migaku.has()) return setStatus('migaku', 'warn', 'Not synced yet');
+  const m = Migaku.meta, age = m && m.at ? (Date.now() - m.at) / 864e5 : 99;
+  setStatus('migaku', age > 3 ? 'warn' : 'ok', `${Migaku.combined().known.toLocaleString()} known${m && m.at ? ', synced ' + new Date(m.at).toLocaleDateString() : ''}${age > 3 ? ' (sync again?)' : ''}`);
+}
+async function checkDicts() { const n = (await DictDB.listDicts().catch(() => [])).length; $('#btnDicts').hidden = n > 0; setStatus('dict', n ? 'ok' : 'bad', n ? `${n} installed` : 'None installed'); }
+function checkAll() { checkAnki(); checkAI(); checkMigaku(); checkDicts(); }
+function renderStatusPanel() {
+  const row = (k, name, acts) => `<div class="sp-row"><i class="sd ${STATUS[k].s}"></i><div><b>${name}</b><div class="hint">${esc(STATUS[k].t)}</div></div><div class="sp-acts">${acts}</div></div>`;
+  $('#statusPanel').innerHTML = row('anki', 'Anki', '<button class="btn small ghost" type="button" data-sp="anki">Check again</button>') +
+    row('ai', 'AI', `${S.settings.aiMode === 'companion' && S.settings.companionUrl ? '<button class="btn small ghost" type="button" data-sp="aiopen">Open companion</button>' : ''}<button class="btn small ghost" type="button" data-sp="aiset">Settings</button>`) +
+    row('migaku', 'Migaku', '<button class="btn small ghost" type="button" data-sp="sync">Sync now</button>') +
+    row('dict', 'Dictionaries', '<button class="btn small ghost" type="button" data-sp="dicts">Manage</button>');
+}
+$('#statusChip').onclick = e => { e.stopPropagation(); const p = $('#statusPanel'); p.hidden = !p.hidden; if (!p.hidden) { renderStatusPanel(); checkAll(); } };
+$('#statusPanel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sp]'); if (!b) return;
+  const a = b.dataset.sp;
+  if (a === 'anki') checkAnki();
+  else if (a === 'aiopen') AI.focusCompanion().then(checkAI).catch(err => setStatus('ai', 'bad', err.message));
+  else if (a === 'aiset') { $('#statusPanel').hidden = true; $('#btnSettings').click(); setTab('AI'); }
+  else if (a === 'sync') { $('#statusPanel').hidden = true; $('#btnSync').click(); }
+  else if (a === 'dicts') { $('#statusPanel').hidden = true; $('#btnDicts').click(); }
+});
+document.addEventListener('mousedown', e => { if (!e.target.closest('#statusPanel,#statusChip')) $('#statusPanel').hidden = true; });
+
+// ---------- first-run checklist (on the empty screen until everything is set up) ----------
+async function renderSetup() {
+  const box = $('#setupList'); if (!box) return;
+  const hasFolder = !!S.folder || !!(await Folders.loadHandles().catch(() => null) || {}).video;
+  const items = [
+    ['Install the dictionaries', STATUS.dict.s === 'ok', 'dicts', 'Open Dictionaries'],
+    ['Connect Anki (open Anki with AnkiConnect)', STATUS.anki.s === 'ok', 'anki', 'Check again'],
+    ['Set up AI (companion or API key)', STATUS.ai.s === 'ok' || STATUS.ai.s === 'warn', 'aiset', 'AI settings'],
+    ['Sync your Migaku words', Migaku.has(), 'sync', 'Sync now'],
+    ['Open your episode folder', hasFolder, 'folder', 'Open folder']];
+  const done = items.filter(i => i[1]).length;
+  $('#setup').hidden = !!S.settings.setupDismissed || done === items.length;
+  box.innerHTML = `<div class="su-head"><b>Get set up</b> <span class="hint">${done} of ${items.length} done</span><button class="icon" type="button" data-su="hide" title="Hide this">×</button></div>` +
+    items.map(([t, ok, a, l]) => `<div class="su-row${ok ? ' ok' : ''}"><i>${ok ? '✓' : '○'}</i><span>${t}</span>${ok ? '' : `<button class="btn small ghost" type="button" data-su="${a}">${l}</button>`}</div>`).join('');
+}
+$('#setup').addEventListener('click', async e => {
+  const b = e.target.closest('[data-su]'); if (!b) return;
+  const a = b.dataset.su;
+  if (a === 'hide') { S.settings.setupDismissed = true; saveSettings(); renderSetup(); }
+  else if (a === 'dicts') $('#btnDicts').click();
+  else if (a === 'anki') checkAnki();
+  else if (a === 'aiset') { $('#btnSettings').click(); setTab('AI'); }
+  else if (a === 'sync') $('#btnSync').click();
+  else if (a === 'folder') { showTab('library'); if (!S.settings.showTranscript) { S.settings.showTranscript = true; saveSettings(); } setTimeout(() => $('#fdVid') && $('#fdVid').click(), 300); }
+});
+
+// ---------- dictionaries dialog ----------
+const DL = {
+  ja: { hf: 'https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/dict/ja/ja/wty-ja-ja.zip', kind: 'ja' },
+  en: { url: 'https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/JMdict_english.zip', kind: 'en' },
+  jpdb: { url: 'https://raw.githubusercontent.com/Kuuuube/yomitan-dictionaries/main/dictionaries/JPDB_v2.2_Frequency_Kana_2024-10-13.zip', kind: 'freq' },
+  bccwj: { url: 'https://raw.githubusercontent.com/Kuuuube/yomitan-dictionaries/main/dictionaries/BCCWJ_SUW_LUW_combined.zip', kind: 'freq' }
+};
+async function renderDicts() {
+  const list = (await DictDB.listDicts()).sort((a, b) => a.priority - b.priority);
+  $('#emptyDictHint').hidden = list.length > 0;
+  $('#btnDicts').hidden = list.length > 0;
+  const box = $('#dictList');
+  if (!list.length) { box.innerHTML = '<p class="hint">No dictionaries installed.</p>'; return; }
+  box.innerHTML = '';
+  list.forEach((d, idx) => {
+    const row = document.createElement('div'); row.className = 'dict';
+    row.innerHTML = `<span class="t" title="${esc(d.title)}">${esc(d.title)} <span class="hint">${d.count.toLocaleString()}</span></span>`;
+    let kind;
+    if (d.kind === 'freq') { kind = document.createElement('span'); kind.className = 'hint'; kind.textContent = 'Frequency'; }
+    else {
+      kind = document.createElement('select');
+      kind.innerHTML = '<option value="ja">国語 (Japanese)</option><option value="en">English</option>';
+      kind.value = d.kind; kind.onchange = async () => { d.kind = kind.value; await DictDB.setDict(d); };
+    }
+    if (d.kind === 'freq') row.querySelector('.hint').textContent = d.count.toLocaleString() + ' words';
+    const en = document.createElement('label'); en.className = 'chk';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = d.enabled; cb.onchange = async () => { d.enabled = cb.checked; await DictDB.setDict(d); S.level = null; };
+    en.append(cb, 'on');
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'icon'; up.textContent = '↑'; up.title = 'Show earlier';
+    up.disabled = idx === 0;
+    up.onclick = async () => { const p = list[idx - 1]; [p.priority, d.priority] = [d.priority, p.priority]; await DictDB.setDict(p); await DictDB.setDict(d); renderDicts(); };
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'icon'; del.textContent = '×'; del.title = 'Remove';
+    del.onclick = async () => { del.disabled = true; S.level = null; await DictDB.deleteDict(d.title, m => $('#dictProgress').textContent = m); $('#dictProgress').textContent = 'Removed ' + d.title; renderDicts(); };
+    row.append(kind, en, up, del);
+    box.appendChild(row);
+  });
+}
+$('#btnDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
+async function downloadWithProgress(url, label) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    chunks.push(value); got += value.length;
+    $('#dictProgress').textContent = `Downloading ${label}: ${(got / 1048576).toFixed(1)} MB${total ? ' of ' + (total / 1048576).toFixed(1) + ' MB' : ''}`;
+  }
+  return new Blob(chunks);
+}
+async function importBlob(blob, kind) {
+  const meta = await DictDB.importZip(blob, m => $('#dictProgress').textContent = m, kind);
+  $('#dictProgress').textContent = `Installed ${meta.title} (${meta.count.toLocaleString()} entries) as ${meta.kind === 'ja' ? 'Japanese' : meta.kind === 'freq' ? 'a frequency list' : 'English'}.`;
+  S.level = null;
+  renderDicts();
+}
+document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+  const d = DL[b.dataset.dl];
+  b.disabled = true;
+  try { await importBlob(await downloadWithProgress(d.url || d.hf, b.closest('.dl-row').querySelector('b').textContent), d.kind); }
+  catch (e) { $('#dictProgress').textContent = 'Failed: ' + e.message; }
+  b.disabled = false;
+});
+$('#pickDict').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await importBlob(f); } catch (err) { $('#dictProgress').textContent = 'Failed: ' + err.message; }
+  e.target.value = '';
+};
+
+// ---------- boot ----------
+(async () => {
+  await loadSettings();
+  await loadFixes();
+  renderDicts();
+  await Migaku.load().catch(() => {});
+  await loadBdCache().catch(() => {});
+  showSyncState();
+  const boot = toast('Loading Japanese tokenizer…', '', 0);
+  try {
+    [S.tokenizer] = await Promise.all([buildTokenizer(), JP.loadPitch()]);
+    boot.remove();
+    S.words.clear();
+    if (S.cues.length) { analyzeEpisode(); renderTranscript(); renderSubtitle(true); }
+  } catch (e) { boot.textContent = 'Tokenizer failed to load: ' + e.message; }
+  requestAnimationFrame(loop);
+  checkAll(); setInterval(() => { checkAnki(); checkMigaku(); }, 60000);
+  window.__km = S; // for debugging / tests
+})();
+$('#btnKeys').onclick = () => openKeys();
+
+// ---------- responsive top bar ----------
+// Squeeze in steps (compact labels, then move the least-used buttons into the ⋯ menu)
+// until the bar fits the window. Re-runs on resize, zoom and whenever the bar's contents change.
+const BAR_OVERFLOW = ['btnKeys', 'btnFull', 'btnDicts', 'btnSettings', 'btnTranscript', 'btnSync', 'audioTrack'];
+let barMO = null;
+function fitBar() {
+  const bar = $('#bar'), menu = $('#moreMenu'), more = $('#barMore');
+  if (!bar || document.body.classList.contains('bar-hidden')) return;
+  S.fitRuns = (S.fitRuns || 0) + 1;
+  // our own moves must not re-trigger the observer (that loop kept re-inserting the buttons, so clicks never landed)
+  if (barMO) barMO.disconnect();
+  try { fitBarNow(bar, menu, more); } finally { if (barMO) { barMO.takeRecords(); barMO.observe(bar, BAR_MO_OPTS); } }
+}
+const BAR_MO_OPTS = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] };
+function fitBarNow(bar, menu, more) {
+  // put everything back
+  // put back only what's in the menu, in the original order (buttons already in the bar stay put)
+  for (const id of BAR_OVERFLOW.slice().reverse()) { const el = $('#' + id); if (el && el.parentNode === menu) (S.barSlots[id] && S.barSlots[id].parentNode === bar ? S.barSlots[id] : more).before(el); }
+  bar.classList.remove('c1', 'c2', 'c3');
+  more.hidden = true;
+  const over = () => bar.scrollWidth > bar.clientWidth + 1;
+  for (const c of ['c1', 'c2', 'c3']) { if (!over()) break; bar.classList.add(c); }
+  if (!over()) return;
+  more.hidden = false;
+  for (const id of BAR_OVERFLOW) {
+    if (!over()) break;
+    const el = $('#' + id);
+    if (!el || el.hidden) continue;
+    menu.append(el);
+  }
+}
+$('#btnMore').onclick = e => { e.stopPropagation(); $('#moreMenu').hidden = !$('#moreMenu').hidden; };
+document.addEventListener('mousedown', e => { if (!e.target.closest('#barMore')) $('#moreMenu').hidden = true; });
+$('#moreMenu').addEventListener('click', e => { if (e.target.closest('button.btn')) $('#moreMenu').hidden = true; });
+{
+  let raf = 0;
+  const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitBar); };
+  new ResizeObserver(schedule).observe(document.body);
+  // remember where each button lives so it can go back to the same place
+  S.barSlots = {};
+  for (const id of BAR_OVERFLOW) { const el = $('#' + id); if (el) { const mark = document.createComment(id); el.after(mark); S.barSlots[id] = mark; } }
+  barMO = new MutationObserver(schedule); barMO.observe($('#bar'), BAR_MO_OPTS);
+  window.addEventListener('resize', schedule);
+  schedule();
+}
+
+// ---------- full screen ----------
+// The whole player goes full screen (so subtitles, the pop-up dictionary and breakdown still work),
+// with the top bar and side panel hidden.
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(e => toast('Full screen failed: ' + e.message, 'err'));
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  document.body.classList.toggle('fs', on);
+  $('#btnFull').classList.toggle('on', on);
+  S.lastActive = -2; renderSubtitle(true);
+});
+$('#btnFull').onclick = toggleFullscreen;
+$('#video').addEventListener('dblclick', e => { e.preventDefault(); toggleFullscreen(); });
+
+// ---------- video controls: scrub bar, ±5 s, time, speed, volume ----------
+$('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
+{
+  const seek = $('#vSeek'), ctl = $('#vctl'), stageEl = $('#stage');
+  let dragging = false, hideT = 0;
+  const dur = () => isFinite(video.duration) ? video.duration : 0;
+  const sync = () => {
+    $('#vPlay').textContent = video.paused ? '▶' : '❚❚';
+    $('#vTime').textContent = `${fmt(video.currentTime || 0)} / ${fmt(dur())}`;
+    if (!dragging && dur()) { seek.value = Math.round(1000 * video.currentTime / dur()); seek.style.setProperty('--p', (seek.value / 10) + '%'); }
+    ctl.classList.toggle('paused', video.paused);
+  };
+  ['timeupdate', 'play', 'pause', 'loadedmetadata', 'durationchange', 'seeked'].forEach(ev => video.addEventListener(ev, sync));
+  seek.addEventListener('input', () => {
+    dragging = true;
+    seek.style.setProperty('--p', (seek.value / 10) + '%');
+    if (dur()) { video.currentTime = seek.value / 1000 * dur(); $('#vTime').textContent = `${fmt(video.currentTime)} / ${fmt(dur())}`; }
+  });
+  seek.addEventListener('change', () => { dragging = false; seek.blur(); sync(); });
+  $('#vPlay').onclick = () => video.paused ? video.play() : video.pause();
+  $('#vBack').onclick = () => { video.currentTime = Math.max(0, video.currentTime - 5); };
+  $('#vFwd').onclick = () => { video.currentTime = Math.min(dur() || 1e9, video.currentTime + 5); };
+  $('#vFull').onclick = toggleFullscreen;
+  $('#vRate').onchange = e => { video.playbackRate = +e.target.value; e.target.blur(); };
+  video.addEventListener('ratechange', () => { $('#vRate').value = String(video.playbackRate); });
+  $('#vVol').oninput = e => { video.volume = +e.target.value; video.muted = video.volume === 0; };
+  $('#vVol').onchange = e => e.target.blur();
+  $('#vMute').onclick = () => { video.muted = !video.muted; };
+  video.addEventListener('volumechange', () => { $('#vMute').textContent = video.muted || video.volume === 0 ? '🔇' : '🔊'; $('#vVol').value = video.muted ? 0 : video.volume; });
+  // keep clicks on the controls from reaching the video / pop-up handlers, and give focus back to the player
+  ctl.addEventListener('click', e => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') e.target.blur(); });
+  ctl.addEventListener('mousedown', e => e.stopPropagation());
+  // show while the mouse moves over the video, hide after 2.5 s still (always shown when paused)
+  const showCtl = on => { ctl.classList.toggle('show', on); stageEl.classList.toggle('ctl-on', on && !(S.settings || {}).vctlOff); };
+  const wake = () => { if ((S.settings || {}).vctlOff) return; showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !dragging) showCtl(false); }, 2000); };
+  stageEl.addEventListener('mousemove', e => { if (e.movementX || e.movementY) wake(); });
+  stageEl.addEventListener('mouseleave', () => { if (!dragging) showCtl(false); });
+  const paint = () => {
+    document.body.classList.toggle('vpaused', video.paused && !!video.src);
+    $('#vctlToggle').textContent = (S.settings || {}).vctlOff ? 'Show controls' : 'Hide controls';
+    ctl.classList.toggle('off', !!(S.settings || {}).vctlOff);
+  };
+  ['play', 'pause', 'loadedmetadata'].forEach(ev => video.addEventListener(ev, paint));
+  $('#vctlToggle').onclick = e => { e.stopPropagation(); S.settings.vctlOff = !S.settings.vctlOff; saveSettings(); if ((S.settings || {}).vctlOff) showCtl(false); paint(); };
+  $('#vctlToggle').addEventListener('mousedown', e => e.stopPropagation());
+  paint();
+  sync();
+}
+
+function cycleJa() { const o = ['show', 'blur', 'hide']; S.settings.subJa = o[(o.indexOf(S.settings.subJa) + 1) % 3]; saveSettings(); toast('Japanese subtitles: ' + S.settings.subJa, '', 1500); }
+$('#vJa').onclick = cycleJa;
+
+// ---------- transcript sync + "last clicked" highlight in every side tab ----------
+function syncScroll(el, instant) {
+  const box = $('#transcript'); if (!el || box.hidden) return;
+  let t = el.previousElementSibling;
+  while (t && (!t.classList.contains('cue') || t.offsetParent === null)) t = t.previousElementSibling;
+  t = t || el;
+  const top = box.scrollTop + (t.getBoundingClientRect().top - box.getBoundingClientRect().top) - 4;
+  S.progScrollUntil = performance.now() + 900;
+  box.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
+}
+function setSync(on) {
+  S.sync = on;
+  const b = $('#syncBtn'); b.classList.toggle('on', on); b.textContent = on ? '⟳ Synced' : '⟳ Sync';
+  b.title = on ? 'Following the video. Scrolling or clicking a line turns this off.' : 'Click to follow the video again';
+  if (on) { const el = $('#transcript .cue.active'); if (el) syncScroll(el); }
+}
+$('#syncBtn').onclick = () => setSync(!(S.sync !== false));
+{
+  const box = $('#transcript');
+  const off = () => { if (S.sync !== false) setSync(false); };
+  box.addEventListener('wheel', off, { passive: true });
+  box.addEventListener('touchmove', off, { passive: true });
+  box.addEventListener('mousedown', e => { if (e.target === box) off(); }); // scroll bar drag
+  box.addEventListener('keydown', e => { if (/Page|Home|End/.test(e.key)) off(); });
+}
+const PICK_ROWS = '.cue,.mine-row,.lw-row,.lw-line,.gr-row,.gr-exl,.q-row,#library tr,#library [data-cue],#library [data-i]';
+$('#side').addEventListener('click', e => {
+  if (e.target.closest('button,select,input,a,label,summary')) return;
+  const row = e.target.closest(PICK_ROWS); if (!row) return;
+  const panel = row.closest('#transcript,#mineList,#level,#queue,#library'); if (!panel) return;
+  panel.querySelectorAll('.picked').forEach(x => x.classList.remove('picked'));
+  row.classList.add('picked');
+  if (panel.id === 'transcript') setSync(false);
+}, true);
+
+// ---------- find subtitles online (Jimaku, OpenSubtitles) ----------
+const SS_SRC = {
+  jimaku: { lab: 'Jimaku API key', link: 'https://jimaku.cc/account', linkText: 'get a free key (jimaku.cc → Account)', store: 'jimakuKey' },
+  os: { lab: 'OpenSubtitles API key', link: 'https://www.opensubtitles.com/en/consumers', linkText: 'get a free key (opensubtitles.com → API consumers)', store: 'osKey' }
+};
+async function openSubSearch() {
+  const dlg = $('#dlgSubSearch');
+  const st = await chrome.storage.local.get(['jimakuKey', 'osKey', 'ssSrc']);
+  S.ss = { src: st.ssSrc || 'jimaku', keys: { jimaku: st.jimakuKey || '', os: st.osKey || '' } };
+  const name = S.videoName || S.subName || '';
+  if (!$('#ssQ').value || S.ss.lastFor !== name) {
+    $('#ssQ').value = SubSearch.guessTitle(name);
+    const p = name ? Folders.parseEp(name) : {};
+    $('#ssEp').value = p.ep || ''; $('#ssSeason').value = p.season || '';
+    S.ss.lastFor = name;
+  }
+  ssPaint(); $('#ssList').innerHTML = ''; $('#ssMsg').textContent = '';
+  dlg.showModal(); $('#ssQ').focus();
+}
+function ssPaint() {
+  const src = S.ss.src, d = SS_SRC[src];
+  document.querySelectorAll('#dlgSubSearch [data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  document.querySelectorAll('#dlgSubSearch .ss-os').forEach(e => e.hidden = src !== 'os');
+  $('#ssKeyLab').textContent = d.lab; $('#ssKey').value = S.ss.keys[src];
+  $('#ssKeyLink').href = d.link; $('#ssKeyLink').textContent = S.ss.keys[src] ? 'change key' : d.linkText;
+  $('#dlgSubSearch .ss-key').classList.toggle('have', !!S.ss.keys[src]);
+}
+document.querySelectorAll('#dlgSubSearch [data-src]').forEach(b => b.onclick = () => { S.ss.src = b.dataset.src; chrome.storage.local.set({ ssSrc: S.ss.src }); ssPaint(); $('#ssList').innerHTML = ''; $('#ssMsg').textContent = ''; });
+$('#ssKey').onchange = () => { const v = $('#ssKey').value.trim(); S.ss.keys[S.ss.src] = v; chrome.storage.local.set({ [SS_SRC[S.ss.src].store]: v }); ssPaint(); };
+const ssMsg = (t, err) => { $('#ssMsg').textContent = t; $('#ssMsg').classList.toggle('err', !!err); };
+$('#dlgSubSearch form').addEventListener('submit', async e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  e.preventDefault();
+  const key = ($('#ssKey').value || '').trim(); if (key !== S.ss.keys[S.ss.src]) $('#ssKey').onchange();
+  const q = $('#ssQ').value.trim(), ep = +$('#ssEp').value || null;
+  if (!q) return ssMsg('Type a show name.', true);
+  ssMsg('Searching…'); $('#ssList').innerHTML = '';
+  try {
+    if (S.ss.src === 'jimaku') {
+      const list = await SubSearch.jimakuSearch(q, key);
+      S.ss.entries = list;
+      ssMsg(list.length ? `${list.length} shows. Pick one${ep ? ` to see episode ${ep}` : ''}.` : 'Nothing found on Jimaku. Try the Japanese or romaji title.');
+      $('#ssList').innerHTML = list.map((x, n) => `<div class="ss-item" data-entry="${n}"><b>${esc(x.title)}</b> <span class="hint">${esc(x.ja)}${x.romaji && x.romaji !== x.title ? ' · ' + esc(x.romaji) : ''}</span></div>`).join('');
+    } else {
+      const list = await SubSearch.osSearch({ query: q, lang: $('#ssLang').value, season: +$('#ssSeason').value || null, ep }, key);
+      S.ss.files = list.map(f => ({ ...f, os: true }));
+      ssMsg(list.length ? `${list.length} files, most downloaded first.` : 'Nothing found on OpenSubtitles.');
+      S.ss.files.sort((a, b) => b.downloads - a.downloads);
+      ssFiles();
+    }
+  } catch (err) { ssMsg(err.message, true); }
+});
+function ssFiles() {
+  $('#ssList').innerHTML = S.ss.files.map((f, n) => `<div class="ss-item ss-file" data-file="${n}"><span>${esc(f.name)}</span><span class="hint">${f.os ? `${esc(f.lang || '')} · ${f.downloads.toLocaleString()} downloads` : `${f.size ? Math.round(f.size / 1024) + ' KB' : ''}`}</span><button class="btn small" type="button">Load</button></div>`).join('')
+    || '<p class="hint">No files.</p>';
+}
+$('#ssList').addEventListener('click', async e => {
+  const ent = e.target.closest('[data-entry]');
+  if (ent) {
+    const x = S.ss.entries[+ent.dataset.entry], ep = +$('#ssEp').value || null;
+    ssMsg('Loading files…');
+    try {
+      let files = await SubSearch.jimakuFiles(x.id, ep, S.ss.keys.jimaku);
+      if (!files.length && ep) { files = await SubSearch.jimakuFiles(x.id, null, S.ss.keys.jimaku); ssMsg(`No files tagged episode ${ep}; showing all ${files.length} files of ${x.title}.`); }
+      else ssMsg(`${files.length} files for ${x.title}${ep ? `, episode ${ep}` : ''}.`);
+      S.ss.files = files;
+      ssFiles();
+      $('#ssList').insertAdjacentHTML('afterbegin', '<div class="ss-item ss-back" data-back="1">← Back to shows</div>');
+    } catch (err) { ssMsg(err.message, true); }
+    return;
+  }
+  if (e.target.closest('[data-back]')) { $('#dlgSubSearch form').requestSubmit(); return; }
+  const row = e.target.closest('[data-file]'); if (!row) return;
+  const f = S.ss.files[+row.dataset.file];
+  ssMsg('Downloading ' + f.name + '…');
+  try {
+    let url = f.url, name = f.name, extra = '';
+    if (f.os) { const d = await SubSearch.osDownload(f.fileId, S.ss.keys.os); url = d.link; name = d.name || name; if (d.remaining != null) extra = ` (${d.remaining} OpenSubtitles downloads left today)`; }
+    const files = await SubSearch.fetchFiles(url, name);
+    let pick = files;
+    if (files.length > 1) { // a zip of a whole season: take the one for this episode if we can tell
+      const ep = +$('#ssEp').value || null;
+      const m = ep && files.filter(x => Folders.parseEp(x.name).ep === ep);
+      if (m && m.length) pick = [m[0]];
+      else { S.ss.files = files.map(x => ({ name: x.name, file: x })); ssMsg(`${files.length} subtitles in that archive. Pick one.`); $('#ssList').innerHTML = files.map((x, n) => `<div class="ss-item ss-zip" data-zip="${n}"><span>${esc(x.name)}</span><button class="btn small" type="button">Load</button></div>`).join(''); S.ss.zip = files; return; }
+    }
+    await ssLoad(pick[0], extra);
+  } catch (err) { ssMsg(err.message, true); }
+});
+$('#ssList').addEventListener('click', async e => { const z = e.target.closest('[data-zip]'); if (z) await ssLoad(S.ss.zip[+z.dataset.zip], ''); }, true);
+async function ssLoad(file, extra) {
+  await openSubs(file, S.ss.src === 'os' && $('#ssLang').value === 'en', S.ss.src === 'jimaku');
+  $('#dlgSubSearch').close();
+  toast(`Loaded ${file.name}${extra}`, 'ok', 3500);
+}

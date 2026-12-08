@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Kotoba Manga</title>
+<style>
+  body { margin: 0; width: 360px; background: #17181c; color: #e9e9ee; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", sans-serif; }
+  body.full { width: auto; max-width: 560px; margin: 24px auto; }
+  header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+  header img { width: 22px; height: 22px; } header b { font-size: 15px; } header span { margin-left: auto; color: #8b8d99; font-size: 11px; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px 14px 10px; }
+  button { font: inherit; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 7px; padding: 6px 8px; cursor: pointer; }
+  button.main { background: #bc002d; border-color: #bc002d; color: #fff; }
+  button:hover { filter: brightness(1.15); }
+  kbd { font: 600 10px system-ui; background: rgba(255,255,255,.12); padding: 1px 4px; border-radius: 4px; margin-left: 4px; }
+  .status { margin: 0 14px 8px; padding: 8px 10px; background: #1f2026; border: 1px solid #2c2d35; border-radius: 8px; font-size: 12px; color: #a9abb6; }
+  .status div { margin: 2px 0; } .ok { color: #7fe0a4; } .bad { color: #ff8a8a; } .warn { color: #f0c766; }
+  fieldset { border: 0; border-top: 1px solid #2c2d35; margin: 0; padding: 10px 14px; }
+  legend { color: #8b8d99; font-size: 11px; letter-spacing: .08em; font-weight: 700; padding: 0 4px 0 0; }
+  label.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 5px 0; }
+  select, input[type=text], input[type=password], input[type=number] { font: inherit; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 4px 6px; }
+  input[type=number] { width: 70px; } input[type=password], input[type=text] { width: 180px; }
+  .keys { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .keys button { min-width: 84px; }
+  .keys button.rec { background: #bc002d; color: #fff; }
+  .hint { color: #8b8d99; font-size: 11px; margin: 4px 0 0; }
+</style></head>
+<body>
+<header><img src="icons/icon32.png" alt=""><b>Kotoba Manga</b><span id="ver"></span></header>
+<div class="acts">
+  <button class="main" data-cmd="draw">Draw shapes<kbd id="kDraw"></kbd></button>
+  <button class="main" data-cmd="run">Read &amp; translate<kbd id="kRun"></kbd></button>
+  <button data-cmd="hide">Hide / show overlays<kbd id="kHide"></kbd></button>
+  <button data-cmd="clear">Clear this page</button>
+</div>
+<div class="status" id="status"><div>Checking…</div></div>
+
+<fieldset><legend>TRANSLATION</legend>
+  <label class="row">Output <select id="mode"><option value="plain">Plain translation</option><option value="breakdown">Kotoba Mine breakdown (AI)</option></select></label>
+  <label class="row">Translator <select id="translator">
+    <option value="auto">Auto (browser built-in, then DeepL)</option>
+    <option value="builtin">Browser built-in (on-device)</option>
+    <option value="deepl">DeepL (your API key)</option>
+    <option value="google">Google Translate (no key)</option>
+    <option value="kmai">Kotoba Mine AI</option></select></label>
+  <label class="row">DeepL key <input type="password" id="deeplKey" placeholder="optional, free tier ends in :fx"></label>
+</fieldset>
+
+<fieldset><legend>OVERLAY</legend>
+  <label class="row">Show <select id="show"><option value="en">English</option><option value="ja">Japanese</option><option value="both">Japanese + English</option></select></label>
+  <label class="row">Style <select id="theme"><option value="light">Light box, dark text</option><option value="dark">Dark box, light text</option></select></label>
+  <label class="row">Furigana (Japanese view) <select id="furigana"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
+  <label class="row">Underline new / learning words <input type="checkbox" id="underline"></label>
+  <label class="row">Largest text size (px) <input type="number" id="fontMax" min="10" max="60"></label>
+  <label class="row">Reading order <select id="order"><option value="rtl">Manga (right → left)</option><option value="ltr">Left → right</option></select></label>
+</fieldset>
+
+<fieldset><legend>HOTKEYS</legend>
+  <div class="keys" id="keys"></div>
+  <p class="hint">Click a key, then press the new one. Esc leaves drawing; Delete removes the selected shape.</p>
+</fieldset>
+
+<fieldset><legend>OCR AND MEMORY</legend>
+  <label class="row">manga-ocr model <select id="quality"><option value="fast">Standard (8-bit, 117 MB)</option><option value="best">Full precision (460 MB)</option></select></label>
+  <label class="row">Remember the last <span><input type="number" id="maxPages" min="1" max="500"> pages</span></label>
+  <div class="acts" style="padding:4px 0 0">
+    <button id="preload">Download model now</button>
+    <button id="forgetPages">Forget saved pages</button>
+  </div>
+  <label class="row">Kotoba Mine ID (only if not found) <input type="text" id="kmId" placeholder="auto"></label>
+</fieldset>
+<script src="popup.js"></script>
+</body></html>

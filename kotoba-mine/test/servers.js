@@ -1,0 +1,72 @@
+const http = require('http'), fs = require('fs'), path = require('path');
+const log = [];
+const notes = [];
+const models = {};
+http.createServer((req, res) => {
+  let body = '';
+  req.on('data', c => body += c);
+  req.on('end', () => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (req.method !== 'POST') { res.end('ok'); return; }
+    const j = JSON.parse(body); log.push(j.action);
+    let result = null;
+    const p = j.params || {};
+    if (j.action === 'modelNames') result = ['Basic'];
+    else if (j.action === 'deckNames') result = ['Default'];
+    else if (j.action === 'findNotes') { fs.appendFileSync('/home/user/km/test/out_find.log', p.query + '\n'); const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.filter(n => w ? n.fields.Word === w : JSON.stringify(n.fields).includes(p.query.replace(/"/g, ''))).map((n, k) => 1000 + k); }
+    else if (j.action === 'storeMediaFile') { fs.writeFileSync('/home/user/km/test/out_' + p.filename, Buffer.from(p.data, 'base64')); result = p.filename; }
+    else if (j.action === 'findCards') { fs.appendFileSync('/home/user/km/test/out_find.log', 'cards: ' + p.query + '\n'); result = /is:due/.test(p.query) ? [5001] : [5001, 5002, 5003, 5004]; }
+    else if (j.action === 'cardsInfo') { const W = { 5001: ['特徴', 30, 2], 5002: ['完璧', 5, 2], 5003: ['顔', 0, 0], 5004: ['<b>気持ち</b>', 40, 2] }; result = p.cards.map(c => ({ cardId: c, interval: W[c][1], type: W[c][2], queue: W[c][2], due: 0, deckName: 'Mining', modelName: 'X', fields: { Word: { value: W[c][0], order: 0 } } })); }
+    else if (j.action === 'deleteNotes') { fs.appendFileSync('/home/user/km/test/out_deleted.log', JSON.stringify(p.notes) + '\n'); result = null; }
+    else if (j.action === 'notesInfo') { result = p.notes.map(id => ({ noteId: id, fields: { Examples: { value: '' } } })); }
+    else if (j.action === 'updateNoteFields') { fs.appendFileSync('/home/user/km/test/out_updated.log', JSON.stringify(p.note).slice(0, 400) + '\n'); result = null; }
+    else if (j.action === 'guiBrowse') result = [];
+    else if (j.action === 'addNote' && models[p.note.modelName] !== undefined && (models[p.note.modelName] ? !/\{\{c\d+::/.test(p.note.fields.Text || '') : Object.values(p.note.fields).some(v => /\{\{c\d+::/.test(v)))) {
+      fs.appendFileSync('/home/user/km/test/out_rejected.log', p.note.modelName + '\n');
+      res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ result: null, error: 'cannot create note for unknown reason' })); return; }
+    else if (j.action === 'addNote') { notes.push(p.note); fs.appendFileSync('/home/user/km/test/out_notes.jsonl', JSON.stringify(p.note) + '\n'); fs.writeFileSync('/home/user/km/test/out_note.json', JSON.stringify(p.note, null, 1)); result = 1234 + notes.length; }
+    else if (j.action === 'createModel') { models[p.modelName] = !!p.isCloze; }
+    if (j.action === 'createModel') { fs.writeFileSync('/home/user/km/test/out_model.json', JSON.stringify(p, null, 1)); fs.writeFileSync('/home/user/km/test/out_model_' + p.modelName.replace(/\W+/g, '_') + '.json', JSON.stringify(p)); result = {}; }
+    fs.writeFileSync('/home/user/km/test/out_log.json', JSON.stringify(log));
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ result, error: null }));
+  });
+}).listen(8765, '127.0.0.1');
+
+const stub = `<script>
+window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) => {
+  const p = typeof input === 'string' ? input : input[input.length-1].content;
+  await new Promise(r => setTimeout(r, 300));
+  if (/TARGET: 唯/.test(p)) return { text: ['T: Yui is the type who never reads the manual.', 'L: Yui, even buying a game, manual not-read type', '#1 唯は', '#2 as for Yui', '#3', '#1 ゲーム買っても', '#2 even when she buys a game', '#3', '#1 説明書読まない', '#2 does not read the manual', '#3', '#1 タイプなんだよ', '#2 is that type, you see', '#3', 'N: Teasing.', 'R: 唯=ゆい(name), 説明書=せつめいしょ'].join('\\n') };
+  if (/List every person/.test(p)) return { text: '唯|ゆい|Yui (Hirasawa Yui)\\n澪|みお|Mio (Akiyama Mio)\\n東京|とうきょう|Tokyo' };
+  if (/TARGET:/.test(p)) return { text: ['T: The jaw features are perfect, but this face is a bit creepy.', 'L: lower-jaw features TOPIC perfect but, this face TOPIC a little creepy', '#1 下顎の', '#2 of the lower jaw', '#3 Noun meaning lower jaw, followed by の which links it to the next noun.', '', '#1 特徴は', '#2 the features (as the topic)', '#3 Noun for characteristics, marked as the topic by は.', '', '#1 完璧だけど', '#2 are flawless, but', '#3 だ plus けど for contrast', '#1 気持ち悪いね', '#2 creepy, right', '#3', 'N: Casual, half-joking disgust.'].join(String.fromCharCode(10)) };
+  if (/flashcard/.test(p)) return { text: JSON.stringify({ definition_en: '1. A point that stands out compared with others. 2. A special mark.', meaning_here: 'feature', sentence_en: 'The jaw features are perfect, but...', note: 'Used as the topic with は.' }) };
+  if (/Lines to translate:/.test(p)) return { text: p.split('Lines to translate:')[1].split('\\n').map(l => l.match(/^(\\d+): (.*)/)).filter(Boolean).map(m => m[1] + ': EN(' + m[2].slice(0, 6) + ')').join('\\n') };
+  if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
+  return { text: 'English translation of the definition.' };
+}, {}) : null };
+</script>`;
+http.createServer((req, res) => {
+  const html = fs.readFileSync('/home/user/km/companion/index.html', 'utf8').replace('<head>', '<head>' + stub);
+  res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(html);
+}).listen(8766, '127.0.0.1');
+console.log('servers up');
+// mock VOICEVOX
+const vvlog = [];
+http.createServer((req, res) => {
+  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+    const u = new URL(req.url, 'http://x');
+    vvlog.push({ path: u.pathname, text: u.searchParams.get('text'), origin: req.headers.origin || null });
+    fs.writeFileSync('/home/user/km/test/out_vv.json', JSON.stringify(vvlog));
+    if (u.pathname === '/version') return res.end('"0.20.0"');
+    if (u.pathname === '/audio_query') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ accent_phrases: [], speedScale: 1, outputSamplingRate: 24000 })); }
+    if (u.pathname === '/accent_phrases') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify([{ moras: [], accent: 1 }])); }
+    if (u.pathname === '/synthesis') {
+      const n = 12000, b = Buffer.alloc(44 + n * 2);
+      b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 10) * 8000), 44 + i * 2);
+      res.setHeader('content-type', 'audio/wav'); return res.end(b);
+    }
+    res.statusCode = 404; res.end();
+  });
+}).listen(50021, '127.0.0.1');

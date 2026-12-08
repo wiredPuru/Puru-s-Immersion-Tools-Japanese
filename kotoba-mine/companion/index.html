@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kotoba-mine-companion" content="1">
+<title>Kotoba Mine companion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet study-desk utility, a lamp left on beside the video.
+   IDEA: a tatami-mat index card: the sentence written large, its parts listed beneath.
+   PICTURE: the live request card (current sentence, status lamp) is the picture.
+   COLOUR and TYPE: sumi ink ground, warm paper card, amber lamp; Zen Kaku Gothic for Japanese, Inter for UI.
+   LAYOUT: one column: lamp + connect, live card, then a manual breakdown box and the recent log. */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16161a);--card:light-dark(#fffdf7,#202026);--ink:light-dark(#1c1b19,#ece8df);--mute:light-dark(#6d675c,#9b978e);--line:light-dark(#e2dccd,#33333b);--lamp:#f2a93b;--ok:#3aa76d;--bad:#d4543f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,44px) max(5vw,16px)}
+h1{font:700 clamp(28px,4vw,40px)/1.08 "Zen Kaku Gothic New",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 22px;max-width:60ch}
+.lamp{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 4px color-mix(in srgb,var(--mute) 25%,transparent);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.busy{background:var(--lamp);box-shadow:0 0 0 4px color-mix(in srgb,var(--lamp) 30%,transparent)}
+.dot.bad{background:var(--bad)}
+#status{flex:1;min-width:200px}
+button{font:600 15px Inter,system-ui;background:var(--lamp);color:#24160a;border:0;border-radius:9px;padding:11px 18px;min-height:44px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+.live{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 22px 18px;min-height:180px}
+.live .jp{font:500 clamp(22px,3.2vw,30px)/1.5 "Zen Kaku Gothic New",sans-serif;margin:4px 0 10px}
+.label{font-size:13px;color:var(--mute)}
+.res{white-space:pre-wrap;font-size:15px}
+.res .w{padding:6px 0;border-top:1px solid var(--line)}
+.res b{font-family:"Zen Kaku Gothic New",sans-serif}
+h2{font-size:20px;margin:30px 0 8px}
+textarea{width:100%;min-height:84px;font:18px/1.5 "Zen Kaku Gothic New",sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+ol.log{list-style:none;padding:0;margin:0}
+ol.log li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+ol.log time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--mute);font-size:14px}
+@media(max-width:600px){.live{padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kotoba Mine companion</h1>
+  <p class="sub">Keep this tab open while you watch. The Kotoba Mine extension hands each sentence here, and this page asks Claude on your subscription to break it down.</p>
+
+  <div class="lamp">
+    <span class="dot" id="dot"></span>
+    <div id="status">Starting…</div>
+    <button id="connect">Connect</button>
+  </div>
+
+  <section class="live" aria-live="polite">
+    <div class="label" id="liveLabel">Waiting for a sentence from the player</div>
+    <div class="jp" id="liveJp"></div>
+    <div class="res" id="liveRes"></div>
+  </section>
+
+  <h2>Break down a sentence yourself</h2>
+  <textarea id="manual" placeholder="Paste a Japanese sentence, for example: 特徴が完璧すぎて逆に怖い。"></textarea>
+  <div class="row"><button id="go">Break it down</button><button class="ghost" id="copy" disabled>Copy answer</button></div>
+
+  <h2>Recent requests</h2>
+  <ol class="log" id="log"><li class="empty">Nothing yet.</li></ol>
+</div>
+
+<script>
+{
+  const $ = s => document.getElementById(s);
+  const RULES = `You are a language API that does sentence breakdown-explanations.
+
+Output EXACTLY these parts, in this order, and nothing else:
+
+T: a natural English translation of the sentence.
+L: a literal, close-to-the-Japanese English translation.
+Then the word-by-word breakdown as numbered groups:
+#1 chunk
+#2 meaning
+#3 note
+N: the nuance, tone or implied meaning, in ONE short sentence (under 20 words).
+
+Rules for the word-by-word part:
+Break the sentence into small, contiguous chunks, in order, covering the whole sentence.
+Usually one chunk is one word with its particle. When several words work together as one phrase or set expression, keep them together as one chunk.
+'Chunk' MUST be in its original language, copied exactly from the sentence.
+'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
+'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise.
+Do NOT give parts of speech, grammar lessons, or grammar labels.
+ALWAYS count like so: #1 ... #2 ... #3 ... DO NOT count higher.
+DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
+DO NOT OUTPUT readings, brackets, or romaji/furigana/pronunciations of any kind.
+DO NOT OUTPUT the original sentence.
+DO NOT OUTPUT quotation marks in the chunk or meaning.
+Apart from the chunks themselves, ONLY output English.`;
+  let sample = null, connected = false, busy = 0, lastText = '';
+  const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); };
+  try { connected = localStorage.getItem('km-connected') === '1'; } catch {}
+
+  function log(kind, text) {
+    const ol = $('log');
+    ol.querySelector('.empty')?.remove();
+    const li = document.createElement('li');
+    const t = document.createElement('time'); const d = new Date();
+    t.textContent = d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+    const s = document.createElement('span'); s.textContent = kind + ': ' + text.slice(0, 140);
+    li.append(t, s); ol.prepend(li);
+    while (ol.children.length > 30) ol.lastChild.remove();
+  }
+
+  function parseJSON(t) {
+    if (t && typeof t === 'object') return t;
+    const m = String(t).match(/\{[\s\S]*\}/);
+    return JSON.parse(m ? m[0] : t);
+  }
+
+  async function ask(prompt, json) {
+    if (!sample) throw new Error('Claude is not available on this page view.');
+    busy++; setStatus('Asking Claude…', 'busy');
+    try {
+      const full = json ? prompt + '\n\nReply with only the JSON object.' : prompt;
+      const r = await sample(full, { modelTier: 'default' });
+      connected = true; try { localStorage.setItem('km-connected', '1'); } catch {}
+      return json ? parseJSON(r.text) : r.text;
+    } finally {
+      busy--; if (!busy) setStatus('Connected. The player can ask Claude through this tab.', 'on');
+    }
+  }
+
+  function renderBreakdown(o, box) {
+    box.textContent = '';
+    const add = (tag, text, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; box.appendChild(e); return e; };
+    if (o.translation) add('div', o.translation);
+    if (o.literal) add('div', o.literal, 'label');
+    for (const w of o.words || []) {
+      const d = add('div', '', 'w');
+      d.append(Object.assign(document.createElement('b'), { textContent: w.text || '' }), '  ' + [w.reading, w.meaning].filter(Boolean).join(' · '));
+      if (w.role) d.append(document.createElement('br'), w.role);
+    }
+    for (const g of o.grammar || []) { const d = add('div', '', 'w'); d.append(Object.assign(document.createElement('b'), { textContent: g.point || '' }), '  ' + (g.explanation || '')); }
+    if (o.nuance) add('div', o.nuance, 'w');
+  }
+
+  function extractSentence(prompt) {
+    const m = prompt.match(/TARGET: (.*)/) || prompt.match(/「(.+?)」/);
+    return m ? m[1] : prompt.slice(0, 80);
+  }
+
+  // Requests from the extension bridge (same window only).
+  window.addEventListener('message', async e => {
+    if (e.source !== window || !e.data || typeof e.data !== 'object') return;
+    const d = e.data;
+    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample }, '*'); return; }
+    if (d.km !== 'req') return;
+    const isBreakdown = /TARGET:/.test(d.prompt);
+    $('liveLabel').textContent = isBreakdown ? 'Breaking down' : 'Working on';
+    $('liveJp').textContent = extractSentence(d.prompt);
+    $('liveRes').textContent = '';
+    try {
+      const out = await ask(d.prompt, d.json);
+      if (d.json) { if (isBreakdown) renderBreakdown(out, $('liveRes')); else $('liveRes').textContent = Object.values(out).filter(v => typeof v === 'string').join('\n'); }
+      else $('liveRes').textContent = out;
+      log(isBreakdown ? 'Breakdown' : 'Lookup', extractSentence(d.prompt));
+      window.postMessage({ km: 'res', id: d.id, ok: true, value: d.json ? out : undefined, text: d.json ? undefined : out }, '*');
+    } catch (err) {
+      const msg = err && err.code === 'rate_limited' ? 'Claude is rate limiting requests. Wait a minute and try again.' : (err && err.message) || 'Request failed';
+      if (err && err.code === 'not_granted') { connected = false; try { localStorage.removeItem('km-connected'); } catch {} setStatus('Press Connect to let this page ask Claude.', 'bad'); }
+      $('liveRes').textContent = msg; log('Error', msg);
+      window.postMessage({ km: 'res', id: d.id, ok: false, error: msg }, '*');
+    }
+  });
+
+  $('connect').onclick = async () => {
+    $('connect').disabled = true;
+    try { await ask('Reply with the single word OK.', false); setStatus('Connected. The player can ask Claude through this tab.', 'on'); }
+    catch (err) { setStatus((err && err.message) || 'Could not connect.', 'bad'); }
+    $('connect').disabled = false;
+  };
+
+  $('go').onclick = async () => {
+    const s = $('manual').value.trim(); if (!s) return;
+    $('go').disabled = true; $('liveLabel').textContent = 'Breaking down'; $('liveJp').textContent = s; $('liveRes').textContent = '';
+    const prompt = RULES + '\n\nTARGET: ' + s;
+    try { const t = await ask(prompt, false); $('liveRes').textContent = t; lastText = t; $('copy').disabled = false; log('Manual', s); }
+    catch (err) { $('liveRes').textContent = (err && err.message) || 'Request failed'; }
+    $('go').disabled = false;
+  };
+  $('copy').onclick = () => navigator.clipboard.writeText(lastText).catch(() => {});
+
+  setStatus('Loading…');
+  const startUse = () => window.claude.use('sample').then(s => {
+    sample = s;
+    if (!s) { setStatus('This view cannot ask Claude. Open the artifact on claude.ai while signed in.', 'bad'); $('connect').disabled = true; return; }
+    setStatus(connected ? 'Connected. The player can ask Claude through this tab.' : 'Press Connect once to let this page ask Claude for you.', connected ? 'on' : '');
+  });
+  let tries = 0;
+  const wait = () => {
+    if (window.claude && window.claude.use) return startUse();
+    if (++tries > 40) return setStatus('This view cannot ask Claude. Open the artifact on claude.ai while signed in.', 'bad');
+    setTimeout(wait, 250);
+  };
+  wait();
+}
+</script>
+</body>
+</html>

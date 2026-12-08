@@ -1,0 +1,97 @@
+{
+  "manifest_version": 3,
+  "name": "Kotoba Mine",
+  "version": "0.19.0",
+  "description": "Watch local Japanese videos with .srt/.ass subtitles, look words up with pitch accent, break sentences down with Claude, and mine Anki cards in one key.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Open Kotoba Mine player"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "declarativeNetRequest",
+    "scripting",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "http://localhost:8765/*",
+    "https://api.anthropic.com/*",
+    "https://claude.ai/*",
+    "https://github.com/*",
+    "https://*.githubusercontent.com/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://assets.languagepod101.com/*",
+    "https://*.languagepod101.com/*",
+    "http://127.0.0.1:50021/*",
+    "http://localhost:50021/*",
+    "https://study.migaku.com/*",
+    "https://*.migaku.com/*",
+    "https://*.migaku.io/*",
+    "https://jimaku.cc/*",
+    "https://*.jimaku.cc/*",
+    "https://api.opensubtitles.com/*",
+    "https://*.opensubtitles.com/*",
+    "https://*.opensubtitles.org/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://study.migaku.com/*"
+      ],
+      "js": [
+        "migaku-sync.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://study.migaku.com/*"
+      ],
+      "js": [
+        "migaku-hook.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "voicevox",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
+}

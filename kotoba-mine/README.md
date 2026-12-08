@@ -1,0 +1,224 @@
+# Kotoba Mine
+
+A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
+
+## Install
+1. Unzip `kotoba-mine.zip`.
+2. Chrome → `chrome://extensions` → turn on Developer mode → **Load unpacked** → pick the `extension` folder.
+3. Click the 言 toolbar icon to open the player.
+4. Open **Dictionaries** and press both **Download** buttons (Japanese Wiktionary 日本語→日本語, and JMdict English). Any Yomitan-format `.zip` also imports.
+5. Have Anki open with AnkiConnect. The first card creates the **Kotoba Mine** cloze note type and deck.
+
+## AI (sentence breakdown, English of the Japanese definition)
+Default route: the **Kotoba Mine companion** artifact (https://claude.ai/artifact/PvmDiPPGcMaBWDaEy58NME), which asks Claude on your subscription.
+The extension opens it in a pinned tab; press **Connect** there once. Keep the tab open while watching.
+If that route ever fails, Settings → AI → "Anthropic API key" works with a pay-per-use key. The companion page also has a paste-a-sentence box.
+
+## Keys (change in Settings)
+| Key | Action |
+|---|---|
+| Q | Card from the hovered word (sentence only) |
+| Shift+Q | Card with extra context lines (default 1 before, 1 after) |
+| [ / ] | Scene: mark the first line, then the last line (or drag across lines in the transcript) |
+| ↑ or B | Sentence breakdown for the current line. If the video is playing, the line finishes, then it pauses there so the subtitle stays up |
+| T | Show / hide the transcript |
+| M | Show the Mine list |
+| L | Show your level and what to learn next |
+| E | English subtitles: show / blur / hide |
+| C | Make card, choosing card types and decks for this one |
+| ← / → | Previous / next line |
+| ↓ | Repeat the current line |
+| Space | Play / pause |
+| A / D | Back / forward 5 s |
+| , / . | Subtitle offset −/+ 0.1 s (saved per video) |
+| P | Auto-pause at the end of each line |
+| U | Undo the last card (deletes it from Anki) |
+| K / I | Mark the hovered word known / ignored |
+| W | Show the mining queue |
+| H | Shadowing mode |
+| R | Hear the hovered word on its own |
+| ? | Hotkey list: see every key and change it on the spot |
+
+## Card
+Cards can come from a hovered word (Q) or from any chunk in the breakdown panel. The cloze brackets always hold an English meaning, and every card gets the line's full breakdown on the back.
+
+Cloze note "Kotoba Mine": the sentence with the word clozed and a short English hint (`[feature]`), every word coloured by pitch accent, screenshot, sentence audio (MP3 with padding), word + reading + pitch graph, Japanese definition, English (AI translation of the Japanese definition + JMdict), sentence translation, a usage note, source and timestamp.
+
+Pitch colours (Migaku scheme): heiban blue, atamadaka red, nakadaka orange, odaka green, kifuku (accented verbs/adjectives) purple.
+
+## Word audio and pitch patterns
+- **🔊 in the pop-up** (or **R**) says the word on its own, not the actor's line: a native-speaker recording from JapanesePod101 when there is one, otherwise VOICEVOX (free, if running) with the dictionary's pitch accent. By default it plays when the pop-up opens (Settings → Player to turn that off).
+- The same audio goes on cards (WordSound field), and the **Word listening** card type (Settings → Card types) plays just the word on the front: recall which word it is and what it means.
+On the back of each card, a closed "Word audio and pitch patterns" toggle holds:
+- a native recording of the word from JapanesePod101's public audio archive (when it has one), and
+- the word said in every possible pitch pattern (平板, 頭高, 中高, 尾高), followed by が so 平板 and 尾高 sound different. The word's real pattern is marked ✓.
+
+The pitch clips are voiced by **VOICEVOX** (free app, voicevox.hiroshiba.jp) when it is running on your Mac; otherwise they fall back to a hummed melody that traces the pattern. Change the voice with Settings → VOICEVOX speaker id.
+
+## MKV and furigana
+- **Audio tracks**: when an MKV has more than one audio track, a 🔊 menu appears in the top bar. It starts on the Japanese track and remembers your choice per file. Tracks Chrome can't play (AC-3, DTS…) are greyed out. Cards, condensed audio and shadowing use the track you picked.
+- **Subtitle tracks**: the embedded subtitles menu can load a track as the Japanese line or as the English line (dual subtitles).
+- MKV files open directly. If the MKV has embedded text subtitles (ASS/SRT), the Japanese track loads automatically; other tracks are in the drop-down in the top bar. Picture-based subs (PGS) can't be used.
+- Chrome plays H.264, HEVC (on Mac), VP9 and AV1 video with AAC, Opus, FLAC, Vorbis or MP3 audio. If a file has audio Chrome can't play (AC-3, E-AC-3, DTS, TrueHD), the player says so and gives a one-line ffmpeg command to copy, which converts only the audio.
+- Furigana shows above kanji in the subtitles, transcript and card sentence, and on all Japanese on the back of cards (breakdown chunks, notes, the 国語 definition). Settings: always, only while hovering the line, or off; separate switch for cards.
+
+## Migaku sync and what to mine
+1. Load Kotoba Mine in the **same browser** where you're signed in to Migaku (Helium works: it's Chromium, so use Load unpacked at helium://extensions or chrome://extensions).
+2. Open study.migaku.com once so Migaku saves your words in that browser, then press **Sync Migaku** in the player. It reads your word list from Migaku's local database in that tab; nothing in Migaku is changed. The button then shows your known count, and it remembers the list until you sync again.
+- Subtitles and the transcript underline **new** words (red wave; not in Migaku or unknown) and **learning** words (yellow). Known and ignored words, names, numbers and particles aren't marked. The pop-up shows the word's Migaku status.
+- **Mine** tab (M): how much of this episode you know, how well it fits your level, then each new word with its best sentence. Words with an i+1 line (only one new word in it) come first, then words that appear more often, then sentences closest to a comfortable length. The length is picked from your known word count, or set it in Settings → Migaku. Click a row to jump there, or **Card** to mine it. Transcript rows that are i+1 are tagged.
+- Words you mine here count as learning straight away, until the next sync.
+- Kotoba Mine joins words when Migaku knows them as one (気持ち + 悪い → 気持ち悪い), but its word splitting still differs from Migaku's now and then.
+
+## Frequency lists and your level
+- **Dictionaries → JPDB frequency list** (anime, dramas, novels, games) and **BCCWJ** (written Japanese). Any Yomitan frequency .zip can be imported too. The hover pop-up then shows each word's rank, coloured from very common (green) to rare (red), and cards get a Frequency line.
+- **Level** tab (L), after Sync Migaku plus a frequency list: your Migaku words checked against the 30,000 most common words of the first frequency list. It shows how many you know, what share of words in typical content you'd recognise, a bar per 1,000 words, where your learning edge is, and a rough JLPT level from vocabulary size.
+- **Words to learn next**: the most common words you don't have in Migaku yet. If one is in the open subtitles it's tagged; click it to jump there.
+- **Grammar to learn next**: grammar points (N5 to N1) at your next level, the ones that appear in these subtitles first, with Examples (a drop-down of every matching line in the subtitles, click one to jump there), Explain (asks Claude) and I know this (hides it). Spotting uses simple patterns, so it can sometimes flag a line wrongly.
+
+## Card types
+Settings → Anki → Card types. Each mine makes one card of every ticked type, each in its own deck (empty deck box = your deck::Type). Default: Sentence cloze + Listening cloze.
+- **Sentence cloze**: picture + sentence, recall the word (the original card).
+- **Listening cloze**: the line plays; the sentence with the word hidden is blurred until you click it.
+- **Listening**: audio only on the front; sentence, English and breakdown on the back.
+- **Word recognition**: the word and its sentence (no furigana on the word); reading, pitch, meaning and audio on the back.
+- **Production**: the English line (hint: the Japanese word); say it in Japanese.
+- **Pitch accent**: word, reading and its audio; name the pattern. Needs pitch data and word or VOICEVOX audio.
+Press **C** while hovering a word to choose the types and decks for just that mine (new decks are created). Cards are tagged km-<type>.
+
+## Layout, dual subtitles, breakdown ahead
+- Drag the left edge of the side panel to make it wider or narrower (double-click the edge to reset). The width is remembered.
+- **Subs ▾** (or right-click the video) picks the Japanese and English subtitles: embedded tracks, files you used before for this episode, or Off, plus Import buttons for new files. Kotoba Mine remembers the choice per video and picks subtitles automatically next time (remembered choice → embedded Japanese/English tracks → earlier files with the same name). You can also select the video and its subtitle files together in Open video, or drop them all at once.
+- English subtitles show under the Japanese. Drag the ⋮⋮ handle (bottom left of the video) or the English line to move the subtitles up or down. **Right-click the subtitles** for a quick menu with Japanese and English size, height, English show/blur/hide, above or below, English timing, furigana and pitch colours.
+- Clicking a line in the transcript, Mine or Level plays just that line and stops at its end with the subtitle still on screen (Settings → Player can switch the transcript back to keep playing).
+- In the breakdown panel, **Break down ahead** does the next 10/30/100 lines or the whole episode in the background. Breakdowns are saved, so reopening the episode is instant. Transcript rows that are ready get a blue edge.
+- The word pop-up shows whether you have the word in Migaku (and whether Migaku has a card for it) and in Anki (Kotoba Mine cards and other notes). Click the Anki tag to open them in Anki's browser.
+- Settings closes when you click outside it, and asks first if you changed something.
+
+## Mine tab (v0.8)
+- **Best sentences**: lines of 3–6 words with exactly one new word, preferring nouns and verbs (adjectives and adverbs rank lower). Lines with filler (えーと, interjections), names, sound effects or brackets are left out. Queue the top 20 in one click.
+- **All new words**: the earlier per-word list.
+- **Grammar**: grammar points in the episode you haven't marked known, closest to your level first, each with its clearest example line (Card makes a whole-line card).
+
+## Anki + Migaku knowledge, queue, library (v0.7)
+- **Sync** now reads Migaku *and* Anki (Settings → Migaku and Anki knowledge: which notes count and which fields hold the word). Anki interval ≥ 21 days = known, reviewed = learning. The button shows the combined known count; hover it for the breakdown. Words due today in Anki get a dotted underline.
+- **K / I** marks the hovered word known or ignored right away. Known marks are queued for Migaku; they'll be written once write-back is set up (see Teach below).
+- **Duplicate warning**: if you already have a Kotoba Mine card for the word, you can make one anyway, add this sentence to the existing card (it goes into a "More examples" section), open it in Anki, or cancel. **U** undoes the last card.
+- **Mine tab** ranks the best line per word (i+1, short, clean audio gap, no bracketed sound effects) and has **+ Queue** per word plus **Queue all**. The **Queue** tab makes all cards in one go; duplicates and errors stay in the list.
+- **Library tab**: every episode you open is saved. Add a folder of subtitle files to check comprehension (known %, i+1 lines, new words) before you watch, search a word or grammar point across all episodes, see your last 14 days (cards and minutes) and streak, and export **condensed audio** (just the spoken lines) of the current episode as MP3.
+- **Shadowing (H)**: after each line it pauses so you can repeat, records you and plays you back (Settings → Player).
+- The transcript always highlights a line; between lines it keeps the last one (dimmer).
+- **Settings → Send changes to Migaku** pushes your K / I marks, Anki mature words (→ known) and Anki reviewed words (→ learning) into Migaku. Kotoba Mine closes nothing by itself: it asks you to close Migaku tabs, saves a backup, edits Migaku's word list in this browser the same way Migaku does, and Migaku's own app sends the changes to your account the next time it opens ("Open Migaku and check" confirms it). Words only move forward, except your own marks. **Restore a backup** undoes it locally. Try **Test with 1 word** first.
+- **Settings → Teach Kotoba Mine to update Migaku** records what Migaku's page sends when you change a word's status, so write-back can be built and later fixed if Migaku changes. It reloads the Migaku tab itself and asks once for permission to read all sites, so it can also see requests Migaku makes from background workers. Your login is never saved in the capture.
+
+## Notes
+- Making a card replays the sentence silently in the background to capture audio, so it takes about as long as the line.
+- Migaku cannot run inside another extension's page, so Migaku's own pop-up won't appear in this player.
+
+## Credits
+kuromoji.js (Apache-2.0), JSZip (MIT), lamejs (LGPL), pitch accents from Kanjium (CC BY-SA 4.0), Japanese Wiktionary via wiktionary-to-yomitan (CC BY-SA), JMdict (EDRDG licence, CC BY-SA).
+
+## Troubleshooting: "Card failed: cannot create note for unknown reason"
+Anki refuses a note when cloze markup ends up in a normal (non-cloze) note type, or a cloze note has no cloze. Since 0.9.2 cloze markup only goes to the cloze types; if a "Kotoba Mine …" note type in your collection is the wrong kind, a "… (fixed)" type is made next to it; and if one card type still fails, the others are still made and the toast names the one that failed.
+
+## Scenes (0.10)
+Mark a few minutes to study: press [ on the first line and ] on the last, or drag across lines in the transcript, then name it. Scenes are saved in the Library under their episode.
+- The scene bar: Loop (starts over at the end), Line by line (pauses after each line for you to repeat, the H shadowing mode), Hide subs (hover the subtitle area to peek), Edit (rename, change first/last line, delete).
+- (Scene → Anki cards is turned off for now.)
+- Export pack: scene MP3, condensed MP3 (only the spoken lines), .ja.srt / .en.srt timed to the clip, and a video clip recorded in real time (subtitles burned in if you want; MP4 where Chrome can, else WebM). The ffmpeg command cuts the clip instantly with no quality loss and soft Japanese subtitles.
+
+Word audio plays only when you click 🔊 in the pop-up (or press R). It never plays on hover.
+
+## 0.11
+- **Subtitle shadow:** right-click the subtitles (or Subs ▾) → "Shadow / outline" 0–10 and "Dark box behind" 0–90 %. Also in Settings.
+- **X** hides / shows the top bar (a faint ☰ in the corner brings it back too).
+- **Timing:** the top-bar − / + (and , .) moves only the Japanese. English has its own timing in the right-click menu and in Settings. Both are saved per video.
+- **Listening modes (N, or the right-click menu):** Normal; Prime listening (each line's English shows first while paused, then the line plays); Prime listening + i+1 (same, but on i+1 lines it stops on the Japanese until you press play). Settings: how long the English shows, and an option to hide the Japanese while the line plays.
+- **Episode folder (Library tab):** Open video folder, then Add subtitle folder. Episodes are listed in order and Japanese/English subtitles are matched by name (S01E05, - 05, E05, 第5話, [05], #05 …; language from the name or the text). Change any match from the dropdowns. Open / Previous / Next, and a "Next episode" prompt when one ends. Folders are remembered (Chrome asks once to reconnect after a restart).
+- **0.11.1 pop-up:** the dictionary pop-up stays open when the mouse leaves the word, so you can reach 🔊 and its buttons. Close it by clicking the word again, clicking the video, or Esc (the video carries on if hovering had paused it).
+- **0.11.2 cards:** word-audio cards show the word's English meaning in gold under the word on the back (new WordMeaning field). Word cards blur the sentence on the front (click to show); Settings → Anki → "Word cards: the sentence on the front" can remove it instead. Existing note types update on the next card.
+
+## 0.12
+- **Breakdown window:** the sentence breakdown opens as a window in the middle of the screen (Esc or click outside closes it). Settings → Player → "Sentence breakdown shows as" switches back to the side panel.
+- **Settings:** tabs (Player, Subtitles, Cards, AI, Migaku / Anki, Hotkeys) and a search box. On the Subtitles tab the dialog moves aside and changes show on the video live; Cancel puts them back.
+- **Status chip** (top right): Anki / AI / Migaku dots. Click for details and a fix button for each (check again, open companion, sync, dictionaries). Checked every minute.
+- **Toasts:** bottom-right, at most 3, no repeats, success messages fade in ~2 s, × to dismiss.
+- **Get set up checklist** on the start screen until dictionaries, Anki, AI, Migaku and an episode folder are done (× hides it).
+- **0.12.1 AI English subtitles:** Subs ▾ (or right-click) → "✨ Generate English from the Japanese (AI)". Claude translates the episode 40 lines at a time, with the lines before as context, aiming for meaning and nuance rather than word for word. Lines appear as they're done; Stop keeps what's done and running it again finishes the rest. Saved per episode as "<video> [AI English]" and timed to the Japanese.
+
+## 0.13
+- **Fix readings and names** (唯 read ただ when it's Yui, ゆい): hover the word → ✎ Fix reading, or Subs ▾ → "✎ Fix readings and names…". A fix sets the furigana, pop-up, cards and pitch, for this show or every show. "✨ Find names with AI" lists the episode's names and readings for you to tick.
+- **The breakdown checks readings:** Claude now adds an R: line (names and easy-to-misread words). If it differs from the furigana, a "Furigana looks wrong here" bar offers Fix for this show / Everywhere. Older breakdowns need "Ask again" to get the check.
+- **Edit a subtitle line:** breakdown → ✎ Edit line (saved with the episode).
+- **Prime listening** no longer misses lines when the page is busy, primes again after ← → ↓ and transcript jumps, and matches English lines by overlap.
+- **Generate English:** batches of 20, keeps going past a failed batch, says what went wrong.
+
+## 0.13.1
+- Every card type now has a ▶ target-word audio button right under the word on the back (the same word recording 🔊 plays when mining). Nothing autoplays. Pitch-pattern clips stay in the collapsed "Pitch patterns" section.
+- Existing Kotoba Mine note types update their templates the next time you make a card of that type.
+
+## 0.14.0
+- Top bar chip: % of this video's words you know (known + learning, counted every time they're said, particles left out) and how many lines have every word known, e.g. "95% words · 120/310 lines". Hover for the known / learning / new split and the i+1 count. Colour: green ≥ 90%, yellow ≥ 80%, red below.
+- Transcript filter (row under the tabs): All lines / Known lines / i+1 lines. Clicking the chip jumps to Known lines (click again for all). Lines where you know every word get a small ✓.
+- Test myself (with Known lines): furigana hidden until you hover a line, and each line has a Check button that shows the English (EN subs, or the breakdown translation, or a link to break it down).
+- Needs Migaku/Anki sync so it knows your words.
+
+## 0.14.1
+- Responsive top bar: as the window narrows it first shortens labels, then hides the file names, then moves the least-used buttons (hotkeys, full screen, dictionaries, settings, breakdown, transcript…) into a ⋯ menu. Under 820 px wide the side panel moves below the video.
+- Full screen: ⛶ button, F, or double-click the video. Subtitles, pop-up and breakdown keep working; Esc leaves.
+- Level tab "Words to learn": an i+1 badge when the word's best line has only that one new word, an "Only words with an i+1 line" filter, and ×N ▾ opens every line with the word (time, i+1 marked) so you can jump to any of them.
+
+## 0.15.0
+- Mine tab: one filter panel instead of separate views and buttons. Views are now just "Words & sentences" and "Grammar".
+  - Sentences: ★ Recommended (3–8 words, no filler / bracketed names / sound effects), i+1, i+2, i+3+ (any mix; none = any).
+  - Word type: nouns, verbs, adjectives, adverbs, other.
+  - Level: N5–N1 and Rarer, estimated from your frequency list's rank (N5 ≤ 800, N4 ≤ 1,500, N3 ≤ 3,750, N2 ≤ 6,000, N1 ≤ 10,000). Most common: top 1k–20k. Pick which frequency list if you have several.
+  - Sort: best sentence, most common word, most times in episode, episode order. "Queue N" queues what's shown (up to 50). Filters are remembered. "Recommended preset" = ★ + i+1.
+  - Each word shows its best line under the filters, with i+N, type, rank/level and ×count.
+
+## 0.15.1
+- Removed the JP timing control from the top bar. Timing lives in the Subs ▾ menu (Japanese and English separately); the , and . hotkeys still work and show a short toast.
+
+## 0.15.2
+- Fixed: top bar buttons stopped responding in 0.14.1–0.15.1. The bar-fitting code reacted to its own button moves and kept re-inserting every button each frame, so clicks never landed. It now runs only on resize or real content changes, and buttons return to their original spots.
+
+## 0.16.0
+- Video controls at the bottom of the video (show when you move the mouse, always while paused): scrub bar, play/pause, back/forward 5 s, time, speed (0.5×–2×), mute + volume, full screen. Works without subtitles.
+- Top bar cleanup: Breakdown and full-screen buttons removed (B / ↑ and F still work; full screen is in the video controls). Dictionaries only shows in the top bar while none is installed; after that it's in Settings → Dictionaries → "Manage dictionaries…".
+
+## 0.16.1
+- Japanese on-screen subtitles: Show / Blur (hover to read) / Hide, in the Subs ▾ menu, with J, or the あ button in the video controls. The transcript is unaffected.
+- Dialogs (Settings, Hotkeys, Dictionaries…) now have a single scroll bar.
+
+## 0.16.2
+- Shadowing (H) stops right at the end of each line with the subtitle still on screen.
+- New setting (Settings → Player): "Shadowing: go to the next line" = When I press Space (default) or By itself after a pause. While it waits: Space or click the purple badge to continue, ↓ to hear the line again.
+
+## 0.16.3
+- Transcript "follow" is now a ⟳ Sync button. While synced, the line being played sits second from the top (the line before it stays visible). Scrolling the transcript or clicking a line un-syncs; click ⟳ Sync to jump back and follow again.
+- Stronger highlight for the current line (gold), and a blue highlight on whatever you last clicked in Transcript, Mine, Level, Queue and Library.
+
+## 0.16.4
+- Prime + i+1: on an i+1 line the pop-up for the new word opens by itself; click the video to close it and keep playing.
+- No more how-to badge during prime listening. The listening-mode badge (top right) only shows while the video is paused.
+- Video controls only appear while you move the mouse over the video (hide after 2 s still, also when paused), and the subtitles lift above them while they're up.
+- "Hide controls" / "Show controls" button top-left while paused turns the video controls off entirely (remembered).
+
+## 0.16.5
+- Shadowing: while it waits for you, jumping to another line (→ / ←, clicking a transcript line, the scrub bar) skips that line's turn (no playback of your recording) and carries on from where you jumped.
+
+## 0.16.6
+- Shadowing can always be skipped or stopped: Space (or clicking the badge) skips the wait or your playback; jumping lines skips the turn; H or the ✕ on the badge turns shadowing off immediately (stops recording/playback, stays paused). Shorter badge text, shorter on/off toast.
+
+## 0.17.0
+- Subs ▾ → 🔎 Find subtitles online…: search Jimaku (Japanese anime subs) or OpenSubtitles (Japanese or English) and load the file straight in. Show name and episode are guessed from the video file name. Zips are opened (a season pack picks the file for your episode, or lets you choose); .rar/.7z can't be opened in the browser.
+- Each service needs your own free API key, pasted once in the dialog: Jimaku → jimaku.cc → Account; OpenSubtitles → opensubtitles.com → API consumers. OpenSubtitles limits downloads per day without signing in.
+- New permissions: jimaku.cc and opensubtitles.com.
+
+## 0.17.1
+- Settings → Subtitles now has everything from the right-click subtitle menu: Japanese and English size, height on screen, Japanese / English show-blur-hide, English above or below, shadow, dark box, furigana, pitch colours, timing (listening mode is in Settings → Player). All preview live.
+
+## 0.18.0
+- Link for **Kotoba Everywhere** (the extension that shows your known words on every web page). `js/external.js`, loaded by the background,
+  answers only Kotoba Everywhere's fixed ID with: your known/learning words (Migaku + Anki + marks), dictionary entries, pitch, frequency,
+  word audio, and "mark known". It tells Kotoba Everywhere when your words change. Nothing else changed.

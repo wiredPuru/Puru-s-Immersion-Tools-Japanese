@@ -1,0 +1,25 @@
+const { chromium } = require('/home/user/deps/node_modules/playwright');
+const EXT = '/home/user/km/extension';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-s-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = ctx.pages().find(p => p.url().includes('player.html')) || await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.waitForFunction(() => window.__km && window.__km.settings);
+  const open = () => page.evaluate(() => document.getElementById('dlgSettings').open);
+  await page.click('#btnSettings'); await page.mouse.click(20, 400); await page.waitForTimeout(200);
+  console.log('unchanged, click outside → open?', await open());
+  await page.click('#btnSettings'); await page.fill('input[name=subSize]', '50'); await page.mouse.click(20, 400); await page.waitForTimeout(200);
+  console.log('changed, click outside → open?', await open(), 'prompt visible', await page.isVisible('#settingsDirty'));
+  await page.click('#settingsDirty [data-d=save]'); await page.waitForTimeout(1000);
+  console.log('after Save → open?', await open(), 'subSize', await page.evaluate(() => window.__km.settings.subSize));
+  await page.click('#btnSettings'); await page.fill('input[name=subSize]', '20'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  console.log('Escape with change → prompt', await page.isVisible('#settingsDirty'));
+  await page.click('#settingsDirty [data-d=discard]'); await page.waitForTimeout(200);
+  console.log('after Discard → open?', await open(), 'subSize', await page.evaluate(() => window.__km.settings.subSize));
+  await page.click('#btnSettings'); await page.click('#dlgSettings h2'); console.log('click inside keeps open', await open()); await page.mouse.click(20, 400); await page.waitForTimeout(200);
+  await page.click('#btnDicts'); await page.mouse.click(20, 400); await page.waitForTimeout(200);
+  console.log('dicts closes', !(await page.evaluate(() => document.getElementById('dlgDicts').open)), errors);
+  await ctx.close();
+})();

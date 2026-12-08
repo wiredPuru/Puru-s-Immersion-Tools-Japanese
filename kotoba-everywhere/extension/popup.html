@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Kotoba Everywhere</title>
+  <style>
+    :root { --accent: #bc002d; --bg: #fff; --fg: #1f1f23; --muted: #6b6b75; --line: #e6e6ea; --field: #f5f5f7; --ok: #17833f; --warn: #b35c00; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1c1c20; --fg: #f2f2f5; --muted: #9a9aa5; --line: #34343a; --field: #26262b; --accent: #ff4d6d; --ok: #6fd49a; --warn: #f0b060; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 330px; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", sans-serif; }
+    header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
+    header img { width: 28px; height: 28px; }
+    h1 { font-size: 15px; margin: 0; }
+    h1 small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+    .status { margin: 0 16px 10px; padding: 8px 10px; border-radius: 8px; background: var(--field); font-size: 12px; }
+    .status b { font-weight: 600; }
+    .status.ok b { color: var(--ok); } .status.bad b { color: var(--warn); }
+    .status .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--line); }
+    .row > span small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; max-width: 210px; white-space: nowrap; }
+    .switch { position: relative; width: 38px; height: 22px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: var(--line); border-radius: 22px; cursor: pointer; transition: .15s; }
+    .slider::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
+    input:checked + .slider { background: var(--accent); }
+    input:checked + .slider::before { transform: translateX(16px); }
+    input:disabled + .slider { opacity: .45; cursor: default; }
+    .chips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .chip { border: 1px solid var(--line); background: var(--field); color: var(--fg); border-radius: 99px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.small { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--field); color: var(--fg); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+    details { border-top: 1px solid var(--line); padding: 8px 16px; }
+    summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+    .list { margin: 6px 0 2px; display: flex; flex-wrap: wrap; gap: 5px; }
+    .list span { background: var(--field); border: 1px solid var(--line); border-radius: 99px; padding: 1px 4px 1px 9px; font-size: 12px; }
+    .list button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+    .empty { color: var(--muted); font-size: 12px; }
+    input[type=text] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--fg); font: inherit; font-size: 12px; }
+    .h { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <h1>Kotoba Everywhere<small>Your Kotoba Mine words, all over the web</small></h1>
+  </header>
+  <div class="status" id="status"><div class="line"><span id="statusText">Checking Kotoba Mine…</span><button class="small" id="refresh">Refresh</button></div></div>
+  <div class="row"><span>On everywhere</span><label class="switch"><input type="checkbox" id="global"><span class="slider"></span></label></div>
+  <div class="row"><span>On for this site<small id="host">this page</small></span><label class="switch"><input type="checkbox" id="site"><span class="slider"></span></label></div>
+  <div class="row"><span>Swap</span><div class="chips" id="types">
+    <button class="chip" data-t="n">Nouns</button><button class="chip" data-t="v">Verbs</button><button class="chip" data-t="a">Adjectives</button><button class="chip" data-t="d">Adverbs</button></div></div>
+  <div class="row"><span>Words</span><div class="chips" id="statuses">
+    <button class="chip" data-s="KNOWN">Known</button><button class="chip" data-s="LEARNING">Learning</button></div></div>
+  <div class="row"><span>Furigana</span><div class="chips" id="furi">
+    <button class="chip" data-f="on">On</button><button class="chip" data-f="hover">On hover</button><button class="chip" data-f="off">Off</button></div></div>
+  <div class="row"><span>Pitch accent colours<small>Kotoba Mine's colours on the words</small></span><label class="switch"><input type="checkbox" id="pitch"><span class="slider"></span></label></div>
+  <div class="row"><span>Guess tricky words<small>Words like “bank” or “watch” with several meanings</small></span><label class="switch"><input type="checkbox" id="guess"><span class="slider"></span></label></div>
+  <div class="row"><span>Katakana for everything else<small>The old Katakana Everything</small></span><label class="switch"><input type="checkbox" id="kata"><span class="slider"></span></label></div>
+  <div class="row"><span>Wide spaces between words</span><label class="switch"><input type="checkbox" id="spaces"><span class="slider"></span></label></div>
+  <details id="lists"><summary>Turned-off sites and hidden words</summary>
+    <div class="h">Sites</div><div class="list" id="sites"></div>
+    <div class="h">English words never swapped</div><div class="list" id="exEn"></div>
+    <div class="h">Japanese words never shown</div><div class="list" id="exJa"></div>
+  </details>
+  <details><summary>Kotoba Mine connection</summary>
+    <div class="h">Found automatically. If yours isn't, paste Kotoba Mine's ID from chrome://extensions here.</div>
+    <input type="text" id="kmId" placeholder="Kotoba Mine extension ID (optional)">
+  </details>
+  <script src="popup.js"></script>
+</body>
+</html>

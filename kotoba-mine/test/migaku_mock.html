@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><title>Migaku mock</title><body>mock migaku<script>
+const b64='H4sIACaoFGsC/+2X20/TUBjAO0QZdm3BcZsLoyYQQIzRmJjok4iVoHPEMcXEmFi3cmcjXcH4YMIpRMMGWWDowgOBhatGETTRcIsPPvkP+OSDyWEb/BXalp61YKKvJp5fzrpzznf/vvShLbfdnZLAtoXEXl5iLxAFhMVCXGFZgiBylV8OYWDR78znv5FLnH3xlVKVmRpCWRgMBoPBYDAYDAaDwfzTgDuWvNLycov8VOIf9QitITHg7gxL6D+nwcvV+zjWV3/VzbHolq0JdPql68q3Nevj7vnOsGHBHwoGePGJfu7jRam5raVPEPwd+lUPH2zv59sF/dgbCrBNHh/XyHlVc3FAEG+ZrwJCj3HoDoYeB1skXuoP6+YdfLiBF036ksj7u4XsRa36be603SCYH8wXZpYZZB4yl5ki+ju9Tr+kB+i79Dm6gMpQW9Q8NUwFqEuUw/bT9s320RaxdSlmGAwGg8FgMBgM5r/E5SQdDqrQarWWWvN3F6NQjkLwWXl28Tc9za0e18k/y087yKoqJIdgE4KJ35/IV5nJ1972zN72GwimIZjU5dWlpKMOydPTazsbinwZgmcQjEH5ubLRFctKSLvdCLqiLBSi2BQCgmHNeNiwrC0iayuyIQan70MQgbL8QNNTd4aqy37AVVyLEzeFOnFALmudkY3OlBSSxRSS+zt4SQjup1CAqnRa8zNTG7sj7yF4B8EcBAmtylgX39ToafZy16oZU0NS0ZHU1icI1qEcP9wQF30glyktlykjl0qKdGSnlHq7mJ5NQjCqxYybvNjMs04q8pjWvBiSk4ebqy9dfuo46cg2NzX/Kr2agGBxP12kkm9S2dmMpBMLh2u5aCXrzmsq5cqIVhPpUQBBMi2/1mKNaTNKQjmm1aiEdnP1Xk+Tp7Eyz1zjymhmYgmCqBZ9w0ig8hhZkU1gb25G66fiSN+gSo+aKx0ah0MfIFhTfCF5LmnPesksATUd1UUClXnE3InVcXW0yjzUZiMVZw5pN16G5KSaK4gg/xZT/NTCtlq3ao+q+AUn0fZcACAAAA==';
+const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+const r=indexedDB.open('srs',1);
+r.onupgradeneeded=()=>r.result.createObjectStore('data',{keyPath:'id'});
+r.onsuccess=()=>{const tx=r.result.transaction('data','readwrite');tx.objectStore('data').put({id:'srs',data:bytes});tx.objectStore('data').put({id:'small',data:new Uint8Array(4)});tx.oncomplete=()=>document.title='ready';};
+</script>

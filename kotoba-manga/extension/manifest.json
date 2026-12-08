@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "Kotoba Manga",
+  "version": "1.0.0",
+  "description": "Draw boxes, circles or freehand shapes around Japanese text in manga and images, read it with on-device manga-ocr, and overlay the translation. Hover words for the Kotoba Mine dictionary.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1NyiQumzLCWcxFU28Mw7ImYWWUZoEKFCmAkkmnDocl0rAbvCDhLixrFMJmPdx/fA5vNDveDKoAgspe3dKw90L/FlioLGfBMmo7rck65nSd4C7r4LoTYfmJCvOsI1BczylL1wz+UiPNJF6S3OpGeBl789fkPErYvD71hxkDaRtc3GJLjVUpj9RC0NyRIl7sieMF1LWlraIYFjfyFu6/G6FtJbbNTqA2IlaQ5xJFoHb6GwMpRtqpsOmDJlO0muitkqqOqFHrZHyLokpDR/sCq+VtRIl/8Eie7t8tEtAivXd1iWxqX2RL4kZsQIKga9jW8eSYYcKQqzZ9SSisOL/9aYqwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "offscreen",
+    "activeTab",
+    "tabs",
+    "management"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Kotoba Manga",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "lib/japanese.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "card.css",
+        "overlay.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "cross_origin_embedder_policy": {
+    "value": "require-corp"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  }
+}

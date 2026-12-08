@@ -1,0 +1,190 @@
+// Japanese helpers: kana conversion, mora counting, pitch accent lookup and
+// rendering, and grouping kuromoji tokens into learner-friendly "words".
+'use strict';
+
+const JP = (() => {
+  const SMALL = new Set('ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ'.split(''));
+
+  function kataToHira(s) {
+    return (s || '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  }
+  function hiraToKata(s) {
+    return (s || '').replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  }
+  function hasKanji(s) { return /[一-鿿㐀-䶿々〆ヶ]/.test(s || ''); }
+  function isKana(s) { return /^[぀-ヿー]+$/.test(s || ''); }
+  function hasJapanese(s) { return /[぀-ヿ一-鿿々]/.test(s || ''); }
+
+  function morae(kana) {
+    const out = [];
+    for (const ch of kataToHira(kana)) {
+      if (SMALL.has(ch) && out.length) out[out.length - 1] += ch;
+      else out.push(ch);
+    }
+    return out;
+  }
+
+  // ---------- pitch accent ----------
+  let pitchMap = null;
+  async function loadPitch() {
+    if (pitchMap) return pitchMap;
+    const txt = await (await fetch(chrome.runtime.getURL('data/pitch.tsv'))).text();
+    pitchMap = new Map();
+    for (const line of txt.split('\n')) {
+      const tab = line.indexOf('\t');
+      if (tab < 0) continue;
+      pitchMap.set(line.slice(0, tab), line.slice(tab + 1));
+    }
+    return pitchMap;
+  }
+
+  // Returns [{reading, accents:[n...]}] for a word, optionally filtered by reading.
+  function pitchEntries(word, reading) {
+    if (!pitchMap || !word) return [];
+    const raw = pitchMap.get(word) || (reading ? pitchMap.get(kataToHira(reading)) : null);
+    if (!raw) return [];
+    let list = raw.split('|').map(x => {
+      const [r, a] = x.split(':');
+      return { reading: r, accents: a.split(',').map(Number) };
+    });
+    if (reading) {
+      const h = kataToHira(reading);
+      const m = list.filter(e => e.reading === h);
+      if (m.length) list = m;
+    }
+    return list;
+  }
+
+  // Migaku colour scheme names.
+  function patternName(accent, moraCount, isVerbOrAdj) {
+    if (accent == null || isNaN(accent)) return null;
+    if (accent === 0) return 'heiban';
+    if (isVerbOrAdj) return 'kifuku';
+    if (accent === 1) return 'atamadaka';
+    if (accent >= moraCount) return 'odaka';
+    return 'nakadaka';
+  }
+  const PATTERN_LABEL = {
+    heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka',
+    odaka: '尾高 odaka', kifuku: '起伏 kifuku'
+  };
+
+  // Pitch info for a dictionary form + reading.
+  function pitchFor(base, reading, pos) {
+    const entries = pitchEntries(base, reading);
+    if (!entries.length) return null;
+    const e = entries[0];
+    const acc = e.accents[0];
+    const m = morae(e.reading).length;
+    const isVA = pos === '動詞' || pos === '形容詞';
+    return { reading: e.reading, accent: acc, accents: e.accents, morae: m,
+      pattern: patternName(acc, m, isVA), all: entries };
+  }
+
+  // Build a pitch graph as DOM: morae with high/low lines and a drop marker.
+  function pitchGraphHTML(reading, accent) {
+    const ms = morae(reading);
+    let html = '<span class="pg">';
+    ms.forEach((mo, i) => {
+      const n = i + 1;
+      let high;
+      if (accent === 0) high = n !== 1;
+      else if (accent === 1) high = n === 1;
+      else high = n !== 1 && n <= accent;
+      if (ms.length === 1 && accent === 0) high = false;
+      const drop = accent > 0 && n === accent;
+      html += `<span class="pg-m ${high ? 'pg-h' : 'pg-l'}${drop ? ' pg-d' : ''}">${esc(mo)}</span>`;
+    });
+    if (accent > 0 && accent >= ms.length) html += '<span class="pg-m pg-l pg-tail">&#8203;</span>';
+    return html + '</span>';
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // ---------- tokens -> words ----------
+  const POS_EN = {
+    '名詞': 'noun', '動詞': 'verb', '形容詞': 'i-adjective', '副詞': 'adverb', '助詞': 'particle',
+    '助動詞': 'auxiliary', '連体詞': 'pre-noun adjectival', '接続詞': 'conjunction', '感動詞': 'interjection',
+    '接頭詞': 'prefix', '記号': 'symbol', 'フィラー': 'filler', 'その他': 'other'
+  };
+  const SUB_EN = {
+    '形容動詞語幹': 'na-adjective', 'サ変接続': 'suru-noun', '固有名詞': 'proper noun', '代名詞': 'pronoun',
+    '数': 'number', '非自立': 'dependent', '接尾': 'suffix', '副詞可能': 'adverbial noun',
+    '格助詞': 'case marker', '係助詞': 'binding particle', '副助詞': 'adverbial particle',
+    '終助詞': 'sentence-ending particle', '接続助詞': 'conjunctive particle', '連体化': 'の (attributive)',
+    '並立助詞': 'parallel particle', '副助詞／並立助詞／終助詞': 'adverbial/sentence-ending particle'
+  };
+  const FORM_EN = {
+    '基本形': 'dictionary form', '連用形': 'continuative (masu-stem)', '連用タ接続': 'stem before た/て',
+    '未然形': 'irrealis (nai-stem)', '仮定形': 'conditional (ba) stem', '命令ｒｏ': 'imperative', '命令ｅ': 'imperative',
+    '命令ｉ': 'imperative', '連体形': 'attributive', '未然ウ接続': 'volitional stem', '体言接続': 'before noun',
+    '音便基本形': 'euphonic dictionary form', 'ガル接続': 'before がる', '連用テ接続': 'stem before て',
+    '連用ゴザイ接続': 'before ございます', '未然レル接続': 'before れる', '仮定縮約１': 'contracted conditional',
+    '文語基本形': 'classical form'
+  };
+  function posLabel(t) {
+    let s = POS_EN[t.pos] || t.pos;
+    const sub = SUB_EN[t.pos_detail_1];
+    if (sub) s = t.pos === '名詞' && (sub === 'na-adjective' || sub === 'suru-noun' || sub === 'proper noun' || sub === 'pronoun' || sub === 'number' || sub === 'adverbial noun') ? sub : `${s} (${sub})`;
+    return s;
+  }
+  function formLabel(t) {
+    if (!t.conjugated_form || t.conjugated_form === '*') return '';
+    return FORM_EN[t.conjugated_form] || t.conjugated_form;
+  }
+
+  // Merge verb/adjective + auxiliaries/て/non-independent verbs into one unit.
+  function groupTokens(tokens) {
+    const words = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const w = { tokens: [t], head: t };
+      const isPred = t.pos === '動詞' || t.pos === '形容詞' ||
+        (t.pos === '名詞' && t.pos_detail_1 === 'サ変接続' && tokens[i + 1] && tokens[i + 1].basic_form === 'する');
+      if (isPred) {
+        while (i + 1 < tokens.length) {
+          const n = tokens[i + 1];
+          const glue = n.pos === '助動詞' ||
+            (n.pos === '助詞' && n.pos_detail_1 === '接続助詞' && /^(て|で|ちゃ|じゃ)$/.test(n.surface_form)) ||
+            (n.pos === '動詞' && (n.pos_detail_1 === '非自立' || n.pos_detail_1 === '接尾')) ||
+            (n.pos === '動詞' && n.basic_form === 'する' && w.tokens.length === 1 && t.pos === '名詞') ||
+            (n.pos === '形容詞' && n.pos_detail_1 === '非自立');
+          if (!glue) break;
+          // stop before sentence-final だ/です after a plain noun-ish predicate
+          w.tokens.push(n); i++;
+        }
+      }
+      w.surface = w.tokens.map(x => x.surface_form).join('');
+      w.reading = w.tokens.map(x => x.reading && x.reading !== '*' ? x.reading : x.surface_form).join('');
+      w.base = t.basic_form && t.basic_form !== '*' ? t.basic_form : t.surface_form;
+      if (t.pos === '名詞' && t.pos_detail_1 === 'サ変接続' && w.tokens.length > 1) w.base = t.surface_form;
+      w.baseReading = t.reading && t.reading !== '*' ? (t.basic_form === t.surface_form ? t.reading : null) : null;
+      w.pos = t.pos;
+      w.isContent = hasJapanese(w.surface) && !['助詞', '助動詞', '記号'].includes(t.pos);
+      w.isJapanese = hasJapanese(w.surface);
+      words.push(w);
+    }
+    return words;
+  }
+
+  // ---------- furigana ----------
+  // Ruby markup for one surface/reading pair, keeping okurigana outside the ruby.
+  function rubyFor(surface, reading) {
+    if (!hasKanji(surface) || !reading || reading === '*') return esc(surface);
+    const r = kataToHira(reading);
+    const parts = surface.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+/g) || [surface];
+    const reSrc = parts.map(pt => hasKanji(pt) ? '(.+?)' : '(' + kataToHira(pt).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')').join('');
+    const m = r.match(new RegExp('^' + reSrc + '$'));
+    if (!m) return `<ruby>${esc(surface)}<rt>${esc(r)}</rt></ruby>`;
+    return parts.map((pt, i) => hasKanji(pt) ? `<ruby>${esc(pt)}<rt>${esc(m[i + 1])}</rt></ruby>` : esc(pt)).join('');
+  }
+  function furiganaHTML(word) {
+    if (word.fix) return rubyFor(word.surface, word.reading); // your own reading fix (names etc.)
+    return word.tokens.map(t => rubyFor(t.surface_form, t.reading)).join('');
+  }
+
+  return { rubyFor, furiganaHTML, kataToHira, hiraToKata, hasKanji, isKana, hasJapanese, morae, loadPitch, pitchEntries,
+    pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel };
+})();

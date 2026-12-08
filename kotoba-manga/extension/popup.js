@@ -1,0 +1,77 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const send = msg => new Promise(res => chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: chrome.runtime.lastError.message } : (r || {}))));
+if (new URLSearchParams(location.search).get('full')) document.body.classList.add('full');
+$('ver').textContent = 'v' + chrome.runtime.getManifest().version;
+
+const KEY_NAMES = { draw: 'Start / stop drawing', run: 'Read & translate all', rect: 'Rectangle', circle: 'Circle', free: 'Freehand', undo: 'Undo last shape', view: 'Japanese ↔ English', hide: 'Hide / show overlays' };
+const label = k => !k ? '' : (k.ctrl ? 'Ctrl+' : '') + (k.alt ? 'Alt+' : '') + (k.meta ? '⌘' : '') + (k.shift ? 'Shift+' : '') + (k.key.length === 1 ? k.key.toUpperCase() : k.key);
+let S = null;
+
+async function save(patch) {
+  const { settings = {} } = await chrome.storage.sync.get('settings');
+  await chrome.storage.sync.set({ settings: { ...settings, ...patch } });
+  S = await send({ type: 'mm-settings' });
+}
+
+async function init() {
+  S = await send({ type: 'mm-settings' });
+  for (const id of ['mode', 'translator', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
+  for (const id of ['deeplKey', 'kmId']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
+  for (const id of ['fontMax', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
+  $('underline').checked = !!S.underline; $('underline').onchange = () => save({ underline: $('underline').checked });
+  drawKeys();
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => { await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd }); if (!document.body.classList.contains('full')) window.close(); });
+  $('preload').onclick = async () => { $('preload').textContent = 'Downloading…'; $('preload').disabled = true; const r = await send({ type: 'mm-preload' }); $('preload').disabled = false; $('preload').textContent = r.error ? 'Failed: ' + r.error : 'Model ready ✓'; status(); };
+  $('forgetPages').onclick = async () => {
+    const all = await chrome.storage.local.get(null);
+    await chrome.storage.local.remove(Object.keys(all).filter(k => k.startsWith('p:')).concat('pageIndex'));
+    $('forgetPages').textContent = 'Forgotten ✓';
+  };
+  status();
+}
+
+function drawKeys() {
+  const box = $('keys'); box.textContent = '';
+  $('kDraw').textContent = label(S.keys.draw); $('kRun').textContent = label(S.keys.run); $('kHide').textContent = label(S.keys.hide);
+  for (const [k, name] of Object.entries(KEY_NAMES)) {
+    const l = document.createElement('span'); l.textContent = name;
+    const b = document.createElement('button'); b.textContent = label(S.keys[k]);
+    b.onclick = () => {
+      b.classList.add('rec'); b.textContent = 'press a key…';
+      const on = async e => {
+        e.preventDefault(); e.stopPropagation();
+        if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+        window.removeEventListener('keydown', on, true);
+        if (e.key === 'Escape') { drawKeys(); return; }
+        const key = { key: e.key.length === 1 ? e.key.toLowerCase() : e.key };
+        if (e.shiftKey) key.shift = true; if (e.altKey) key.alt = true; if (e.ctrlKey) key.ctrl = true; if (e.metaKey) key.meta = true;
+        await save({ keys: { ...S.keys, [k]: key } }); drawKeys();
+      };
+      window.addEventListener('keydown', on, true);
+    };
+    box.append(l, b);
+  }
+}
+
+async function status() {
+  const box = $('status'); box.textContent = '';
+  const line = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d); };
+  const [km, model] = await Promise.all([send({ type: 'mm-km-status' }), send({ type: 'mm-model-state' })]);
+  if (model.error) line('bad', 'OCR: ' + model.error);
+  else line(model.cached && model.cached[S.quality] ? 'ok' : 'warn', model.cached && model.cached[S.quality] ? 'manga-ocr: downloaded, runs on this computer' : 'manga-ocr: downloads once on first use (' + (S.quality === 'best' ? '460' : '117') + ' MB)');
+  if (km.version) line('ok', 'Kotoba Mine ' + km.version + ': dictionary, audio, known words' + (S.mode === 'breakdown' ? ', breakdown' : ''));
+  else line('bad', 'Kotoba Mine: ' + (km.error || 'not found') + ' (hover dictionary and breakdown need it)');
+  let t = S.translator;
+  if (t === 'auto' || t === 'builtin') {
+    let av = 'unavailable';
+    try { if ('Translator' in self) av = await Translator.availability({ sourceLanguage: 'ja', targetLanguage: 'en' }); } catch {}
+    if (av === 'available') line('ok', 'Translation: browser built-in (on-device)');
+    else if (av === 'downloadable' || av === 'downloading') line('warn', 'Translation: browser built-in, downloads its model on your first run');
+    else if (t === 'auto' && S.deeplKey) line('ok', 'Translation: DeepL (this browser has no built-in translation)');
+    else line('bad', 'Translation: this browser has no built-in Japanese→English. Add a DeepL key or pick another translator.');
+  } else if (t === 'deepl') line(S.deeplKey ? 'ok' : 'bad', S.deeplKey ? 'Translation: DeepL' : 'Translation: DeepL needs your key');
+  else if (t === 'google') line('ok', 'Translation: Google Translate (sends the text to Google)');
+  else if (t === 'kmai') line(km.version ? 'ok' : 'bad', 'Translation: Kotoba Mine AI');
+}
+init();

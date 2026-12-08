@@ -1,0 +1,5 @@
+# packaged builds (make with: cd <extension> && zip -qr <name>.zip extension)
+/*/*.zip
+**/test/out_*
+node_modules/
+.DS_Store

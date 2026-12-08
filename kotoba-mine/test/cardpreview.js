@@ -1,0 +1,20 @@
+const { chromium } = require('/home/user/deps/node_modules/playwright');
+const fs = require('fs');
+(async () => {
+  const model = JSON.parse(fs.readFileSync('out_model.json'));
+  const note = JSON.parse(fs.readFileSync('out_note.json')).fields;
+  let back = model.cardTemplates[0].Back;
+  back = back.replace(/\{\{cloze:Text\}\}/g, note.Text.replace(/\{\{c1::(.*?)(::.*?)?\}\}/g, '<span class="cloze">$1</span>'));
+  back = back.replace(/\{\{([#^\/])(\w+)\}\}/g, (m, k, f) => k === '/' ? '-->' : (k === '#' ? (note[f] ? '<!--x-->' : '<!--') : (note[f] ? '<!--' : '<!--x-->')));
+  back = back.replace(/<!--x-->/g, '').replace(/<!--([\s\S]*?)-->/g, (m, inner) => inner.includes('<!--') ? m : '');
+  back = back.replace(/\{\{(\w+)\}\}/g, (m, f) => f === 'Audio' ? '<span class="replay">▶</span>' : (note[f] || ''));
+  back = back.replace(/-->/g, '');
+  back = back.replace(/src="(kotobamine[^"]+)"/g, (m, f) => `src="out_${f}"`);
+  fs.writeFileSync('card.html', `<html><head><meta charset=utf-8><style>${model.css}</style></head><body class="card nightMode">${back}</body></html>`);
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+  const p = await b.newPage({ viewport: { width: 760, height: 1100 } });
+  await p.goto('file://' + process.cwd() + '/card.html');
+  await p.evaluate(() => document.querySelector('details') && (document.querySelector('details').open = true));
+  await p.screenshot({ path: 'shot_anki_card.png', fullPage: true });
+  await b.close();
+})();

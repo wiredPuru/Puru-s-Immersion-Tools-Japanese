@@ -1,0 +1,15 @@
+.ke-w, .ke-k { white-space: nowrap; border-radius: 2px; cursor: help; }
+.ke-w { text-decoration: underline dotted rgba(188, 0, 45, 0.45); text-underline-offset: 3px; }
+.ke-w ruby { ruby-position: over; }
+.ke-w rt { font-size: 0.55em; line-height: 1; opacity: 0.85; user-select: none; }
+.ke-furi-off .ke-w rt { display: none; }
+.ke-furi-hover .ke-w rt { visibility: hidden; }
+.ke-furi-hover .ke-w:hover rt { visibility: visible; }
+.ke-w:hover, .ke-k:hover { background: rgba(188, 0, 45, 0.12); }
+.ke-spaced .ke-sp { padding: 0 0.35em; }
+/* pitch accent colours (Migaku scheme, same as Kotoba Mine) */
+.ke-pitch .ke-w.ke-pa-heiban { color: #2f7fe0; }
+.ke-pitch .ke-w.ke-pa-atamadaka { color: #e03c3c; }
+.ke-pitch .ke-w.ke-pa-nakadaka { color: #e8851a; }
+.ke-pitch .ke-w.ke-pa-odaka { color: #1fa85a; }
+.ke-pitch .ke-w.ke-pa-kifuku { color: #9656e0; }

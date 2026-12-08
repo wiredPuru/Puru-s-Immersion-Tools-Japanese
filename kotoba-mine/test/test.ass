@@ -1,0 +1,12 @@
+[Script Info]
+Title: test
+
+[V4+ Styles]
+Format: Name, Fontname
+Style: Default,Arial
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:03.50,Default,,0,0,0,,{\an8}発色が好きじゃない。
+Dialogue: 0,0:00:04.00,0:00:06.50,Default,,0,0,0,,下顎の特徴は完璧だけど、\Nこの顔は少し, 気持ち悪いね。
+Comment: 0,0:00:04.00,0:00:06.50,Default,,0,0,0,,ignored
