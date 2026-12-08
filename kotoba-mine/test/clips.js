@@ -1,6 +1,6 @@
 // 0.21.0: Episode → clips. Split into N-line clips, pick some, make one card per line in a deck per clip
 // (clip context on the back, AI breakdown), save audio / srt / video to a folder or Downloads.
-// Run `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766).
+// Run a FRESH `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766; it remembers notes, so restart it between runs).
 const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
@@ -105,6 +105,15 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   console.log('  msg:', await page.textContent('#clipMsg'));
   check('video downloaded', downloads.some(([n, s]) => /Clip 03\.(webm|mp4)$/.test(n) && s > 5000), JSON.stringify(downloads));
   await page.screenshot({ path: out + 'shot_clips_done.png' });
+  // Re-make clip 1 (cards only): every line is already in Anki, nothing is added
+  const before = fs.readFileSync(out + 'out_notes.jsonl', 'utf8').trim().split('\n').length;
+  await page.click('#clipNone'); await page.check('#clipList .clip-row >> nth=0 >> input');
+  console.log('  count:', await page.textContent('#clipCount'));
+  await page.check('#clipCards'); await page.uncheck('#clipVideo'); await page.uncheck('#clipAudio'); await page.uncheck('#clipSrt');
+  await page.click('#clipGo'); await page.waitForFunction(() => !window.__km.clipRun, null, { timeout: 120000 });
+  console.log('  msg:', await page.textContent('#clipMsg'));
+  const after = fs.readFileSync(out + 'out_notes.jsonl', 'utf8').trim().split('\n').length;
+  check('re-making a clip adds no duplicate cards', after === before && /4 lines were already in Anki/.test(await page.textContent('#clipMsg')), `${before} → ${after}`);
   // Run 3: ffmpeg route, all 3 clips, audio + video with burned subtitles + srt, no cards: commands only, then run them for real
   await page.click('#clipAll'); await page.selectOption('#clipHow', 'ffmpeg');
   await page.check('#clipAudio'); await page.check('#clipVideo'); await page.selectOption('#clipBurn', 'furi'); await page.selectOption('#clipSize', '0'); await page.check('#clipSoft'); await page.check('#clipSrt'); await page.uncheck('#clipCards');
@@ -115,10 +124,23 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('folder row hidden for ffmpeg', !(await page.isVisible('#clipWhere')));
   await page.click('#clipGo'); await page.waitForTimeout(300);
   const cmd = await page.inputValue('#clipCmd');
+  await page.click('#clipPath', { clickCount: 3 }); await page.keyboard.type('/Users/me/Anime/Movie');
+  check('shown commands follow the Video folder box while typing', (await page.inputValue('#clipCmd')).includes("cd '/Users/me/Anime/Movie'"));
+  await page.fill('#clipPath', tmp);
   console.log('  msg:', await page.textContent('#clipMsg'));
   check('no job for ffmpeg-only', !(await v(() => !!window.__km.clipRun)));
   fs.writeFileSync('/tmp/km_run.sh', cmd);
   let ffout = ''; try { ffout = execSync('bash /tmp/km_run.sh 2>&1', { cwd: '/' }).toString(); } catch (e) { ffout = 'FAILED ' + e.stdout; }
+  // second run: files already there are kept, not remade
+  const again = execSync('bash /tmp/km_run.sh 2>&1', { cwd: '/' }).toString();
+  check('running the script again keeps existing files', (again.match(/already there, kept/g) || []).length === 6, again.trim().split('\n').slice(-2).join(' / '));
+  // an ffmpeg without libass (Homebrew's plain ffmpeg): videos get a subtitle track instead of failing
+  fs.mkdirSync('/tmp/kmfake', { recursive: true });
+  fs.writeFileSync('/tmp/kmfake/ffmpeg', '#!/bin/bash\nif [ "$*" = "-hide_banner -filters" ]; then ' + execSync('command -v ffmpeg', { shell: '/bin/bash' }).toString().trim() + ' "$@" | grep -v " ass "; else exec ' + execSync('command -v ffmpeg', { shell: '/bin/bash' }).toString().trim() + ' "$@"; fi\n', { mode: 0o755 });
+  fs.rmSync(tmp + '/clips/clips Clip 01.mp4');
+  const noass = execSync('bash /tmp/km_run.sh 2>&1', { cwd: '/', env: { ...process.env, PATH: '/tmp/kmfake:' + process.env.PATH } }).toString();
+  const st1 = execSync(`ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "${tmp}/clips/clips Clip 01.mp4"`).toString().trim().replace(/\n/g, ' ');
+  check('no libass: clear message + video made with a subtitle track', /cannot burn subtitles/.test(noass) && /ffmpeg-full/.test(noass) && /subtitle/.test(st1), st1);
   const made = fs.existsSync(tmp + '/clips') ? fs.readdirSync(tmp + '/clips').sort() : [];
   console.log('  ffmpeg says:', ffout.trim().split('\n').slice(-2).join(' / '), '| made:', made.join(', '));
   check('script makes 3 mp3 + 3 mp4 + 3 srt, no temp files', made.filter(f => /\.mp3$/.test(f)).length === 3 && made.filter(f => /\.mp4$/.test(f)).length === 3 && made.filter(f => /\.ja\.srt$/.test(f)).length === 3 && !made.some(f => /^km_clip/.test(f)));

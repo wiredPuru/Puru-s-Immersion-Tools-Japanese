@@ -3268,6 +3268,7 @@ function renderClipFolder() {
 async function renderClipList(fresh) {
   const info = await clipInfo();
   const prev = fresh ? null : new Set([...document.querySelectorAll('#clipList input:checked')].map(x => x.dataset.key));
+  S.clipMade = info.made;
   S.clips = clipSplit($('#clipN').value);
   const known = S.mine && S.mine.knownLines;
   $('#clipList').innerHTML = S.clips.map(c => {
@@ -3283,7 +3284,8 @@ async function renderClipList(fresh) {
 function clipPicked() { const on = new Set([...document.querySelectorAll('#clipList input:checked')].map(x => x.dataset.key)); return (S.clips || []).filter(c => on.has(c.key)); }
 function clipSummary() {
   const list = clipPicked(), lines = list.reduce((a, c) => a + c.lines.length, 0);
-  $('#clipCount').textContent = `${S.clips.length} clips · ${list.length} picked · ${lines} lines`;
+  const again = list.filter(c => S.clipMade && S.clipMade[c.key]).length;
+  $('#clipCount').textContent = `${S.clips.length} clips · ${list.length} picked · ${lines} lines${again ? ` · ${again} made before (only what's missing is added)` : ''}`;
   const sec = list.reduce((a, c) => a + sceneT1(c) - sceneT0(c), 0);
   $('#clipVideoTime').textContent = sec < 60 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
   $('#clipDeckEx').textContent = 'e.g. ' + clipDeckName($('#clipDeckRoot').value.trim() || `${S.settings.deck}::Clips`, $('#clipName').value.trim() || clipEpName(), (list[0] || { no: 1 }).no);
@@ -3327,10 +3329,15 @@ $('#clipN').addEventListener('input', () => { stopClipPreview(); clearTimeout(S.
 $('#clipName').addEventListener('input', () => { renderClipFolder(); clipSummary(); });
 $('#clipDeckRoot').addEventListener('input', clipSummary);
 // where the video is on your Mac: a folder, or a file path (Finder: ⌥⌘C copies it); remembered per video
-$('#clipPath').addEventListener('change', async () => {
+function clipPathValue() {
   let v = $('#clipPath').value.trim().replace(/^['"]|['"]$/g, '').replace(/\\ /g, ' ');
   if (v.endsWith('/' + S.videoName) || /\.(mkv|mp4|m4v|webm|mov|avi)$/i.test(v)) v = v.replace(/\/[^/]*$/, '');
-  v = v.replace(/\/+$/, '');
+  return v.replace(/\/+$/, '');
+}
+// the commands already shown follow the box as you type
+$('#clipPath').addEventListener('input', () => { if (S.clipCmdArgs && !$('#clipCmdBox').hidden) { const a = S.clipCmdArgs; showClipCmd(clipFfmpeg(a.list, a.name, a.want), a.name); } });
+$('#clipPath').addEventListener('change', async () => {
+  const v = clipPathValue();
   $('#clipPath').value = v;
   S.videoDirs = (await chrome.storage.local.get('videoDirs')).videoDirs || {};
   if (v) S.videoDirs[S.videoName] = v; else delete S.videoDirs[S.videoName];
@@ -3451,7 +3458,7 @@ ${ev.join('\n')}
 function clipFfmpeg(list, name, want) {
   const dir = safeName(name), vn = S.videoName, a = audioOrdinal();
   const W = video.videoWidth || 1920, H = video.videoHeight || 1080;
-  const folder = (S.videoDirs || {})[vn] || '';
+  const folder = clipPathValue() || (S.videoDirs || {})[vn] || '';
   const findPat = vn.replace(/([[\]*?\\])/g, '\\$1');
   const L = ['# Kotoba Mine clips. Paste into Terminal (any folder).', '(',
     `VIDEO=${shq(vn)}`,
@@ -3464,31 +3471,55 @@ function clipFfmpeg(list, name, want) {
     'fi',
     'echo "Video: $PWD/$VIDEO"',
     `mkdir -p ${shq(dir)} && cd ${shq(dir)} || exit 1`];
-  const FF = 'ffmpeg -nostdin -hide_banner -loglevel error -y';
+  const FF = '"$FFB" -nostdin -hide_banner -loglevel error -y';
+  const burnIt = want.video && want.burn !== 'none';
+  // Homebrew's plain ffmpeg has no libass (can't burn subtitles); its "ffmpeg-full" does and is used when installed
+  L.push('FFB=ffmpeg; for c in /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg /usr/local/opt/ffmpeg-full/bin/ffmpeg; do [ -x "$c" ] && FFB="$c" && break; done',
+    'command -v "$FFB" >/dev/null || { echo "ffmpeg is not installed. Install it with: brew install ffmpeg-full"; exit 1; }');
+  if (burnIt) L.push('HAS_ASS=0; "$FFB" -hide_banner -filters 2>/dev/null | grep -q " ass " && HAS_ASS=1',
+    '[ $HAS_ASS = 1 ] || echo "Your ffmpeg cannot burn subtitles (it was built without libass). Fix: brew install ffmpeg-full, then paste these commands again. For now each video gets a Japanese subtitle track you can turn on instead."');
   const hb = burnHas(want.burn);
   for (const c of list) {
     const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBase(name, c.no), tmp = `km_clip${pad2(c.no)}`;
-    const needSrt = want.srt || (want.video && want.soft);
+    const needSrt = want.srt || (want.video && (want.soft || want.burn !== 'none'));
     if (needSrt) L.push(`cat > ${tmp}.ja.srt <<'KM_SUB_END'`, sceneSrt(c, false).trim(), 'KM_SUB_END');
     if (want.video && want.burn !== 'none') L.push(`cat > ${tmp}.ass <<'KM_SUB_END'`, clipAss(c, want.burn, W, H).trim(), 'KM_SUB_END');
-    if (want.audio) L.push(`echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}`);
+    const skip = f => want.replace ? '' : `if [ -s ${shq(f)} ]; then echo ${shq(f + ' is already there, kept')}; else `, fi = want.replace ? '' : '; fi';
+    if (want.audio) L.push(`${skip(base + '.mp3')}echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}${fi}`);
     if (want.video) {
       const vf = [];
       if (+want.size && +want.size < H) vf.push(`scale=-2:${+want.size}`);
       if (want.burn !== 'none') vf.push(`ass=${tmp}.ass`);
-      const soft = want.soft ? `-i ${tmp}.ja.srt -map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ` : '';
-      L.push(`echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`);
+      const vcmd = (vf, soft) => `${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`;
+      const run = want.burn === 'none' ? vcmd(vf, want.soft)
+        : `if [ $HAS_ASS = 1 ]; then ${vcmd(vf, want.soft)}; else ${vcmd(vf.filter(x => !/^ass=/.test(x)), true)}; fi`; // no libass: subtitle track instead
+      L.push(`${skip(base + '.mp4')}echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${run}${fi}`);
     }
-    if (want.srt) L.push(`mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
+    if (want.srt) L.push(want.replace ? `mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}` : `[ -e ${shq(base + '.ja.srt')} ] || mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
     L.push(`rm -f ${tmp}.ja.srt ${tmp}.ass`);
   }
-  L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'}`)} "in $PWD"`, '[ "$(uname)" = Darwin ] && open .', ')');
+  L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'}`)} "in $PWD"`, 'if [ "$(uname)" = Darwin ]; then open .; fi', ')');
   return L.join('\n') + '\n';
 }
 function showClipCmd(cmd, name) {
   $('#clipCmd').value = cmd; $('#clipCmdBox').hidden = false;
-  $('#clipCmdCopy').onclick = () => navigator.clipboard.writeText(cmd).then(() => toast('ffmpeg commands copied. Paste them into Terminal.', 'ok', 4000));
-  $('#clipCmdSave').onclick = () => download(new Blob([cmd], { type: 'text/x-shellscript' }), safeName(name) + ' clips.sh');
+  $('#clipCmdCopy').onclick = () => navigator.clipboard.writeText($('#clipCmd').value).then(() => toast('ffmpeg commands copied. Paste them into Terminal.', 'ok', 4000));
+  $('#clipCmdSave').onclick = () => download(new Blob([$('#clipCmd').value], { type: 'text/x-shellscript' }), safeName(name) + ' clips.sh');
+}
+// Lines already carded in a deck (any Kotoba Mine clip or listening-cloze note), as plain text → count
+const plainLine = h => String(h || '').replace(/\{\{c\d+::([\s\S]*?)(?:::[^}]*)?\}\}/g, '$1').replace(/<rt>[\s\S]*?<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '').replace(/\s+/g, '');
+async function clipExisting(deck) {
+  const q = '"deck:' + deck.replace(/["\\]/g, '\\$&').replace(/[*_]/g, '\\$&') + '"';
+  const ids = await Anki.invoke('findNotes', { query: q });
+  const have = new Map();
+  if (!ids.length) return have;
+  const info = await Anki.invoke('notesInfo', { notes: ids });
+  for (const n of info) { const f = n.fields || {}; const t = plainLine((f.Sentence && f.Sentence.value) || (f.Text && f.Text.value)); if (t) have.set(t, (have.get(t) || 0) + 1); }
+  return have;
+}
+async function clipExists(run, name) {
+  if (!run.dir) return false;
+  try { await run.dir.getFileHandle(name); return true; } catch { return false; }
 }
 async function clipWrite(run, name, blob) {
   if (!run.dir) { download(blob, name); await sleep(300); return; }
@@ -3512,7 +3543,7 @@ async function makeClips() {
   stopClipPreview();
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
-    video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked };
+    video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked, replace: $('#clipReplace').checked };
   const msg = (m, frac) => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.job) S.clipRun.job.update(m, frac); };
   if (!list.length) { msg('Pick at least one clip.'); return; }
   if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
@@ -3520,6 +3551,7 @@ async function makeClips() {
   const root = $('#clipDeckRoot').value.trim() || `${s.deck}::Clips`;
   const viaFF = $('#clipHow').value === 'ffmpeg';
   if (viaFF && (want.audio || want.video || want.srt)) {
+    S.clipCmdArgs = { list, name, want: { ...want } };
     const cmd = clipFfmpeg(list, name, want);
     navigator.clipboard.writeText(cmd).catch(() => {});
     showClipCmd(cmd, name);
@@ -3539,7 +3571,7 @@ async function makeClips() {
   }
   $('#clipGo').textContent = 'Stop'; $('#clipCancel').hidden = true;
   run.job = Jobs.start('Clips · ' + name, { msg: 'Starting…', show: () => $('#dlgClips').showModal(), stop: () => { run.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; } });
-  const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0 };
+  const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0, dupCards: 0, dupFiles: 0 };
   const errs = [];
   try {
     if (want.cards) { await Anki.ensureModel('clip'); if (S.mine) await Anki.ensureModel('listenCloze'); }
@@ -3552,13 +3584,24 @@ async function makeClips() {
       if (row) { row.classList.add('run'); row.scrollIntoView({ block: 'nearest' }); }
       const ci = list.indexOf(c), tag = `Clip ${pad2(c.no)} (${ci + 1} of ${list.length})`, fr = x => (ci + x) / list.length;
       const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBase(name, c.no);
+      const prev = info.made[c.key] || {}, prevFiles = new Set(prev.files || []);
+      // already there? Anki: lines already carded in this clip's deck. Files: in the folder (or made before, for Downloads)
+      const deck = clipDeckName(root, name, c.no);
+      let have = new Map();
+      if (want.cards) { try { have = await clipExisting(deck); } catch (e) { console.warn('dup check', e); } }
+      const todoLines = c.lines.filter(i => { const t = plainLine(cardLineHTML(i, null, '')); if (have.get(t) > 0) { have.set(t, have.get(t) - 1); return false; } return true; });
+      stats.dupCards += c.lines.length - (want.cards ? todoLines.length : c.lines.length);
+      const fileThere = async f => !want.replace && (run.dir ? await clipExists(run, f) : prevFiles.has(f));
+      const doAudio = want.audio && !(await fileThere(base + '.mp3')), doSrt = want.srt && !(await fileThere(base + '.ja.srt'));
+      const doVideo = want.video && !(await fileThere(base + '.mp4')) && !(await fileThere(base + '.webm'));
+      stats.dupFiles += (want.audio && !doAudio) + (want.srt && !doSrt) + (want.video && !doVideo);
+      const doCards = want.cards && todoLines.length > 0;
       let clipMp3 = null, cap = null;
-      if (want.audio || want.cards) { msg(`${tag}: reading its audio…`, fr(0)); cap = await clipCapture(t0, t1); clipMp3 = Clipper.encodeMp3(cap.pcm, cap.rate); }
-      const record = { at: Date.now(), n };
-      if (want.cards) {
+      if (doAudio || doCards) { msg(`${tag}: reading its audio…`, fr(0)); cap = await clipCapture(t0, t1); clipMp3 = Clipper.encodeMp3(cap.pcm, cap.rate); }
+      const record = { at: Date.now(), n, deck: prev.deck, cards: prev.cards || 0, files: [...prevFiles] };
+      if (doCards) {
         if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`, fr(0.05)));
         if (run.stop) break;
-        const deck = clipDeckName(root, name, c.no);
         await Anki.ensureDeck(deck);
         const stamp = Date.now(), clipFile = `kotobamine_clip_${stamp}.mp3`;
         await Anki.storeMedia(clipFile, await blobToB64(clipMp3));
@@ -3566,6 +3609,7 @@ async function makeClips() {
         let made = 0;
         for (let k = 0; k < c.lines.length && !run.stop; k++) {
           const i = c.lines[k], cue = S.cues[i];
+          if (!todoLines.includes(i)) continue; // already in Anki
           msg(`${tag}: card ${k + 1} of ${c.lines.length}…`, fr(0.1 + 0.6 * k / c.lines.length));
           // i+1 line (one unknown word): a listening cloze card on that word, with the clip on the back
           const ml = S.mine && S.mine.lines[i];
@@ -3599,19 +3643,20 @@ async function makeClips() {
             made++; stats.cards++;
           } catch (e) { stats.failed++; errs.push(Anki.explainError(e.message)); console.error('clip card', i, e); if (/reach Anki/.test(e.message)) { run.stop = true; } }
         }
-        record.deck = deck; record.cards = made;
+        record.deck = deck; record.cards += made;
         logStat('cards', made);
       }
       if (run.stop) break;
-      if (want.audio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); stats.files++; }
-      if (want.srt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); stats.files++; }
-      if (want.video) {
+      const saved = f => { if (!record.files.includes(f)) record.files.push(f); stats.files++; };
+      if (doAudio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); saved(base + '.mp3'); }
+      if (doSrt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); saved(base + '.ja.srt'); }
+      if (doVideo) {
         msg(`${tag}: recording the video in real time…`, fr(0.75));
         const r = await recordScene(c, { burn: want.burn }, m => msg(`${tag}: ${m}`, fr(0.75)));
-        if (r) { await clipWrite(run, base + '.' + r.ext, r.blob); stats.files++; }
+        if (r) { await clipWrite(run, base + '.' + r.ext, r.blob); saved(base + '.' + r.ext); }
       }
       if (run.stop) break;
-      info.made[c.key] = record; stats.clips++;
+      info.made[c.key] = record; stats.clips++; S.clipMade = info.made;
       await Library.update(S.subName, { clips: { name, n, made: info.made } });
       if (row && !row.querySelector('.clip-made')) row.lastElementChild.insertAdjacentHTML('afterbegin', '<span class="clip-made">✓ made</span> ');
       if (row) row.querySelector('input').checked = false;
@@ -3619,6 +3664,8 @@ async function makeClips() {
     const where = run.dir ? `${S.clipOut.name}/${run.dir.name}` : 'Downloads';
     const parts = [`${stats.clips} clip${stats.clips === 1 ? '' : 's'} done`];
     if (want.cards) parts.push(`${stats.cards} cards${stats.i1 ? ` (${stats.i1} i+1 as listening cloze)` : ''} in ${root}::${name.replace(/::+/g, ' - ')}`);
+    if (stats.dupCards) parts.push(`${stats.dupCards} line${stats.dupCards === 1 ? ' was' : 's were'} already in Anki (skipped)`);
+    if (stats.dupFiles) parts.push(`${stats.dupFiles} file${stats.dupFiles === 1 ? '' : 's'} already there (kept)`);
     if (want.ff) parts.push('files: paste the ffmpeg commands in Terminal');
     if (stats.files) parts.push(`${stats.files} file${stats.files === 1 ? "" : "s"} in ${where}`);
     if (stats.failed) parts.push(`${stats.failed} cards failed (${[...new Set(errs)].slice(0, 2).join('; ')})`);

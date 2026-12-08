@@ -143,6 +143,7 @@
     <label>Size <select id="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
     <label class="chk"><input type="checkbox" id="clipSoft"> Japanese subtitle track you can turn on and off</label></div>
   <label class="chk"><input type="checkbox" id="clipSrt"> Japanese subtitles (.srt) next to each clip</label>
+  <label class="chk"><input type="checkbox" id="clipReplace"> Replace files that already exist (cards already in Anki are always skipped)</label>
   <div class="clip-where"><span>Make the files</span> <select id="clipHow"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></div>
   <div class="clip-where" id="clipPathRow"><span>Video folder</span> <input id="clipPath" placeholder="Optional: the script finds the video by itself"></div>
   <div id="clipCmdBox" hidden><p class="hint">Paste into Terminal. It finds the video and puts the clips in a folder named after the episode, next to the video.</p><textarea id="clipCmd" rows="5" readonly></textarea>

@@ -13,6 +13,8 @@ http.createServer((req, res) => {
     const p = j.params || {};
     if (j.action === 'modelNames') result = ['Basic'];
     else if (j.action === 'deckNames') result = ['Default'];
+    else if (j.action === 'findNotes' && /"deck:/.test(p.query)) { const d = p.query.match(/"deck:(.*)"$/)[1].replace(/\\(.)/g, '$1'); result = notes.map((n, k) => n.deckName === d || n.deckName.startsWith(d + '::') ? 1235 + k : -1).filter(x => x > 0); }
+    else if (j.action === 'notesInfo' && p.notes.every(id => notes[id - 1235])) { result = p.notes.map(id => ({ noteId: id, fields: Object.fromEntries(Object.entries(notes[id - 1235].fields).map(([k, v]) => [k, { value: v }])) })); }
     else if (j.action === 'findNotes') { fs.appendFileSync(__dirname + '/out_find.log', p.query + '\n'); const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.filter(n => w ? n.fields.Word === w : JSON.stringify(n.fields).includes(p.query.replace(/"/g, ''))).map((n, k) => 1000 + k); }
     else if (j.action === 'storeMediaFile') { fs.writeFileSync(__dirname + '/out_' + p.filename, Buffer.from(p.data, 'base64')); result = p.filename; }
     else if (j.action === 'findCards') { fs.appendFileSync(__dirname + '/out_find.log', 'cards: ' + p.query + '\n'); result = /is:due/.test(p.query) ? [5001] : [5001, 5002, 5003, 5004]; }
