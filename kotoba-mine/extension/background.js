@@ -1,5 +1,5 @@
 // Shared helpers for the Kotoba Everywhere link (js/external.js).
-try { importScripts('lib/lame.js', 'js/audio.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
+try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
 
 // Opens (or focuses) the player when the toolbar icon is clicked.
 chrome.action.onClicked.addListener(async () => {
@@ -70,13 +70,13 @@ chrome.omnibox.onInputChanged.addListener((text, suggest) => {
     const { jimakuKey } = await chrome.storage.local.get('jimakuKey');
     if (!jimakuKey) { chrome.omnibox.setDefaultSuggestion({ description: 'Add your Jimaku API key first: press Enter to open the search in Kotoba Mine' }); return; }
     try {
-      const r = await fetch(`https://jimaku.cc/api/entries/search?anime=true&query=${encodeURIComponent(q)}`, { headers: { Authorization: jimakuKey } });
-      const list = r.ok ? await r.json() : [];
-      JM.last = list;
+      const r = await SubSearch.findShows(q, jimakuKey, true); // local show list only: no request per keystroke
+      if (!r) { chrome.omnibox.setDefaultSuggestion({ description: `Press Enter to search Jimaku for <match>${xmlEsc(q)}</match> in Kotoba Mine` }); return; }
+      const list = r.list;
       chrome.omnibox.setDefaultSuggestion({ description: list.length ? `Jimaku has <match>${list.length}</match> show${list.length > 1 ? 's' : ''} for "${xmlEsc(q)}" · Enter = see them in Kotoba Mine` : `<dim>Not on Jimaku:</dim> "${xmlEsc(q)}" (try the Japanese or romaji title)` });
-      suggest(list.slice(0, 8).map(e => ({ content: 'jimaku-entry:' + e.id, description: `<match>${xmlEsc(e.english_name || e.name)}</match>${e.japanese_name ? ' <dim>' + xmlEsc(e.japanese_name) + '</dim>' : ''} <url>jimaku.cc/entry/${e.id}</url>` })));
+      suggest(list.slice(0, 8).map(e => ({ content: 'jimaku-entry:' + e.id, description: `<match>${xmlEsc(e.title)}</match>${e.ja ? ' <dim>' + xmlEsc(e.ja) + '</dim>' : ''} <url>jimaku.cc/entry/${e.id}</url>` })));
     } catch {}
-  }, 300);
+  }, 150);
 });
 chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
   const m = text.match(/^jimaku-entry:(\d+)$/);

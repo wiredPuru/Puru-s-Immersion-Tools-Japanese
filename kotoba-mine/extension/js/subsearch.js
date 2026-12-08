@@ -72,5 +72,60 @@ const SubSearch = (() => {
     n = n.replace(/\b\d{3,4}p\b|\b(?:BD|WEB|WEB-?DL|HEVC|x26[45]|10bit|AAC|FLAC)\b/gi, ' ');
     return n.replace(/\s+/g, ' ').trim();
   }
-  return { jimakuSearch, jimakuFiles, osSearch, osDownload, fetchFiles, guessTitle, SUB_RE };
+  // ---- Jimaku without spamming it ----
+  // The whole show list is downloaded once a day and searched locally (typing costs nothing).
+  // If Jimaku won't hand out the whole list, a typed search goes to Jimaku only when you press
+  // Enter, and each query's answer is kept for a day. File counts are saved when you open a show.
+  const DAY = 864e5;
+  const norm = s => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  async function catalog(key, force) {
+    const st = (await chrome.storage.local.get('jimakuCatalog')).jimakuCatalog;
+    if (!force && st && Date.now() - st.at < DAY) return st;
+    if (!key) return st || { at: 0, full: false, list: [] };
+    let list = [];
+    try { list = await (await http(`${JIMAKU}/entries/search?anime=true`, { headers: { Authorization: key } })).json(); } catch { return st || { at: 0, full: false, list: [] }; }
+    const full = Array.isArray(list) && list.length >= 200;
+    const out = { at: Date.now(), full, list: full ? list.map(e => ({ id: e.id, title: e.english_name || e.name, ja: e.japanese_name || '', romaji: e.name, anilist: e.anilist_id || null })) : [] };
+    await chrome.storage.local.set({ jimakuCatalog: out });
+    return out;
+  }
+  function localFind(list, query) {
+    const q = norm(query); if (!q) return [];
+    const words = q.split(' ');
+    const scored = [];
+    for (const e of list) {
+      const hay = norm(e.title + ' ' + e.ja + ' ' + e.romaji);
+      if (!words.every(w => hay.includes(w))) continue;
+      const t = norm(e.title), r = norm(e.romaji), j = norm(e.ja);
+      scored.push([e, t === q || r === q || j === q ? 0 : t.startsWith(q) || r.startsWith(q) || j.startsWith(q) ? 1 : 2, hay.length]);
+    }
+    return scored.sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, 30).map(x => x[0]);
+  }
+  const qMem = new Map();
+  // live = true while typing: never goes to Jimaku
+  async function findShows(query, key, live) {
+    const cat = await catalog(key);
+    if (cat.full) return { list: localFind(cat.list, query), local: true };
+    if (live) return null;
+    const k = norm(query);
+    const saved = (await chrome.storage.local.get('jimakuQueries')).jimakuQueries || {};
+    const hit = qMem.get(k) || (saved[k] && Date.now() - saved[k].at < DAY ? saved[k].list : null);
+    if (hit) return { list: hit, local: true };
+    const list = await jimakuSearch(query, key);
+    qMem.set(k, list);
+    for (const [kk, v] of Object.entries(saved)) if (Date.now() - v.at > DAY) delete saved[kk];
+    saved[k] = { at: Date.now(), list };
+    await chrome.storage.local.set({ jimakuQueries: saved });
+    return { list, local: false };
+  }
+  async function counts() { return (await chrome.storage.local.get('jimakuCounts')).jimakuCounts || {}; }
+  async function saveCount(id, files, epOf) {
+    const c = await counts();
+    const eps = [...new Set(files.map(f => epOf(f.name)).filter(Boolean))].sort((a, b) => a - b);
+    c[id] = { at: Date.now(), n: files.length, a: eps[0] || null, b: eps[eps.length - 1] || null };
+    await chrome.storage.local.set({ jimakuCounts: c });
+    return c[id];
+  }
+
+  return { jimakuSearch, jimakuFiles, osSearch, osDownload, fetchFiles, guessTitle, SUB_RE, catalog, findShows, counts, saveCount };
 })();

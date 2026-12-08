@@ -232,3 +232,7 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 
 ## 0.20.1
 - Removed the "Hide controls" button (his ask). Subtitles now sit above the video controls and timeline, so if they cover the controls, drag them aside with the ⋮⋮ grip. Test: `test/subtop.js`.
+
+## 0.20.2
+- Every dialog: ✕ top-right, Esc or click outside closes it. Lone Close/Done buttons removed; button rows are Cancel + one action. Line edit and scene dialogs ask before throwing away what you typed. Rules for the whole repo: `UI.md`. Test: `test/dialogs.js`.
+- Jimaku is no longer asked on every keystroke. The whole show list is downloaded once a day and searched locally while you type (also in the `jimaku` address-bar shortcut). If Jimaku won't give the whole list, typing sends nothing and Enter sends one search (each search kept for a day). File counts are saved when you open a show instead of being fetched for every result. Test: `test/jimakucheck.js`.

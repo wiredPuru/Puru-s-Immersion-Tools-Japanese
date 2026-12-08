@@ -110,7 +110,7 @@
   <label class="field">Deck (other card types go in subdecks)<input id="sceneAnkiDeck" type="text" list="deckNames"></label>
   <label class="chk"><input type="checkbox" id="sceneAnkiBd"> Break down every line first (AI), so each card gets its breakdown and English</label>
   <p class="hint" id="sceneAnkiMsg"></p>
-  <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button><button class="btn" id="sceneAnkiGo" type="button">Make cards</button></div>
+  <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="sceneAnkiGo" type="button">Make cards</button></div>
 </form></dialog>
 <dialog id="dlgPack"><form method="dialog" class="choose-form">
   <h2>Export scene pack</h2>
@@ -125,7 +125,7 @@
   <p class="hint">Export the .ja.srt above first, then run this in Terminal in the folder that has the video. It cuts at the nearest keyframe, so it may start a moment early.</p>
   <textarea id="packCmd" rows="3" readonly></textarea>
   <p class="hint" id="packMsg"></p>
-  <div class="dlg-actions"><button type="button" class="btn ghost" id="packCopy">Copy ffmpeg command</button><span class="spacer"></span><button value="cancel" class="btn ghost">Close</button><button class="btn" id="packGo" type="button">Export</button></div>
+  <div class="dlg-actions"><button type="button" class="btn ghost" id="packCopy">Copy ffmpeg command</button><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="packGo" type="button">Export</button></div>
 </form></dialog>
 <div id="recCover" hidden><div><p id="recMsg">Recording…</p><button class="btn" type="button" id="recStop">Stop</button></div></div>
 <dialog id="dlgFix"><form method="dialog" class="choose-form">
@@ -138,7 +138,6 @@
   <div class="dlg-actions"><button type="button" class="btn ghost" id="fixFind" title="Claude lists the names in this episode and how they're read; you tick the ones to keep">✨ Find names with AI</button><span class="spacer"></span><button class="btn" id="fixSave" type="button">Save fix</button></div>
   <div id="fixMsg" class="hint"></div>
   <h3>Fixes</h3><div id="fixList"></div>
-  <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button></div>
 </form></dialog>
 <dialog id="dlgSubSearch"><form method="dialog" class="ss-form">
   <h2>Find subtitles online</h2>
@@ -148,7 +147,6 @@
   <div class="ss-key"><span id="ssKeyLab"></span> <input id="ssKey" type="password" placeholder="API key" autocomplete="off"> <a id="ssKeyLink" target="_blank" rel="noopener"></a></div>
   <div id="ssMsg" class="hint"></div>
   <div id="ssList"></div>
-  <div class="row"><button class="btn ghost" value="cancel" formnovalidate>Close</button></div>
 </form></dialog>
 <dialog id="dlgLineEdit"><form method="dialog" class="choose-form">
   <h2>Edit subtitle line</h2><p class="hint" id="lineEditInfo"></p>
@@ -161,7 +159,7 @@
   <p class="hint">Click a key, then press the new key. Changes save right away. Esc or click outside to close.</p>
   <div id="keysList"></div>
   <div id="keysMsg" class="hint"></div>
-  <div class="row-end"><button type="button" class="btn ghost small" id="keysReset">Reset all to defaults</button><button class="btn small" value="close">Done</button></div>
+  <div class="row-end"><button type="button" class="btn ghost small" id="keysReset">Reset all to defaults</button></div>
 </form></dialog>
 <dialog id="dlgMigaku"><form method="dialog">
   <h2>Send changes to Migaku</h2>
@@ -169,14 +167,14 @@
   <div id="mgSources"></div>
   <div id="mgList" class="mg-list"></div>
   <div id="mgMsg" class="mg-msg"></div>
-  <div class="row-end"><button type="button" class="btn ghost small" id="mgRestore">Restore a backup…</button><span class="spacer"></span><button type="button" class="btn ghost small" id="mgTest">Test with 1 word</button><button type="button" class="btn small" id="mgSend">Send all</button><button class="btn ghost small" value="close">Close</button></div>
+  <div class="row-end"><button type="button" class="btn ghost small" id="mgRestore">Restore a backup…</button><span class="spacer"></span><button type="button" class="btn ghost small" id="mgTest">Test with 1 word</button><button type="button" class="btn small" id="mgSend">Send all</button></div>
 </form></dialog>
 <dialog id="dlgTeach">
   <form method="dialog" class="choose-form">
     <h2>Teach Kotoba Mine to update Migaku</h2>
     <p class="hint">Kotoba Mine watches what Migaku sends while you change two words' statuses, so it can do the same later when you mark words known here or they mature in Anki. Nothing is sent anywhere by this step.</p>
     <p id="teachMsg"></p>
-    <div class="dlg-actions"><button value="cancel" class="btn ghost">Close</button><button class="btn" id="teachGo" type="button" disabled>Finish</button></div>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="teachGo" type="button" disabled>Finish</button></div>
   </form>
 </dialog>
 <dialog id="dlgChoose">
@@ -328,7 +326,6 @@
       <label class="btn">Choose .zip<input type="file" id="pickDict" accept=".zip" hidden></label>
     </div>
     <div id="dictProgress" class="hint"></div>
-    <div class="dlg-actions"><button value="close" class="btn">Done</button></div>
   </form>
 </dialog>
 

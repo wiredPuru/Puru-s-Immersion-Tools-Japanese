@@ -1,0 +1,30 @@
+# UI rules (all of Anthony's extensions)
+
+Every change to any extension in this repo follows these. If a new feature can't, ask Anthony first.
+Each rule says where it came from, so nobody "fixes" it back.
+
+## Dialogs / modals
+- ✕ in the top-right corner, Esc, or a click outside closes it. Kotoba Mine adds the ✕ to every `<dialog>` automatically (player.js, "every dialog behaves the same").
+- No lone **Close** / **Done** buttons. A button row only exists for real actions: **Cancel** + one primary verb ("Save", "Make cards", "Export").
+- If you typed or changed something, closing asks first: Keep editing / Discard / Save. (Settings has its own version of this.)
+- One scroll area per dialog.
+  _Why: Anthony, 2026-12-05 and 2026-12-08 ("it doesn't need that close button")._
+
+## Screen
+- No how-to badges or tooltips sitting on the video or page. Hotkeys are listed in the hotkey editor (?) instead.
+- Every option reachable from a right-click menu is also in Settings. Options never live in only one place.
+- Subtitles sit above the video controls; you drag them aside (no "hide controls" button).
+- Keep the top bar slim: new things go into an existing menu before they get a new button.
+  _Why: his asks in Kotoba Mine 0.15.1, 0.16.4, 0.17.1, 0.20.1._
+
+## Words and labels
+- Short, plain labels; verbs on buttons. Status in a few words ("✓ 28 files · ep 1–28"), no paragraphs on screen.
+- Word audio only plays when you click 🔊 or press R, never on hover.
+
+## Network
+- Don't spam other people's APIs. Download a list once and search it locally; cache answers (a day is fine);
+  never send a request per keystroke; fetch details only when he opens something.
+  _Why: Anthony, 2026-12-08, about Jimaku._
+
+## Before saying it's done
+- Add or update a Playwright test in `<extension>/test/` and run it. Note in the extension's README what changed and what couldn't be tested.

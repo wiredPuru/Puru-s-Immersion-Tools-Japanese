@@ -3737,22 +3737,18 @@ chrome.runtime.onMessage.addListener(m => { if (m && m.type === 'km-jimaku') ope
 $('#ssQ').addEventListener('input', () => {
   clearTimeout(S.ssTyping);
   if (!S.ss || S.ss.src !== 'jimaku' || !S.ss.keys.jimaku || $('#ssQ').value.trim().length < 2) return;
-  S.ssTyping = setTimeout(() => $('#dlgSubSearch form').requestSubmit(), 450);
+  // typing searches the saved show list only (no requests); if there isn't one, Enter asks Jimaku
+  S.ssTyping = setTimeout(() => { S.ssLive = true; $('#dlgSubSearch form').requestSubmit(); S.ssLive = false; }, 200);
 });
-// how many subtitle files each show has, filled in after the list appears
+// file counts you've already seen (saved when you open a show); nothing is fetched just to count
 async function ssCounts(list) {
-  const my = S.ss.searchId = (S.ss.searchId || 0) + 1;
-  for (let n = 0; n < Math.min(list.length, 12); n++) {
-    if (S.ss.searchId !== my) return;
-    const el = document.querySelector(`#ssList [data-entry="${n}"] .ss-count`); if (!el) continue;
-    try {
-      const files = await SubSearch.jimakuFiles(list[n].id, null, S.ss.keys.jimaku);
-      if (S.ss.searchId !== my) return;
-      const eps = [...new Set(files.map(f => Folders.parseEp(f.name).ep).filter(Boolean))].sort((a, b) => a - b);
-      el.textContent = files.length ? `✓ ${files.length} file${files.length > 1 ? 's' : ''}${eps.length > 1 ? ` · ep ${eps[0]}–${eps[eps.length - 1]}` : ''}` : '✗ no files yet';
-      el.classList.add(files.length ? 'yes' : 'no');
-    } catch { el.textContent = ''; }
-  }
+  const c = await SubSearch.counts();
+  list.forEach((x, n) => {
+    const el = document.querySelector(`#ssList [data-entry="${n}"] .ss-count`); if (!el) return;
+    const k = c[x.id];
+    el.textContent = !k ? '' : k.n ? `✓ ${k.n} file${k.n > 1 ? 's' : ''}${k.a && k.b && k.b > k.a ? ` · ep ${k.a}–${k.b}` : ''}` : '✗ no files yet';
+    if (k) el.classList.add(k.n ? 'yes' : 'no');
+  });
 }
 function ssPaint() {
   const src = S.ss.src, d = SS_SRC[src];
@@ -3771,10 +3767,12 @@ $('#dlgSubSearch form').addEventListener('submit', async e => {
   const key = ($('#ssKey').value || '').trim(); if (key !== S.ss.keys[S.ss.src]) $('#ssKey').onchange();
   const q = $('#ssQ').value.trim(), ep = +$('#ssEp').value || null;
   if (!q) return ssMsg('Type a show name.', true);
-  ssMsg('Searching…'); $('#ssList').innerHTML = '';
+  if (!S.ssLive) { ssMsg('Searching…'); $('#ssList').innerHTML = ''; }
   try {
     if (S.ss.src === 'jimaku') {
-      const list = await SubSearch.jimakuSearch(q, key);
+      const r = await SubSearch.findShows(q, key, !!S.ssLive);
+      if (!r) { ssMsg('Press Enter to search Jimaku for "' + q + '".'); return; }
+      const list = r.list;
       S.ss.entries = list;
       ssMsg(list.length ? `${list.length} shows. Pick one${ep ? ` to see episode ${ep}` : ''}.` : 'Nothing found on Jimaku. Try the Japanese or romaji title.');
       $('#ssList').innerHTML = list.map((x, n) => `<div class="ss-item" data-entry="${n}"><b>${esc(x.title)}</b> <span class="hint">${esc(x.ja)}${x.romaji && x.romaji !== x.title ? ' · ' + esc(x.romaji) : ''}</span><span class="ss-count">…</span><a class="ss-open" href="https://jimaku.cc/entry/${encodeURIComponent(x.id)}" target="_blank" rel="noopener" title="Open this show on jimaku.cc">jimaku.cc ↗</a></div>`).join('');
@@ -3796,12 +3794,12 @@ $('#ssList').addEventListener('click', async e => {
   const ent = e.target.closest('[data-entry]');
   if (e.target.closest('a.ss-open')) return;
   if (ent) {
-    if (S.ss) S.ss.searchId = (S.ss.searchId || 0) + 1; // stop filling in counts
     const x = S.ss.entries[+ent.dataset.entry], ep = +$('#ssEp').value || null;
     ssMsg('Loading files…');
     try {
       let files = await SubSearch.jimakuFiles(x.id, ep, S.ss.keys.jimaku);
-      if (!files.length && ep) { files = await SubSearch.jimakuFiles(x.id, null, S.ss.keys.jimaku); ssMsg(`No files tagged episode ${ep}; showing all ${files.length} files of ${x.title}.`); }
+      if (!ep) SubSearch.saveCount(x.id, files, n => Folders.parseEp(n).ep);
+      if (!files.length && ep) { files = await SubSearch.jimakuFiles(x.id, null, S.ss.keys.jimaku); SubSearch.saveCount(x.id, files, n => Folders.parseEp(n).ep); ssMsg(`No files tagged episode ${ep}; showing all ${files.length} files of ${x.title}.`); }
       else ssMsg(`${files.length} files for ${x.title}${ep ? `, episode ${ep}` : ''}.`);
       S.ss.files = files;
       ssFiles();
@@ -3832,4 +3830,46 @@ async function ssLoad(file, extra) {
   await openSubs(file, S.ss.src === 'os' && $('#ssLang').value === 'en', S.ss.src === 'jimaku');
   $('#dlgSubSearch').close();
   toast(`Loaded ${file.name}${extra}`, 'ok', 3500);
+}
+
+// ---------- every dialog behaves the same (UI.md) ----------
+// ✕ top-right, Esc, or a click outside closes it. Dialogs where you type something and save it
+// ask first if you changed anything. Settings keeps its own unsaved-changes check.
+const DLG_SAVE = { dlgLineEdit: '#lineEditSave', dlgScene: '#sceneSave', dlgSceneEdit: '#sceneEditSave' };
+const dlgState = d => JSON.stringify([...d.querySelectorAll('input,textarea,select')].map(e => e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value));
+function dlgAskClose(d) {
+  const ev = new Event('cancel', { cancelable: true });
+  if (d.dispatchEvent(ev)) d.close('cancel');
+}
+for (const d of document.querySelectorAll('dialog')) {
+  const x = document.createElement('button');
+  x.type = 'button'; x.className = 'dlg-x'; x.textContent = '✕'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close');
+  x.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); dlgAskClose(d); });
+  d.prepend(x);
+  if (d.id !== 'dlgSettings' && d.id !== 'dlgDicts') d.addEventListener('mousedown', e => {
+    if (e.target !== d) return;
+    const r = d.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+    dlgAskClose(d);
+  });
+  if (DLG_SAVE[d.id]) {
+    new MutationObserver(() => { if (d.open) { d._snap = dlgState(d); const b = d.querySelector('.dlg-dirty'); if (b) b.remove(); } }).observe(d, { attributes: true, attributeFilter: ['open'] });
+    d.addEventListener('cancel', e => {
+      if (d._force || d._snap == null || dlgState(d) === d._snap) return;
+      e.preventDefault();
+      let bar = d.querySelector('.dlg-dirty');
+      if (!bar) {
+        bar = document.createElement('div'); bar.className = 'dlg-dirty';
+        bar.innerHTML = '<span>You changed something.</span><span class="spacer"></span><button type="button" class="btn ghost small" data-d="keep">Keep editing</button><button type="button" class="btn ghost small" data-d="discard">Discard</button><button type="button" class="btn small" data-d="save">Save</button>';
+        bar.addEventListener('click', ev => {
+          const b = ev.target.closest('button'); if (!b) return;
+          if (b.dataset.d === 'keep') bar.remove();
+          else if (b.dataset.d === 'discard') { d._force = true; d.close('cancel'); d._force = false; }
+          else { bar.remove(); $(DLG_SAVE[d.id]).click(); }
+        });
+        (d.querySelector('form') || d).appendChild(bar);
+      }
+      bar.scrollIntoView({ block: 'nearest' });
+    });
+  }
 }

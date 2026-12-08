@@ -556,3 +556,11 @@ body.vpaused #modeBadge{opacity:1}
 .ss-item .ss-count{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
 .ss-item .ss-count.yes{color:#7fe0a4}.ss-item .ss-count.no{color:#ff9a9a}
 .ss-item a.ss-open{font-size:12px;color:#9cc7ff;margin-left:8px;white-space:nowrap}
+
+/* every dialog: ✕ in the top-right corner (see UI.md) */
+dialog{position:fixed}
+.dlg-x{position:absolute;top:10px;right:10px;z-index:2;width:30px;height:30px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--mute);font:16px/1 system-ui;cursor:pointer}
+.dlg-x:hover{background:var(--panel2);color:var(--ink);border-color:var(--line)}
+dialog h2{padding-right:36px}
+.dlg-dirty{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;font-size:13px}
+.dlg-dirty .spacer{flex:1}
