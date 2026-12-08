@@ -255,6 +255,45 @@
   const ovKey = s => [s.res.text, s.res.en, s.res.error, s.viewMode || S.show, S.theme, S.furigana, S.underline, (s.res.statuses || []).join(','), s.res.breakdown ? 1 : 0, s.busy ? 1 : 0].join('|');
 
   function viewOf(s) { return s.viewMode || S.show || 'en'; }
+  // words -> spans with furigana; interactive spans get class "w" and data-k (pop-up) for the dictionary
+  function furiParts(span, w) {
+    for (const [surf, rd] of w.furi) for (const [txt, furi] of JA.rubyParts(surf, rd)) {
+      if (furi) { const r = el('ruby'); r.appendChild(document.createTextNode(txt)); r.appendChild(el('rt', null, furi)); span.appendChild(r); }
+      else span.appendChild(document.createTextNode(txt));
+    }
+  }
+  function modalWords(words, statuses, furiMode) {
+    const wrap = el('span', 'ja');
+    words.forEach((w, i) => {
+      const st = (statuses || [])[i];
+      const live = w.content && kmLink.ok;
+      const span = el('span', (live ? 'w' : 'nw') + (w.content && kmLink.ok ? ' ws-' + (st ? st.toLowerCase() : 'new') : ''));
+      if (live) { span.dataset.k = modal.words.length; modal.words.push([w, st]); }
+      const furiOn = furiMode === 'on' || (furiMode === 'new' && w.content && st !== 'KNOWN' && st !== 'IGNORED');
+      if (furiOn) furiParts(span, w); else span.textContent = w.surface;
+      wrap.appendChild(span);
+    });
+    return wrap;
+  }
+  // Is Kotoba Mine reachable from this tab? If not, the pop-up shows furigana only.
+  const kmLink = { ok: true, at: 0 };
+  async function checkKM() {
+    if (Date.now() - kmLink.at < 60e3) return kmLink.ok;
+    kmLink.at = Date.now();
+    const r = await send({ type: 'mm-km-status' });
+    kmLink.ok = !!(r && r.version);
+    return kmLink.ok;
+  }
+  async function statusesFor(words) {
+    const ask = []; const idx = [];
+    words.forEach((w, i) => { if (w.content) { ask.push([w.base, w.baseReading || '']); idx.push(i); } });
+    if (!ask.length || !kmLink.ok) return words.map(() => null);
+    const r = await send({ type: 'mm-status', words: ask });
+    const out = words.map(() => null);
+    if (r.statuses) r.statuses.forEach((st, k) => { out[idx[k]] = st || 'NEW'; });
+    return out;
+  }
+
   function jaNode(s, vertical) {
     const wrap = el('span', 'ja');
     const words = s.res.words;
@@ -574,7 +613,17 @@
     btn('↻', 'Read this one again', () => { closeModal(); s.res = null; runAll([s]); });
     btn('✕', 'Close (Esc)', () => closeModal());
     m.appendChild(bar);
-    if (s.res.text && (what !== 'en' || !s.res.en)) { const j = el('div', 'mjp'); j.appendChild(jaNode(s, false)); m.appendChild(j); }
+    modal.words = [];
+    if (s.res.text && (what !== 'en' || !s.res.en)) {
+      const j = el('div', 'mjp');
+      if (s.res.words) j.appendChild(modalWords(s.res.words, s.res.statuses, S.modalFuri || 'on')); else j.textContent = s.res.text;
+      m.appendChild(j);
+      if (s.res.words && Date.now() - kmLink.at >= 60e3) checkKM().then(ok => { // link changed: redraw the line
+        if (modal.s !== s || !modal.el) return;
+        const fresh = el('div', 'mjp'); modal.words = []; fresh.appendChild(modalWords(s.res.words, s.res.statuses, S.modalFuri || 'on')); j.replaceWith(fresh); placeModal();
+        if (s.res.breakdown) renderBreakdown(s);
+      });
+    }
     if (s.res.en && what !== 'ja') m.appendChild(el('div', 'men', s.res.en));
     else if (!s.res.en && s.res.enError && what !== 'ja') m.appendChild(el('div', 'merr', s.res.enError));
     if (s.res.error && !s.res.text) m.appendChild(el('div', 'merr', s.res.error));
@@ -585,7 +634,8 @@
     m.addEventListener('mouseover', onWordOver);
     m.addEventListener('click', e => {
       modal.pinned = true;
-      const w = e.target.closest('.w'); if (w) { e.stopPropagation(); showCardFor(s, +w.dataset.i, w, true); }
+      const w = e.target.closest('.w'); const it = w && modal.words[+w.dataset.k];
+      if (it) { e.stopPropagation(); clearTimeout(overT); Card.show(w, it[0], it[1], true, modal.dict); }
     });
     layer.appendChild(m);
     modal.el = m; modal.s = s; modal.pinned = !!opts.pin; modal.over = false;
@@ -658,20 +708,37 @@
     const row = (lab, val) => { if (!val) return; const r = el('div', 'row'); r.appendChild(el('span', 'lab', lab)); r.appendChild(document.createTextNode(val)); box.appendChild(r); };
     if (d.translation && d.translation !== s.res.en) row('T', d.translation);
     row('L', d.literal);
+    let cells = [];
     if (d.chunks && d.chunks.length) {
       const t = el('table');
-      for (const c of d.chunks) { const tr = el('tr'); tr.append(el('td', 'c', c.chunk), el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); }
+      for (const c of d.chunks) { const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]); tr.append(cc, el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); }
       box.appendChild(t);
     }
     row('N', d.nuance);
     placeModal();
+    if (cells.length) { // furigana + dictionary on the chunks too
+      const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });
+      if (wr.error || modal.bd !== box) return;
+      for (let i = 0; i < cells.length; i++) {
+        const st = await statusesFor(wr.words[i]);
+        if (modal.bd !== box) return;
+        cells[i][0].textContent = ''; cells[i][0].appendChild(modalWords(wr.words[i], st, S.modalFuri || 'on'));
+      }
+      placeModal();
+    }
   }
 
   // ---------------- hover dictionary (Kotoba Mine) ----------------
   let overT = null, outTimer = null;
   function onWordOver(e) {
     const w = e.target.closest && e.target.closest('.w'); if (!w) return;
-    const ov = w.closest('.ov, .modal'); const s = ov && state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
+    if (w.closest('.modal')) {
+      const it = modal.words[+w.dataset.k]; if (!it) return;
+      clearTimeout(outTimer); clearTimeout(overT);
+      overT = setTimeout(() => Card.show(w, it[0], it[1], false, modal.dict), 140);
+      return;
+    }
+    const ov = w.closest('.ov'); const s = ov && state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
     if (ov.classList.contains('ov') && modalWhat() !== 'off') return; // the pop-up shows it instead
     clearTimeout(outTimer); clearTimeout(overT);
     overT = setTimeout(() => showCardFor(s, +w.dataset.i, w, false), 140);
@@ -853,5 +920,5 @@
     loadPage();
   }, 800);
 
-  loadSettings().then(loadPage);
+  loadSettings().then(loadPage).then(() => { if (state.shapes.length) checkKM(); });
 })();
