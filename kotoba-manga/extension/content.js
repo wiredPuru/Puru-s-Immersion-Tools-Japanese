@@ -141,7 +141,7 @@
     if (on === state.drawing) return;
     state.drawing = on; mount();
     layer.classList.toggle('drawing', on);
-    if (on) { buildPill(); layer.append(catcher, pill); }
+    if (on) { closeModal(); buildPill(); layer.append(catcher, pill); }
     else { catcher.remove(); pill.remove(); state.sel = null; cur = null; }
     renderAll();
   }
@@ -207,6 +207,7 @@
     state.sel = hit ? hit.id : null; renderAll();
   }
   function removeShape(id) {
+    if (modal.s && modal.s.id === id) closeModal();
     state.shapes = state.shapes.filter(s => s.id !== id);
     if (state.sel === id) state.sel = null;
     renderAll(); savePage();
@@ -308,21 +309,42 @@
     if (!b || b.w < 4) { s.ov.style.display = 'none'; return; }
     s.ov.style.display = '';
     const pad = s.kind === 'ellipse' ? `${Math.round(b.h * 0.13)}px ${Math.round(b.w * 0.12)}px` : `${Math.min(6, b.h * 0.06)}px ${Math.min(8, b.w * 0.06)}px`;
-    Object.assign(s.ov.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', padding: pad });
     const fk = Math.round(b.w) + 'x' + Math.round(b.h);
-    if (s.fitFor !== fk) { s.fitFor = fk; fit(s.ov); }
+    if (s.fitFor !== fk) {
+      s.fitFor = fk; s.grow = null;
+      s.ov.classList.remove('grown');
+      Object.assign(s.ov.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', padding: pad });
+      const size = fit(s.ov);
+      const min = Math.max(8, +(S.fontMin) || 14);
+      if (size < min) {
+        // too small to read inside the shape: let the box grow past it, centred on it
+        const t = s.ov.querySelector('.txt');
+        t.style.fontSize = min + 'px';
+        const w = Math.min(innerWidth - 16, Math.max(b.w, 220, Math.min(420, (t.textContent || '').length * min * 0.6)));
+        Object.assign(s.ov.style, { width: w + 'px', height: 'auto', padding: '8px 12px' });
+        s.ov.classList.add('grown');
+        s.grow = { w, h: Math.max(b.h, s.ov.offsetHeight) };
+      }
+    }
+    if (s.grow) {
+      const { w, h } = s.grow;
+      const x = Math.min(Math.max(8, b.x + b.w / 2 - w / 2), innerWidth - w - 8);
+      const y = b.y + b.h / 2 - h / 2;
+      Object.assign(s.ov.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    } else Object.assign(s.ov.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', padding: pad });
   }
   // largest font size that still fits the shape
   function fit(ov) {
     const t = ov.querySelector('.txt');
-    let lo = 7, hi = Math.max(8, +(S.fontMax) || 26), best = lo;
+    let lo = 7, hi = Math.max(8, +(S.fontMax) || 26), best = 0;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       t.style.fontSize = mid + 'px';
       const ok = t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1 && t.offsetHeight <= ov.clientHeight + 1;
       if (ok) { best = mid; lo = mid + 1; } else hi = mid - 1;
     }
-    t.style.fontSize = best + 'px';
+    t.style.fontSize = Math.max(7, best) + 'px';
+    return best;
   }
   let raf = 0;
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (state.shapes.length || state.drawing) renderAll(); Card.place(); }); };
@@ -544,6 +566,60 @@
     renderAll();
   }
 
+  // ---------------- hover pop-up in the middle of the screen ----------------
+  const modal = { el: null, s: null, over: false, t: null };
+  function modalWhat() { return (S && S.modal) || 'both'; }
+  function openModal(s) {
+    clearTimeout(modal.t);
+    if (modal.s === s && modal.el) return;
+    closeModal();
+    const what = modalWhat(); if (what === 'off') return;
+    const m = el('div', 'modal' + (S.underline ? ' under' : '')); m.dataset.id = s.id;
+    if (s.res.text && (what === 'both' || what === 'ja' || !s.res.en)) { const j = el('div', 'mjp'); j.appendChild(jaNode(s, false)); m.appendChild(j); }
+    if (s.res.en && (what === 'both' || what === 'en')) m.appendChild(el('div', 'men', s.res.en));
+    else if (!s.res.en && s.res.enError && what !== 'ja') m.appendChild(el('div', 'merr', s.res.enError));
+    if (s.res.error && !s.res.text) m.appendChild(el('div', 'merr', s.res.error));
+    const d = s.res.breakdown;
+    if (d && (d.literal || d.nuance)) {
+      const x = el('div', 'mbd');
+      if (d.literal) { const r = el('div'); r.appendChild(el('b', null, 'L ')); r.appendChild(document.createTextNode(d.literal)); x.appendChild(r); }
+      if (d.nuance) { const r = el('div'); r.appendChild(el('b', null, 'N ')); r.appendChild(document.createTextNode(d.nuance)); x.appendChild(r); }
+      m.appendChild(x);
+    }
+    m.addEventListener('mouseenter', () => { modal.over = true; clearTimeout(modal.t); });
+    m.addEventListener('mouseleave', () => { modal.over = false; laterCloseModal(); });
+    m.addEventListener('mouseover', onWordOver);
+    m.addEventListener('mouseout', onWordOut);
+    m.addEventListener('click', e => { const w = e.target.closest('.w'); if (w) { e.stopPropagation(); showCardFor(s, +w.dataset.i, w, true); } });
+    layer.appendChild(m);
+    modal.el = m; modal.s = s;
+  }
+  function closeModal() { clearTimeout(modal.t); if (modal.el) modal.el.remove(); modal.el = null; modal.s = null; modal.over = false; }
+  function laterCloseModal() {
+    clearTimeout(modal.t);
+    modal.t = setTimeout(() => { if (!modal.over && !Card.hovered) closeModal(); }, 300);
+  }
+  function shapeAt(x, y) {
+    let hit = null;
+    for (const s of state.shapes) {
+      const b = s.view; if (!b || !s.res || !(s.res.text || s.res.error) || s.busy) continue;
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) hit = s;
+    }
+    return hit;
+  }
+  let mmRaf = 0, mx = 0, my = 0;
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    if (mmRaf) return;
+    mmRaf = requestAnimationFrame(() => {
+      mmRaf = 0;
+      if (!S || state.drawing || modalWhat() === 'off' || !state.shapes.length) return;
+      if (modal.over) return;
+      const s = shapeAt(mx, my);
+      if (s) openModal(s); else if (modal.el) laterCloseModal();
+    });
+  }, { passive: true, capture: true });
+
   // ---------------- breakdown panel ----------------
   let bdEl = null;
   function closeBreakdown() { if (bdEl) { bdEl.remove(); bdEl = null; } }
@@ -583,7 +659,7 @@
   let overT = null, outTimer = null;
   function onWordOver(e) {
     const w = e.target.closest && e.target.closest('.w'); if (!w) return;
-    const ov = w.closest('.ov'); const s = state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
+    const ov = w.closest('.ov, .modal'); const s = ov && state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
     clearTimeout(outTimer); clearTimeout(overT);
     overT = setTimeout(() => showCardFor(s, +w.dataset.i, w, false), 140);
   }
@@ -597,14 +673,14 @@
   }
 
   const Card = (() => {
-    let box = null, cur = null, curEl = null, seq = 0, sticky = false;
+    let box = null, cur = null, curEl = null, seq = 0, sticky = false, hovered = false;
     const PAT = { heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka', odaka: '尾高 odaka', kifuku: '起伏 kifuku' };
     function ensure() {
       if (box) return;
       box = el('div', 'card'); box.hidden = true; box.style.pointerEvents = 'auto';
       layer.appendChild(box);
-      box.addEventListener('mouseenter', () => clearTimeout(outTimer));
-      box.addEventListener('mouseleave', () => { if (!sticky) { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), 350); } });
+      box.addEventListener('mouseenter', () => { hovered = true; clearTimeout(outTimer); clearTimeout(modal.t); });
+      box.addEventListener('mouseleave', () => { hovered = false; if (!sticky) { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), 350); } if (modal.el && !modal.over) laterCloseModal(); });
     }
     function rubyEl(form, reading) {
       const s = el('span', 'hw');
@@ -715,12 +791,13 @@
       box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
     function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
-    return { show, hide, place, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
+    return { show, hide, place, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
   })();
   document.addEventListener('mousedown', e => {
     if (e.composedPath().includes(host)) return;
     if (Card.open) Card.hide();
     if (bdEl) closeBreakdown();
+    closeModal();
   }, true);
 
   // ---------------- hotkeys ----------------
@@ -732,7 +809,7 @@
     else if (cmd === 'run') runAll();
     else if (cmd === 'hide') { state.hidden = !state.hidden; renderAll(); }
     else if (cmd === 'view') { const next = { en: 'ja', ja: 'both', both: 'en' }[state.globalView || S.show] || 'en'; state.globalView = next; state.shapes.forEach(s => { s.viewMode = next; }); renderAll(); toast(next === 'en' ? 'English' : next === 'ja' ? 'Japanese' : 'Japanese + English', { ms: 900 }); }
-    else if (cmd === 'clear') { state.shapes = []; closeBreakdown(); Card.hide(); renderAll(); savePage(); toast('Cleared this page.'); }
+    else if (cmd === 'clear') { state.shapes = []; closeBreakdown(); Card.hide(); closeModal(); renderAll(); savePage(); toast('Cleared this page.'); }
   }
   window.addEventListener('keydown', e => {
     if (!S || editable(e.composedPath()[0] || e.target)) return;
@@ -745,7 +822,7 @@
     else if (state.drawing && matches(e, K.undo)) { const last = [...state.shapes].reverse().find(s => !s.res); if (last) removeShape(last.id); }
     else if (state.drawing && (e.key === 'Delete' || e.key === 'Backspace') && state.sel) removeShape(state.sel);
     else if (state.drawing && e.key === 'Escape') setDrawing(false);
-    else if (!state.drawing && e.key === 'Escape' && (Card.open || bdEl)) { Card.hide(); closeBreakdown(); }
+    else if (!state.drawing && e.key === 'Escape' && (Card.open || bdEl || modal.el)) { Card.hide(); closeBreakdown(); closeModal(); }
     else if (state.shapes.some(s => s.res) && matches(e, K.view)) command('view');
     else if (state.shapes.some(s => s.res) && matches(e, K.hide)) command('hide');
     else handled = false;
@@ -756,7 +833,7 @@
   setInterval(() => {
     const k = pageKey();
     if (k === state.url) return;
-    state.url = k; state.sel = null; closeBreakdown(); Card.hide();
+    state.url = k; state.sel = null; closeBreakdown(); Card.hide(); closeModal();
     for (const s of state.shapes) if (s.ov) s.ov.remove();
     loadPage();
   }, 800);

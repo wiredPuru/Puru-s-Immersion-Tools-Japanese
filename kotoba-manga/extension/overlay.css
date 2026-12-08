@@ -19,6 +19,8 @@ svg.shapes .numbg { fill: #bc002d; }
   border-radius: 10px; padding: 5px 7px; color: #121214; background: #fff; border: 1.5px solid rgba(0, 0, 0, .22);
   box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
 .ov.ellipse { border-radius: 50%; }
+.ov.grown { border-radius: 10px; z-index: 1; box-shadow: 0 6px 22px rgba(0,0,0,.4); }
+.ov.grown .txt { max-height: none; overflow: visible; }
 .ov.dark { color: #f4f4f6; background: #141418; border-color: rgba(255, 255, 255, .25); }
 .ov .txt { width: 100%; max-height: 100%; overflow: hidden; overflow-wrap: anywhere; word-break: normal; line-height: 1.22; font-weight: 600; letter-spacing: .005em; }
 .ov .ja { font-weight: 500; }
@@ -27,8 +29,8 @@ svg.shapes .numbg { fill: #bc002d; }
 .ov.dark .err { color: #ffb15c; }
 .ov .w { cursor: pointer; border-radius: 3px; }
 .ov .w:hover { background: rgba(30, 136, 255, .18); }
-.ov.under .w.ws-new { text-decoration: underline dotted #1e88ff 2px; text-underline-offset: 3px; }
-.ov.under .w.ws-learning { text-decoration: underline #f0a800 2px; text-underline-offset: 3px; }
+.modal.under .w.ws-new, .ov.under .w.ws-new { text-decoration: underline dotted #1e88ff 2px; text-underline-offset: 3px; }
+.modal.under .w.ws-learning, .ov.under .w.ws-learning { text-decoration: underline #f0a800 2px; text-underline-offset: 3px; }
 .ov rt { font-size: .5em; font-weight: 400; opacity: .8; }
 .ov .tools { position: absolute; top: -13px; right: -6px; display: none; gap: 3px; z-index: 2; }
 .ov:hover .tools, .ov.pin .tools { display: flex; }
@@ -60,3 +62,15 @@ svg.shapes .numbg { fill: #bc002d; }
 .bd td.c { font-size: 15px; white-space: nowrap; color: #fff; }
 .bd td.n { color: #a9abb6; font-size: 12px; }
 .bd .hint { color: #a9abb6; }
+
+/* hover pop-up in the middle of the screen */
+.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: auto; width: min(620px, 90vw); max-height: 80vh; overflow-y: auto;
+  background: #17181c; color: #f2f2f5; border: 1px solid #3a3b44; border-radius: 14px; box-shadow: 0 18px 60px rgba(0,0,0,.55); padding: 20px 24px; text-align: center; animation: pop .12s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -48%); } }
+.modal .mjp { font-size: 30px; line-height: 1.7; font-weight: 500; }
+.modal .mjp rt { font-size: 13px; font-weight: 400; opacity: .75; }
+.modal .men { font-size: 22px; line-height: 1.35; font-weight: 600; margin-top: 8px; color: #fff; }
+.modal .mjp + .men { border-top: 1px solid #2c2d35; padding-top: 10px; }
+.modal .merr { color: #ffb15c; font-size: 14px; margin-top: 8px; }
+.modal .mbd { margin-top: 10px; font-size: 14px; color: #c3c4cc; text-align: left; } .modal .mbd b { color: #8b8d99; }
+.modal .w { cursor: pointer; border-radius: 4px; } .modal .w:hover { background: rgba(30, 136, 255, .22); }

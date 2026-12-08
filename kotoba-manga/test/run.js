@@ -1,7 +1,7 @@
 // End-to-end: Kotoba Mine + Kotoba Manga in Chromium on a fake manga reader (inner scroll box).
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const fs = require('fs');
-const KM = '/root/kmx', KMG = '/root/kmg', T = '/root/kmgtest/', FAKE = '/root/build/fake/';
+const KM = '/root/kmx', KMG = process.env.KMG || '/root/japanese-tools/kotoba-manga/extension', T = '/root/kmgtest/', FAKE = '/root/build/fake/';
 const KMG_ID = 'eihbpodnkeancllbedoncgcjlmdckkop';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
@@ -70,6 +70,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await drag(at(445, 80), at(595, 320));          // rect around bubble 1
   await page.keyboard.press('c');
   await drag(at(105, 140), at(255, 380));         // circle around bubble 2
+  await page.keyboard.press('r');
+  await drag(at(250, 430), at(620, 455));         // wide, thin strip
   await page.screenshot({ path: T + 'shot_draw.png' });
   // freehand on the dark page (scroll the inner reader so it shows)
   await page.mouse.move(550, 400); await page.mouse.wheel(0, 700); await page.waitForTimeout(400);
@@ -86,12 +88,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 80; i++) {
     await sleep(500);
     saved = await mgSW.evaluate(async () => (await chrome.storage.local.get('p:https://manga.test/'))['p:https://manga.test/']);
-    if (saved && saved.shapes.length === 3 && saved.shapes.every(s => s.res && (s.res.en || s.res.error || s.res.enError))) break;
+    if (saved && saved.shapes.length === 4 && saved.shapes.every(s => s.res && (s.res.en || s.res.error || s.res.enError))) break;
   }
   console.log('run took', Date.now() - t0, 'ms; HF requests', hf, 'google', gt);
   for (const s of saved.shapes) console.log(' ', s.kind, s.anchor.type, JSON.stringify({ text: s.res.text, en: s.res.en, err: s.res.error || s.res.enError, statuses: s.res.statuses, words: (s.res.words || []).map(w => w.surface + (w.content ? '*' : '')).join(' ') }));
   await page.waitForTimeout(500);
   await page.screenshot({ path: T + 'shot_result.png' });
+  await page.mouse.move(...at(520, 200), { steps: 3 }); await page.waitForTimeout(500);
+  await page.screenshot({ path: T + 'shot_modal.png' });
+  await page.mouse.move(1050, 60, { steps: 3 }); await page.waitForTimeout(700);
   // Japanese view + hover dictionary
   await page.keyboard.press('j');
   await page.waitForTimeout(400);
@@ -108,8 +113,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.keyboard.press('s'); await page.keyboard.press('r');
   await drag(at(445, 610), at(595, 870));
   await page.keyboard.press('Shift+S');
-  for (let i = 0; i < 40; i++) { await sleep(500); saved = await mgSW.evaluate(async () => (await chrome.storage.local.get('p:https://manga.test/'))['p:https://manga.test/']); if (saved.shapes.length === 4 && saved.shapes[3].res && (saved.shapes[3].res.en || saved.shapes[3].res.enError)) break; }
-  const s4 = saved.shapes[3];
+  for (let i = 0; i < 40; i++) { await sleep(500); saved = await mgSW.evaluate(async () => (await chrome.storage.local.get('p:https://manga.test/'))['p:https://manga.test/']); if (saved.shapes.length === 5 && saved.shapes[4].res && (saved.shapes[4].res.en || saved.shapes[4].res.enError)) break; }
+  const s4 = saved.shapes[4];
   console.log('breakdown shape:', JSON.stringify({ text: s4.res.text, en: s4.res.en, chunks: s4.res.breakdown && s4.res.breakdown.chunks.length, err: s4.res.error }), 'anthropic calls', anth);
   await page.mouse.move(...at(520, 740)); await page.waitForTimeout(300);
   await page.screenshot({ path: T + 'shot_bd_tools.png' });
