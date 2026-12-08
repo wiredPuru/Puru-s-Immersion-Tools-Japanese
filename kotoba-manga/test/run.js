@@ -101,6 +101,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.mouse.move(653, 373, { steps: 3 }); await page.mouse.click(653, 373); await page.waitForTimeout(1500);
   await page.screenshot({ path: T + 'shot_modal_bd.png' });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // Japanese-only mode: plain page text
+  await page.mouse.move(1050, 60); await page.waitForTimeout(400);
+  await page.keyboard.press('k'); await page.waitForTimeout(600);
+  console.log('jp-only page text:', JSON.stringify(await page.$$eval('#kotoba-manga-text > div', ds => ds.map(d => d.innerText))));
+  await page.screenshot({ path: T + 'shot_jponly.png' });
+  await page.mouse.move(...at(520, 200)); await page.waitForTimeout(600);
+  await page.screenshot({ path: T + 'shot_jponly_hover.png' });
+  await page.mouse.move(1050, 60); await page.keyboard.press('k'); await page.waitForTimeout(600);
+  console.log('after toggle back:', await page.$$eval('#kotoba-manga-text > div', ds => ds.length));
   // resize + move the first rectangle
   await page.mouse.move(1050, 60); await page.waitForTimeout(500);
   await page.keyboard.press('s'); await page.waitForTimeout(200);

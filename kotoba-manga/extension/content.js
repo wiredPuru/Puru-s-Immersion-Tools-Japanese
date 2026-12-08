@@ -29,7 +29,18 @@
   const ovBox = el('div', 'ovs'); layer.appendChild(ovBox);
   const toasts = el('div', 'toasts'); layer.appendChild(toasts);
   let mounted = false;
-  function mount() { if (!host.isConnected) document.documentElement.appendChild(host); mounted = true; }
+  // Japanese-only mode: plain text in the normal page (not our closed shadow DOM), so immersion
+  // extensions like Migaku or Yomitan can see, parse and pop up on it.
+  const plainBox = document.createElement('div');
+  plainBox.id = 'kotoba-manga-text';
+  plainBox.setAttribute('lang', 'ja');
+  plainBox.style.cssText = 'all:initial;position:fixed;z-index:2147483645;top:0;left:0;width:0;height:0;';
+  function mount() {
+    if (!host.isConnected) document.documentElement.appendChild(host);
+    if (!plainBox.isConnected) (document.body || document.documentElement).appendChild(plainBox);
+    mounted = true;
+  }
+  const jpOnly = () => !!(S && S.jpOnly);
 
   // ---------------- settings / storage ----------------
   function pageKey() { return location.origin + location.pathname + location.search; }
@@ -302,9 +313,11 @@
       if (!s.ov || s.ovKey !== ovKey(s)) buildOverlay(s);
       placeOverlay(s);
     }
-    for (const o of [...ovBox.children]) if (!seen.has(o.dataset.id)) o.remove();
+    for (const o of [...ovBox.children, ...plainBox.children]) if (!seen.has(o.dataset.id) || (o.parentNode === plainBox) !== jpOnly()) o.remove();
+    plainBox.style.display = state.hidden ? 'none' : '';
+    for (const o of plainBox.children) { o.style.pointerEvents = state.drawing ? 'none' : 'auto'; o.style.opacity = state.drawing ? '.25' : '1'; }
   }
-  const ovKey = s => [s.res.text, s.res.en, s.res.error, s.viewMode || S.show, S.theme, S.furigana, S.underline, (s.res.statuses || []).join(','), s.res.breakdown ? 1 : 0, s.busy ? 1 : 0].join('|');
+  const ovKey = s => [jpOnly() ? 'jp' : '', s.res.text, s.res.en, s.res.error, s.viewMode || S.show, S.theme, S.furigana, S.underline, (s.res.statuses || []).join(','), s.res.breakdown ? 1 : 0, s.busy ? 1 : 0].join('|');
 
   function viewOf(s) { return s.viewMode || S.show || 'en'; }
   // words -> spans with furigana; interactive spans get class "w" and data-k (pop-up) for the dictionary
@@ -365,8 +378,24 @@
     });
     return wrap;
   }
+  function buildPlain(s) {
+    const dark = S.theme === 'dark';
+    const ov = document.createElement('div');
+    ov.dataset.id = s.id;
+    ov.style.cssText = `all:initial;position:fixed;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+      border-radius:${s.kind === 'ellipse' ? '50%' : '10px'};background:${dark ? '#141418' : '#fff'};color:${dark ? '#f4f4f6' : '#121214'};
+      border:1.5px solid ${dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.22)'};box-shadow:0 2px 10px rgba(0,0,0,.28);cursor:text;`;
+    const txt = document.createElement('div');
+    txt.className = 'txt';
+    txt.style.cssText = 'all:initial;display:block;width:100%;text-align:center;max-height:100%;overflow:hidden;overflow-wrap:anywhere;line-height:1.35;font-weight:500;color:inherit;user-select:text;-webkit-user-select:text;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;';
+    txt.textContent = s.res.text || s.res.error || '';
+    ov.appendChild(txt);
+    plainBox.appendChild(ov);
+    s.ov = ov; s.ovKey = ovKey(s); s.fitFor = null;
+  }
   function buildOverlay(s) {
     if (s.ov) s.ov.remove();
+    if (jpOnly()) return buildPlain(s);
     const ov = el('div', 'ov' + (s.kind === 'ellipse' ? ' ellipse' : '') + (S.theme === 'dark' ? ' dark' : '') + (S.underline ? ' under' : '') + (s.busy ? ' busy' : ''));
     ov.dataset.id = s.id;
     const txt = el('div', 'txt');
@@ -398,7 +427,7 @@
   function placeOverlay(s) {
     const b = s.view;
     if (!b || b.w < 4) { s.ov.style.display = 'none'; return; }
-    s.ov.style.display = '';
+    s.ov.style.display = s.ov.parentNode === plainBox ? 'flex' : '';
     const pad = s.kind === 'ellipse' ? `${Math.round(b.h * 0.13)}px ${Math.round(b.w * 0.12)}px` : `${Math.min(6, b.h * 0.06)}px ${Math.min(8, b.w * 0.06)}px`;
     Object.assign(s.ov.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', padding: pad });
     const fk = Math.round(b.w) + 'x' + Math.round(b.h);
@@ -477,10 +506,10 @@
     await sleep(250);
   }
   async function captureNow() {
-    host.style.visibility = 'hidden';
+    host.style.visibility = 'hidden'; plainBox.style.visibility = 'hidden';
     await frame(); await frame(); await sleep(30);
     const r = await send({ type: 'mm-capture' });
-    host.style.visibility = '';
+    host.style.visibility = ''; plainBox.style.visibility = '';
     if (r.error || !r.url) throw new Error(r.error || 'Could not take a screenshot of this tab.');
     const blob = await (await fetch(r.url)).blob();
     return createImageBitmap(blob);
@@ -552,7 +581,7 @@
     if (state.running) return;
     const pending = readingOrder(only || state.shapes.filter(s => !s.res || s.res.error || s.res.stale));
     const untranslated = only ? [] : readingOrder(state.shapes.filter(s => s.res && s.res.text && !s.res.en));
-    if (!pending.length && untranslated.length) { // read before, translation failed: translate only
+    if (!pending.length && untranslated.length && !jpOnly()) { // read before, translation failed: translate only
       const t = toast('Translating ' + untranslated.length + '…', { progress: true });
       try {
         const lines = await translateAll(untranslated.map(s => s.res.text), false);
@@ -603,7 +632,8 @@
       await refreshStatuses(ok);
       // 4. translation: plain, or Kotoba Mine breakdown
       const all = readingOrder(state.shapes).filter(s => s.res && s.res.text);
-      if (S.mode === 'breakdown') {
+      if (jpOnly()) { /* Japanese only: no translation */ }
+      else if (S.mode === 'breakdown') {
         let failed = null;
         for (let i = 0; i < ok.length; i++) {
           const s = ok[i]; const at = all.indexOf(s);
@@ -615,7 +645,7 @@
         }
         if (failed) { toast('Breakdown failed, using plain translation: ' + failed, { err: true }); }
       }
-      const need = ok.filter(s => !s.res.en);
+      const need = jpOnly() ? [] : ok.filter(s => !s.res.en);
       if (need.length) {
         prog.set('Translating…', null);
         try {
@@ -737,7 +767,7 @@
     if (mmRaf) return;
     mmRaf = requestAnimationFrame(() => {
       mmRaf = 0;
-      if (!S || state.drawing || modalWhat() === 'off' || !state.shapes.length) return;
+      if (!S || state.drawing || jpOnly() || modalWhat() === 'off' || !state.shapes.length) return;
       if (modal.over || modal.pinned) return;
       const s = shapeAt(mx, my);
       if (s) openModal(s); else if (modal.el) laterCloseModal();
@@ -942,6 +972,12 @@
     if (!S) return;
     if (cmd === 'draw') setDrawing(!state.drawing);
     else if (cmd === 'run') runAll();
+    else if (cmd === 'jponly') {
+      const on = !S.jpOnly;
+      chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, jpOnly: on } }));
+      S.jpOnly = on; closeModal(); Card.hide(); mount(); renderAll();
+      toast(on ? 'Japanese only: plain page text for Migaku / Yomitan, no translation' : 'Translation back on', { ms: 2200 });
+    }
     else if (cmd === 'hide') { state.hidden = !state.hidden; renderAll(); }
     else if (cmd === 'view') { const next = { en: 'ja', ja: 'both', both: 'en' }[state.globalView || S.show] || 'en'; state.globalView = next; state.shapes.forEach(s => { s.viewMode = next; }); renderAll(); toast(next === 'en' ? 'English' : next === 'ja' ? 'Japanese' : 'Japanese + English', { ms: 900 }); }
     else if (cmd === 'clear') { state.shapes = []; Card.hide(); closeModal(); renderAll(); savePage(); toast('Cleared this page.'); }
@@ -958,6 +994,7 @@
     else if (state.drawing && (e.key === 'Delete' || e.key === 'Backspace') && state.sel) removeShape(state.sel);
     else if (state.drawing && e.key === 'Escape') setDrawing(false);
     else if (!state.drawing && e.key === 'Escape' && (Card.open || modal.el)) { Card.hide(); closeModal(); }
+    else if (matches(e, K.jpOnly)) command('jponly');
     else if (state.shapes.some(s => s.res) && matches(e, K.view)) command('view');
     else if (state.shapes.some(s => s.res) && matches(e, K.hide)) command('hide');
     else handled = false;

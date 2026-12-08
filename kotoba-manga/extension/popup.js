@@ -4,7 +4,7 @@ const send = msg => new Promise(res => chrome.runtime.sendMessage(msg, r => res(
 if (new URLSearchParams(location.search).get('full')) document.body.classList.add('full');
 $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
 
-const KEY_NAMES = { draw: 'Start / stop drawing', run: 'Read & translate all', rect: 'Rectangle', circle: 'Circle', free: 'Freehand', undo: 'Undo last shape', view: 'Japanese ↔ English', hide: 'Hide / show overlays' };
+const KEY_NAMES = { draw: 'Start / stop drawing', run: 'Read & translate all', rect: 'Rectangle', circle: 'Circle', free: 'Freehand', undo: 'Undo last shape', view: 'Japanese ↔ English', hide: 'Hide / show overlays', jpOnly: 'Japanese only (for Migaku etc.)' };
 const label = k => !k ? '' : (k.ctrl ? 'Ctrl+' : '') + (k.alt ? 'Alt+' : '') + (k.meta ? '⌘' : '') + (k.shift ? 'Shift+' : '') + (k.key.length === 1 ? k.key.toUpperCase() : k.key);
 let S = null;
 
@@ -19,6 +19,7 @@ async function init() {
   for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
   for (const id of ['deeplKey', 'kmId', 'bdAnthropicKey', 'bdAnthropicModel', 'bdOpenaiBase', 'bdOpenaiKey', 'bdOpenaiModel']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
   for (const id of ['fontMax', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
+  $('jpOnly').checked = !!S.jpOnly; $('jpOnly').onchange = () => save({ jpOnly: $('jpOnly').checked });
   $('underline').checked = !!S.underline; $('underline').onchange = () => save({ underline: $('underline').checked });
   drawKeys();
   const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });

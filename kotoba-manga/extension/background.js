@@ -7,13 +7,13 @@
 importScripts('lib/breakdown.js');
 
 const DEFAULTS = {
-  translator: 'auto', deeplKey: '', quality: 'fast', mode: 'plain', show: 'en', modal: 'both', modalFuri: 'on', theme: 'light',
+  translator: 'auto', deeplKey: '', quality: 'fast', mode: 'plain', jpOnly: false, show: 'en', modal: 'both', modalFuri: 'on', theme: 'light',
   order: 'rtl', maxPages: 50,
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
-    undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' },
+    undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
   },
 };
 async function getSettings() {
