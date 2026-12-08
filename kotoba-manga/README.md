@@ -14,7 +14,7 @@ computer and covered with a readable translation. Hover the Japanese for the Kot
 |---|---|
 | S | start / stop drawing |
 | R / C / F | rectangle / circle (ellipse) / freehand, while drawing |
-| Z | undo the last unread shape · Delete removes a clicked shape · Esc stops drawing |
+| Z | undo the last unread shape · click a shape to select it: drag its handles to resize, drag inside to move, Delete removes it · Esc stops drawing |
 | Shift+S | read + translate every new shape, in manga order (right → left, top → bottom) |
 | J | English → Japanese → both, on every overlay |
 | H | hide / show overlays |

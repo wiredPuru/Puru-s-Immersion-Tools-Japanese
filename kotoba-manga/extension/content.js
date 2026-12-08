@@ -147,12 +147,49 @@
   }
 
   let cur = null; // shape being drawn
+  let edit = null; // { s, mode: 'move' | handle id, b0, x0, y0 } while moving / resizing the selected shape
+  const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+  const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', move: 'move' };
+  function handlePoints(b) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.x + b.w, d = b.y + b.h;
+    return { nw: [b.x, b.y], n: [cx, b.y], ne: [r, b.y], e: [r, cy], se: [r, d], s: [cx, d], sw: [b.x, d], w: [b.x, cy] };
+  }
+  function editTarget(x, y) {
+    const s = state.sel && state.shapes.find(q => q.id === state.sel); if (!s) return null;
+    const b = toView(s); if (!b) return null;
+    const hp = handlePoints(b);
+    for (const h of HANDLES) if (Math.abs(hp[h][0] - x) <= 8 && Math.abs(hp[h][1] - y) <= 8) return { s, mode: h, b };
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return { s, mode: 'move', b };
+    return null;
+  }
+  function editedBox(ed, x, y) {
+    const { b0, mode } = ed; const dx = x - ed.x0, dy = y - ed.y0;
+    let l = b0.x, t = b0.y, r = b0.x + b0.w, d = b0.y + b0.h;
+    if (mode === 'move') { l += dx; r += dx; t += dy; d += dy; }
+    else {
+      if (mode.includes('w')) l = Math.min(l + dx, r - 10);
+      if (mode.includes('e')) r = Math.max(r + dx, l + 10);
+      if (mode.includes('n')) t = Math.min(t + dy, d - 10);
+      if (mode.includes('s')) d = Math.max(d + dy, t + 10);
+    }
+    const box = { x: l, y: t, w: r - l, h: d - t };
+    if (ed.s.kind === 'free') box.pts = b0.pts.map(([px, py]) => [l + (px - b0.x) / b0.w * box.w, t + (py - b0.y) / b0.h * box.h]);
+    return box;
+  }
   catcher.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
+    const tgt = editTarget(e.clientX, e.clientY);
+    if (tgt) { edit = { s: tgt.s, mode: tgt.mode, b0: tgt.b, x0: e.clientX, y0: e.clientY, moved: false }; return; }
     cur = { x0: e.clientX, y0: e.clientY, pts: [[e.clientX, e.clientY]], moved: false };
   });
   window.addEventListener('mousemove', e => {
+    if (edit) {
+      if (Math.hypot(e.clientX - edit.x0, e.clientY - edit.y0) > 2) edit.moved = true;
+      if (edit.moved) { const box = editedBox(edit, e.clientX, e.clientY); edit.s.g = toAnchor(edit.s.anchor, edit.s.ael, box); renderAll(); }
+      return;
+    }
+    if (state.drawing && !cur) { const t = editTarget(e.clientX, e.clientY); catcher.style.cursor = t ? CURSORS[t.mode] : 'crosshair'; }
     if (!cur) return;
     cur.x1 = e.clientX; cur.y1 = e.clientY;
     if (Math.hypot(cur.x1 - cur.x0, cur.y1 - cur.y0) > 4) cur.moved = true;
@@ -160,6 +197,16 @@
     drawPreview();
   }, true);
   window.addEventListener('mouseup', e => {
+    if (edit) {
+      const ed = edit; edit = null;
+      if (ed.moved) {
+        // the spot changed: keep the old reading on screen, but read it again on the next run
+        if (ed.s.res && (ed.s.res.text || ed.s.res.error)) ed.s.res.stale = true;
+        if (modal.s === ed.s) closeModal();
+        renderAll(); savePage();
+      } else selectAt(e.clientX, e.clientY);
+      return;
+    }
     if (!cur) return;
     const c = cur; cur = null; drawPreview();
     if (!c.moved) { selectAt(e.clientX, e.clientY); return; }
@@ -229,6 +276,11 @@
       const hasOv = s.res && (s.res.text || s.res.error) && !state.hidden;
       if (hasOv && !state.drawing && !s.busy) return; // the overlay covers it
       svg.appendChild(shapeEl(s, b));
+      if (state.drawing && state.sel === s.id) {
+        if (s.kind !== 'rect') svg.appendChild(svgEl('rect', { class: 'bbox', x: b.x, y: b.y, width: b.w, height: b.h }));
+        const hp = handlePoints(b);
+        for (const h of HANDLES) svg.appendChild(svgEl('rect', { class: 'hd', x: hp[h][0] - 4, y: hp[h][1] - 4, width: 8, height: 8 }));
+      }
       if (state.drawing || s.busy) {
         const g = svgEl('g', {});
         g.appendChild(svgEl('circle', { class: 'numbg', cx: b.x + b.w - 2, cy: b.y + 2, r: 9 }));
@@ -498,7 +550,7 @@
 
   async function runAll(only) {
     if (state.running) return;
-    const pending = readingOrder(only || state.shapes.filter(s => !s.res || s.res.error));
+    const pending = readingOrder(only || state.shapes.filter(s => !s.res || s.res.error || s.res.stale));
     const untranslated = only ? [] : readingOrder(state.shapes.filter(s => s.res && s.res.text && !s.res.en));
     if (!pending.length && untranslated.length) { // read before, translation failed: translate only
       const t = toast('Translating ' + untranslated.length + '…', { progress: true });

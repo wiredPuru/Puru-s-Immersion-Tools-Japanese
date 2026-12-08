@@ -9,6 +9,8 @@ svg.shapes .sh.sel { stroke: #1e88ff; stroke-width: 3; stroke-dasharray: none; f
 svg.shapes .sh.busy { animation: dash 1s linear infinite; }
 svg.shapes .sh.err { stroke: #ff8a00; }
 @keyframes dash { to { stroke-dashoffset: -20; } }
+svg.shapes .bbox { fill: none; stroke: #1e88ff; stroke-width: 1; stroke-dasharray: 3 3; }
+svg.shapes .hd { fill: #fff; stroke: #1e88ff; stroke-width: 1.5; }
 svg.shapes .num { font: 600 12px system-ui, sans-serif; fill: #fff; }
 svg.shapes .numbg { fill: #bc002d; }
 .catcher { position: fixed; inset: 0; pointer-events: auto; cursor: crosshair; background: transparent; }

@@ -101,6 +101,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.mouse.move(653, 373, { steps: 3 }); await page.mouse.click(653, 373); await page.waitForTimeout(1500);
   await page.screenshot({ path: T + 'shot_modal_bd.png' });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // resize + move the first rectangle
+  await page.mouse.move(1050, 60); await page.waitForTimeout(500);
+  await page.keyboard.press('s'); await page.waitForTimeout(200);
+  await page.mouse.click(...at(520, 200)); await page.waitForTimeout(200);
+  await page.screenshot({ path: T + 'shot_select.png' });
+  await drag(at(595, 320), at(640, 360));
+  await drag(at(540, 220), at(520, 200));
+  await page.screenshot({ path: T + 'shot_resized.png' });
+  let sv = await mgSW.evaluate(async () => (await chrome.storage.local.get('p:https://manga.test/'))['p:https://manga.test/']);
+  console.log('after edit:', JSON.stringify(sv.shapes[0].g), 'stale', sv.shapes[0].res.stale);
+  await page.keyboard.press('Shift+S'); await sleep(3000);
+  sv = await mgSW.evaluate(async () => (await chrome.storage.local.get('p:https://manga.test/'))['p:https://manga.test/']);
+  console.log('after rerun stale:', sv.shapes[0].res.stale, sv.shapes[0].res.en);
   await page.mouse.move(1050, 60, { steps: 3 }); await page.waitForTimeout(700);
   // Japanese view + hover dictionary
   await page.keyboard.press('j');
