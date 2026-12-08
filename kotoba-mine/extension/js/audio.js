@@ -39,15 +39,22 @@ const Clipper = (() => {
   }
 
   async function record(url, start, end) {
+    if (end - start > 30) end = start + 30;
+    const r = await recordPCM(url, start, end, 1);
+    return encodeMp3(r.pcm, r.rate);
+  }
+  // Raw mono PCM of [start, end]. speed 2 plays the hidden copy at double speed with the pitch
+  // shifted up, then reads the samples at half the rate: same sound, half the waiting.
+  async function recordPCM(url, start, end, speed = 1) {
     await init(url);
     start = Math.max(0, start);
     end = Math.min(hidden.duration || end, end);
-    if (end - start > 30) end = start + 30;
     await seek(start);
     const chunks = [];
     const onMsg = e => { if (e.data instanceof Float32Array) chunks.push(e.data); };
     node.port.onmessage = onMsg;
-    hidden.playbackRate = 1;
+    hidden.preservesPitch = false;
+    hidden.playbackRate = speed;
     hidden.muted = false;
     await hidden.play();
     node.port.postMessage('start');
@@ -59,16 +66,16 @@ const Clipper = (() => {
       tick();
     });
     node.port.postMessage('stop');
-    hidden.pause();
+    hidden.pause(); hidden.playbackRate = 1;
     await new Promise(r => setTimeout(r, 60));
     node.port.onmessage = null;
     let len = chunks.reduce((a, c) => a + c.length, 0);
     const pcm = new Float32Array(len);
     let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
     // trim to the exact requested length
-    const want = Math.round((end - start) * ctx.sampleRate);
-    const trimmed = pcm.length > want ? pcm.subarray(0, want) : pcm;
-    return encodeMp3(trimmed, ctx.sampleRate);
+    const rate = ctx.sampleRate / speed;
+    const want = Math.round((end - start) * rate);
+    return { pcm: pcm.length > want ? pcm.subarray(0, want) : pcm, rate };
   }
 
   function encodeMp3(f32, sampleRate) {
@@ -85,7 +92,7 @@ const Clipper = (() => {
     return new Blob(out, { type: 'audio/mpeg' });
   }
 
-  return { record, encodeMp3 };
+  return { record, recordPCM, encodeMp3 };
 })();
 
 // Grab a JPEG frame at time t using the hidden clip video (for cards made from

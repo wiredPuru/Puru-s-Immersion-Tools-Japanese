@@ -605,3 +605,5 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 #clipPv{width:240px;max-height:150px;border-radius:6px;background:#000}
 .clip-pv-side{flex:1;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 #clipPvLine{font:18px var(--jp);min-height:27px}
+.clip-where[hidden],#clipVideoNote[hidden]{display:none}
+#clipCmd{width:100%;font:12px ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;resize:vertical}

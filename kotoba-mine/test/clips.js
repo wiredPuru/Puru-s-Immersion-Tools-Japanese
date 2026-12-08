@@ -2,7 +2,7 @@
 // (clip context on the back, AI breakdown), save audio / srt / video to a folder or Downloads.
 // Run `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766).
 const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { force: true });
 (async () => {
@@ -51,8 +51,12 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   await v(() => { const n = window.__km.cues.length; window.__km.mine = { lines: Array.from({ length: n }, (_, i) => ({ i, unk: new Map(i === 1 ? [['学校', 0]] : [['x', 0], ['y', 1]]) })), knownLines: new Set(), i1: new Set([1]), list: [] }; });
   await v(async () => { window.__km.clipOut = await navigator.storage.getDirectory(); renderClipFolder(); });
   console.log('  folder:', await page.textContent('#clipFolder'), '| button:', await page.textContent('#clipGo'));
+  check('files default to ffmpeg', await page.inputValue('#clipHow') === 'ffmpeg');
+  await page.selectOption('#clipHow', 'browser');
+  const t0run = Date.now();
   await page.click('#clipGo');
   await page.waitForFunction(() => !window.__km.clipRun, null, { timeout: 180000 });
+  console.log('  run 1 took', ((Date.now() - t0run) / 1000).toFixed(1), 's for 2 clips of ~11 s (captured at 2× speed)');
   console.log('  msg:', await page.textContent('#clipMsg'));
   const notes = fs.readFileSync(out + 'out_notes.jsonl', 'utf8').trim().split('\n').map(JSON.parse);
   check('8 notes (4 lines × 2 clips)', notes.length === 8, notes.length + ' notes');
@@ -79,6 +83,12 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('folder has 2 mp3 + 2 srt in an episode subfolder', files.filter(f => /Clip 0[12]\.mp3 \d{3,}/.test(f)).length === 2 && files.filter(f => /\.ja\.srt/.test(f)).length === 2);
   const lineMp3 = fs.statSync(out + 'out_' + n0.Audio.match(/kotobamine_clip_\d+_03\.mp3/)[0]).size;
   check('line mp3 stored in Anki', lineMp3 > 1000, lineMp3 + ' bytes');
+  // the 2× capture must sound right: right length, and the 440 Hz test tone still 440 Hz
+  const probe = f => { const d = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${f}"`).toString();
+    const raw = execSync(`ffmpeg -v error -i "${f}" -ac 1 -ar 16000 -f s16le -`, { maxBuffer: 1e8 }); const a = new Int16Array(raw.buffer, raw.byteOffset, raw.length >> 1);
+    let z = 0; for (let k = 1600; k < a.length - 1600; k++) if ((a[k - 1] < 0) !== (a[k] < 0)) z++; return { d, hz: z / 2 / ((a.length - 3200) / 16000) }; };
+  const lp = probe(out + 'out_' + n0.Audio.match(/kotobamine_clip_\d+_03\.mp3/)[0]);
+  check('line audio: length ≈ line + padding, tone 440 Hz', Math.abs(lp.d - 2.7) < 0.35 && Math.abs(lp.hz - 440) < 25, JSON.stringify(lp));
   check('made marks', await v(() => document.querySelectorAll('#clipList .clip-made').length === 2));
   check('remembered in Library', await v(async () => Object.keys((await Library.get(window.__km.subName)).clips.made).length === 2));
 
@@ -88,12 +98,28 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('reopen remembers 4 lines/clip + only clip 3 picked', await v(() => document.getElementById('clipN').value === '4' && document.querySelectorAll('#clipList input:checked').length === 1));
   await page.uncheck('#clipCards'); await page.uncheck('#clipAudio'); await page.uncheck('#clipSrt'); await page.check('#clipVideo');
   if (await page.isVisible('#clipUnpick')) await page.click('#clipUnpick');
+  await page.selectOption('#clipHow', 'browser');
   await page.click('#clipGo');
   await page.waitForFunction(() => !window.__km.clipRun, null, { timeout: 120000 });
   await page.waitForTimeout(1500);
   console.log('  msg:', await page.textContent('#clipMsg'));
   check('video downloaded', downloads.some(([n, s]) => /Clip 03\.(webm|mp4)$/.test(n) && s > 5000), JSON.stringify(downloads));
   await page.screenshot({ path: out + 'shot_clips_done.png' });
+  // Run 3: ffmpeg route, all 3 clips, audio + video with burned subtitles + srt, no cards: commands only, then run them for real
+  await page.click('#clipAll'); await page.selectOption('#clipHow', 'ffmpeg');
+  await page.check('#clipAudio'); await page.check('#clipVideo'); await page.check('#clipBurnJa'); await page.check('#clipSrt'); await page.uncheck('#clipCards');
+  check('folder row hidden for ffmpeg', !(await page.isVisible('#clipWhere')));
+  await page.click('#clipGo'); await page.waitForTimeout(300);
+  const cmd = await page.inputValue('#clipCmd');
+  console.log('  msg:', await page.textContent('#clipMsg'));
+  check('no job for ffmpeg-only', !(await v(() => !!window.__km.clipRun)));
+  const tmp = fs.mkdtempSync('/tmp/kmff-'); fs.copyFileSync(out + 'clips.webm', tmp + '/clips.webm');
+  fs.writeFileSync(tmp + '/run.sh', cmd);
+  let ffout = ''; try { ffout = execSync('bash run.sh 2>&1', { cwd: tmp }).toString(); } catch (e) { ffout = 'FAILED ' + e.stdout; }
+  const made = fs.existsSync(tmp + '/clips') ? fs.readdirSync(tmp + '/clips').sort() : [];
+  console.log('  ffmpeg says:', ffout.trim().split('\n').slice(-2).join(' / '), '| made:', made.join(', '));
+  check('script makes 3 mp3 + 3 mp4 + 3 srt, no temp files', made.filter(f => /\.mp3$/.test(f)).length === 3 && made.filter(f => /\.mp4$/.test(f)).length === 3 && made.filter(f => /\.ja\.srt$/.test(f)).length === 3 && !made.some(f => /^km_clip/.test(f)));
+  if (made.length) { const d = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${tmp}/clips/clips Clip 02.mp4"`).toString(); check('clip 2 video length ≈ clip', Math.abs(d - 12.2) < 0.6, d.toFixed(2)); }
   // card template preview (back)
   const back = model.cardTemplates[0].Back.replace(/\{\{#(\w+)\}\}|\{\{\/(\w+)\}\}/g, '').replace(/\{\{(\w+)\}\}/g, (_, f) => n0[f] || '');
   const pv = await ctx.newPage(); await pv.setViewportSize({ width: 800, height: 900 });

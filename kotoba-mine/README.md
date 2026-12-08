@@ -254,3 +254,9 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 
 ## 0.22.1
 - Clips dialog: ▶ on each clip plays it in a small player inside the dialog, with the current Japanese line next to it, and stops at the clip's end (■ or Stop to end early). It doesn't tick the clip; the main video stays paused. Test: `test/jobs.js`.
+
+## 0.23.0
+- Fixed: making clips from a long video (a movie) froze the computer. Clips decoded the WHOLE file's audio into memory first (a 2-hour movie is gigabytes once decoded). Now each clip reads only its own stretch of audio, from a hidden copy of the video played at 2× speed (pitch put back afterwards), and the per-line card audio is cut from that same capture. Card audio for a 10-line clip takes about 20 s.
+- New default for audio/video files: **with ffmpeg**. "Make clips" copies a script (also shown, with Copy and Save as .sh) that you paste into Terminal in the folder with the video. It makes `<Episode>/<Episode> Clip NN.mp3`, `.mp4` (frame-accurate cut; Japanese/English subtitles burned in if ticked) and `.ja.srt`. Kotoba Mine then only makes the Anki cards. "Here in Kotoba Mine (slower)" is still there (dialog and Settings → Clips).
+- Test: `test/clips.js` checks the 2× capture (length and a 440 Hz tone stay right) and runs the generated ffmpeg script for real (3 mp3 + 3 mp4 with burned subtitles + 3 srt).
+- Still whole-file: Library → Condensed audio and the scene export's MP3s (they need the whole track by design). Don't use them on a full movie.

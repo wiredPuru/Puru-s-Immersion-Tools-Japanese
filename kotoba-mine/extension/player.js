@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurnJa: true, clipSrt: false, listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurnJa: true, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
 };
@@ -3224,6 +3224,8 @@ async function openClips() {
   $('#clipAudio').checked = s.clipAudio; $('#clipVideo').checked = s.clipVideo;
   $('#clipBurnJa').checked = s.clipBurnJa; $('#clipBurnEn').checked = false; $('#clipBurnEn').disabled = !S.enCues;
   $('#clipSrt').checked = s.clipSrt;
+  $('#clipHow').value = s.clipFiles === 'browser' ? 'browser' : 'ffmpeg';
+  $('#clipCmdBox').hidden = true;
   $('#clipMsg').textContent = '';
   S.clipOut = await Folders.loadOut().catch(() => null);
   renderClipFolder();
@@ -3262,6 +3264,8 @@ function clipSummary() {
   $('#clipBurnJa').disabled = $('#clipBurnEn').disabled = !$('#clipVideo').checked;
   if (!S.enCues) $('#clipBurnEn').disabled = true;
   $('#clipBd').disabled = !$('#clipCards').checked || S.settings.aiMode === 'off';
+  const ff = $('#clipHow').value === 'ffmpeg';
+  $('#clipVideoNote').hidden = ff; $('#clipWhere').hidden = ff;
 }
 // ▶ on a clip row: watch it in a small player inside the dialog before making it
 function stopClipPreview() {
@@ -3295,7 +3299,7 @@ $('#dlgClips').addEventListener('close', stopClipPreview);
 $('#clipN').addEventListener('input', () => { stopClipPreview(); clearTimeout(S.clipT); S.clipT = setTimeout(() => renderClipList(true), 250); });
 $('#clipName').addEventListener('input', () => { renderClipFolder(); clipSummary(); });
 $('#clipDeckRoot').addEventListener('input', clipSummary);
-$('#dlgClips').addEventListener('change', e => { if (e.target.matches('#clipList input, #clipCards, #clipVideo')) clipSummary(); });
+$('#dlgClips').addEventListener('change', e => { if (e.target.matches('#clipList input, #clipCards, #clipVideo, #clipHow')) clipSummary(); });
 $('#clipAll').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = true); clipSummary(); };
 $('#clipNone').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = false); clipSummary(); };
 $('#clipNew').onclick = async () => { const info = await clipInfo(); document.querySelectorAll('#clipList input').forEach(x => x.checked = !info.made[x.dataset.key]); clipSummary(); };
@@ -3307,12 +3311,42 @@ $('#clipUnpick').onclick = async () => { S.clipOut = null; await Folders.saveOut
 $('#clipGo').onclick = () => { if (S.clipRun) { S.clipRun.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; return; } makeClips(); };
 $('#setOpenClips') && ($('#setOpenClips').onclick = () => { tryCloseSettings(); if (!$('#dlgSettings').open) openClips(); });
 
-// Audio for a stretch of the episode: cut from the decoded track, or (codecs Chrome can't decode) recorded in real time
-async function clipAudioBlob(run, t0, t1) {
-  if (run.audio) return (await Library.encode(run.audio, [[Math.max(0, t0), Math.min(run.audio.duration, t1)]], () => {}, 0)).blob;
-  const parts = [];
-  for (let t = t0; t < t1 - 0.05; t += 30) parts.push(await Clipper.record(S.videoUrl, t, Math.min(t1, t + 30)));
-  return new Blob(parts, { type: 'audio/mpeg' });
+// Only the clip's own stretch of audio is read (never the whole file: a movie's whole track is
+// gigabytes once decoded, which is what froze the computer in 0.21–0.22). It's captured from a hidden
+// copy of the video at 2× speed; the line cuts come out of that same capture.
+async function clipCapture(t0, t1) { return Clipper.recordPCM(S.videoUrl, t0, t1, 2); }
+function pcmSlice(cap, t0, a, b) {
+  const s0 = Math.max(0, Math.floor((a - t0) * cap.rate)), s1 = Math.min(cap.pcm.length, Math.ceil((b - t0) * cap.rate));
+  return Clipper.encodeMp3(cap.pcm.subarray(s0, Math.max(s0 + 1, s1)), cap.rate);
+}
+// ---- ffmpeg route: a script you paste into Terminal (in the folder with the video) ----
+const shq = v => "'" + String(v).replace(/'/g, "'\\''") + "'";
+function clipFfmpeg(list, name, want) {
+  const dir = safeName(name), inp = shq('../' + S.videoName), a = audioOrdinal();
+  const L = ['# Kotoba Mine clips: run this in Terminal in the folder that has ' + S.videoName.replace(/\n/g, ' '),
+    `mkdir -p ${shq(dir)} && cd ${shq(dir)} || exit 1`];
+  const FF = 'ffmpeg -nostdin -hide_banner -loglevel error -y';
+  for (const c of list) {
+    const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBase(name, c.no), tmp = `km_clip${pad2(c.no)}`;
+    const subs = [];
+    if (want.srt || (want.video && want.burnJa)) { L.push(`cat > ${tmp}.ja.srt <<'KM_SRT_END'`, sceneSrt(c, false).trim(), 'KM_SRT_END'); }
+    if (want.video && want.burnEn) { L.push(`cat > ${tmp}.en.srt <<'KM_SRT_END'`, sceneSrt(c, true).trim(), 'KM_SRT_END'); }
+    if (want.audio) L.push(`echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i ${inp} -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}`);
+    if (want.video) {
+      if (want.burnJa) subs.push(`subtitles=${tmp}.ja.srt:force_style='FontName=Hiragino Sans,FontSize=22,Outline=2,MarginV=${want.burnEn ? 34 : 18}'`);
+      if (want.burnEn) subs.push(`subtitles=${tmp}.en.srt:force_style='FontSize=15,Outline=2,MarginV=10,PrimaryColour=&H00A8E9FF'`);
+      L.push(`echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${FF} -ss ${t0} -to ${t1} -i ${inp} -map 0:v:0 -map 0:a:${a} ${subs.length ? `-vf "${subs.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`);
+    }
+    if (want.srt) L.push(`mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
+    L.push(`rm -f ${tmp}.ja.srt ${tmp}.en.srt`);
+  }
+  L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'} in ${dir}`)}`);
+  return L.join('\n') + '\n';
+}
+function showClipCmd(cmd, name) {
+  $('#clipCmd').value = cmd; $('#clipCmdBox').hidden = false;
+  $('#clipCmdCopy').onclick = () => navigator.clipboard.writeText(cmd).then(() => toast('ffmpeg commands copied. Paste them in Terminal in the folder with the video.', 'ok', 4000));
+  $('#clipCmdSave').onclick = () => download(new Blob([cmd], { type: 'text/x-shellscript' }), safeName(name) + ' clips.sh');
 }
 async function clipWrite(run, name, blob) {
   if (!run.dir) { download(blob, name); await sleep(300); return; }
@@ -3342,7 +3376,16 @@ async function makeClips() {
   if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
   const name = $('#clipName').value.trim() || clipEpName(), n = +$('#clipN').value || s.clipLines;
   const root = $('#clipDeckRoot').value.trim() || `${s.deck}::Clips`;
-  const run = S.clipRun = { stop: false, audio: null, dir: null, aiDead: '' };
+  const viaFF = $('#clipHow').value === 'ffmpeg';
+  if (viaFF && (want.audio || want.video || want.srt)) {
+    const cmd = clipFfmpeg(list, name, want);
+    navigator.clipboard.writeText(cmd).catch(() => {});
+    showClipCmd(cmd, name);
+    if (!want.cards) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them in Terminal in the folder with the video (or Save as .sh).`); return; }
+    want.audio = want.video = want.srt = false; // the script makes the files; here we only make cards
+    want.ff = true;
+  }
+  const run = S.clipRun = { stop: false, dir: null, aiDead: '' };
   // the folder first, while the click still counts as your permission
   if (S.clipOut && (want.audio || want.video || want.srt)) {
     try {
@@ -3354,15 +3397,10 @@ async function makeClips() {
   }
   $('#clipGo').textContent = 'Stop'; $('#clipCancel').hidden = true;
   run.job = Jobs.start('Clips · ' + name, { msg: 'Starting…', show: () => $('#dlgClips').showModal(), stop: () => { run.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; } });
-  const file = S.mediaBlob || S.videoFile;
   const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0 };
   const errs = [];
   try {
     if (want.cards) { await Anki.ensureModel('clip'); if (S.mine) await Anki.ensureModel('listenCloze'); }
-    if (want.cards || want.audio) {
-      try { run.audio = await Library.decode(file, m => msg(m), 24000); }
-      catch (e) { console.warn('decode failed, recording audio in real time instead', e); msg('This audio can\'t be decoded at once (e.g. AC-3); recording it in real time instead.'); }
-    }
     const info = await clipInfo();
     const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), 'km-clip', 'clip::' + sceneTagSlug(name)];
     for (const c of list) {
@@ -3372,8 +3410,8 @@ async function makeClips() {
       if (row) { row.classList.add('run'); row.scrollIntoView({ block: 'nearest' }); }
       const ci = list.indexOf(c), tag = `Clip ${pad2(c.no)} (${ci + 1} of ${list.length})`, fr = x => (ci + x) / list.length;
       const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBase(name, c.no);
-      let clipMp3 = null;
-      if (want.audio || want.cards) { msg(`${tag}: audio…`, fr(0)); clipMp3 = await clipAudioBlob(run, t0, t1); }
+      let clipMp3 = null, cap = null;
+      if (want.audio || want.cards) { msg(`${tag}: reading its audio…`, fr(0)); cap = await clipCapture(t0, t1); clipMp3 = Clipper.encodeMp3(cap.pcm, cap.rate); }
       const record = { at: Date.now(), n };
       if (want.cards) {
         if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`, fr(0.05)));
@@ -3405,7 +3443,7 @@ async function makeClips() {
             const f = `kotobamine_clip_${stamp}_${pad2(k + 1)}`;
             const pic = await frameAt((cueStartVideo(cue) + cue.end + S.offset) / 2).catch(() => null);
             if (pic) await Anki.storeMedia(f + '.jpg', await blobToB64(pic));
-            await Anki.storeMedia(f + '.mp3', await blobToB64(await clipAudioBlob(run, a, b)));
+            await Anki.storeMedia(f + '.mp3', await blobToB64(pcmSlice(cap, t0, a, b)));
             const line = cardLineHTML(i, null, '');
             const fields = {
               Text: line, Sentence: line, SentenceFront: line,
@@ -3439,6 +3477,7 @@ async function makeClips() {
     const where = run.dir ? `${S.clipOut.name}/${run.dir.name}` : 'Downloads';
     const parts = [`${stats.clips} clip${stats.clips === 1 ? '' : 's'} done`];
     if (want.cards) parts.push(`${stats.cards} cards${stats.i1 ? ` (${stats.i1} i+1 as listening cloze)` : ''} in ${root}::${name.replace(/::+/g, ' - ')}`);
+    if (want.ff) parts.push('files: paste the ffmpeg commands in Terminal');
     if (stats.files) parts.push(`${stats.files} file${stats.files === 1 ? "" : "s"} in ${where}`);
     if (stats.failed) parts.push(`${stats.failed} cards failed (${[...new Set(errs)].slice(0, 2).join('; ')})`);
     if (run.aiDead) parts.push(`no AI breakdowns after it stopped answering: ${run.aiDead}`);
@@ -3453,7 +3492,7 @@ async function makeClips() {
     if (run.job && !run.job.finished) run.job.done($('#clipMsg').textContent, 'warn');
     $('#clipCancel').hidden = false;
     document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
-    run.audio = null; S.clipRun = null; clipSummary();
+    S.clipRun = null; clipSummary();
   }
 }
 
