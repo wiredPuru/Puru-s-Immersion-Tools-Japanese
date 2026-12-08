@@ -53,7 +53,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   // keep the player open: its settings save would otherwise overwrite ours later
   await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ settings: { ...s, aiMode: 'apikey', apiKey: 'test-key' } }); });
-  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { translator: 'google', hub: 'http://127.0.0.1:8899' } }));
+  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { translator: 'auto', hub: 'http://127.0.0.1:8899' } }));
 
   const page = await ctx.newPage();
   page.on('pageerror', e => log.push('pageerror: ' + e.message));

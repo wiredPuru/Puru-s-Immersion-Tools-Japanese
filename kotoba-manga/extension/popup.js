@@ -69,7 +69,8 @@ async function status() {
     if (av === 'available') line('ok', 'Translation: browser built-in (on-device)');
     else if (av === 'downloadable' || av === 'downloading') line('warn', 'Translation: browser built-in, downloads its model on your first run');
     else if (t === 'auto' && S.deeplKey) line('ok', 'Translation: DeepL (this browser has no built-in translation)');
-    else line('bad', 'Translation: this browser has no built-in Japanese→English. Add a DeepL key or pick another translator.');
+    else if (t === 'auto') line('ok', 'Translation: Google Translate (no built-in translation here; sends the text to Google)');
+    else line('bad', 'Translation: this browser has no built-in Japanese→English. Pick another translator.');
   } else if (t === 'deepl') line(S.deeplKey ? 'ok' : 'bad', S.deeplKey ? 'Translation: DeepL' : 'Translation: DeepL needs your key');
   else if (t === 'google') line('ok', 'Translation: Google Translate (sends the text to Google)');
   else if (t === 'kmai') line(km.version ? 'ok' : 'bad', 'Translation: Kotoba Mine AI');

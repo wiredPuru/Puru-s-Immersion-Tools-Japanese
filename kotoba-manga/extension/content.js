@@ -439,8 +439,7 @@
         if (t) { const out = []; for (const l of lines) out.push(await t.translate(l)); return out; }
       } catch (e) { if (p === 'builtin') throw new Error('Built-in translation failed: ' + e.message); }
       if (p === 'builtin') throw new Error('This browser has no built-in Japanese→English translation. Pick another translator in Kotoba Manga settings.');
-      if (S.deeplKey) p = 'deepl';
-      else throw new Error('No translator available: this browser has no built-in translation. Add a DeepL key or pick Google / Kotoba Mine AI in Kotoba Manga settings.');
+      p = S.deeplKey ? 'deepl' : 'google';
     }
     const r = await send({ type: 'mm-translate', lines, provider: p });
     if (r.error) throw new Error(r.error);
@@ -461,6 +460,16 @@
   async function runAll(only) {
     if (state.running) return;
     const pending = readingOrder(only || state.shapes.filter(s => !s.res || s.res.error));
+    const untranslated = only ? [] : readingOrder(state.shapes.filter(s => s.res && s.res.text && !s.res.en));
+    if (!pending.length && untranslated.length) { // read before, translation failed: translate only
+      const t = toast('Translating ' + untranslated.length + '…', { progress: true });
+      try {
+        const lines = await translateAll(untranslated.map(s => s.res.text), false);
+        untranslated.forEach((s, i) => { s.res.en = lines[i] || ''; delete s.res.enError; });
+        t.set('Translated ' + untranslated.length + '.', 1);
+      } catch (e) { t.set(e.message, 1); }
+      t.done(2000); renderAll(); savePage(); return;
+    }
     if (!pending.length) { toast(state.shapes.length ? 'Everything here is already read. Draw more shapes, or press ↻ on one to read it again.' : 'Draw some shapes first (' + keyLabel(S.keys.draw) + ').'); return; }
     const userGesture = navigator.userActivation && navigator.userActivation.isActive;
     if ((S.translator === 'auto' || S.translator === 'builtin') && userGesture) builtinTranslator(true).catch(() => {}); // needs the key press to download
@@ -520,7 +529,7 @@
         prog.set('Translating…', null);
         try {
           const lines = await translateAll(need.map(s => s.res.text), userGesture);
-          need.forEach((s, i) => { s.res.en = lines[i] || ''; });
+          need.forEach((s, i) => { s.res.en = lines[i] || ''; delete s.res.enError; });
         } catch (e) { need.forEach(s => { s.res.enError = e.message; }); toast(e.message, { err: true }); }
       }
       prog.set(`Done: ${ok.length} read${todo.length - ok.length ? `, ${todo.length - ok.length} empty` : ''}.`, 1);
