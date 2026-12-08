@@ -13,21 +13,21 @@ http.createServer((req, res) => {
     const p = j.params || {};
     if (j.action === 'modelNames') result = ['Basic'];
     else if (j.action === 'deckNames') result = ['Default'];
-    else if (j.action === 'findNotes') { fs.appendFileSync('/home/user/km/test/out_find.log', p.query + '\n'); const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.filter(n => w ? n.fields.Word === w : JSON.stringify(n.fields).includes(p.query.replace(/"/g, ''))).map((n, k) => 1000 + k); }
-    else if (j.action === 'storeMediaFile') { fs.writeFileSync('/home/user/km/test/out_' + p.filename, Buffer.from(p.data, 'base64')); result = p.filename; }
-    else if (j.action === 'findCards') { fs.appendFileSync('/home/user/km/test/out_find.log', 'cards: ' + p.query + '\n'); result = /is:due/.test(p.query) ? [5001] : [5001, 5002, 5003, 5004]; }
+    else if (j.action === 'findNotes') { fs.appendFileSync(__dirname + '/out_find.log', p.query + '\n'); const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.filter(n => w ? n.fields.Word === w : JSON.stringify(n.fields).includes(p.query.replace(/"/g, ''))).map((n, k) => 1000 + k); }
+    else if (j.action === 'storeMediaFile') { fs.writeFileSync(__dirname + '/out_' + p.filename, Buffer.from(p.data, 'base64')); result = p.filename; }
+    else if (j.action === 'findCards') { fs.appendFileSync(__dirname + '/out_find.log', 'cards: ' + p.query + '\n'); result = /is:due/.test(p.query) ? [5001] : [5001, 5002, 5003, 5004]; }
     else if (j.action === 'cardsInfo') { const W = { 5001: ['特徴', 30, 2], 5002: ['完璧', 5, 2], 5003: ['顔', 0, 0], 5004: ['<b>気持ち</b>', 40, 2] }; result = p.cards.map(c => ({ cardId: c, interval: W[c][1], type: W[c][2], queue: W[c][2], due: 0, deckName: 'Mining', modelName: 'X', fields: { Word: { value: W[c][0], order: 0 } } })); }
-    else if (j.action === 'deleteNotes') { fs.appendFileSync('/home/user/km/test/out_deleted.log', JSON.stringify(p.notes) + '\n'); result = null; }
+    else if (j.action === 'deleteNotes') { fs.appendFileSync(__dirname + '/out_deleted.log', JSON.stringify(p.notes) + '\n'); result = null; }
     else if (j.action === 'notesInfo') { result = p.notes.map(id => ({ noteId: id, fields: { Examples: { value: '' } } })); }
-    else if (j.action === 'updateNoteFields') { fs.appendFileSync('/home/user/km/test/out_updated.log', JSON.stringify(p.note).slice(0, 400) + '\n'); result = null; }
+    else if (j.action === 'updateNoteFields') { fs.appendFileSync(__dirname + '/out_updated.log', JSON.stringify(p.note).slice(0, 400) + '\n'); result = null; }
     else if (j.action === 'guiBrowse') result = [];
     else if (j.action === 'addNote' && models[p.note.modelName] !== undefined && (models[p.note.modelName] ? !/\{\{c\d+::/.test(p.note.fields.Text || '') : Object.values(p.note.fields).some(v => /\{\{c\d+::/.test(v)))) {
-      fs.appendFileSync('/home/user/km/test/out_rejected.log', p.note.modelName + '\n');
+      fs.appendFileSync(__dirname + '/out_rejected.log', p.note.modelName + '\n');
       res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ result: null, error: 'cannot create note for unknown reason' })); return; }
-    else if (j.action === 'addNote') { notes.push(p.note); fs.appendFileSync('/home/user/km/test/out_notes.jsonl', JSON.stringify(p.note) + '\n'); fs.writeFileSync('/home/user/km/test/out_note.json', JSON.stringify(p.note, null, 1)); result = 1234 + notes.length; }
+    else if (j.action === 'addNote') { notes.push(p.note); fs.appendFileSync(__dirname + '/out_notes.jsonl', JSON.stringify(p.note) + '\n'); fs.writeFileSync(__dirname + '/out_note.json', JSON.stringify(p.note, null, 1)); result = 1234 + notes.length; }
     else if (j.action === 'createModel') { models[p.modelName] = !!p.isCloze; }
-    if (j.action === 'createModel') { fs.writeFileSync('/home/user/km/test/out_model.json', JSON.stringify(p, null, 1)); fs.writeFileSync('/home/user/km/test/out_model_' + p.modelName.replace(/\W+/g, '_') + '.json', JSON.stringify(p)); result = {}; }
-    fs.writeFileSync('/home/user/km/test/out_log.json', JSON.stringify(log));
+    if (j.action === 'createModel') { fs.writeFileSync(__dirname + '/out_model.json', JSON.stringify(p, null, 1)); fs.writeFileSync(__dirname + '/out_model_' + p.modelName.replace(/\W+/g, '_') + '.json', JSON.stringify(p)); result = {}; }
+    fs.writeFileSync(__dirname + '/out_log.json', JSON.stringify(log));
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ result, error: null }));
   });
@@ -47,7 +47,7 @@ window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) =
 }, {}) : null };
 </script>`;
 http.createServer((req, res) => {
-  const html = fs.readFileSync('/home/user/km/companion/index.html', 'utf8').replace('<head>', '<head>' + stub);
+  const html = fs.readFileSync(path.join(__dirname, '../companion/index.html'), 'utf8').replace('<head>', '<head>' + stub);
   res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(html);
 }).listen(8766, '127.0.0.1');
 console.log('servers up');
@@ -57,7 +57,7 @@ http.createServer((req, res) => {
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
     const u = new URL(req.url, 'http://x');
     vvlog.push({ path: u.pathname, text: u.searchParams.get('text'), origin: req.headers.origin || null });
-    fs.writeFileSync('/home/user/km/test/out_vv.json', JSON.stringify(vvlog));
+    fs.writeFileSync(__dirname + '/out_vv.json', JSON.stringify(vvlog));
     if (u.pathname === '/version') return res.end('"0.20.0"');
     if (u.pathname === '/audio_query') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ accent_phrases: [], speedScale: 1, outputSamplingRate: 24000 })); }
     if (u.pathname === '/accent_phrases') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify([{ moras: [], accent: 1 }])); }

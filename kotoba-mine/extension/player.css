@@ -564,3 +564,15 @@ dialog{position:fixed}
 dialog h2{padding-right:36px}
 .dlg-dirty{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;font-size:13px}
 .dlg-dirty .spacer{flex:1}
+/* episode → clips */
+#dlgClips{width:min(720px,94vw)}
+.clip-head{display:flex;align-items:center;gap:6px;margin:8px 0 4px}
+#clipList{max-height:38vh;overflow:auto;border:1px solid var(--line,#333);border-radius:8px}
+.clip-row{display:grid;grid-template-columns:auto 64px 92px 1fr auto;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid rgba(127,127,127,.15);font-size:13px;cursor:pointer}
+.clip-row:last-child{border-bottom:0}
+.clip-row .clip-first{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
+.clip-row .clip-made{color:#3ccf7a;font-size:12px}
+.clip-row .clip-known{font-size:12px;opacity:.7}
+.clip-row.run{background:rgba(124,196,255,.12)}
+.clip-where{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.clip-where input{min-width:240px}

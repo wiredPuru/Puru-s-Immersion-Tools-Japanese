@@ -127,6 +127,24 @@
   <p class="hint" id="packMsg"></p>
   <div class="dlg-actions"><button type="button" class="btn ghost" id="packCopy">Copy ffmpeg command</button><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="packGo" type="button">Export</button></div>
 </form></dialog>
+<dialog id="dlgClips"><form method="dialog" class="choose-form clips-form">
+  <h2>Episode → clips</h2>
+  <div class="sc-range"><label class="field">Name<input id="clipName" type="text" placeholder="K-On Ep 01"></label>
+    <label class="field">Lines per clip<input id="clipN" type="number" min="2" max="60"></label></div>
+  <div class="clip-head"><span id="clipCount" class="hint"></span><span class="spacer"></span><button type="button" class="btn small ghost" id="clipAll">All</button><button type="button" class="btn small ghost" id="clipNone">None</button><button type="button" class="btn small ghost" id="clipNew">Not made yet</button></div>
+  <div id="clipList"></div>
+  <h3>Make</h3>
+  <label class="chk"><input type="checkbox" id="clipCards"> Anki cards: one per line, the clip on the back, a deck per clip</label>
+  <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBd"> AI breakdown on every card</label></div>
+  <label class="chk"><input type="checkbox" id="clipAudio"> Audio (MP3)</label>
+  <label class="chk"><input type="checkbox" id="clipVideo"> <span>Video, recorded in real time (<span id="clipVideoTime">0 min</span>; keep this tab open)</span></label>
+  <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBurnJa"> Japanese subtitles in the picture</label><label class="chk"><input type="checkbox" id="clipBurnEn"> English too</label></div>
+  <label class="chk"><input type="checkbox" id="clipSrt"> Japanese subtitles (.srt) next to each clip</label>
+  <div class="clip-where"><span>Save to</span> <b id="clipFolder">Downloads</b> <button type="button" class="btn small ghost" id="clipPick">Choose folder…</button><button type="button" class="icon" id="clipUnpick" title="Use Downloads instead" hidden>×</button></div>
+  <div class="clip-where"><span>Decks</span> <input id="clipDeckRoot" list="deckNames"> <span class="hint" id="clipDeckEx"></span></div>
+  <p class="hint" id="clipMsg"></p>
+  <div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="clipGo" type="button">Make clips</button></div>
+</form></dialog>
 <div id="recCover" hidden><div><p id="recMsg">Recording…</p><button class="btn" type="button" id="recStop">Stop</button></div></div>
 <dialog id="dlgFix"><form method="dialog" class="choose-form">
   <h2>Fix readings and names</h2>
@@ -226,6 +244,18 @@
       <label class="chk"><input type="checkbox" name="openAfterAdd"> Open the new note in Anki's browser after adding</label>
       <label class="chk"><input type="checkbox" name="ankiCheck"> Show in the pop-up whether a word already has an Anki card</label>
       <label class="chk"><input type="checkbox" name="dupCheck"> Warn before making a card for a word that already has one</label>
+    </fieldset>
+    <fieldset><legend>Clips</legend>
+      <p class="hint">Library → Episode → clips cuts the open episode into clips of this many lines. You can change it there for one episode.</p>
+      <label>Lines per clip <input name="clipLines" type="number" min="2" max="60"></label>
+      <label>Deck for clips (each clip gets its own deck inside) <input name="clipDeck" placeholder="Kotoba Mine::Clips"></label>
+      <label class="chk"><input type="checkbox" name="clipCards"> Make Anki cards (one per line)</label>
+      <label class="chk"><input type="checkbox" name="clipBreakdown"> AI breakdown on every clip card</label>
+      <label class="chk"><input type="checkbox" name="clipAudio"> Save each clip's audio (MP3)</label>
+      <label class="chk"><input type="checkbox" name="clipVideo"> Save each clip's video (recorded in real time)</label>
+      <label class="chk"><input type="checkbox" name="clipBurnJa"> Japanese subtitles in the clip video</label>
+      <label class="chk"><input type="checkbox" name="clipSrt"> Japanese .srt next to each clip</label>
+      <button type="button" class="btn small ghost" id="setOpenClips">Cut this episode into clips…</button>
     </fieldset>
     <fieldset><legend>Subtitles</legend>
       <label>Japanese subtitle size (px) <input name="subSize" type="number" min="16" max="80"></label>

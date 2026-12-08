@@ -10,11 +10,11 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurnJa: true, clipSrt: false, listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
 };
-for (const id of Object.keys(Anki.TYPES)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
+for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
   toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
@@ -1307,7 +1307,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       pitch: () => !target.line && !!fields.PitchPattern && !!wordSound,
       wordListen: () => !target.line && !!fields.Word && !!wordSound
     };
-    let types = pick ? pick.types : Object.keys(Anki.TYPES).filter(t => s['ct_' + t]);
+    let types = pick ? pick.types : Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden && s['ct_' + t]);
     if (!types.length) types = ['cloze'];
     const made = [], skipped = [], failed = [];
     let id = null; const ids = [];
@@ -2037,7 +2037,8 @@ async function renderLibrary() {
       <p class="hint">Every subtitle file you open is kept here. Add more to check them before you watch.</p>
       <div class="mine-acts"><label class="btn small">Add subtitle files<input type="file" id="libAdd" multiple accept=".srt,.ass,.ssa,.vtt" hidden></label><label class="btn small ghost">Add a folder<input type="file" id="libAddDir" webkitdirectory hidden></label>
       ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}
-      ${S.videoFile ? '<button class="btn small ghost" type="button" id="libCondensed">Condensed audio of this episode</button>' : ''}</div>
+      ${S.videoFile ? '<button class="btn small ghost" type="button" id="libCondensed">Condensed audio of this episode</button>' : ''}
+      ${S.videoFile && S.cues.length ? '<button class="btn small ghost" type="button" id="libClips" title="Cut this episode into clips of N lines: a deck per clip, a card per line, audio or video files">Episode → clips</button>' : ''}</div>
       <div id="libMsg" class="hint"></div>
       <table class="lib-table"><tr><th>Episode</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th>Watched</th><th></th></tr>
       ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</td>
@@ -2067,6 +2068,7 @@ async function renderLibrary() {
     }
     renderLibrary();
   });
+  $('#libClips') && ($('#libClips').onclick = openClips);
   $('#libCondensed') && ($('#libCondensed').onclick = async () => {
     const msg = $('#libMsg');
     try {
@@ -2484,7 +2486,7 @@ async function openCardChooser(target) {
   S.chooseTarget = target;
   const dlg = $('#dlgChoose');
   $('#chooseWord').textContent = target.w ? target.w.surface : '';
-  $('#chooseList').innerHTML = Object.entries(Anki.TYPES).map(([id, T]) =>
+  $('#chooseList').innerHTML = Object.entries(Anki.TYPES).filter(([, T]) => !T.hidden).map(([id, T]) =>
     `<div class="ct-row"><label class="chk"><input type="checkbox" data-ct="${id}" ${S.settings['ct_' + id] ? 'checked' : ''}> ${esc(T.label)}</label>
      <input data-deck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('');
   dlg.showModal();
@@ -3021,7 +3023,7 @@ function sceneTick() {
 function openSceneAnki(sc) {
   const s = S.settings;
   const root = `${s.deck}::Scenes::${sc.name.replace(/::/g, ' ')}`;
-  $('#sceneAnkiTypes').innerHTML = Object.entries(Anki.TYPES).filter(([t]) => !['word', 'pitch', 'wordListen'].includes(t)).map(([t, T]) =>
+  $('#sceneAnkiTypes').innerHTML = Object.entries(Anki.TYPES).filter(([t, T]) => !T.hidden && !['word', 'pitch', 'wordListen'].includes(t)).map(([t, T]) =>
     `<label class="chk"><input type="checkbox" data-t="${t}"${s['ct_' + t] ? ' checked' : ''}> ${esc(T.label)}</label>`).join('');
   $('#sceneAnkiDeck').value = root;
   $('#sceneAnkiBd').checked = s.aiMode !== 'off'; $('#sceneAnkiBd').disabled = s.aiMode === 'off';
@@ -3188,6 +3190,226 @@ async function renderLibraryScenes(box) {
   };
 }
 
+// ---------- episode → clips: every N lines become a clip (own Anki deck, one card per line, audio/video files) ----------
+const pad2 = n => String(n).padStart(2, '0');
+function clipSplit(n) {
+  n = Math.max(2, Math.min(60, Math.round(+n) || 10));
+  const idx = []; for (let i = 0; i < S.cues.length; i++) if (JP.hasJapanese(S.cues[i].text)) idx.push(i);
+  const out = [];
+  for (let k = 0; k < idx.length; k += n) out.push(idx.slice(k, k + n));
+  // a tiny leftover at the end joins the clip before it
+  if (out.length > 1 && out[out.length - 1].length < Math.ceil(n / 3)) { const last = out.pop(); out[out.length - 1].push(...last); }
+  return out.map((lines, k) => ({ no: k + 1, lines, a: lines[0], b: lines[lines.length - 1], key: lines[0] + '-' + lines[lines.length - 1] }));
+}
+function clipEpName() {
+  const f = S.videoName || S.subName || '';
+  const title = SubSearch.guessTitle(f) || f.replace(/\.[^.]+$/, '');
+  const { season, ep } = Folders.parseEp(f);
+  return (title + (season && season > 1 ? ` S${season}` : '') + (ep != null ? ` Ep ${pad2(ep)}` : '')).trim();
+}
+const clipDeckName = (root, name, no) => `${root}::${name.replace(/::+/g, ' - ')}::Clip ${pad2(no)}`;
+const clipBase = (name, no) => `${safeName(name)} Clip ${pad2(no)}`;
+async function clipInfo() { const ep = S.subName && await Library.get(S.subName); return (ep && ep.clips) || { made: {} }; }
+
+async function openClips() {
+  if (!S.cues.length || !S.videoFile) { toast('Open an episode (video + Japanese subtitles) first.'); return; }
+  const s = S.settings, info = await clipInfo();
+  $('#clipName').value = info.name || clipEpName();
+  $('#clipN').value = info.n || s.clipLines;
+  $('#clipDeckRoot').value = s.clipDeck || `${s.deck}::Clips`;
+  $('#clipCards').checked = s.clipCards; $('#clipBd').checked = s.clipBreakdown; $('#clipBd').disabled = s.aiMode === 'off';
+  $('#clipAudio').checked = s.clipAudio; $('#clipVideo').checked = s.clipVideo;
+  $('#clipBurnJa').checked = s.clipBurnJa; $('#clipBurnEn').checked = false; $('#clipBurnEn').disabled = !S.enCues;
+  $('#clipSrt').checked = s.clipSrt;
+  $('#clipMsg').textContent = '';
+  S.clipOut = await Folders.loadOut().catch(() => null);
+  renderClipFolder();
+  renderClipList(true);
+  Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
+  $('#dlgClips').showModal();
+}
+function renderClipFolder() {
+  $('#clipFolder').textContent = S.clipOut ? S.clipOut.name + ' / ' + safeName($('#clipName').value.trim() || clipEpName()) : 'Downloads';
+  $('#clipUnpick').hidden = !S.clipOut;
+  if (typeof window.showDirectoryPicker !== 'function') $('#clipPick').hidden = true;
+}
+async function renderClipList(fresh) {
+  const info = await clipInfo();
+  const prev = fresh ? null : new Set([...document.querySelectorAll('#clipList input:checked')].map(x => x.dataset.key));
+  S.clips = clipSplit($('#clipN').value);
+  const known = S.mine && S.mine.knownLines;
+  $('#clipList').innerHTML = S.clips.map(c => {
+    const made = info.made[c.key], kn = known ? c.lines.filter(i => known.has(i)).length : null;
+    const on = prev ? prev.has(c.key) : !made;
+    return `<label class="clip-row" data-key="${c.key}"><input type="checkbox" data-key="${c.key}"${on ? ' checked' : ''}>
+      <b>Clip ${pad2(c.no)}</b><span class="hint">${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}</span>
+      <span class="clip-first">${esc(S.cues[c.a].text.replace(/\n/g, ' '))}</span>
+      <span>${made ? '<span class="clip-made" title="Made ' + esc(new Date(made.at).toLocaleString()) + '">✓ made</span> ' : ''}<span class="clip-known">${c.lines.length} lines${kn != null ? ` · ${kn} known` : ''}</span></span></label>`;
+  }).join('') || '<p class="hint" style="padding:8px">No Japanese lines in these subtitles.</p>';
+  clipSummary();
+}
+function clipPicked() { const on = new Set([...document.querySelectorAll('#clipList input:checked')].map(x => x.dataset.key)); return (S.clips || []).filter(c => on.has(c.key)); }
+function clipSummary() {
+  const list = clipPicked(), lines = list.reduce((a, c) => a + c.lines.length, 0);
+  $('#clipCount').textContent = `${S.clips.length} clips · ${list.length} picked · ${lines} lines`;
+  const sec = list.reduce((a, c) => a + sceneT1(c) - sceneT0(c), 0);
+  $('#clipVideoTime').textContent = sec < 60 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
+  $('#clipDeckEx').textContent = 'e.g. ' + clipDeckName($('#clipDeckRoot').value.trim() || `${S.settings.deck}::Clips`, $('#clipName').value.trim() || clipEpName(), (list[0] || { no: 1 }).no);
+  if (!S.clipRun) $('#clipGo').textContent = list.length ? `Make ${list.length} clip${list.length === 1 ? '' : 's'}` : 'Make clips';
+  $('#clipBurnJa').disabled = $('#clipBurnEn').disabled = !$('#clipVideo').checked;
+  if (!S.enCues) $('#clipBurnEn').disabled = true;
+  $('#clipBd').disabled = !$('#clipCards').checked || S.settings.aiMode === 'off';
+}
+$('#clipN').addEventListener('input', () => { clearTimeout(S.clipT); S.clipT = setTimeout(() => renderClipList(true), 250); });
+$('#clipName').addEventListener('input', () => { renderClipFolder(); clipSummary(); });
+$('#clipDeckRoot').addEventListener('input', clipSummary);
+$('#dlgClips').addEventListener('change', e => { if (e.target.matches('#clipList input, #clipCards, #clipVideo')) clipSummary(); });
+$('#clipAll').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = true); clipSummary(); };
+$('#clipNone').onclick = () => { document.querySelectorAll('#clipList input').forEach(x => x.checked = false); clipSummary(); };
+$('#clipNew').onclick = async () => { const info = await clipInfo(); document.querySelectorAll('#clipList input').forEach(x => x.checked = !info.made[x.dataset.key]); clipSummary(); };
+$('#clipPick').onclick = async () => {
+  try { S.clipOut = await window.showDirectoryPicker({ id: 'kotoba-clips', mode: 'readwrite' }); await Folders.saveOut(S.clipOut); renderClipFolder(); }
+  catch (e) { if (e.name !== 'AbortError') $('#clipMsg').textContent = 'Could not use that folder: ' + e.message; }
+};
+$('#clipUnpick').onclick = async () => { S.clipOut = null; await Folders.saveOut(null); renderClipFolder(); };
+$('#clipGo').onclick = () => { if (S.clipRun) { S.clipRun.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; return; } makeClips(); };
+$('#setOpenClips') && ($('#setOpenClips').onclick = () => { tryCloseSettings(); if (!$('#dlgSettings').open) openClips(); });
+
+// Audio for a stretch of the episode: cut from the decoded track, or (codecs Chrome can't decode) recorded in real time
+async function clipAudioBlob(run, t0, t1) {
+  if (run.audio) return (await Library.encode(run.audio, [[Math.max(0, t0), Math.min(run.audio.duration, t1)]], () => {}, 0)).blob;
+  const parts = [];
+  for (let t = t0; t < t1 - 0.05; t += 30) parts.push(await Clipper.record(S.videoUrl, t, Math.min(t1, t + 30)));
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
+async function clipWrite(run, name, blob) {
+  if (!run.dir) { download(blob, name); await sleep(300); return; }
+  const fh = await run.dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(blob); await w.close();
+}
+async function clipBreakdowns(run, lines, msg) {
+  const todo = lines.filter(i => !S.aiCache.has(S.cues[i].text));
+  let next = 0, done = lines.length - todo.length, failed = 0;
+  const worker = async () => {
+    while (!run.stop && !run.aiDead && next < todo.length) {
+      const i = todo[next++];
+      try { await Promise.race([getBreakdown(i), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), 90000))]); done++; markTranscriptBd(i); }
+      catch (e) { failed++; if (e.needsConnect || (failed >= 3 && done === lines.length - todo.length)) { run.aiDead = e.message || 'AI not answering'; } }
+      msg(`breakdowns ${done}/${lines.length}`);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+async function makeClips() {
+  const s = S.settings, list = clipPicked();
+  const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
+    video: $('#clipVideo').checked, burnJa: $('#clipBurnJa').checked, burnEn: $('#clipBurnEn').checked && !!S.enCues, srt: $('#clipSrt').checked };
+  const msg = m => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.toast) S.clipRun.toast.firstChild.textContent = m; };
+  if (!list.length) { msg('Pick at least one clip.'); return; }
+  if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
+  const name = $('#clipName').value.trim() || clipEpName(), n = +$('#clipN').value || s.clipLines;
+  const root = $('#clipDeckRoot').value.trim() || `${s.deck}::Clips`;
+  const run = S.clipRun = { stop: false, audio: null, dir: null, aiDead: '' };
+  // the folder first, while the click still counts as your permission
+  if (S.clipOut && (want.audio || want.video || want.srt)) {
+    try {
+      let p = await S.clipOut.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted') p = await S.clipOut.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') throw new Error('permission not given');
+      run.dir = await S.clipOut.getDirectoryHandle(safeName(name), { create: true });
+    } catch (e) { S.clipRun = null; msg(`Can't write to ${S.clipOut.name} (${e.message}). Choose the folder again, or × to use Downloads.`); return; }
+  }
+  $('#clipGo').textContent = 'Stop';
+  run.toast = toast('Making clips…', '', 0, [['Show', () => $('#dlgClips').showModal()]]);
+  const file = S.mediaBlob || S.videoFile;
+  const stats = { clips: 0, cards: 0, failed: 0, files: 0 };
+  const errs = [];
+  try {
+    if (want.cards) { await Anki.ensureModel('clip'); }
+    if (want.cards || want.audio) {
+      try { run.audio = await Library.decode(file, m => msg(m), 24000); }
+      catch (e) { console.warn('decode failed, recording audio in real time instead', e); msg('This audio can\'t be decoded at once (e.g. AC-3); recording it in real time instead.'); }
+    }
+    const info = await clipInfo();
+    const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), 'km-clip', 'clip::' + sceneTagSlug(name)];
+    for (const c of list) {
+      if (run.stop) break;
+      const row = document.querySelector(`#clipList .clip-row[data-key="${c.key}"]`);
+      document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
+      if (row) { row.classList.add('run'); row.scrollIntoView({ block: 'nearest' }); }
+      const tag = `Clip ${pad2(c.no)} (${list.indexOf(c) + 1} of ${list.length})`;
+      const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBase(name, c.no);
+      let clipMp3 = null;
+      if (want.audio || want.cards) { msg(`${tag}: audio…`); clipMp3 = await clipAudioBlob(run, t0, t1); }
+      const record = { at: Date.now(), n };
+      if (want.cards) {
+        if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`));
+        if (run.stop) break;
+        const deck = clipDeckName(root, name, c.no);
+        await Anki.ensureDeck(deck);
+        const stamp = Date.now(), clipFile = `kotobamine_clip_${stamp}.mp3`;
+        await Anki.storeMedia(clipFile, await blobToB64(clipMp3));
+        const ctxHTML = k => c.lines.map(j => `<div${j === k ? ' class="km-clip-cur"' : ''}>${cardLineHTML(j, null, '')}</div>`).join('');
+        let made = 0;
+        for (let k = 0; k < c.lines.length && !run.stop; k++) {
+          const i = c.lines[k], cue = S.cues[i];
+          msg(`${tag}: card ${k + 1} of ${c.lines.length}…`);
+          try {
+            const bd = S.aiCache.get(cue.text) || null;
+            const a = cueStartVideo(cue) - (+s.padBefore), b = cue.end + S.offset + (+s.padAfter);
+            const f = `kotobamine_clip_${stamp}_${pad2(k + 1)}`;
+            const pic = await frameAt((cueStartVideo(cue) + cue.end + S.offset) / 2).catch(() => null);
+            if (pic) await Anki.storeMedia(f + '.jpg', await blobToB64(pic));
+            await Anki.storeMedia(f + '.mp3', await blobToB64(await clipAudioBlob(run, a, b)));
+            const line = cardLineHTML(i, null, '');
+            const fields = {
+              Text: line, Sentence: line, SentenceFront: line,
+              SentenceEN: esc((bd && bd.translation) || enTextFor(i) || ''),
+              Breakdown: breakdownHTML(bd, null),
+              Picture: pic ? `<img src="${f}.jpg">` : '', Audio: `[sound:${f}.mp3]`,
+              ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole clip ${pad2(c.no)}`),
+              Source: esc(`${name} · Clip ${pad2(c.no)} · line ${k + 1}/${c.lines.length}`), Timestamp: fmt(cue.start)
+            };
+            await Anki.addNote(deck, Anki.fieldsFor('clip', fields), tags, 'clip');
+            made++; stats.cards++;
+          } catch (e) { stats.failed++; errs.push(Anki.explainError(e.message)); console.error('clip card', i, e); if (/reach Anki/.test(e.message)) { run.stop = true; } }
+        }
+        record.deck = deck; record.cards = made;
+        logStat('cards', made);
+      }
+      if (run.stop) break;
+      if (want.audio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); stats.files++; }
+      if (want.srt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); stats.files++; }
+      if (want.video) {
+        msg(`${tag}: recording the video in real time…`);
+        const r = await recordScene(c, { burnJa: want.burnJa, burnEn: want.burnEn }, m => msg(`${tag}: ${m}`));
+        if (r) { await clipWrite(run, base + '.' + r.ext, r.blob); stats.files++; }
+      }
+      if (run.stop) break;
+      info.made[c.key] = record; stats.clips++;
+      await Library.update(S.subName, { clips: { name, n, made: info.made } });
+      if (row && !row.querySelector('.clip-made')) row.lastElementChild.insertAdjacentHTML('afterbegin', '<span class="clip-made">✓ made</span> ');
+      if (row) row.querySelector('input').checked = false;
+    }
+    const where = run.dir ? `${S.clipOut.name}/${run.dir.name}` : 'Downloads';
+    const parts = [`${stats.clips} clip${stats.clips === 1 ? '' : 's'} done`];
+    if (want.cards) parts.push(`${stats.cards} cards in ${root}::${name.replace(/::+/g, ' - ')}`);
+    if (stats.files) parts.push(`${stats.files} file${stats.files === 1 ? "" : "s"} in ${where}`);
+    if (stats.failed) parts.push(`${stats.failed} cards failed (${[...new Set(errs)].slice(0, 2).join('; ')})`);
+    if (run.aiDead) parts.push(`no AI breakdowns after it stopped answering: ${run.aiDead}`);
+    msg((run.stop ? 'Stopped. ' : '') + parts.join(' · ') + '.');
+    toast((run.stop ? 'Clips stopped: ' : 'Clips: ') + parts.join(' · '), stats.failed ? 'warn' : 'ok', 9000,
+      want.cards && stats.cards ? [['Open in Anki', () => Anki.guiBrowse(`tag:"clip::${sceneTagSlug(name)}"`)]] : undefined);
+  } catch (e) {
+    msg('Stopped: ' + (/decode/i.test(e.message) ? e.message + ' (Chrome can\'t decode this audio)' : Anki.explainError(e.message)));
+    console.error(e);
+  } finally {
+    if (run.toast) run.toast.remove();
+    document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
+    run.audio = null; S.clipRun = null; clipSummary();
+  }
+}
+
 // ---------- hotkeys ----------
 function keyName(k) { const A = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; return k === ' ' ? 'Space' : A[k] || (k.length === 1 ? (k === k.toUpperCase() && /[A-Z]/.test(k) ? 'Shift+' + k : k.toUpperCase()) : k); }
 document.addEventListener('keydown', e => {
@@ -3268,7 +3490,7 @@ $('#dlgKeys').addEventListener('close', () => { keyWait = null; });
 
 // ---------- settings dialog ----------
 const form = $('#settingsForm');
-$('#cardTypeList').innerHTML = Object.entries(Anki.TYPES).map(([id, T]) =>
+$('#cardTypeList').innerHTML = Object.entries(Anki.TYPES).filter(([, T]) => !T.hidden).map(([id, T]) =>
   `<div class="ct-row"><label class="chk"><input type="checkbox" name="ct_${id}"> ${esc(T.label)}</label>
    <input name="ctDeck_${id}" placeholder="${esc(T.deck ? 'Deck::' + T.deck : 'Deck')}" title="Deck for this type. Empty = your deck${T.deck ? '::' + esc(T.deck) : ''}"></div>`).join('');
 $('#btnSettings').onclick = () => {
@@ -3335,7 +3557,7 @@ $('#dlgSettings').addEventListener('close', () => {
 });
 
 // ---------- Settings: tabs, search, live preview ----------
-const SET_ORDER = ['Player', 'Subtitles', 'Cards', 'AI', 'Migaku / Anki', 'Dictionaries', 'Hotkeys'];
+const SET_ORDER = ['Player', 'Subtitles', 'Cards', 'Clips', 'AI', 'Migaku / Anki', 'Dictionaries', 'Hotkeys'];
 (() => {
   const fs = [...form.querySelectorAll(':scope > fieldset')];
   fs.sort((a, b) => SET_ORDER.indexOf(a.querySelector('legend').textContent) - SET_ORDER.indexOf(b.querySelector('legend').textContent));

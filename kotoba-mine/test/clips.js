@@ -1,0 +1,95 @@
+// 0.21.0: Episode → clips. Split into N-line clips, pick some, make one card per line in a deck per clip
+// (clip context on the back, AI breakdown), save audio / srt / video to a folder or Downloads.
+// Run `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766).
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const path = require('path'), fs = require('fs');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { force: true });
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-clips-' + Date.now(), {
+    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
+  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', e => errors.push(e.stack));
+  const downloads = []; page.on('download', async d => { const p = out + 'out_dl_' + d.suggestedFilename(); await d.saveAs(p); downloads.push([d.suggestedFilename(), fs.statSync(p).size]); });
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`); await page.bringToFront();
+  await page.evaluate(() => chrome.storage.local.set({ settings: { companionUrl: 'http://127.0.0.1:8766/companion.html', autoBreakdownAI: false } }));
+  await page.reload(); await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'clips.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2);
+  await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('video').pause(); });
+  const v = js => page.evaluate(js);
+  const check = (name, ok, extra = '') => console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ' | ' + extra : ''));
+
+  // Settings has a Clips tab with the default (10 lines)
+  await page.click('#btnSettings'); await page.waitForTimeout(200);
+  check('settings Clips tab', await v(() => !![...document.querySelectorAll('.set-tab')].find(b => b.textContent === 'Clips')));
+  check('default lines per clip = 10', await v(() => document.querySelector('[name=clipLines]').value === '10'));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+
+  // Library → Episode → clips
+  await page.click('.tab[data-tab=library]'); await page.waitForSelector('#libClips');
+  await page.click('#libClips'); await page.waitForTimeout(400);
+  check('dialog opens', await v(() => document.getElementById('dlgClips').open));
+  console.log('  name:', await page.inputValue('#clipName'), '| count:', await page.textContent('#clipCount'));
+  check('12 lines at 10 per clip = 1 clip (leftover of 2 joins it)', await v(() => window.__km.clips.length === 1 && window.__km.clips[0].lines.length === 12));
+  await page.fill('#clipN', '4'); await page.waitForTimeout(500);
+  check('4 per clip = 3 clips, all picked', await v(() => window.__km.clips.length === 3 && document.querySelectorAll('#clipList input:checked').length === 3), await page.textContent('#clipCount'));
+  check('dialog has ✕ and no lone Close', await v(() => !!document.querySelector('#dlgClips > .dlg-x') && ![...document.querySelectorAll('#dlgClips button')].some(b => /^(Close|Done)$/.test(b.textContent.trim()))));
+  console.log('  deck example:', await page.textContent('#clipDeckEx'), '| video time:', await page.textContent('#clipVideoTime'));
+  await page.screenshot({ path: out + 'shot_clips.png' });
+
+  // Run 1: clips 1 and 2, cards + audio + srt to a folder (OPFS stands in for a picked folder)
+  await page.click('#clipNone');
+  await page.check('#clipList .clip-row[data-key] >> nth=0'); await page.check('#clipList .clip-row[data-key] >> nth=1');
+  await page.check('#clipSrt');
+  await v(async () => { window.__km.clipOut = await navigator.storage.getDirectory(); renderClipFolder(); });
+  console.log('  folder:', await page.textContent('#clipFolder'), '| button:', await page.textContent('#clipGo'));
+  await page.click('#clipGo');
+  await page.waitForFunction(() => !window.__km.clipRun, null, { timeout: 180000 });
+  console.log('  msg:', await page.textContent('#clipMsg'));
+  const notes = fs.readFileSync(out + 'out_notes.jsonl', 'utf8').trim().split('\n').map(JSON.parse);
+  check('8 notes (4 lines × 2 clips)', notes.length === 8, notes.length + ' notes');
+  check('note type Kotoba Mine Clip', notes.every(n => n.modelName === 'Kotoba Mine Clip'));
+  const decks = [...new Set(notes.map(n => n.deckName))];
+  check('one deck per clip', decks.length === 2 && /::Clips::.*Clip 01$/.test(decks[0]) && /Clip 02$/.test(decks[1]), decks.join(' , '));
+  const n0 = notes[1].fields;
+  check('front = the line, with furigana', /<ruby>/.test(n0.Sentence) && /学校/.test(n0.Sentence.replace(/<rt>.*?<\/rt>|<[^>]+>/g, '')));
+  check('back: clip context has all 4 lines, this one highlighted', (n0.ClipContext.match(/<div/g) || []).length === 4 && /km-clip-cur[^>]*>.*学/.test(n0.ClipContext));
+  check('back: breakdown + English', /km-bd/.test(n0.Breakdown) && n0.SentenceEN.length > 3, n0.SentenceEN);
+  check('line audio + whole clip audio + picture', /\[sound:kotobamine_clip_\d+_02\.mp3\]/.test(n0.Audio) && /Whole clip 01/.test(n0.ClipAudio) && /<img/.test(n0.Picture));
+  check('tags', notes[1].tags.includes('km-clip') && notes[1].tags.some(t => /^clip::/.test(t)), JSON.stringify(notes[1].tags));
+  check('no cloze markup', !notes.some(n => /\{\{c\d::/.test(JSON.stringify(n.fields))));
+  const model = JSON.parse(fs.readFileSync(out + 'out_model_Kotoba_Mine_Clip.json', 'utf8'));
+  check('model has ClipContext field + CLIP section', model.inOrderFields.includes('ClipContext') && /CLIP/.test(model.cardTemplates[0].Back) && model.isCloze === false);
+  const files = await v(async () => { const root = await navigator.storage.getDirectory(); const out = []; for await (const [n, h] of root.entries()) if (h.kind === 'directory') for await (const [m, f] of h.entries()) out.push(n + '/' + m + ' ' + (await f.getFile()).size); return out.sort(); });
+  console.log('  folder files:', files.join(' , '));
+  check('folder has 2 mp3 + 2 srt in an episode subfolder', files.filter(f => /Clip 0[12]\.mp3 \d{3,}/.test(f)).length === 2 && files.filter(f => /\.ja\.srt/.test(f)).length === 2);
+  const lineMp3 = fs.statSync(out + 'out_' + n0.Audio.match(/kotobamine_clip_\d+_02\.mp3/)[0]).size;
+  check('line mp3 stored in Anki', lineMp3 > 1000, lineMp3 + ' bytes');
+  check('made marks', await v(() => document.querySelectorAll('#clipList .clip-made').length === 2));
+  check('remembered in Library', await v(async () => Object.keys((await Library.get(window.__km.subName)).clips.made).length === 2));
+
+  // Run 2: reopen — the made clips are unticked; make clip 3 as video only to Downloads
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.click('#libClips'); await page.waitForTimeout(400);
+  check('reopen remembers 4 lines/clip + only clip 3 picked', await v(() => document.getElementById('clipN').value === '4' && document.querySelectorAll('#clipList input:checked').length === 1));
+  await page.uncheck('#clipCards'); await page.uncheck('#clipAudio'); await page.uncheck('#clipSrt'); await page.check('#clipVideo');
+  if (await page.isVisible('#clipUnpick')) await page.click('#clipUnpick');
+  await page.click('#clipGo');
+  await page.waitForFunction(() => !window.__km.clipRun, null, { timeout: 120000 });
+  await page.waitForTimeout(1500);
+  console.log('  msg:', await page.textContent('#clipMsg'));
+  check('video downloaded', downloads.some(([n, s]) => /Clip 03\.(webm|mp4)$/.test(n) && s > 5000), JSON.stringify(downloads));
+  await page.screenshot({ path: out + 'shot_clips_done.png' });
+  // card template preview (back)
+  const back = model.cardTemplates[0].Back.replace(/\{\{#(\w+)\}\}|\{\{\/(\w+)\}\}/g, '').replace(/\{\{(\w+)\}\}/g, (_, f) => n0[f] || '');
+  const pv = await ctx.newPage(); await pv.setViewportSize({ width: 800, height: 900 });
+  await pv.setContent(`<style>${model.css}</style><div class="card nightMode">${back}</div>`);
+  await pv.screenshot({ path: out + 'shot_clip_card.png', fullPage: true });
+  console.log('ERR', errors); await ctx.close(); process.exit(0);
+})();

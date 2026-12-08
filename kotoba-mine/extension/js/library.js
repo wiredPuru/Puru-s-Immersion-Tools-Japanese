@@ -55,11 +55,11 @@ const Library = (() => {
   async function stats() { await flush(); return (await chrome.storage.local.get('stats')).stats || {}; }
 
   // ---------- condensed audio: only the spoken lines, back to back ----------
-  async function decode(file, onProgress) {
+  async function decode(file, onProgress, sampleRate) {
     onProgress('Reading the video file…');
     const buf = await file.arrayBuffer();
     onProgress('Decoding the audio (this can take a minute for a full episode)…');
-    const ctx = new AudioContext();
+    const ctx = sampleRate ? new AudioContext({ sampleRate }) : new AudioContext();
     try { return await ctx.decodeAudioData(buf); } finally { ctx.close(); }
   }
   // spoken lines → [start, end] segments in video time, close lines merged

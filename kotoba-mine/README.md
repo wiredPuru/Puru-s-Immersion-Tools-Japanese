@@ -236,3 +236,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.20.2
 - Every dialog: ✕ top-right, Esc or click outside closes it. Lone Close/Done buttons removed; button rows are Cancel + one action. Line edit and scene dialogs ask before throwing away what you typed. Rules for the whole repo: `UI.md`. Test: `test/dialogs.js`.
 - Jimaku is no longer asked on every keystroke. The whole show list is downloaded once a day and searched locally while you type (also in the `jimaku` address-bar shortcut). If Jimaku won't give the whole list, typing sends nothing and Enter sends one search (each search kept for a day). File counts are saved when you open a show instead of being fetched for every result. Test: `test/jimakucheck.js`.
+
+## 0.21.0
+- **Episode → clips** (Library tab, or Settings → Clips): cuts the open episode into clips of N subtitle lines (default 10 in Settings → Clips, change it in the dialog for one episode; a leftover of a few lines joins the last clip). Every clip is listed with its time range, first line and known lines; tick the ones to make (clips already made are marked ✓ and unticked next time).
+- For each picked clip:
+  - **Anki**: its own deck, `Kotoba Mine::Clips::<Show> Ep 01::Clip 01`, one card per line in order (note type **Kotoba Mine Clip**). Front: the line (furigana, pitch colours). Back: line audio, picture, English, AI breakdown, and the whole clip with this line highlighted plus a ▶ Whole clip button. Tags `km-clip`, `clip::<show>`.
+  - **Files**: audio MP3 (on by default), video (off by default; recorded in real time, Japanese/English subtitles burned in if ticked), Japanese .srt. Saved into a folder you pick (a `<Show> Ep 01` subfolder is made inside it; the folder is remembered) or Downloads, named `<Show> Ep 01 Clip 01.mp3`.
+- Audio is cut from the decoded track (fast). Codecs Chrome can't decode (e.g. AC-3) fall back to recording in real time.
+- Test: `test/clips.js` (needs `node test/servers.js`; mock Anki + stub AI). `test/servers.js` now writes next to itself instead of a fixed path.

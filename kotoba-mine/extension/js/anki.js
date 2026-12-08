@@ -5,7 +5,7 @@ const Anki = (() => {
   const MODEL = 'Kotoba Mine';
   const FIELDS = ['Text', 'Word', 'Reading', 'PitchPattern', 'PitchGraph', 'MeaningJA', 'MeaningEN',
     'SentenceEN', 'AIExplanation', 'Breakdown', 'WordAudio', 'PitchAudio', 'Picture', 'Audio', 'Source', 'Timestamp', 'Frequency',
-    'Sentence', 'SentenceFront', 'Hint', 'WordSound', 'Examples', 'WordMeaning'];
+    'Sentence', 'SentenceFront', 'Hint', 'WordSound', 'Examples', 'WordMeaning', 'ClipContext', 'ClipAudio'];
 
   const CSS = `.card{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;font-size:22px;text-align:center;color:#e8e6e3;background:#1e1f22;line-height:1.6}
 .km-pic img{max-width:100%;max-height:45vh;border-radius:6px}
@@ -50,7 +50,9 @@ rt{font-size:.55em}
 .km-hint{max-width:720px;margin:8px auto;font-size:16px}
 .km-hint summary{cursor:pointer;opacity:.7;list-style:none}
 .km-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:15px;opacity:.75}
-.km-opts span{border:1px solid rgba(127,127,127,.4);border-radius:999px;padding:2px 10px}`;
+.km-opts span{border:1px solid rgba(127,127,127,.4);border-radius:999px;padding:2px 10px}
+.km-clip{line-height:2}.km-clip div{opacity:.55;margin:2px 0}.km-clip .km-clip-cur{opacity:1;background:rgba(124,196,255,.14);border-radius:6px;padding:0 6px}
+.card:not(.nightMode) .km-clip .km-clip-cur{background:rgba(10,102,194,.1)}`;
 
   const FRONT = `<div class="km-pic">{{Picture}}</div>
 <div class="km-text">{{cloze:Text}}</div>`;
@@ -108,7 +110,15 @@ rt{font-size:.55em}
       back: `<div class="km-en">{{SentenceEN}}</div><div class="km-text">{{Sentence}}</div>{{Audio}}<div class="km-pic">{{Picture}}</div><hr>${WORDHEAD}\n${DETAILS}` },
     pitch: { model: 'Kotoba Mine Pitch', cloze: false, deck: 'Pitch', label: 'Pitch accent (hear the word, name its pattern)',
       front: `<div class="km-big">{{Word}}</div><div class="km-reading">{{Reading}}</div>{{WordSound}}<div class="km-q">Which pitch pattern?</div><div class="km-opts"><span class="pa-heiban">平板</span><span class="pa-atamadaka">頭高</span><span class="pa-nakadaka">中高</span><span class="pa-odaka">尾高</span></div>`,
-      back: `<div class="km-word km-big">{{PitchGraph}}</div><div class="km-pattern">{{PitchPattern}}</div>{{WordSound}}{{#PitchAudio}}<details class="km-more" open><summary>All patterns</summary>{{PitchAudio}}</details>{{/PitchAudio}}<div class="km-text">{{Sentence}}</div>{{#MeaningEN}}<div class="km-sec"><h4>ENGLISH</h4>{{MeaningEN}}</div>{{/MeaningEN}}` }
+      back: `<div class="km-word km-big">{{PitchGraph}}</div><div class="km-pattern">{{PitchPattern}}</div>{{WordSound}}{{#PitchAudio}}<details class="km-more" open><summary>All patterns</summary>{{PitchAudio}}</details>{{/PitchAudio}}<div class="km-text">{{Sentence}}</div>{{#MeaningEN}}<div class="km-sec"><h4>ENGLISH</h4>{{MeaningEN}}</div>{{/MeaningEN}}` },
+    // Episode clips: one card per line, the rest of the clip on the back. Only made from the Clips dialog.
+    clip: { model: 'Kotoba Mine Clip', cloze: false, deck: 'Clips', hidden: true, label: 'Clip line (the line, understand it; the clip around it on the back)',
+      front: `<div class="km-text">{{Sentence}}</div>`,
+      back: `<div class="km-text">{{Sentence}}</div>{{Audio}}<div class="km-pic">{{Picture}}</div><hr>
+{{#SentenceEN}}<div class="km-en">{{SentenceEN}}</div>{{/SentenceEN}}
+{{#Breakdown}}<div class="km-sec"><h4>BREAKDOWN</h4>{{Breakdown}}</div>{{/Breakdown}}
+{{#ClipContext}}<div class="km-sec"><h4>CLIP</h4>{{#ClipAudio}}<div class="km-word-audio">{{ClipAudio}}</div>{{/ClipAudio}}<div class="km-clip">{{ClipContext}}</div></div>{{/ClipContext}}
+<div class="km-src">{{Source}} · {{Timestamp}}</div>` }
   };
 
   // Word card front: the sentence blurred (click to show), or not there at all
