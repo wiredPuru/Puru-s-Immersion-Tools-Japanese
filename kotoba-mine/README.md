@@ -229,3 +229,6 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
   - Address bar: type `jimaku`, press Space or Tab, then a show name. Suggestions show the matching shows; pick one to open it on jimaku.cc, or press Enter to see them in Kotoba Mine.
   - The Find subtitles dialog searches as you type (Jimaku), shows each show's file count and episode range (✓ 28 files · ep 1–28 / ✗ no files yet), and has a jimaku.cc ↗ link per show.
 - Test: `test/jimakucheck.js` (mock Jimaku).
+
+## 0.20.1
+- Removed the "Hide controls" button (his ask). Subtitles now sit above the video controls and timeline, so if they cover the controls, drag them aside with the ⋮⋮ grip. Test: `test/subtop.js`.

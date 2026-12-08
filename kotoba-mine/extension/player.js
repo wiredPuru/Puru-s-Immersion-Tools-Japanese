@@ -3654,18 +3654,14 @@ $('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
   ctl.addEventListener('click', e => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') e.target.blur(); });
   ctl.addEventListener('mousedown', e => e.stopPropagation());
   // show while the mouse moves over the video, hide after 2.5 s still (always shown when paused)
-  const showCtl = on => { ctl.classList.toggle('show', on); stageEl.classList.toggle('ctl-on', on && !(S.settings || {}).vctlOff); };
-  const wake = () => { if ((S.settings || {}).vctlOff) return; showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !dragging) showCtl(false); }, 2000); };
+  const showCtl = on => { ctl.classList.toggle('show', on); stageEl.classList.toggle('ctl-on', on); };
+  const wake = () => { showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !dragging) showCtl(false); }, 2000); };
   stageEl.addEventListener('mousemove', e => { if (e.movementX || e.movementY) wake(); });
   stageEl.addEventListener('mouseleave', () => { if (!dragging) showCtl(false); });
   const paint = () => {
     document.body.classList.toggle('vpaused', video.paused && !!video.src);
-    $('#vctlToggle').textContent = (S.settings || {}).vctlOff ? 'Show controls' : 'Hide controls';
-    ctl.classList.toggle('off', !!(S.settings || {}).vctlOff);
   };
   ['play', 'pause', 'loadedmetadata'].forEach(ev => video.addEventListener(ev, paint));
-  $('#vctlToggle').onclick = e => { e.stopPropagation(); S.settings.vctlOff = !S.settings.vctlOff; saveSettings(); if ((S.settings || {}).vctlOff) showCtl(false); paint(); };
-  $('#vctlToggle').addEventListener('mousedown', e => e.stopPropagation());
   paint();
   sync();
 }

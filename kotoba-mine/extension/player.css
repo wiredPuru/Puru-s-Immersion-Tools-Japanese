@@ -528,10 +528,8 @@ dialog > form{box-sizing:border-box;max-height:calc(88vh - 2px)}
 body.vpaused #modeBadge{opacity:1}
 #vctl.show{opacity:1;pointer-events:auto}
 #vctl.off{display:none!important}
-#vctlToggle{position:absolute;top:12px;left:12px;z-index:31;display:none;background:rgba(0,0,0,.55);color:#fff;border:1px solid #fff3;border-radius:10px;font:600 11px system-ui;padding:3px 9px;cursor:pointer}
-body.vpaused #stage.has-video #vctlToggle{display:block}
 #shadowBadge{top:44px}
-#subLayer{transition:transform .2s}
+#subLayer{transition:transform .2s;z-index:7} /* subtitles sit above the video controls; drag them aside to reach the controls */
 #stage.ctl-on #subLayer{transform:translateY(-64px)}
 #shadowBadge{display:flex;align-items:center;gap:8px}#shadowBadge[hidden]{display:none}.sh-x{background:#0003;border:0;color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;line-height:18px;padding:0;cursor:pointer}.sh-x:hover{background:#0006}
 
