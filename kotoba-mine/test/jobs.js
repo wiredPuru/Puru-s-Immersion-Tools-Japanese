@@ -34,6 +34,22 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   check('shift-click unticks a range', picked2 === '010010', picked2);
   await rows.nth(2).click(); await rows.nth(3).click(); // back to 2–5
 
+  // ▶ previews a clip inside the dialog without ticking it
+  const before = await v(() => [...document.querySelectorAll('#clipList input')].map(x => x.checked ? 1 : 0).join(''));
+  await page.click('#clipList .clip-row >> nth=0 >> .clip-play');
+  await page.waitForTimeout(1500);
+  const pv = await v(() => ({ shown: !document.getElementById('clipPvBox').hidden, t: document.getElementById('clipPv').currentTime, paused: document.getElementById('clipPv').paused, line: document.getElementById('clipPvLine').textContent, title: document.getElementById('clipPvTitle').textContent }));
+  check('preview plays clip 1 in the dialog', pv.shown && !pv.paused && pv.t > 0.5 && pv.t < 7, JSON.stringify(pv));
+  check('preview does not tick the row', before === await v(() => [...document.querySelectorAll('#clipList input')].map(x => x.checked ? 1 : 0).join('')));
+  check('main video stays paused', await v(() => document.getElementById('video').paused));
+  await page.screenshot({ path: out + 'shot_clip_preview.png' });
+  await page.waitForFunction(() => document.getElementById('clipPvBox').hidden, null, { timeout: 12000 }).catch(() => {});
+  const end = await v(() => document.getElementById('clipPv').currentTime);
+  check('preview stops by itself at the clip end', await v(() => document.getElementById('clipPvBox').hidden) && end > 6 && end < 7.5, end.toFixed(2));
+  await page.click('#clipList .clip-row >> nth=2 >> .clip-play'); await page.waitForTimeout(400);
+  await page.click('#clipList .clip-row >> nth=2 >> .clip-play');
+  check('■ stops it', await v(() => document.getElementById('clipPv').paused && document.getElementById('clipPvBox').hidden));
+
   // drag the dialog by its title
   const r0 = await page.locator('#dlgClips').boundingBox(), h = await page.locator('#dlgClips h2').boundingBox();
   await page.mouse.move(h.x + 40, h.y + 10); await page.mouse.down(); await page.mouse.move(h.x + 240, h.y + 70, { steps: 8 }); await page.mouse.up();

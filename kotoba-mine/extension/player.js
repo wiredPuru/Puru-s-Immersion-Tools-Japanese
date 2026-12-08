@@ -3244,7 +3244,7 @@ async function renderClipList(fresh) {
   $('#clipList').innerHTML = S.clips.map(c => {
     const made = info.made[c.key], kn = known ? c.lines.filter(i => known.has(i)).length : null;
     const on = prev ? prev.has(c.key) : !made;
-    return `<label class="clip-row" data-key="${c.key}"><input type="checkbox" data-key="${c.key}"${on ? ' checked' : ''}>
+    return `<label class="clip-row" data-key="${c.key}"><input type="checkbox" data-key="${c.key}"${on ? ' checked' : ''}><button type="button" class="clip-play${S.clipPv === c.key ? ' on' : ''}" title="Play this clip">${S.clipPv === c.key ? '■' : '▶'}</button>
       <b>Clip ${pad2(c.no)}</b><span class="hint">${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}</span>
       <span class="clip-first">${esc(S.cues[c.a].text.replace(/\n/g, ' '))}</span>
       <span>${made ? '<span class="clip-made" title="Made ' + esc(new Date(made.at).toLocaleString()) + '">✓ made</span> ' : ''}<span class="clip-known">${c.lines.length} lines${kn != null ? ` · ${kn} known` : ''}</span></span></label>`;
@@ -3263,7 +3263,36 @@ function clipSummary() {
   if (!S.enCues) $('#clipBurnEn').disabled = true;
   $('#clipBd').disabled = !$('#clipCards').checked || S.settings.aiMode === 'off';
 }
-$('#clipN').addEventListener('input', () => { clearTimeout(S.clipT); S.clipT = setTimeout(() => renderClipList(true), 250); });
+// ▶ on a clip row: watch it in a small player inside the dialog before making it
+function stopClipPreview() {
+  const pv = $('#clipPv'); pv.pause(); pv.ontimeupdate = null;
+  S.clipPv = null; $('#clipPvBox').hidden = true;
+  document.querySelectorAll('#clipList .clip-play.on').forEach(b => { b.classList.remove('on'); b.textContent = '▶'; });
+}
+function clipPreview(c) {
+  const pv = $('#clipPv'), was = S.clipPv;
+  stopClipPreview();
+  if (was === c.key) return;
+  video.pause();
+  if (pv.dataset.url !== S.videoUrl) { pv.src = S.videoUrl; pv.dataset.url = S.videoUrl; }
+  pv.volume = video.volume; pv.muted = video.muted;
+  S.clipPv = c.key; $('#clipPvBox').hidden = false;
+  const b = document.querySelector(`#clipList .clip-row[data-key="${c.key}"] .clip-play`); if (b) { b.classList.add('on'); b.textContent = '■'; }
+  $('#clipPvTitle').textContent = `Clip ${pad2(c.no)} · ${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}`;
+  const t0 = sceneT0(c), t1 = sceneT1(c);
+  const line = () => { const t = pv.currentTime - S.offset, i = Subs.activeIndex(S.cues, t); $('#clipPvLine').textContent = i >= c.a && i <= c.b && t <= S.cues[i].end ? S.cues[i].text : ''; };
+  pv.ontimeupdate = () => { line(); if (pv.currentTime >= t1) stopClipPreview(); };
+  pv.currentTime = t0; line();
+  pv.play().catch(() => {});
+}
+$('#clipList').addEventListener('click', e => {
+  const b = e.target.closest('.clip-play'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const c = (S.clips || []).find(x => x.key === b.closest('.clip-row').dataset.key); if (c) clipPreview(c);
+});
+$('#clipPvStop').onclick = stopClipPreview;
+$('#dlgClips').addEventListener('close', stopClipPreview);
+$('#clipN').addEventListener('input', () => { stopClipPreview(); clearTimeout(S.clipT); S.clipT = setTimeout(() => renderClipList(true), 250); });
 $('#clipName').addEventListener('input', () => { renderClipFolder(); clipSummary(); });
 $('#clipDeckRoot').addEventListener('input', clipSummary);
 $('#dlgClips').addEventListener('change', e => { if (e.target.matches('#clipList input, #clipCards, #clipVideo')) clipSummary(); });
@@ -3304,6 +3333,7 @@ async function clipBreakdowns(run, lines, msg) {
   await Promise.all([worker(), worker()]);
 }
 async function makeClips() {
+  stopClipPreview();
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
     video: $('#clipVideo').checked, burnJa: $('#clipBurnJa').checked, burnEn: $('#clipBurnEn').checked && !!S.enCues, srt: $('#clipSrt').checked };

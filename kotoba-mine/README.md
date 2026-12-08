@@ -251,3 +251,6 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Every dialog can be dragged by its title; double-click the title to put it back.
 - Shift-click ticks or unticks a range in the clips list (and the "names Claude found" list).
 - Tests: `test/clips.js` (i+1 → listening cloze; uses a fake Migaku result), `test/jobs.js` (shift-click, drag, close-keeps-running, dictionary job, fold). Not tested: real Migaku/Anki data, very long jobs.
+
+## 0.22.1
+- Clips dialog: ▶ on each clip plays it in a small player inside the dialog, with the current Japanese line next to it, and stops at the clip's end (■ or Stop to end early). It doesn't tick the clip; the main video stays paused. Test: `test/jobs.js`.

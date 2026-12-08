@@ -568,7 +568,7 @@ dialog h2{padding-right:36px}
 #dlgClips{width:min(720px,94vw)}
 .clip-head{display:flex;align-items:center;gap:6px;margin:8px 0 4px}
 #clipList{max-height:38vh;overflow:auto;border:1px solid var(--line,#333);border-radius:8px}
-.clip-row{display:grid;grid-template-columns:auto 64px 92px 1fr auto;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid rgba(127,127,127,.15);font-size:13px;cursor:pointer}
+.clip-row{display:grid;grid-template-columns:auto 26px 64px 92px 1fr auto;gap:8px;align-items:center;padding:5px 8px;border-bottom:1px solid rgba(127,127,127,.15);font-size:13px;cursor:pointer}
 .clip-row:last-child{border-bottom:0}
 .clip-row .clip-first{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
 .clip-row .clip-made{color:#3ccf7a;font-size:12px}
@@ -598,3 +598,10 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 @keyframes jobind{from{left:-35%}to{left:100%}}
 .job.fin .job-msg{margin-bottom:0;color:var(--ink)}
 .job.fin.ok{border-color:rgba(60,207,122,.5)}.job.fin.warn{border-color:rgba(255,181,71,.6)}.job.fin.err{border-color:rgba(255,92,92,.6)}
+.clip-play{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:10px;cursor:pointer;padding:0;line-height:1}
+.clip-play:hover,.clip-play.on{border-color:var(--accent);color:var(--accent)}
+#clipPvBox{display:flex;gap:12px;align-items:center;margin:8px 0;padding:8px;background:var(--panel2);border-radius:8px}
+#clipPvBox[hidden]{display:none}
+#clipPv{width:240px;max-height:150px;border-radius:6px;background:#000}
+.clip-pv-side{flex:1;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#clipPvLine{font:18px var(--jp);min-height:27px}
