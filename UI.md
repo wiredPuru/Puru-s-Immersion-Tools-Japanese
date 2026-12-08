@@ -8,6 +8,9 @@ Each rule says where it came from, so nobody "fixes" it back.
 - No lone **Close** / **Done** buttons. A button row only exists for real actions: **Cancel** + one primary verb ("Save", "Make cards", "Export").
 - If you typed or changed something, closing asks first: Keep editing / Discard / Save. (Settings has its own version of this.)
 - One scroll area per dialog.
+- Dialogs can be dragged by their title (double-click the title puts it back).
+- Closing a dialog never stops work it started: long jobs keep running in the background with a status card (bottom left, `js/jobs.js` in Kotoba Mine: progress, Show, Stop, foldable into a "N running" pill). Any new long task (download, export, AI batch) must use `Jobs.start`.
+- Lists of checkboxes support shift-click to tick or untick a range (add `data-multi` to the list).
   _Why: Anthony, 2026-12-05 and 2026-12-08 ("it doesn't need that close button")._
 
 ## Screen

@@ -82,6 +82,7 @@ rt{font-size:.55em}
 {{#AIExplanation}}<div class="km-sec"><h4>IN THIS SENTENCE</h4>{{AIExplanation}}</div>{{/AIExplanation}}
 {{#Breakdown}}<div class="km-sec"><h4>BREAKDOWN</h4>{{Breakdown}}</div>{{/Breakdown}}
 {{#Examples}}<div class="km-sec"><h4>MORE EXAMPLES</h4>{{Examples}}</div>{{/Examples}}
+{{#ClipContext}}<div class="km-sec"><h4>CLIP</h4>{{#ClipAudio}}<div class="km-word-audio">{{ClipAudio}}</div>{{/ClipAudio}}<div class="km-clip">{{ClipContext}}</div></div>{{/ClipContext}}
 <div class="km-src">{{Source}} · {{Timestamp}}</div>`;
   const WORDHEAD = `<div class="km-word">{{PitchGraph}}</div>
 <div class="km-reading">{{Word}}【{{Reading}}】</div>
@@ -112,8 +113,8 @@ rt{font-size:.55em}
       front: `<div class="km-big">{{Word}}</div><div class="km-reading">{{Reading}}</div>{{WordSound}}<div class="km-q">Which pitch pattern?</div><div class="km-opts"><span class="pa-heiban">平板</span><span class="pa-atamadaka">頭高</span><span class="pa-nakadaka">中高</span><span class="pa-odaka">尾高</span></div>`,
       back: `<div class="km-word km-big">{{PitchGraph}}</div><div class="km-pattern">{{PitchPattern}}</div>{{WordSound}}{{#PitchAudio}}<details class="km-more" open><summary>All patterns</summary>{{PitchAudio}}</details>{{/PitchAudio}}<div class="km-text">{{Sentence}}</div>{{#MeaningEN}}<div class="km-sec"><h4>ENGLISH</h4>{{MeaningEN}}</div>{{/MeaningEN}}` },
     // Episode clips: one card per line, the rest of the clip on the back. Only made from the Clips dialog.
-    clip: { model: 'Kotoba Mine Clip', cloze: false, deck: 'Clips', hidden: true, label: 'Clip line (the line, understand it; the clip around it on the back)',
-      front: `<div class="km-text">{{Sentence}}</div>`,
+    clip: { model: 'Kotoba Mine Clip', cloze: false, deck: 'Clips', hidden: true, label: 'Clip line (hear the line, sentence blurred; the clip around it on the back)',
+      front: `{{Audio}}<div class="km-text km-blur" title="Click to show the line" onclick="this.classList.remove('km-blur')">{{Sentence}}</div>`,
       back: `<div class="km-text">{{Sentence}}</div>{{Audio}}<div class="km-pic">{{Picture}}</div><hr>
 {{#SentenceEN}}<div class="km-en">{{SentenceEN}}</div>{{/SentenceEN}}
 {{#Breakdown}}<div class="km-sec"><h4>BREAKDOWN</h4>{{Breakdown}}</div>{{/Breakdown}}

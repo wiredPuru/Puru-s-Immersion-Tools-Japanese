@@ -975,7 +975,7 @@ async function loadBdCache() {
   const st = await chrome.storage.local.get('bdCache');
   for (const [k, v] of st.bdCache || []) S.aiCache.set(k, v);
 }
-function aheadMsg(m) { if (S.ahead) S.ahead.msg = m; const el = $('#bdAheadMsg'); if (el) el.textContent = m; }
+function aheadMsg(m, f) { if (S.ahead) { S.ahead.msg = m; if (S.ahead.job) S.ahead.job.update(m, f); } const el = $('#bdAheadMsg'); if (el) el.textContent = m; }
 async function breakdownAhead(from, n) {
   if (S.settings.aiMode === 'off') { toast('Turn on AI in Settings first.', 'err'); return; }
   const end = n === 'all' ? S.cues.length : Math.min(S.cues.length, from + 1 + +n);
@@ -983,6 +983,7 @@ async function breakdownAhead(from, n) {
   for (let i = n === 'all' ? 0 : from + 1; i < end; i++) if (JP.hasJapanese(S.cues[i].text) && !S.aiCache.has(S.cues[i].text)) todo.push(i);
   if (!todo.length) { toast('Those lines are already broken down.', 'ok', 2500); return; }
   S.ahead = { stop: false, msg: '' };
+  const job = S.ahead.job = Jobs.start('Breakdowns ahead (AI)', { stop: () => { if (S.ahead) S.ahead.stop = true; } });
   const btn = () => $('#bdAheadGo');
   if (btn()) btn().textContent = 'Stop';
   let done = 0, failed = 0, next = 0;
@@ -992,7 +993,7 @@ async function breakdownAhead(from, n) {
       const i = todo[next++];
       try { await Promise.race([getBreakdown(i), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), 90000))]); done++; }
       catch (e) { failed++; if (e.needsConnect || (failed >= 4 && !done)) { S.ahead.stop = true; aiError(e, $('#bdAI') || document.createElement('div')); } }
-      aheadMsg(`${done} / ${todo.length}${failed ? ` (${failed} failed)` : ''}`);
+      aheadMsg(`${done} / ${todo.length}${failed ? ` (${failed} failed)` : ''}`, (done + failed) / todo.length);
       markTranscriptBd(i);
     }
   };
@@ -1001,7 +1002,7 @@ async function breakdownAhead(from, n) {
   S.ahead = null;
   if (btn()) btn().textContent = 'Start';
   aheadMsg(stopped ? `Stopped after ${done}` : `Done: ${done} lines ready${failed ? `, ${failed} failed` : ''}`);
-  toast(stopped ? `Stopped. ${done} lines broken down.` : `Breakdowns ready for ${done} lines.`, 'ok', 3500);
+  job.done(stopped ? `Stopped. ${done} lines broken down.` : `Breakdowns ready for ${done} lines${failed ? `, ${failed} failed` : ''}.`, stopped || failed ? 'warn' : 'ok');
 }
 function markTranscriptBd(i) {
   const el = document.querySelector(`#transcript .cue[data-i="${i}"]`);
@@ -1296,6 +1297,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       Source: esc(S.videoName.replace(/\.[^.]+$/, '')),
       Timestamp: fmt(cue.start)
     };
+    if (opt.extra) Object.assign(fields, opt.extra); // e.g. the clip around the line (episode clips)
     const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), ...(opt.tags || [])];
     // every card type you turned on in Settings, if this mine has what it needs
     const can = {
@@ -2070,13 +2072,13 @@ async function renderLibrary() {
   });
   $('#libClips') && ($('#libClips').onclick = openClips);
   $('#libCondensed') && ($('#libCondensed').onclick = async () => {
-    const msg = $('#libMsg');
+    const msg = $('#libMsg'), job = Jobs.start('Condensed audio');
     try {
-      const r = await Library.condensed(S.mediaBlob || S.videoFile, S.cues, S.offset, m => msg.textContent = m);
+      const r = await Library.condensed(S.mediaBlob || S.videoFile, S.cues, S.offset, m => { msg.textContent = m; job.update(m, (m.match(/(\d+)%/) || [])[1] / 100); });
       const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob);
       a.download = S.videoName.replace(/\.[^.]+$/, '') + ' (condensed).mp3'; a.click();
-      msg.textContent = `Saved: ${Math.round(r.seconds / 60)} min of speech from a ${Math.round(r.full / 60)} min episode.`;
-    } catch (e) { msg.textContent = 'Could not make condensed audio: ' + e.message + ' (very large files, or audio codecs Chrome can\'t decode such as AC-3, won\'t work).'; }
+      msg.textContent = `Saved: ${Math.round(r.seconds / 60)} min of speech from a ${Math.round(r.full / 60)} min episode.`; job.done(msg.textContent + ' (Downloads)');
+    } catch (e) { msg.textContent = 'Could not make condensed audio: ' + e.message + ' (very large files, or audio codecs Chrome can\'t decode such as AC-3, won\'t work).'; job.done(msg.textContent, 'err'); }
   });
 }
 async function librarySearch(q, gid) {
@@ -2609,7 +2611,7 @@ $('#fixFind').onclick = async () => {
     const have = new Set(fixList().map(f => f.surface));
     const fresh = found.filter(f => !have.has(f.surface) && S.cues.some(c => c.text.includes(f.surface)));
     if (!fresh.length) { $('#fixMsg').textContent = found.length ? 'All the names Claude found are already fixed.' : 'Claude did not find any names written in kanji.'; return; }
-    $('#fixMsg').innerHTML = `<b>Names Claude found</b> (untick any that are wrong):<div class="fx-found">${fresh.map((f, k) => `<label class="chk"><input type="checkbox" data-k="${k}" checked> <b>${esc(f.surface)}</b> ${esc(f.reading)} <span class="hint">${esc(f.meaning)}</span></label>`).join('')}</div><button class="btn small" type="button" id="fixAddFound">Add the ticked names for this show</button>`;
+    $('#fixMsg').innerHTML = `<b>Names Claude found</b> (untick any that are wrong):<div class="fx-found" data-multi>${fresh.map((f, k) => `<label class="chk"><input type="checkbox" data-k="${k}" checked> <b>${esc(f.surface)}</b> ${esc(f.reading)} <span class="hint">${esc(f.meaning)}</span></label>`).join('')}</div><button class="btn small" type="button" id="fixAddFound">Add the ticked names for this show</button>`;
     $('#fixAddFound').onclick = async () => {
       const sk = showKey(); S.fixes.shows[sk] = S.fixes.shows[sk] || {};
       let n = 0;
@@ -2663,9 +2665,9 @@ async function generateEnglish(force) {
   if (!todo.length) { loadEnglish(build(), name); toast('English for this episode is already generated. Pick "Regenerate" in the Subs menu to make it again.', 'ok', 4000); return; }
   if (S.settings.subEn === 'hide') { S.settings.subEn = 'show'; saveSettings(); }
   S.genEn = { stop: false };
-  const t = toast('', '', 0, [['Stop', () => { S.genEn && (S.genEn.stop = true); }]]);
-  const msg = m => { t.firstChild.textContent = m; };
-  msg(`Generating English… 0 / ${todo.length} lines`);
+  const job = Jobs.start('English subtitles (AI)', { stop: () => { S.genEn && (S.genEn.stop = true); } });
+  const msg = (m, f) => job.update(m, f);
+  msg(`0 / ${todo.length} lines`, 0);
   show();
   let n = 0, failed = 0, lastErr = '';
   try {
@@ -2689,16 +2691,14 @@ async function generateEnglish(force) {
       for (const i of batch) { const en = got.get(i + 1); if (en) { done.set(S.cues[i].start.toFixed(2), en); n++; } else failed++; }
       await enStore(name, build());
       show();
-      msg(`Generating English… ${n} / ${todo.length} lines${failed ? ` (${failed} missed${lastErr ? ': ' + lastErr : ''})` : ''}`);
+      msg(`${n} / ${todo.length} lines${failed ? ` (${failed} missed${lastErr ? ': ' + lastErr : ''})` : ''}`, (n + failed) / todo.length);
     }
     const stopped = S.genEn.stop;
-    t.remove();
-    if (!build().length) { toast('Could not generate English' + (lastErr ? ': ' + lastErr : '') + '. Check the AI dot (top right).', 'err', 9000); return; }
+    if (!build().length) { job.done('Could not generate English' + (lastErr ? ': ' + lastErr : '') + '. Check the AI dot (top right).', 'err'); return; }
     loadEnglish(build(), name, true);
-    toast(stopped ? `Stopped. ${n} lines translated; run it again to finish the rest.` : `English subtitles ready (${build().length} lines)${failed ? `, ${failed} lines missed${lastErr ? ' (' + lastErr + ')' : ''}: run it again to fill them` : ''}. Saved for this episode.`, failed ? 'warn' : 'ok', failed ? 9000 : 5000);
+    job.done(stopped ? `Stopped. ${n} lines translated; run it again to finish the rest.` : `English subtitles ready (${build().length} lines)${failed ? `, ${failed} lines missed${lastErr ? ' (' + lastErr + ')' : ''}: run it again to fill them` : ''}. Saved for this episode.`, failed || stopped ? 'warn' : 'ok');
   } catch (e) {
-    t.remove();
-    toast('Could not generate English: ' + e.message, 'err', 8000);
+    job.done('Could not generate English: ' + e.message, 'err');
   } finally { S.genEn = null; }
 }
 
@@ -3089,9 +3089,10 @@ function openScenePack(sc) {
   $('#dlgPack').showModal();
 }
 async function scenePack(sc) {
-  const nm = safeName(sc.name), msg = m => $('#packMsg').textContent = m;
+  const job = Jobs.start('Scene export · ' + sc.name, { show: () => $('#dlgPack').showModal(), stop: () => { const st = $('#recStop'); if (S.recording && st) st.click(); } });
+  const nm = safeName(sc.name), msg = m => { $('#packMsg').textContent = m; job.update(m, (String(m).match(/(\d+)%/) || [])[1] / 100); };
   const file = S.mediaBlob || S.videoFile;
-  if (!file) { msg('Open the video first.'); return; }
+  if (!file) { msg('Open the video first.'); job.done('Open the video first.', 'err'); return; }
   $('#packGo').disabled = true;
   const got = [];
   try {
@@ -3108,7 +3109,8 @@ async function scenePack(sc) {
       if (r) { download(r.blob, nm + '.' + r.ext); got.push(`video clip (.${r.ext})`); }
     }
     msg(got.length ? 'Saved to Downloads: ' + got.join(', ') + '.' : 'Pick something to export.');
-  } catch (e) { msg('Export failed: ' + e.message + (/decode/i.test(e.message) ? ' (Chrome can\'t decode this audio, e.g. AC-3. Use the ffmpeg command instead.)' : '')); }
+    job.done($('#packMsg').textContent, got.length ? 'ok' : 'warn');
+  } catch (e) { msg('Export failed: ' + e.message + (/decode/i.test(e.message) ? ' (Chrome can\'t decode this audio, e.g. AC-3. Use the ffmpeg command instead.)' : '')); job.done($('#packMsg').textContent, 'err'); }
   $('#packGo').disabled = false;
 }
 // Record the scene in real time (the only way a browser can cut video), optionally with subtitles burned in.
@@ -3212,6 +3214,7 @@ const clipBase = (name, no) => `${safeName(name)} Clip ${pad2(no)}`;
 async function clipInfo() { const ep = S.subName && await Library.get(S.subName); return (ep && ep.clips) || { made: {} }; }
 
 async function openClips() {
+  if (S.clipRun) { $('#dlgClips').showModal(); return; }
   if (!S.cues.length || !S.videoFile) { toast('Open an episode (video + Japanese subtitles) first.'); return; }
   const s = S.settings, info = await clipInfo();
   $('#clipName').value = info.name || clipEpName();
@@ -3304,7 +3307,7 @@ async function makeClips() {
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
     video: $('#clipVideo').checked, burnJa: $('#clipBurnJa').checked, burnEn: $('#clipBurnEn').checked && !!S.enCues, srt: $('#clipSrt').checked };
-  const msg = m => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.toast) S.clipRun.toast.firstChild.textContent = m; };
+  const msg = (m, frac) => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.job) S.clipRun.job.update(m, frac); };
   if (!list.length) { msg('Pick at least one clip.'); return; }
   if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
   const name = $('#clipName').value.trim() || clipEpName(), n = +$('#clipN').value || s.clipLines;
@@ -3319,13 +3322,13 @@ async function makeClips() {
       run.dir = await S.clipOut.getDirectoryHandle(safeName(name), { create: true });
     } catch (e) { S.clipRun = null; msg(`Can't write to ${S.clipOut.name} (${e.message}). Choose the folder again, or × to use Downloads.`); return; }
   }
-  $('#clipGo').textContent = 'Stop';
-  run.toast = toast('Making clips…', '', 0, [['Show', () => $('#dlgClips').showModal()]]);
+  $('#clipGo').textContent = 'Stop'; $('#clipCancel').hidden = true;
+  run.job = Jobs.start('Clips · ' + name, { msg: 'Starting…', show: () => $('#dlgClips').showModal(), stop: () => { run.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; } });
   const file = S.mediaBlob || S.videoFile;
-  const stats = { clips: 0, cards: 0, failed: 0, files: 0 };
+  const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0 };
   const errs = [];
   try {
-    if (want.cards) { await Anki.ensureModel('clip'); }
+    if (want.cards) { await Anki.ensureModel('clip'); if (S.mine) await Anki.ensureModel('listenCloze'); }
     if (want.cards || want.audio) {
       try { run.audio = await Library.decode(file, m => msg(m), 24000); }
       catch (e) { console.warn('decode failed, recording audio in real time instead', e); msg('This audio can\'t be decoded at once (e.g. AC-3); recording it in real time instead.'); }
@@ -3337,13 +3340,13 @@ async function makeClips() {
       const row = document.querySelector(`#clipList .clip-row[data-key="${c.key}"]`);
       document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
       if (row) { row.classList.add('run'); row.scrollIntoView({ block: 'nearest' }); }
-      const tag = `Clip ${pad2(c.no)} (${list.indexOf(c) + 1} of ${list.length})`;
+      const ci = list.indexOf(c), tag = `Clip ${pad2(c.no)} (${ci + 1} of ${list.length})`, fr = x => (ci + x) / list.length;
       const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBase(name, c.no);
       let clipMp3 = null;
-      if (want.audio || want.cards) { msg(`${tag}: audio…`); clipMp3 = await clipAudioBlob(run, t0, t1); }
+      if (want.audio || want.cards) { msg(`${tag}: audio…`, fr(0)); clipMp3 = await clipAudioBlob(run, t0, t1); }
       const record = { at: Date.now(), n };
       if (want.cards) {
-        if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`));
+        if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`, fr(0.05)));
         if (run.stop) break;
         const deck = clipDeckName(root, name, c.no);
         await Anki.ensureDeck(deck);
@@ -3353,7 +3356,19 @@ async function makeClips() {
         let made = 0;
         for (let k = 0; k < c.lines.length && !run.stop; k++) {
           const i = c.lines[k], cue = S.cues[i];
-          msg(`${tag}: card ${k + 1} of ${c.lines.length}…`);
+          msg(`${tag}: card ${k + 1} of ${c.lines.length}…`, fr(0.1 + 0.6 * k / c.lines.length));
+          // i+1 line (one unknown word): a listening cloze card on that word, with the clip on the back
+          const ml = S.mine && S.mine.lines[i];
+          if (ml && ml.unk.size === 1) {
+            const idx = [...ml.unk.values()][0], w = (wordsFor(i) || [])[idx];
+            if (w) {
+              while (cardBusy) await sleep(200);
+              const r = await makeCard({ cue: i, idx, w }, false, { types: ['listenCloze'], decks: { listenCloze: deck } },
+                { batch: true, force: true, tags: [...tags, 'km-clip-i1'], extra: { ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole clip ${pad2(c.no)}`), Source: esc(`${name} · Clip ${pad2(c.no)} · line ${k + 1}/${c.lines.length}`) } });
+              if (r && r.ok) { made++; stats.cards++; stats.i1++; continue; }
+              console.warn('i+1 listening cloze failed, making a clip card instead', r && r.err);
+            }
+          }
           try {
             const bd = S.aiCache.get(cue.text) || null;
             const a = cueStartVideo(cue) - (+s.padBefore), b = cue.end + S.offset + (+s.padAfter);
@@ -3381,8 +3396,8 @@ async function makeClips() {
       if (want.audio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); stats.files++; }
       if (want.srt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); stats.files++; }
       if (want.video) {
-        msg(`${tag}: recording the video in real time…`);
-        const r = await recordScene(c, { burnJa: want.burnJa, burnEn: want.burnEn }, m => msg(`${tag}: ${m}`));
+        msg(`${tag}: recording the video in real time…`, fr(0.75));
+        const r = await recordScene(c, { burnJa: want.burnJa, burnEn: want.burnEn }, m => msg(`${tag}: ${m}`, fr(0.75)));
         if (r) { await clipWrite(run, base + '.' + r.ext, r.blob); stats.files++; }
       }
       if (run.stop) break;
@@ -3393,18 +3408,20 @@ async function makeClips() {
     }
     const where = run.dir ? `${S.clipOut.name}/${run.dir.name}` : 'Downloads';
     const parts = [`${stats.clips} clip${stats.clips === 1 ? '' : 's'} done`];
-    if (want.cards) parts.push(`${stats.cards} cards in ${root}::${name.replace(/::+/g, ' - ')}`);
+    if (want.cards) parts.push(`${stats.cards} cards${stats.i1 ? ` (${stats.i1} i+1 as listening cloze)` : ''} in ${root}::${name.replace(/::+/g, ' - ')}`);
     if (stats.files) parts.push(`${stats.files} file${stats.files === 1 ? "" : "s"} in ${where}`);
     if (stats.failed) parts.push(`${stats.failed} cards failed (${[...new Set(errs)].slice(0, 2).join('; ')})`);
     if (run.aiDead) parts.push(`no AI breakdowns after it stopped answering: ${run.aiDead}`);
     msg((run.stop ? 'Stopped. ' : '') + parts.join(' · ') + '.');
-    toast((run.stop ? 'Clips stopped: ' : 'Clips: ') + parts.join(' · '), stats.failed ? 'warn' : 'ok', 9000,
-      want.cards && stats.cards ? [['Open in Anki', () => Anki.guiBrowse(`tag:"clip::${sceneTagSlug(name)}"`)]] : undefined);
+    run.job.done((run.stop ? 'Stopped. ' : '') + parts.join(' · '), stats.failed || run.stop ? 'warn' : 'ok',
+      want.cards && stats.cards ? [['Open in Anki', () => Anki.guiBrowse(`tag:"clip::${sceneTagSlug(name)}"`)]] : []);
   } catch (e) {
     msg('Stopped: ' + (/decode/i.test(e.message) ? e.message + ' (Chrome can\'t decode this audio)' : Anki.explainError(e.message)));
+    run.job.done($('#clipMsg').textContent, 'err');
     console.error(e);
   } finally {
-    if (run.toast) run.toast.remove();
+    if (run.job && !run.job.finished) run.job.done($('#clipMsg').textContent, 'warn');
+    $('#clipCancel').hidden = false;
     document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
     run.audio = null; S.clipRun = null; clipSummary();
   }
@@ -3729,8 +3746,8 @@ async function renderDicts() {
   });
 }
 $('#btnDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
-async function downloadWithProgress(url, label) {
-  const res = await fetch(url);
+async function downloadWithProgress(url, label, job, signal) {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
   const total = +res.headers.get('content-length') || 0;
   const reader = res.body.getReader(); const chunks = []; let got = 0;
@@ -3738,25 +3755,30 @@ async function downloadWithProgress(url, label) {
     const { done, value } = await reader.read(); if (done) break;
     chunks.push(value); got += value.length;
     $('#dictProgress').textContent = `Downloading ${label}: ${(got / 1048576).toFixed(1)} MB${total ? ' of ' + (total / 1048576).toFixed(1) + ' MB' : ''}`;
+    if (job) job.update(`Downloading: ${(got / 1048576).toFixed(1)} MB${total ? ' of ' + (total / 1048576).toFixed(1) + ' MB' : ''}`, total ? got / total : null);
   }
   return new Blob(chunks);
 }
-async function importBlob(blob, kind) {
-  const meta = await DictDB.importZip(blob, m => $('#dictProgress').textContent = m, kind);
+async function importBlob(blob, kind, job) {
+  const meta = await DictDB.importZip(blob, m => { $('#dictProgress').textContent = m; if (job) job.update(m, (String(m).match(/(\d+)%/) || [])[1] / 100); }, kind);
   $('#dictProgress').textContent = `Installed ${meta.title} (${meta.count.toLocaleString()} entries) as ${meta.kind === 'ja' ? 'Japanese' : meta.kind === 'freq' ? 'a frequency list' : 'English'}.`;
+  if (job) job.done($('#dictProgress').textContent);
   S.level = null;
   renderDicts();
 }
 document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
   const d = DL[b.dataset.dl];
   b.disabled = true;
-  try { await importBlob(await downloadWithProgress(d.url || d.hf, b.closest('.dl-row').querySelector('b').textContent), d.kind); }
-  catch (e) { $('#dictProgress').textContent = 'Failed: ' + e.message; }
+  const label = b.closest('.dl-row').querySelector('b').textContent, ac = new AbortController();
+  const job = Jobs.start('Dictionary · ' + label, { show: () => { renderDicts(); $('#dlgDicts').showModal(); }, stop: () => ac.abort() });
+  try { await importBlob(await downloadWithProgress(d.url || d.hf, label, job, ac.signal), d.kind, job); }
+  catch (e) { const m = e.name === 'AbortError' ? 'Download stopped.' : 'Failed: ' + e.message; $('#dictProgress').textContent = m; job.done(m, e.name === 'AbortError' ? 'warn' : 'err'); }
   b.disabled = false;
 });
 $('#pickDict').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { await importBlob(f); } catch (err) { $('#dictProgress').textContent = 'Failed: ' + err.message; }
+  const job = Jobs.start('Dictionary · ' + f.name, { show: () => { renderDicts(); $('#dlgDicts').showModal(); } });
+  try { await importBlob(f, undefined, job); } catch (err) { $('#dictProgress').textContent = 'Failed: ' + err.message; job.done('Failed: ' + err.message, 'err'); }
   e.target.value = '';
 };
 
@@ -4095,3 +4117,41 @@ for (const d of document.querySelectorAll('dialog')) {
     });
   }
 }
+
+// ---------- dialogs move: drag them by their title (double-click the title puts it back) ----------
+function makeDraggable(d) {
+  const handle = d.querySelector('h2'); if (!handle) return;
+  handle.classList.add('dlg-drag'); handle.title = handle.title || 'Drag to move';
+  handle.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const [x0, y0] = d._pos || [0, 0], sx = e.clientX, sy = e.clientY, r = d.getBoundingClientRect();
+    handle.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const left = Math.max(80 - r.width, Math.min(innerWidth - 80, r.left + ev.clientX - sx));
+      const top = Math.max(0, Math.min(innerHeight - 48, r.top + ev.clientY - sy));
+      d._pos = [x0 + left - r.left, y0 + top - r.top];
+      d.style.translate = `${d._pos[0]}px ${d._pos[1]}px`;
+    };
+    const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => { d._pos = null; d.style.translate = ''; });
+}
+document.querySelectorAll('dialog').forEach(makeDraggable);
+
+// ---------- lists of checkboxes: shift-click ticks (or unticks) everything between ----------
+let shiftDown = false;
+document.addEventListener('pointerdown', e => { shiftDown = e.shiftKey; }, true);
+document.addEventListener('click', e => {
+  const cb = e.target;
+  if (!(cb instanceof HTMLInputElement) || cb.type !== 'checkbox') return;
+  const list = cb.closest('[data-multi]'); if (!list) return;
+  const all = [...list.querySelectorAll('input[type=checkbox]')];
+  if ((e.shiftKey || shiftDown) && list._last && list._last !== cb && all.includes(list._last)) {
+    const a = all.indexOf(list._last), b = all.indexOf(cb);
+    for (let k = Math.min(a, b); k <= Math.max(a, b); k++) all[k].checked = cb.checked;
+  }
+  shiftDown = false;
+  list._last = cb;
+}, true);

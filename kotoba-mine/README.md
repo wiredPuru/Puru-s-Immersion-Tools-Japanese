@@ -244,3 +244,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
   - **Files**: audio MP3 (on by default), video (off by default; recorded in real time, Japanese/English subtitles burned in if ticked), Japanese .srt. Saved into a folder you pick (a `<Show> Ep 01` subfolder is made inside it; the folder is remembered) or Downloads, named `<Show> Ep 01 Clip 01.mp3`.
 - Audio is cut from the decoded track (fast). Codecs Chrome can't decode (e.g. AC-3) fall back to recording in real time.
 - Test: `test/clips.js` (needs `node test/servers.js`; mock Anki + stub AI). `test/servers.js` now writes next to itself instead of a fixed path.
+
+## 0.22.0
+- Clip cards (his ask): the front plays the line's audio with the sentence blurred (click to show). Lines with exactly one unknown word (i+1, from Migaku/Anki known words) become **listening cloze** cards on that word instead, in the same clip deck, with the clip on the back too. Lines with 0 or 2+ unknown words stay clip cards. Existing clip cards get the new front automatically (the note type's template is updated on the next clip run).
+- Background jobs: clips, dictionary downloads, breakdowns ahead, AI English subtitles, condensed audio and scene exports show a status card at the bottom left (progress, Show, Stop). Closing their dialog (✕, Esc, click outside) keeps them running. Cards fold into a "N running" pill. `js/jobs.js`.
+- Every dialog can be dragged by its title; double-click the title to put it back.
+- Shift-click ticks or unticks a range in the clips list (and the "names Claude found" list).
+- Tests: `test/clips.js` (i+1 → listening cloze; uses a fake Migaku result), `test/jobs.js` (shift-click, drag, close-keeps-running, dictionary job, fold). Not tested: real Migaku/Anki data, very long jobs.

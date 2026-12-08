@@ -132,9 +132,9 @@
   <div class="sc-range"><label class="field">Name<input id="clipName" type="text" placeholder="K-On Ep 01"></label>
     <label class="field">Lines per clip<input id="clipN" type="number" min="2" max="60"></label></div>
   <div class="clip-head"><span id="clipCount" class="hint"></span><span class="spacer"></span><button type="button" class="btn small ghost" id="clipAll">All</button><button type="button" class="btn small ghost" id="clipNone">None</button><button type="button" class="btn small ghost" id="clipNew">Not made yet</button></div>
-  <div id="clipList"></div>
+  <div id="clipList" data-multi></div>
   <h3>Make</h3>
-  <label class="chk"><input type="checkbox" id="clipCards"> Anki cards: one per line, the clip on the back, a deck per clip</label>
+  <label class="chk"><input type="checkbox" id="clipCards"> Anki cards: one per line (i+1 lines as listening cloze), the clip on the back, a deck per clip</label>
   <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBd"> AI breakdown on every card</label></div>
   <label class="chk"><input type="checkbox" id="clipAudio"> Audio (MP3)</label>
   <label class="chk"><input type="checkbox" id="clipVideo"> <span>Video, recorded in real time (<span id="clipVideoTime">0 min</span>; keep this tab open)</span></label>
@@ -143,7 +143,7 @@
   <div class="clip-where"><span>Save to</span> <b id="clipFolder">Downloads</b> <button type="button" class="btn small ghost" id="clipPick">Choose folder…</button><button type="button" class="icon" id="clipUnpick" title="Use Downloads instead" hidden>×</button></div>
   <div class="clip-where"><span>Decks</span> <input id="clipDeckRoot" list="deckNames"> <span class="hint" id="clipDeckEx"></span></div>
   <p class="hint" id="clipMsg"></p>
-  <div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="clipGo" type="button">Make clips</button></div>
+  <div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost" id="clipCancel">Cancel</button><button class="btn" id="clipGo" type="button">Make clips</button></div>
 </form></dialog>
 <div id="recCover" hidden><div><p id="recMsg">Recording…</p><button class="btn" type="button" id="recStop">Stop</button></div></div>
 <dialog id="dlgFix"><form method="dialog" class="choose-form">
@@ -375,6 +375,7 @@
 <script src="js/grammar.js"></script>
 <script src="js/migaku-write.js"></script>
 <script src="js/library.js"></script>
+<script src="js/jobs.js"></script>
 <script src="js/folders.js"></script>
 <script src="js/subsearch.js"></script>
 <script src="player.js"></script>
