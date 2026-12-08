@@ -182,6 +182,28 @@ async function breakdown(msg) {
 
 // ---------------- messages ----------------
 let ocrTab = null;
+// Toolbar buttons → the page. Tabs opened before the extension was installed or reloaded have no
+// working page script (hotkeys may still seem to work in the old copy), so inject one and retry.
+async function popupCmd(cmd) {
+  const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!t) throw new Error('No tab.');
+  const msg = { type: 'mm-cmd', cmd };
+  const ping = () => chrome.tabs.sendMessage(t.id, { type: 'mm-ping' }).then(r => !!(r && r.ok), () => false);
+  if (!(await ping())) {
+    try {
+      const [{ result: hasLib } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => typeof JA !== 'undefined' });
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: hasLib ? ['content.js'] : ['lib/japanese.js', 'content.js'] });
+    } catch (e) {
+      throw new Error("Kotoba Manga can't run on this page (browser pages, the extension store and some PDF viewers are off limits).");
+    }
+    let ok = false;
+    for (let i = 0; i < 20 && !(ok = await ping()); i++) await new Promise(r => setTimeout(r, 100));
+    if (!ok) throw new Error('The page did not answer. Refresh it and try again.');
+  }
+  await chrome.tabs.sendMessage(t.id, msg).catch(() => {});
+  return { ok: true };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.target === 'offscreen') return false;
   if (msg.type === 'mo-progress') { if (ocrTab != null) chrome.tabs.sendMessage(ocrTab, { type: 'mm-progress', ...msg }).catch(() => {}); return false; }
@@ -207,7 +229,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return { id, version: hello && hello.version, error: err };
     })());
     case 'mm-open-km': return go(km({ type: 'km-open' }));
-    case 'mm-popup-cmd': return go(chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => t && chrome.tabs.sendMessage(t.id, { type: 'mm-cmd', cmd: msg.cmd })));
+    case 'mm-popup-cmd': return go(popupCmd(msg.cmd));
     default: return false;
   }
 });

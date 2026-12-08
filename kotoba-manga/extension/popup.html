@@ -20,16 +20,21 @@
   .keys { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
   .keys button { min-width: 84px; }
   .keys button.rec { background: #bc002d; color: #fff; }
+  .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; grid-column: 1 / -1; }
+  .shapes button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+  .cmdErr { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #3a1018; color: #ffb3c0; font-size: 12px; }
   .hint { color: #8b8d99; font-size: 11px; margin: 4px 0 0; }
 </style></head>
 <body>
 <header><img src="icons/icon32.png" alt=""><b>Kotoba Manga</b><span id="ver"></span></header>
 <div class="acts">
+  <div class="shapes"><button data-cmd="draw:rect">▭ Box<kbd id="kRect"></kbd></button><button data-cmd="draw:ellipse">◯ Circle<kbd id="kCircle"></kbd></button><button data-cmd="draw:free">✎ Freehand<kbd id="kFree"></kbd></button></div>
   <button class="main" data-cmd="draw">Draw shapes<kbd id="kDraw"></kbd></button>
   <button class="main" data-cmd="run">Read &amp; translate<kbd id="kRun"></kbd></button>
   <button data-cmd="hide">Hide / show overlays<kbd id="kHide"></kbd></button>
   <button data-cmd="clear">Clear this page</button>
 </div>
+<div class="cmdErr" id="cmdErr" hidden></div>
 <div class="status" id="status"><div>Checking…</div></div>
 
 <fieldset><legend>TRANSLATION</legend>

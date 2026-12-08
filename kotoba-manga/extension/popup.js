@@ -24,7 +24,11 @@ async function init() {
   drawKeys();
   const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });
   $('bdBy').addEventListener('change', bdShow); $('bdFallback').addEventListener('change', bdShow); bdShow();
-  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => { await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd }); if (!document.body.classList.contains('full')) window.close(); });
+  document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
+    const r = await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd });
+    if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; return; }
+    if (!document.body.classList.contains('full')) window.close();
+  });
   $('preload').onclick = async () => { $('preload').textContent = 'Downloading…'; $('preload').disabled = true; const r = await send({ type: 'mm-preload' }); $('preload').disabled = false; $('preload').textContent = r.error ? 'Failed: ' + r.error : 'Model ready ✓'; status(); };
   $('forgetPages').onclick = async () => {
     const all = await chrome.storage.local.get(null);
@@ -36,7 +40,7 @@ async function init() {
 
 function drawKeys() {
   const box = $('keys'); box.textContent = '';
-  $('kDraw').textContent = label(S.keys.draw); $('kRun').textContent = label(S.keys.run); $('kHide').textContent = label(S.keys.hide);
+  $('kDraw').textContent = label(S.keys.draw); $('kRun').textContent = label(S.keys.run); $('kHide').textContent = label(S.keys.hide); $('kRect').textContent = label(S.keys.rect); $('kCircle').textContent = label(S.keys.circle); $('kFree').textContent = label(S.keys.free);
   for (const [k, name] of Object.entries(KEY_NAMES)) {
     const l = document.createElement('span'); l.textContent = name;
     const b = document.createElement('button'); b.textContent = label(S.keys[k]);

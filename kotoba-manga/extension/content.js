@@ -2,8 +2,14 @@
 // and lay the translation over each one. Hover the Japanese for the Kotoba Mine dictionary.
 (() => {
   'use strict';
-  if (window.__kotobaManga) return;
-  window.__kotobaManga = true;
+  // A tab opened before the extension was reloaded keeps the old copy of this script, which can no
+  // longer talk to the extension. The toolbar buttons then inject a fresh copy; it retires the old one.
+  const prev = window.__kotobaManga;
+  if (prev && typeof prev.alive === 'function' && prev.alive()) return;
+  document.dispatchEvent(new CustomEvent('kotoba-manga-replaced'));
+  document.querySelectorAll('#kotoba-manga-host, #kotoba-manga-text').forEach(e => e.remove());
+  let dead = false;
+  window.__kotobaManga = { alive: () => !dead && !!(globalThis.chrome && chrome.runtime && chrome.runtime.id) };
 
   const send = msg => new Promise(res => {
     try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: 'Kotoba Manga was reloaded: refresh this page.' } : (r || {}))); }
@@ -35,7 +41,9 @@
   plainBox.id = 'kotoba-manga-text';
   plainBox.setAttribute('lang', 'ja');
   plainBox.style.cssText = 'all:initial;position:fixed;z-index:2147483645;top:0;left:0;width:0;height:0;';
+  document.addEventListener('kotoba-manga-replaced', () => { dead = true; S = null; host.remove(); plainBox.remove(); });
   function mount() {
+    if (dead) return;
     if (!host.isConnected) document.documentElement.appendChild(host);
     if (!plainBox.isConnected) (document.body || document.documentElement).appendChild(plainBox);
     mounted = true;
@@ -447,7 +455,7 @@
     return best;
   }
   let raf = 0;
-  const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (state.shapes.length || state.drawing) renderAll(); Card.place(); }); };
+  const schedule = () => { if (!raf && !dead) raf = requestAnimationFrame(() => { raf = 0; if (state.shapes.length || state.drawing) renderAll(); Card.place(); }); };
   window.addEventListener('scroll', schedule, true);
   window.addEventListener('resize', schedule);
   setInterval(schedule, 700);
@@ -568,7 +576,9 @@
 
   // ---------------- the batch run ----------------
   let prog = null;
-  chrome.runtime.onMessage.addListener(msg => {
+  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (dead) return;
+    if (msg.type === 'mm-ping') { reply({ ok: !!S }); return; }
     if (msg.type === 'mm-progress' && prog) {
       if (msg.stage === 'download') prog.set(`Downloading manga-ocr (one time) ${Math.round(msg.got / 1e6)} / ${Math.round(msg.total / 1e6)} MB`, msg.got / msg.total);
       else if (msg.stage === 'init') prog.set('Starting manga-ocr…', null);
@@ -971,6 +981,7 @@
   function command(cmd) {
     if (!S) return;
     if (cmd === 'draw') setDrawing(!state.drawing);
+    else if (/^draw:/.test(cmd)) { setTool(cmd.slice(5)); setDrawing(true); }
     else if (cmd === 'run') runAll();
     else if (cmd === 'jponly') {
       const on = !S.jpOnly;
@@ -1003,6 +1014,7 @@
 
   // ---------------- page changes (single-page readers) ----------------
   setInterval(() => {
+    if (dead) return;
     const k = pageKey();
     if (k === state.url) return;
     state.url = k; state.sel = null; Card.hide(); closeModal();
