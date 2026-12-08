@@ -552,3 +552,9 @@ body.vpaused #stage.has-video #vctlToggle{display:block}
 .ss-item:hover{background:var(--panel2)}
 .ss-item>span:first-child{flex:1;word-break:break-all}
 .ss-back{color:var(--mute);font-size:12px}
+
+.jm-check{display:flex;gap:8px;justify-content:center;margin:14px auto 4px;max-width:460px}
+.jm-check input{flex:1;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font:14px system-ui}
+.ss-item .ss-count{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
+.ss-item .ss-count.yes{color:#7fe0a4}.ss-item .ss-count.no{color:#ff9a9a}
+.ss-item a.ss-open{font-size:12px;color:#9cc7ff;margin-left:8px;white-space:nowrap}

@@ -58,3 +58,32 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 // keep the worker alive while recording
 setInterval(() => { if (CAP.on) chrome.storage.session.set({ capAlive: Date.now() }); }, 20000);
+
+// ---------- address bar: type "jimaku <show>" to check if Jimaku has Japanese subs ----------
+const JM = { t: null, last: [] };
+const xmlEsc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+chrome.omnibox.setDefaultSuggestion({ description: 'Search Jimaku for <match>%s</match> in Kotoba Mine' });
+chrome.omnibox.onInputChanged.addListener((text, suggest) => {
+  clearTimeout(JM.t);
+  const q = text.trim(); if (q.length < 2) return;
+  JM.t = setTimeout(async () => {
+    const { jimakuKey } = await chrome.storage.local.get('jimakuKey');
+    if (!jimakuKey) { chrome.omnibox.setDefaultSuggestion({ description: 'Add your Jimaku API key first: press Enter to open the search in Kotoba Mine' }); return; }
+    try {
+      const r = await fetch(`https://jimaku.cc/api/entries/search?anime=true&query=${encodeURIComponent(q)}`, { headers: { Authorization: jimakuKey } });
+      const list = r.ok ? await r.json() : [];
+      JM.last = list;
+      chrome.omnibox.setDefaultSuggestion({ description: list.length ? `Jimaku has <match>${list.length}</match> show${list.length > 1 ? 's' : ''} for "${xmlEsc(q)}" · Enter = see them in Kotoba Mine` : `<dim>Not on Jimaku:</dim> "${xmlEsc(q)}" (try the Japanese or romaji title)` });
+      suggest(list.slice(0, 8).map(e => ({ content: 'jimaku-entry:' + e.id, description: `<match>${xmlEsc(e.english_name || e.name)}</match>${e.japanese_name ? ' <dim>' + xmlEsc(e.japanese_name) + '</dim>' : ''} <url>jimaku.cc/entry/${e.id}</url>` })));
+    } catch {}
+  }, 300);
+});
+chrome.omnibox.onInputEntered.addListener(async (text, disposition) => {
+  const m = text.match(/^jimaku-entry:(\d+)$/);
+  const url = m ? `https://jimaku.cc/entry/${m[1]}` : chrome.runtime.getURL('player.html') + '#jimaku=' + encodeURIComponent(text.trim());
+  if (!m) { // reuse an open player
+    const [tab] = await chrome.tabs.query({ url: chrome.runtime.getURL('player.html') + '*' });
+    if (tab) { await chrome.tabs.update(tab.id, { active: true }); chrome.tabs.sendMessage(tab.id, { type: 'km-jimaku', q: text.trim() }).catch(() => {}); return; }
+  }
+  if (disposition === 'currentTab') chrome.tabs.update({ url }); else chrome.tabs.create({ url, active: disposition !== 'newBackgroundTab' });
+});

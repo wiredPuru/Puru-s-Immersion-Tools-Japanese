@@ -3713,7 +3713,7 @@ const SS_SRC = {
   jimaku: { lab: 'Jimaku API key', link: 'https://jimaku.cc/account', linkText: 'get a free key (jimaku.cc → Account)', store: 'jimakuKey' },
   os: { lab: 'OpenSubtitles API key', link: 'https://www.opensubtitles.com/en/consumers', linkText: 'get a free key (opensubtitles.com → API consumers)', store: 'osKey' }
 };
-async function openSubSearch() {
+async function openSubSearch(query) {
   const dlg = $('#dlgSubSearch');
   const st = await chrome.storage.local.get(['jimakuKey', 'osKey', 'ssSrc']);
   S.ss = { src: st.ssSrc || 'jimaku', keys: { jimaku: st.jimakuKey || '', os: st.osKey || '' } };
@@ -3724,8 +3724,39 @@ async function openSubSearch() {
     $('#ssEp').value = p.ep || ''; $('#ssSeason').value = p.season || '';
     S.ss.lastFor = name;
   }
+  if (query) { S.ss.src = 'jimaku'; $('#ssQ').value = query; $('#ssEp').value = ''; }
   ssPaint(); $('#ssList').innerHTML = ''; $('#ssMsg').textContent = '';
-  dlg.showModal(); $('#ssQ').focus();
+  if (!dlg.open) dlg.showModal();
+  $('#ssQ').focus();
+  if (query && S.ss.keys.jimaku) $('#dlgSubSearch form').requestSubmit();
+}
+// quick check from the start screen, the address bar ("jimaku <show>") or player.html#jimaku=<show>
+$('#jmCheck').addEventListener('submit', e => { e.preventDefault(); const q = $('#jmCheckQ').value.trim(); if (q) openSubSearch(q); });
+chrome.runtime.onMessage.addListener(m => { if (m && m.type === 'km-jimaku') openSubSearch(m.q); });
+{
+  const h = location.hash.match(/^#jimaku=(.*)$/);
+  if (h) { history.replaceState(null, '', location.pathname); setTimeout(() => openSubSearch(decodeURIComponent(h[1])), 300); }
+}
+// search as you type (Jimaku)
+$('#ssQ').addEventListener('input', () => {
+  clearTimeout(S.ssTyping);
+  if (!S.ss || S.ss.src !== 'jimaku' || !S.ss.keys.jimaku || $('#ssQ').value.trim().length < 2) return;
+  S.ssTyping = setTimeout(() => $('#dlgSubSearch form').requestSubmit(), 450);
+});
+// how many subtitle files each show has, filled in after the list appears
+async function ssCounts(list) {
+  const my = S.ss.searchId = (S.ss.searchId || 0) + 1;
+  for (let n = 0; n < Math.min(list.length, 12); n++) {
+    if (S.ss.searchId !== my) return;
+    const el = document.querySelector(`#ssList [data-entry="${n}"] .ss-count`); if (!el) continue;
+    try {
+      const files = await SubSearch.jimakuFiles(list[n].id, null, S.ss.keys.jimaku);
+      if (S.ss.searchId !== my) return;
+      const eps = [...new Set(files.map(f => Folders.parseEp(f.name).ep).filter(Boolean))].sort((a, b) => a - b);
+      el.textContent = files.length ? `✓ ${files.length} file${files.length > 1 ? 's' : ''}${eps.length > 1 ? ` · ep ${eps[0]}–${eps[eps.length - 1]}` : ''}` : '✗ no files yet';
+      el.classList.add(files.length ? 'yes' : 'no');
+    } catch { el.textContent = ''; }
+  }
 }
 function ssPaint() {
   const src = S.ss.src, d = SS_SRC[src];
@@ -3750,7 +3781,8 @@ $('#dlgSubSearch form').addEventListener('submit', async e => {
       const list = await SubSearch.jimakuSearch(q, key);
       S.ss.entries = list;
       ssMsg(list.length ? `${list.length} shows. Pick one${ep ? ` to see episode ${ep}` : ''}.` : 'Nothing found on Jimaku. Try the Japanese or romaji title.');
-      $('#ssList').innerHTML = list.map((x, n) => `<div class="ss-item" data-entry="${n}"><b>${esc(x.title)}</b> <span class="hint">${esc(x.ja)}${x.romaji && x.romaji !== x.title ? ' · ' + esc(x.romaji) : ''}</span></div>`).join('');
+      $('#ssList').innerHTML = list.map((x, n) => `<div class="ss-item" data-entry="${n}"><b>${esc(x.title)}</b> <span class="hint">${esc(x.ja)}${x.romaji && x.romaji !== x.title ? ' · ' + esc(x.romaji) : ''}</span><span class="ss-count">…</span><a class="ss-open" href="https://jimaku.cc/entry/${encodeURIComponent(x.id)}" target="_blank" rel="noopener" title="Open this show on jimaku.cc">jimaku.cc ↗</a></div>`).join('');
+      ssCounts(list);
     } else {
       const list = await SubSearch.osSearch({ query: q, lang: $('#ssLang').value, season: +$('#ssSeason').value || null, ep }, key);
       S.ss.files = list.map(f => ({ ...f, os: true }));
@@ -3766,7 +3798,9 @@ function ssFiles() {
 }
 $('#ssList').addEventListener('click', async e => {
   const ent = e.target.closest('[data-entry]');
+  if (e.target.closest('a.ss-open')) return;
   if (ent) {
+    if (S.ss) S.ss.searchId = (S.ss.searchId || 0) + 1; // stop filling in counts
     const x = S.ss.entries[+ent.dataset.entry], ep = +$('#ssEp').value || null;
     ssMsg('Loading files…');
     try {

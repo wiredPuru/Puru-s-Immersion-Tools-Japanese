@@ -222,3 +222,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Link for **Kotoba Everywhere** (the extension that shows your known words on every web page). `js/external.js`, loaded by the background,
   answers only Kotoba Everywhere's fixed ID with: your known/learning words (Migaku + Anki + marks), dictionary entries, pitch, frequency,
   word audio, and "mark known". It tells Kotoba Everywhere when your words change. Nothing else changed.
+
+## 0.20.0
+- Quick "is it on Jimaku?" check, no video needed:
+  - Start screen: **Check Jimaku** box.
+  - Address bar: type `jimaku`, press Space or Tab, then a show name. Suggestions show the matching shows; pick one to open it on jimaku.cc, or press Enter to see them in Kotoba Mine.
+  - The Find subtitles dialog searches as you type (Jimaku), shows each show's file count and episode range (✓ 28 files · ep 1–28 / ✗ no files yet), and has a jimaku.cc ↗ link per show.
+- Test: `test/jimakucheck.js` (mock Jimaku).
