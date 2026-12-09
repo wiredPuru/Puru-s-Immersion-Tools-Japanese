@@ -283,3 +283,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.26.1
 - The clips window no longer reuses a name saved with the subtitles before 0.26 when it belongs to another show (e.g. "Welcome to the N H K -" next to Yagate lines, saved while the old video's subtitles were stuck). A saved name is reused only for the video it was made for; older saves only if the show title matches. Otherwise the name comes from the video ("Yagate Kimi ni Naru Ep 06").
 - Test: `test/folderlib.js` (stale saved name is replaced).
+
+## 0.27.0
+- **Ranges you mark with [ and ] are clips.** Press `[` on the first line and `]` on the last (or drag across lines in the transcript), name it, and the scene bar now has **Make clips…**. It opens Episode → clips with your range first (marked ★, the only one ticked). The same dialog and options as the per-line clips: one card per line (i+1 lines as listening cloze), AI breakdown, audio, video, .srt, the ffmpeg commands, duplicate checks, ▶ preview. Marks snap to whole subtitle lines.
+- Each range gets its own deck, `<root>::<episode>::My clips::<name>`, and files named `<episode> <name>.mp3`/`.mp4`/`.ja.srt`. Every saved range also shows in Library → Episode → clips (★, in front of the auto-split clips) with its made marks.
+- The loop, line-by-line and hide-subtitles scene tools are unchanged.
+- ffmpeg script: newer ffmpeg builds print `[mp4] Application provided duration … is invalid` for the subtitle track of each video. The videos were fine; that one line is now hidden (other errors still show). Not reproducible with the ffmpeg 6 used for testing here, so this hides the message rather than changing the subtitle timing.
+- Test: `test/markclips.js` (mark with the keys, ★ row, deck and file names, cards, audio, ffmpeg commands, reopening from the Library).

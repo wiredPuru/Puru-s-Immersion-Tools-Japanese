@@ -619,3 +619,6 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 .clip-vopts{flex-wrap:wrap;align-items:center;gap:8px 16px}
 .clip-vopts[hidden],#clipVOpts label[hidden]{display:none}
 #clipPath{flex:1}
+
+.clip-mark{color:var(--accent)}
+#clipMarkHint{margin:4px 0 0}

@@ -136,6 +136,7 @@
     <label class="field">Lines per clip<input id="clipN" type="number" min="2" max="60"></label></div>
   <div class="clip-head"><span id="clipCount" class="hint"></span><span class="spacer"></span><button type="button" class="btn small ghost" id="clipAll">All</button><button type="button" class="btn small ghost" id="clipNone">None</button><button type="button" class="btn small ghost" id="clipNew">Not made yet</button></div>
   <div id="clipList" data-multi></div>
+  <p class="hint" id="clipMarkHint">★ = a range you marked with [ and ]. It gets its own deck under “My clips”.</p>
   <div id="clipPvBox" hidden><video id="clipPv" preload="auto"></video><div class="clip-pv-side"><b id="clipPvTitle"></b><div id="clipPvLine"></div><button type="button" class="btn small ghost" id="clipPvStop">■ Stop</button></div></div>
   <h3>Make</h3>
   <label class="chk"><input type="checkbox" id="clipCards"> Anki cards: one per line (i+1 lines as listening cloze), the clip on the back, a deck per clip</label>

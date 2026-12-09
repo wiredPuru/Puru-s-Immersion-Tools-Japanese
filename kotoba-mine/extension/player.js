@@ -3020,7 +3020,7 @@ function openSceneDialog(sc) {
     await saveScenes(list);
     $('#dlgScene').close();
     enterScene(old || sc);
-    toast(`Saved scene “${name}”. It's in the Library under this episode.`, 'ok', 3500);
+    toast(`Saved “${name}”. Press Make clips… on the scene bar for cards, audio or video.`, 'ok', 3500);
   };
   $('#dlgScene').showModal();
   $('#sceneName').select();
@@ -3055,12 +3055,14 @@ function renderSceneBar() {
       <button class="btn small${sc.loop ? '' : ' ghost'}" type="button" id="scLoop" title="Start again from the top when the scene ends">⟳ Loop ${sc.loop ? 'on' : 'off'}</button>
       <button class="btn small${S.shadow ? '' : ' ghost'}" type="button" id="scLines" title="Plays one line, pauses for you to repeat it (shadowing, ${keyName(S.settings.hotkeys.shadow)})">Line by line</button>
       <button class="btn small${document.body.classList.contains('subs-hidden') ? '' : ' ghost'}" type="button" id="scHide" title="Hide the subtitles to test your ears. Hover the subtitle area to peek.">Hide subs</button>
+      <button class="btn small" type="button" id="scClips" title="Make Anki cards, audio, video or ffmpeg commands from this range, like the per-line clips">Make clips…</button>
       <button class="btn small ghost" type="button" id="scPack">Export pack</button>
       <button class="btn small ghost" type="button" id="scEdit" title="Rename, or change where it starts and ends">Edit</button></div>`;
   $('#scExit').onclick = exitScene;
   $('#scLoop').onclick = () => { sc.loop = !sc.loop; renderSceneBar(); };
   $('#scLines').onclick = () => { toggleShadow(); renderSceneBar(); };
   $('#scHide').onclick = () => { document.body.classList.toggle('subs-hidden'); renderSceneBar(); };
+  $('#scClips').onclick = () => openClips('s-' + sc.id);
   $('#scPack').onclick = () => openScenePack(sc);
   $('#scEdit').onclick = () => openSceneEdit(sc);
 }
@@ -3316,8 +3318,19 @@ function clipNameFits(info) {
   const t = norm(SubSearch.guessTitle(S.videoName || '')).slice(0, 4);
   return !!t && norm(info.name).startsWith(t);
 }
-const clipDeckName = (root, name, no) => `${root}::${name.replace(/::+/g, ' - ')}::Clip ${pad2(no)}`;
-const clipBase = (name, no) => `${safeName(name)} Clip ${pad2(no)}`;
+const clipLabel = c => c.custom ? c.label : `Clip ${pad2(c.no)}`;
+const clipDeckFor = (root, name, c) => `${root}::${name.replace(/::+/g, ' - ')}::${c.custom ? 'My clips::' + c.label.replace(/::+/g, ' - ') : 'Clip ' + pad2(c.no)}`;
+const clipBaseFor = (name, c) => c.custom ? `${safeName(name)} ${safeName(c.label)}` : `${safeName(name)} Clip ${pad2(c.no)}`;
+// ranges you marked with [ and ] (saved scenes of this episode) are clips too, in front of the auto-split ones
+async function clipCustom() {
+  const out = [];
+  for (const sc of await scenesOf()) {
+    if (!S.cues[sc.a] || !S.cues[sc.b] || sc.a > sc.b) continue;
+    const lines = []; for (let i = sc.a; i <= sc.b; i++) if (JP.hasJapanese(S.cues[i].text)) lines.push(i);
+    if (lines.length) out.push({ no: 901 + out.length, custom: true, label: sc.name, lines, a: sc.a, b: sc.b, key: 's-' + sc.id });
+  }
+  return out;
+}
 async function clipInfo() { const ep = S.subName && await Library.get(S.subName); return (ep && ep.clips) || { made: {} }; }
 
 // an open clips window follows the video and subtitles you switch to
@@ -3325,7 +3338,8 @@ function clipsFollow() {
   clearTimeout(S.clipFollowT);
   S.clipFollowT = setTimeout(() => { const d = $('#dlgClips'); if (d.open && !S.clipRun) { stopClipPreview(); if (S.cues.length && S.videoFile) openClips(); else d.close(); } }, 300);
 }
-async function openClips() {
+async function openClips(focus) {
+  S.clipFocus = typeof focus === 'string' ? focus : null;
   if (S.clipRun) { if (!$('#dlgClips').open) $('#dlgClips').showModal(); return; }
   if (!S.cues.length || !S.videoFile) { toast('Open an episode (video + Japanese subtitles) first.'); return; }
   const s = S.settings, info = await clipInfo();
@@ -3358,13 +3372,14 @@ async function renderClipList(fresh) {
   const info = await clipInfo();
   const prev = fresh ? null : new Set([...document.querySelectorAll('#clipList input:checked')].map(x => x.dataset.key));
   S.clipMade = info.made;
-  S.clips = clipSplit($('#clipN').value);
+  S.clips = [...await clipCustom(), ...clipSplit($('#clipN').value)];
+  const focus = S.clipFocus; S.clipFocus = null;
   const known = S.mine && S.mine.knownLines;
   $('#clipList').innerHTML = S.clips.map(c => {
     const made = info.made[c.key], kn = known ? c.lines.filter(i => known.has(i)).length : null;
-    const on = prev ? prev.has(c.key) : !made;
+    const on = prev ? prev.has(c.key) : focus ? c.key === focus : !made;
     return `<label class="clip-row" data-key="${c.key}"><input type="checkbox" data-key="${c.key}"${on ? ' checked' : ''}><button type="button" class="clip-play${S.clipPv === c.key ? ' on' : ''}" title="Play this clip">${S.clipPv === c.key ? '■' : '▶'}</button>
-      <b>Clip ${pad2(c.no)}</b><span class="hint">${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}</span>
+      <b${c.custom ? ' class="clip-mark" title="A range you marked with [ and ]"' : ''}>${c.custom ? '★ ' : ''}${esc(clipLabel(c))}</b><span class="hint">${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}</span>
       <span class="clip-first">${esc(S.cues[c.a].text.replace(/\n/g, ' '))}</span>
       <span>${made ? '<span class="clip-made" title="Made ' + esc(new Date(made.at).toLocaleString()) + '">✓ made</span> ' : ''}<span class="clip-known">${c.lines.length} lines${kn != null ? ` · ${kn} known` : ''}</span></span></label>`;
   }).join('') || '<p class="hint" style="padding:8px">No Japanese lines in these subtitles.</p>';
@@ -3377,7 +3392,7 @@ function clipSummary() {
   $('#clipCount').textContent = `${S.clips.length} clips · ${list.length} picked · ${lines} lines${again ? ` · ${again} made before (only what's missing is added)` : ''}`;
   const sec = list.reduce((a, c) => a + sceneT1(c) - sceneT0(c), 0);
   $('#clipVideoTime').textContent = sec < 60 ? Math.round(sec) + ' s' : Math.round(sec / 60) + ' min';
-  $('#clipDeckEx').textContent = 'e.g. ' + clipDeckName($('#clipDeckRoot').value.trim() || `${S.settings.deck}::Clips`, $('#clipName').value.trim() || clipEpName(), (list[0] || { no: 1 }).no);
+  $('#clipDeckEx').textContent = 'e.g. ' + clipDeckFor($('#clipDeckRoot').value.trim() || `${S.settings.deck}::Clips`, $('#clipName').value.trim() || clipEpName(), list[0] || { no: 1 });
   if (!S.clipRun) $('#clipGo').textContent = list.length ? `Make ${list.length} clip${list.length === 1 ? '' : 's'}` : 'Make clips';
   $('#clipVOpts').hidden = !$('#clipVideo').checked;
   $('#clipBd').disabled = !$('#clipCards').checked || S.settings.aiMode === 'off';
@@ -3400,7 +3415,7 @@ function clipPreview(c) {
   pv.volume = video.volume; pv.muted = video.muted;
   S.clipPv = c.key; $('#clipPvBox').hidden = false;
   const b = document.querySelector(`#clipList .clip-row[data-key="${c.key}"] .clip-play`); if (b) { b.classList.add('on'); b.textContent = '■'; }
-  $('#clipPvTitle').textContent = `Clip ${pad2(c.no)} · ${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}`;
+  $('#clipPvTitle').textContent = `${clipLabel(c)} · ${fmt(S.cues[c.a].start)}–${fmt(S.cues[c.b].end)}`;
   const t0 = sceneT0(c), t1 = sceneT1(c);
   const line = () => { const t = pv.currentTime - S.offset, i = Subs.activeIndex(S.cues, t); $('#clipPvLine').textContent = i >= c.a && i <= c.b && t <= S.cues[i].end ? S.cues[i].text : ''; };
   pv.ontimeupdate = () => { line(); if (pv.currentTime >= t1) stopClipPreview(); };
@@ -3561,6 +3576,7 @@ function clipFfmpeg(list, name, want) {
     'echo "Video: $PWD/$VIDEO"',
     `mkdir -p ${shq(dir)} && cd ${shq(dir)} || exit 1`];
   const FF = '"$FFB" -nostdin -hide_banner -loglevel error -y';
+  // newer ffmpeg builds print "[mp4] Application provided duration … is invalid" for the subtitle track of every video; the file is fine, so only that line is hidden
   const burnIt = want.video && want.burn !== 'none';
   // Homebrew's plain ffmpeg has no libass (can't burn subtitles); its "ffmpeg-full" does and is used when installed
   L.push('FFB=ffmpeg; for c in /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg /usr/local/opt/ffmpeg-full/bin/ffmpeg; do [ -x "$c" ] && FFB="$c" && break; done',
@@ -3569,20 +3585,20 @@ function clipFfmpeg(list, name, want) {
     '[ $HAS_ASS = 1 ] || echo "Your ffmpeg cannot burn subtitles (it was built without libass). Fix: brew install ffmpeg-full, then paste these commands again. For now each video gets a Japanese subtitle track you can turn on instead."');
   const hb = burnHas(want.burn);
   for (const c of list) {
-    const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBase(name, c.no), tmp = `km_clip${pad2(c.no)}`;
+    const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBaseFor(name, c), tmp = `km_clip${pad2(c.no)}`;
     const needSrt = want.srt || (want.video && (want.soft || want.burn !== 'none'));
     if (needSrt) L.push(`cat > ${tmp}.ja.srt <<'KM_SUB_END'`, sceneSrt(c, false).trim(), 'KM_SUB_END');
     if (want.video && want.burn !== 'none') L.push(`cat > ${tmp}.ass <<'KM_SUB_END'`, clipAss(c, want.burn, W, H).trim(), 'KM_SUB_END');
     const skip = f => want.replace ? '' : `if [ -s ${shq(f)} ]; then echo ${shq(f + ' is already there, kept')}; else `, fi = want.replace ? '' : '; fi';
-    if (want.audio) L.push(`${skip(base + '.mp3')}echo ${shq('Clip ' + pad2(c.no) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}${fi}`);
+    if (want.audio) L.push(`${skip(base + '.mp3')}echo ${shq(clipLabel(c) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}${fi}`);
     if (want.video) {
       const vf = [];
       if (+want.size && +want.size < H) vf.push(`scale=-2:${+want.size}`);
       if (want.burn !== 'none') vf.push(`ass=${tmp}.ass`);
-      const vcmd = (vf, soft) => `${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')}`;
+      const vcmd = (vf, soft) => `${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')} 2>&1 | { grep -v 'Application provided duration' || true; }`;
       const run = want.burn === 'none' ? vcmd(vf, want.soft)
         : `if [ $HAS_ASS = 1 ]; then ${vcmd(vf, want.soft)}; else ${vcmd(vf.filter(x => !/^ass=/.test(x)), true)}; fi`; // no libass: subtitle track instead
-      L.push(`${skip(base + '.mp4')}echo ${shq('Clip ' + pad2(c.no) + ' video')}; ${run}${fi}`);
+      L.push(`${skip(base + '.mp4')}echo ${shq(clipLabel(c) + ' video')}; ${run}${fi}`);
     }
     if (want.srt) L.push(want.replace ? `mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}` : `[ -e ${shq(base + '.ja.srt')} ] || mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
     L.push(`rm -f ${tmp}.ja.srt ${tmp}.ass`);
@@ -3671,11 +3687,11 @@ async function makeClips() {
       const row = document.querySelector(`#clipList .clip-row[data-key="${c.key}"]`);
       document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
       if (row) { row.classList.add('run'); row.scrollIntoView({ block: 'nearest' }); }
-      const ci = list.indexOf(c), tag = `Clip ${pad2(c.no)} (${ci + 1} of ${list.length})`, fr = x => (ci + x) / list.length;
-      const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBase(name, c.no);
+      const ci = list.indexOf(c), tag = `${clipLabel(c)} (${ci + 1} of ${list.length})`, fr = x => (ci + x) / list.length;
+      const t0 = sceneT0(c), t1 = sceneT1(c), base = clipBaseFor(name, c);
       const prev = info.made[c.key] || {}, prevFiles = new Set(prev.files || []);
       // already there? Anki: lines already carded in this clip's deck. Files: in the folder (or made before, for Downloads)
-      const deck = clipDeckName(root, name, c.no);
+      const deck = clipDeckFor(root, name, c);
       let have = new Map();
       if (want.cards) { try { have = await clipExisting(deck); } catch (e) { console.warn('dup check', e); } }
       const todoLines = c.lines.filter(i => { const t = plainLine(cardLineHTML(i, null, '')); if (have.get(t) > 0) { have.set(t, have.get(t) - 1); return false; } return true; });
@@ -3707,7 +3723,7 @@ async function makeClips() {
             if (w) {
               while (cardBusy) await sleep(200);
               const r = await makeCard({ cue: i, idx, w }, false, { types: ['listenCloze'], decks: { listenCloze: deck } },
-                { batch: true, force: true, tags: [...tags, 'km-clip-i1'], extra: { ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole clip ${pad2(c.no)}`), Source: esc(`${name} · Clip ${pad2(c.no)} · line ${k + 1}/${c.lines.length}`) } });
+                { batch: true, force: true, tags: [...tags, 'km-clip-i1'], extra: { ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole ${clipLabel(c).replace(/^Clip/, 'clip')}`), Source: esc(`${name} · ${clipLabel(c)} · line ${k + 1}/${c.lines.length}`) } });
               if (r && r.ok) { made++; stats.cards++; stats.i1++; continue; }
               console.warn('i+1 listening cloze failed, making a clip card instead', r && r.err);
             }
@@ -3725,8 +3741,8 @@ async function makeClips() {
               SentenceEN: esc((bd && bd.translation) || enTextFor(i) || ''),
               Breakdown: breakdownHTML(bd, null),
               Picture: pic ? `<img src="${f}.jpg">` : '', Audio: `[sound:${f}.mp3]`,
-              ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole clip ${pad2(c.no)}`),
-              Source: esc(`${name} · Clip ${pad2(c.no)} · line ${k + 1}/${c.lines.length}`), Timestamp: fmt(cue.start)
+              ClipContext: ctxHTML(i), ClipAudio: audioButton(clipFile, `Whole ${clipLabel(c).replace(/^Clip/, 'clip')}`),
+              Source: esc(`${name} · ${clipLabel(c)} · line ${k + 1}/${c.lines.length}`), Timestamp: fmt(cue.start)
             };
             await Anki.addNote(deck, Anki.fieldsFor('clip', fields), tags, 'clip');
             made++; stats.cards++;
