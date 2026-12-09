@@ -279,3 +279,7 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Subtitles you attached to a video are remembered and come back when you switch to it again, and the folder table shows them. They win over the folder's name match; attaching by hand also replaces an earlier pick in the folder table.
 - The Episode → clips window follows the video: switching episodes (or loading other subtitles) refreshes the name, line count and clip list, and the window shows which video and subtitles it's using. Opening a video whose subtitles aren't known clears the previous video's lines instead of keeping them. Episode names like "Welcome to the N.H.K. - 03" become "Welcome to the NHK Ep 03".
 - Test: `test/folderlib.js` (folder picker stood in by OPFS: switcher, remembered subtitles, clips window follows, folder comprehension, stale subtitles cleared).
+
+## 0.26.1
+- The clips window no longer reuses a name saved with the subtitles before 0.26 when it belongs to another show (e.g. "Welcome to the N H K -" next to Yagate lines, saved while the old video's subtitles were stuck). A saved name is reused only for the video it was made for; older saves only if the show title matches. Otherwise the name comes from the video ("Yagate Kimi ni Naru Ep 06").
+- Test: `test/folderlib.js` (stale saved name is replaced).

@@ -3308,6 +3308,14 @@ function clipEpName() {
   const { season, ep } = Folders.parseEp(f);
   return (title + (season && season > 1 ? ` S${season}` : '') + (ep != null ? ` Ep ${pad2(ep)}` : '')).trim();
 }
+// a saved clip name is only reused for the video it was made for (older saves have no video: the show title must match)
+function clipNameFits(info) {
+  if (!info.name) return false;
+  if (info.video) return info.video === S.videoName;
+  const norm = x => String(x || '').toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]/g, '');
+  const t = norm(SubSearch.guessTitle(S.videoName || '')).slice(0, 4);
+  return !!t && norm(info.name).startsWith(t);
+}
 const clipDeckName = (root, name, no) => `${root}::${name.replace(/::+/g, ' - ')}::Clip ${pad2(no)}`;
 const clipBase = (name, no) => `${safeName(name)} Clip ${pad2(no)}`;
 async function clipInfo() { const ep = S.subName && await Library.get(S.subName); return (ep && ep.clips) || { made: {} }; }
@@ -3321,7 +3329,7 @@ async function openClips() {
   if (S.clipRun) { if (!$('#dlgClips').open) $('#dlgClips').showModal(); return; }
   if (!S.cues.length || !S.videoFile) { toast('Open an episode (video + Japanese subtitles) first.'); return; }
   const s = S.settings, info = await clipInfo();
-  $('#clipName').value = (info.name && (!info.video || info.video === S.videoName)) ? info.name : clipEpName();
+  $('#clipName').value = clipNameFits(info) ? info.name : clipEpName();
   $('#clipSrc').textContent = `${S.videoName} · Japanese: ${S.subName}`;
   $('#clipN').value = info.n || s.clipLines;
   $('#clipDeckRoot').value = s.clipDeck || `${s.deck}::Clips`;

@@ -55,6 +55,8 @@ fs.writeFileSync('/tmp/km_alt.srt', ALT); fs.writeFileSync('/tmp/km_alt2.srt', A
   // the clips window is open on episode 1…
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
   await page.click('.tab[data-tab=library]'); await page.waitForSelector('#libClips');
+  // a name saved before 0.26 (no video) from another show is not reused
+  await v(() => Library.update('km_alt.srt', { clips: { name: 'Welcome to the N H K -', n: 10, made: {} } }));
   await page.click('#libClips'); await page.waitForTimeout(500);
   const c1 = await v(() => ({ name: document.getElementById('clipName').value, src: document.getElementById('clipSrc').textContent, n: window.__km.clips.reduce((a, c) => a + c.lines.length, 0) }));
   check('clips window on episode 1', /01/.test(c1.name) && /Show - 01/.test(c1.src) && c1.n === 4, JSON.stringify(c1));
