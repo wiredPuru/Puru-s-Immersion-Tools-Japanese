@@ -70,7 +70,8 @@ const SubSearch = (() => {
     let n = (fname || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】/g, ' ').replace(/[._]/g, ' ');
     n = n.replace(/\bS\d{1,2}\s*E\d{1,4}\b.*$/i, '').replace(/\s-\s*\d{1,4}\b.*$/, '').replace(/\b(?:EP?|Episode)\s*\d+.*$/i, '').replace(/第\s*\d+\s*[話回].*$/, '');
     n = n.replace(/\b\d{3,4}p\b|\b(?:BD|WEB|WEB-?DL|HEVC|x26[45]|10bit|AAC|FLAC)\b/gi, ' ');
-    return n.replace(/\s+/g, ' ').trim();
+    // "N H K" (from N.H.K) → "NHK"; no dangling " -" at the end
+    return n.replace(/\s+/g, ' ').replace(/\b([A-Za-z]) (?=[A-Za-z]\b)/g, '$1').replace(/[\s\-–:~]+$/, '').trim();
   }
   // ---- Jimaku without spamming it ----
   // The whole show list is downloaded once a day and searched locally (typing costs nothing).

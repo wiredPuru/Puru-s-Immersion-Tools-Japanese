@@ -131,6 +131,13 @@ rt{font-size:.45em;font-weight:500;opacity:.92;user-select:none}
 .furi-hover #subLine rt{visibility:hidden}
 .furi-hover #subLine:hover rt{visibility:visible}
 #audioTrack{max-width:220px}
+#epPick{max-width:240px}
+.lib-hist>summary{cursor:pointer;list-style:none}
+.lib-hist>summary::-webkit-details-marker{display:none}
+.lib-hist>summary h4{display:inline}
+.lib-hist>summary h4::before{content:'▸ ';color:var(--mute)}
+.lib-hist[open]>summary h4::before{content:'▾ '}
+.clip-src{margin:-4px 0 8px;font-size:12px}
 .toast a{margin-left:8px}
 
 .bd-chunk{padding:10px 0;border-top:1px solid var(--line)}
@@ -368,7 +375,9 @@ body.prime-hide-ja:not(.prime-ja) #subLine:hover{opacity:1}
 #modeBadge{position:absolute;top:12px;right:12px;z-index:30;background:rgba(31,111,92,.85);color:#fff;font:600 11px system-ui;padding:3px 9px;border-radius:10px}
 .fd-nav{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}.fd-nav b{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fd-table{table-layout:fixed;width:100%}.fd-table th:first-child{width:22px}.fd-table th:last-child{width:52px}.fd-table select{width:100%;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;font-size:11px}
-.fd-table td:nth-child(2){max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd-table th:nth-child(n+3):not(:last-child){width:46px}
+.fd-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fd-subs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:3px}
 
 /* 0.12 — breakdown window */
 #bdBackdrop{display:none}

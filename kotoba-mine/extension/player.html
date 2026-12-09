@@ -8,9 +8,11 @@
 <body>
 <header id="bar">
   <div class="brand">言葉<span>Mine</span></div>
+  <button class="btn ghost" id="btnFolder" type="button" title="Open a folder of episodes: pick and switch between them in the Library tab">Open folder</button>
   <label class="btn" title="Open a local video file (you can pick its subtitle files at the same time)">Open video<input type="file" id="pickVideo" multiple accept="video/*,.mkv,.mp4,.m4v,.webm,.mov,.srt,.ass,.ssa,.vtt" hidden></label>
   <label class="btn" hidden title="Open an .srt / .ass / .vtt subtitle file">Open subtitles<input type="file" id="pickSubs" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
   <label class="btn ghost" hidden title="Open English subtitles to show under the Japanese (dual subtitles)">EN subs<input type="file" id="pickSubsEn" accept=".srt,.ass,.ssa,.vtt,text/plain" hidden></label>
+  <select id="epPick" hidden title="Episodes in the folder you opened: pick one to switch to it"></select>
   <select id="audioTrack" hidden title="Audio tracks inside the MKV"></select>
   <button class="btn ghost" id="btnSubs" type="button" title="Choose Japanese and English subtitles, import files, size and position (or right-click the video)">Subs ▾</button>
   <div id="names"></div>
@@ -129,6 +131,7 @@
 </form></dialog>
 <dialog id="dlgClips"><form method="dialog" class="choose-form clips-form">
   <h2>Episode → clips</h2>
+  <p class="hint clip-src" id="clipSrc"></p>
   <div class="sc-range"><label class="field">Name<input id="clipName" type="text" placeholder="K-On Ep 01"></label>
     <label class="field">Lines per clip<input id="clipN" type="number" min="2" max="60"></label></div>
   <div class="clip-head"><span id="clipCount" class="hint"></span><span class="spacer"></span><button type="button" class="btn small ghost" id="clipAll">All</button><button type="button" class="btn small ghost" id="clipNone">None</button><button type="button" class="btn small ghost" id="clipNew">Not made yet</button></div>

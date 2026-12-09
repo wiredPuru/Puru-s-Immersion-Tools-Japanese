@@ -298,6 +298,8 @@ function openVideo(file) {
   $('#stage').classList.add('has-video');
   autoSubs(file).catch(e => console.warn('autoSubs', e));
   updateNames();
+  if (S.folder) renderEpPick();
+  clipsFollow();
   S.enOffset = null;
   chrome.storage.local.get(['offsets', 'enOffsets']).then(o => {
     S.offset = (o.offsets || {})[file.name] || 0; showOffset();
@@ -339,6 +341,9 @@ async function subMemSet(patch) {
   const v = S.videoName; if (!v) return;
   const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
   all[v] = { ...(all[v] || {}), ...patch };
+  // what you attach now beats an earlier pick in the folder table
+  const o = S.folder && S.folder.over[v];
+  if (o) { let ch = false; for (const [k, lang] of [['jp', 'ja'], ['en', 'en']]) if (k in patch && lang in o) { delete o[lang]; ch = true; } if (ch) chrome.storage.local.set({ folderOver: S.folder.over }); }
   const keys = Object.keys(all); if (keys.length > 500) delete all[keys[0]];
   await chrome.storage.local.set({ subMemory: all });
 }
@@ -375,6 +380,7 @@ async function autoSubs(file) {
       if (ep) { loadCues(Library.toCues(ep), ep.name, true); jpDone = true; loaded.push('Japanese: ' + ep.name); }
     }
   }
+  if (!jpDone && S.subName && stale(S.subName)) { clearJa(); toast('No Japanese subtitles found for this video. Pick them in Subs ▾ (or Find subtitles online).', '', 6000); }
   if (!jpDone && !S.subName && emb.length) toast('This video has embedded subtitles. Right-click the subtitle area or use Subs ▾ to pick them.', '', 6000);
   // English
   if (mem.en === '') { if (S.enCues) englishOff(); }
@@ -426,6 +432,14 @@ function enTextFor(i) {
 function loadSubText(txt, name) {
   loadCues(Subs.parse(txt, name), name);
 }
+// the Japanese subtitles belonged to another video: clear them
+function clearJa() {
+  if (S.scene) exitScene();
+  S.cues = []; S.words.clear(); S.subName = ''; S.subFor = null; S.mine = null; S.lastActive = -2;
+  updateNames(); updateCompChip(); renderTranscript(); renderSubtitle(true);
+  if (S.tab && S.tab !== 'transcript') PANELS[S.tab]();
+  clipsFollow();
+}
 function loadCues(cues, name, quiet) {
   if (!cues.length) { toast('No subtitle lines found in ' + name, 'err'); return; }
   if (S.scene) { S.scene = null; renderSceneBar(); document.body.classList.remove('subs-hidden'); }
@@ -439,6 +453,7 @@ function loadCues(cues, name, quiet) {
   S.subFor = S.videoName || null;
   if (S.videoName) subMemSet({ jp: name });
   if (S.tab && S.tab !== 'transcript') PANELS[S.tab]();
+  clipsFollow();
   if (!quiet) toast(`Loaded ${cues.length} subtitle lines`, 'ok', 2500);
 }
 // ---------- MKV: embedded subtitles + codec check ----------
@@ -2025,7 +2040,22 @@ async function renderLibrary() {
   let streak = 0; for (let k = 13; k >= 0; k--) { if ((days[k][1].cards || 0) > 0 || (days[k][1].watchSec || 0) > 300) streak++; else if (k < 13) break; }
   const totalCards = Object.values(stats).reduce((a, v) => a + (v.cards || 0), 0);
   eps.sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
-  box.innerHTML = `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
+  const thisEp = S.videoFile ? `<div class="lv-sec"><h4>This episode</h4><div class="mine-acts">
+      ${S.cues.length ? '<button class="btn small" type="button" id="libClips" title="Cut this episode into clips of N lines: a deck per clip, a card per line, audio or video files">Episode → clips</button>' : ''}
+      <button class="btn small ghost" type="button" id="libCondensed">Condensed audio</button></div><div id="libMsg" class="hint"></div></div>` : '';
+  const histInner = `<p class="hint">Every subtitle file you open is kept here. Add more to check them before you watch.</p>
+      <div class="mine-acts"><label class="btn small">Add subtitle files<input type="file" id="libAdd" multiple accept=".srt,.ass,.ssa,.vtt" hidden></label><label class="btn small ghost">Add a folder<input type="file" id="libAddDir" webkitdirectory hidden></label>
+      ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}</div>
+      <div id="libMsgAll" class="hint"></div>
+      <table class="lib-table"><tr><th>Episode</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th>Watched</th><th></th></tr>
+      ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</td>
+        <td>${compCell(ep.comp)}</td><td>${ep.comp ? ep.comp.i1 : '–'}</td><td>${ep.comp ? ep.comp.fresh : '–'}</td>
+        <td>${ep.dur ? Math.round(100 * ep.pos / ep.dur) + '%' : '–'}</td>
+        <td><button class="btn small ghost" type="button" data-open>Open</button><button class="icon" type="button" data-rm title="Remove from library">×</button></td></tr>`).join('')}</table>`;
+  // with a folder open, the folder's episodes are the list; the subtitle-file history folds away
+  const hist = S.folder ? `<details class="lv-sec lib-hist"><summary><h4>All subtitle files you've opened (${eps.length})</h4></summary>${histInner}</details>`
+    : `<div class="lv-sec"><h4>Episodes (${eps.length})</h4>${histInner}</div>`;
+  box.innerHTML = thisEp + `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
     <div class="lv-sec"><h4>Today</h4>
       <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total</div>
       <div class="lv-bars st-bars">${days.map(([d, v]) => `<div class="lv-bar" title="${d}: ${v.cards || 0} cards, ${Math.round((v.watchSec || 0) / 60)} min"><i style="height:${Math.round(100 * (v.cards || 0) / maxC)}%"></i><span>${d.slice(8)}</span></div>`).join('')}</div>
@@ -2035,19 +2065,7 @@ async function renderLibrary() {
       <div id="libResults"></div>
     </div>
     <div class="lv-sec"><h4>Scenes</h4><div id="libScenes"></div></div>
-    <div class="lv-sec"><h4>Episodes (${eps.length})</h4>
-      <p class="hint">Every subtitle file you open is kept here. Add more to check them before you watch.</p>
-      <div class="mine-acts"><label class="btn small">Add subtitle files<input type="file" id="libAdd" multiple accept=".srt,.ass,.ssa,.vtt" hidden></label><label class="btn small ghost">Add a folder<input type="file" id="libAddDir" webkitdirectory hidden></label>
-      ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}
-      ${S.videoFile ? '<button class="btn small ghost" type="button" id="libCondensed">Condensed audio of this episode</button>' : ''}
-      ${S.videoFile && S.cues.length ? '<button class="btn small ghost" type="button" id="libClips" title="Cut this episode into clips of N lines: a deck per clip, a card per line, audio or video files">Episode → clips</button>' : ''}</div>
-      <div id="libMsg" class="hint"></div>
-      <table class="lib-table"><tr><th>Episode</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th>Watched</th><th></th></tr>
-      ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</td>
-        <td>${ep.comp ? `<b class="${ep.comp.pct >= 90 ? 'g' : ep.comp.pct >= 80 ? 'y' : 'r'}">${ep.comp.pct}%</b>` : '–'}</td><td>${ep.comp ? ep.comp.i1 : '–'}</td><td>${ep.comp ? ep.comp.fresh : '–'}</td>
-        <td>${ep.dur ? Math.round(100 * ep.pos / ep.dur) + '%' : '–'}</td>
-        <td><button class="btn small ghost" type="button" data-open>Open</button><button class="icon" type="button" data-rm title="Remove from library">×</button></td></tr>`).join('')}</table>
-    </div>`;
+    ${hist}`;
   renderLibraryScenes($('#libScenes'));
   renderFolder($('#libFolder'));
   const search = () => librarySearch($('#libQ').value.trim(), $('#libG').value);
@@ -2063,7 +2081,7 @@ async function renderLibrary() {
   $('#libComp') && ($('#libComp').onclick = async () => {
     const list = await Library.all();
     for (let k = 0; k < list.length; k++) {
-      $('#libMsg').textContent = `Checking ${k + 1} of ${list.length}…`;
+      $('#libMsgAll').textContent = `Checking ${k + 1} of ${list.length}…`;
       await new Promise(r => setTimeout(r, 0));
       const comp = episodeComprehension(Library.toCues(list[k]));
       await Library.update(list[k].name, { comp });
@@ -2081,6 +2099,7 @@ async function renderLibrary() {
     } catch (e) { msg.textContent = 'Could not make condensed audio: ' + e.message + ' (very large files, or audio codecs Chrome can\'t decode such as AC-3, won\'t work).'; job.done(msg.textContent, 'err'); }
   });
 }
+const compCell = c => c ? `<b class="${c.pct >= 90 ? 'g' : c.pct >= 80 ? 'y' : 'r'}">${c.pct}%</b>` : '–';
 async function librarySearch(q, gid) {
   const out = $('#libResults');
   if (!q && !gid) { out.innerHTML = ''; return; }
@@ -2777,8 +2796,24 @@ async function scanFolders(h) {
 async function setFolder(vids, subs, label) {
   const over = (await chrome.storage.local.get('folderOver')).folderOver || {};
   S.folder = { label, vids, subs, over, eps: await Folders.build(vids, subs) };
+  renderEpPick();
   if (S.tab === 'library') renderLibrary();
 }
+// top-bar episode switcher for the folder you opened
+function renderEpPick() {
+  const sel = $('#epPick'), F = S.folder;
+  if (!F || !F.eps.length) { sel.hidden = true; sel.innerHTML = ''; return; }
+  const k = curEpisodeIndex(), short = n => n.replace(/\.[a-z0-9]{2,4}$/i, '');
+  sel.innerHTML = (k < 0 ? `<option value="-1">${esc(F.label)} · ${F.eps.length} episodes…</option>` : '') +
+    F.eps.map((ep, i) => `<option value="${i}">${ep.ep != null ? ep.ep + ' · ' : ''}${esc(short(ep.name))}</option>`).join('');
+  sel.value = String(k);
+  sel.hidden = false;
+}
+$('#epPick').onchange = e => { const k = +e.target.value; if (k >= 0) openEpisode(k); };
+$('#btnFolder').onclick = async () => {
+  if (canPickDir) { await pickVideoFolder(); if (S.folder) showTab('library'); return; }
+  showTab('library'); await renderLibrary(); $('#folderVidIn') && $('#folderVidIn').click();
+};
 async function folderFromHandles(h, ask) {
   const all = [h.video, ...(h.subs || [])].filter(Boolean);
   for (const d of all) {
@@ -2807,6 +2842,29 @@ async function pickSubFolder() {
   const n = S.folder.eps.filter(e => e.ja || e.en).length;
   toast(`Subtitles matched for ${n} of ${S.folder.eps.length} episodes.`, 'ok', 3000);
 }
+// Comprehension of every episode in the folder, from its Japanese subtitles (the ones you attached before, else the folder's match)
+async function folderComprehension(box) {
+  const F = S.folder; if (!F || !S.tokenizer) return;
+  const all = (await chrome.storage.local.get('epComp')).epComp || {}, mem = (await chrome.storage.local.get('subMemory')).subMemory || {};
+  let done = 0, none = 0;
+  for (let k = 0; k < F.eps.length; k++) {
+    const ep = F.eps[k];
+    $('#fdMsg') && ($('#fdMsg').textContent = ` Checking ${k + 1} of ${F.eps.length}…`);
+    await new Promise(r => setTimeout(r, 0));
+    let cues = null;
+    try {
+      const m = mem[ep.name] || {}, lib = m.jp && await Library.get(m.jp);
+      if (lib && !('ja' in (F.over[ep.name] || {}))) cues = Library.toCues(lib);
+      else { const f = epSub(ep, 'ja'); if (f) cues = Subs.parse(await readSubFile(await Folders.fileOf(f)), f.name); }
+    } catch (e) { console.warn('comprehension', ep.name, e); }
+    if (!cues || !cues.length) { none++; continue; }
+    all[ep.name] = episodeComprehension(cues); done++;
+  }
+  await chrome.storage.local.set({ epComp: all });
+  box = box.isConnected ? box : $('#libFolder'); if (!box) return;
+  renderFolder(box);
+  setTimeout(() => $('#fdMsg') && ($('#fdMsg').textContent = ` ${done} checked${none ? `, ${none} without Japanese subtitles (embedded ones are read when you open the episode)` : ''}.`), 50);
+}
 function epSub(ep, lang) {
   const o = (S.folder.over[ep.name] || {})[lang];
   if (o === '') return null; // you chose none
@@ -2816,15 +2874,23 @@ function epSub(ep, lang) {
 async function openEpisode(k) {
   const ep = S.folder && S.folder.eps[k]; if (!ep) return;
   try {
-    const vf = await Folders.fileOf(ep), ja = epSub(ep, 'ja'), en = epSub(ep, 'en');
-    S.skipAuto = !!ja;
+    const vf = await Folders.fileOf(ep), over = S.folder.over[ep.name] || {};
+    // subtitles you attached to this video before win over the folder's name match
+    const mem = await subMemGet(ep.name) || {};
+    const memJa = mem.jp && !('ja' in over) ? await Library.get(mem.jp) : null;
+    const memEn = !('en' in over) && mem.en !== undefined ? mem.en : null; // '' = you turned English off
+    const ja = memJa ? null : epSub(ep, 'ja'), en = memEn != null ? null : epSub(ep, 'en');
+    S.skipAuto = !!(memJa || ja);
     if (S.scene) exitScene();
-    englishOff(); // this episode's English (or none); embedded English may still be picked automatically
+    S.enCues = null; S.enName = ''; S.lastEn = -2; renderEnglish(true); // this episode's English (or none)
     openVideo(vf);
     await S.mkvProbe;
-    if (ja) await openSubs(await Folders.fileOf(ja), false, true);
-    if (en) await openSubs(await Folders.fileOf(en), true);
+    if (memJa) loadCues(Library.toCues(memJa), memJa.name, true);
+    else if (ja) await openSubs(await Folders.fileOf(ja), false, true);
+    if (memEn) { const c = await enGet(memEn); if (c) loadEnglish(c, memEn, true); }
+    else if (en) await openSubs(await Folders.fileOf(en), true);
     S.folder.cur = k;
+    renderEpPick();
     if (S.tab === 'library') renderLibrary();
   } catch (e) { toast('Could not open that episode: ' + e.message + ' (reconnect the folder in the Library tab)', 'err', 6000); }
 }
@@ -2848,13 +2914,22 @@ async function renderFolder(box) {
   if (!F) { box.innerHTML = acts + '<p class="hint">Pick the folder with your episodes, and the folder with your subtitle files if they are somewhere else. Japanese and English subtitles are found and matched to episodes by their names (S01E05, - 05, 第5話, [05] …).</p>'; }
   else {
     const k = curEpisodeIndex();
-    const opts = (ep, lang) => { const cur = epSub(ep, lang), list = F.subs.filter(s => s.lang === lang);
-      return `<select data-lang="${lang}" title="${esc(cur ? cur.path : 'none')}"><option value="*">${cur ? esc(short(cur.name)) : (lang === 'ja' ? 'embedded / none' : 'none')}</option>${list.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}</select>`; };
+    const comp = (await chrome.storage.local.get('epComp')).epComp || {};
+    if (!box.isConnected) return; // the Library re-rendered meanwhile
+    const mem = (await chrome.storage.local.get('subMemory')).subMemory || {};
+    if (!box.isConnected) return;
+    // the subtitles you attached to an episode before win over the folder's name match (see openEpisode)
+    const remembered = (ep, lang) => { const m = mem[ep.name], key = lang === 'ja' ? 'jp' : 'en'; return m && !(lang in (F.over[ep.name] || {})) && m[key] !== undefined && !(lang === 'ja' && !m.jp) ? m[key] : null; };
+    const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, list = F.subs.filter(s => s.lang === lang);
+      const label = r != null ? (r ? short(r) : 'none') : cur ? short(cur.name) : (lang === 'ja' ? 'embedded / none' : 'none');
+      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : 'none')}"><option value="*">${esc(label)}</option>${list.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}</select>`; };
     box.innerHTML = acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
         <button class="btn small ghost" type="button" id="fdPrev"${k > 0 ? '' : ' disabled'}>◀ Previous</button><button class="btn small ghost" type="button" id="fdNext"${k >= 0 && k < F.eps.length - 1 || k < 0 && F.eps.length ? '' : ' disabled'}>${k < 0 ? 'Start ▶' : 'Next ▶'}</button></div>
-      <table class="lib-table fd-table"><tr><th>#</th><th>Episode</th><th>Japanese</th><th>English</th><th></th></tr>
-      ${F.eps.map((ep, i) => `<tr data-k="${i}"${i === k ? ' class="cur"' : ''}><td>${ep.ep != null ? (ep.season && new Set(F.eps.map(e => e.season)).size > 1 ? ep.season + '-' : '') + ep.ep : ''}</td><td title="${esc(ep.path)}">${esc(short(ep.name))}</td>
-        <td>${opts(ep, 'ja')}</td><td>${opts(ep, 'en')}</td><td><button class="btn small ghost" type="button" data-open>Open</button></td></tr>`).join('')}</table>`;
+      ${Migaku.has() ? '<button class="btn small ghost" type="button" id="fdComp">Check comprehension</button>' : ''}<span id="fdMsg" class="hint"></span>
+      <table class="lib-table fd-table"><tr><th>#</th><th>Episode · Japanese / English subtitles</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th></th></tr>
+      ${F.eps.map((ep, i) => `<tr data-k="${i}"${i === k ? ' class="cur"' : ''}><td>${ep.ep != null ? (ep.season && new Set(F.eps.map(e => e.season)).size > 1 ? ep.season + '-' : '') + ep.ep : ''}</td><td><div class="fd-name" title="${esc(ep.path)}">${esc(short(ep.name))}</div>
+        <div class="fd-subs">${opts(ep, 'ja')}${opts(ep, 'en')}</div></td><td>${compCell(comp[ep.name])}</td><td>${comp[ep.name] ? comp[ep.name].i1 : '–'}</td><td>${comp[ep.name] ? comp[ep.name].fresh : '–'}</td><td><button class="btn small ghost" type="button" data-open>Open</button></td></tr>`).join('')}</table>`;
+    box.querySelector('#fdComp') && (box.querySelector('#fdComp').onclick = () => folderComprehension(box));
     box.querySelector('.fd-table').onchange = async e => {
       const sel = e.target.closest('select'); if (!sel) return;
       const ep = F.eps[+sel.closest('tr').dataset.k];
@@ -2864,15 +2939,15 @@ async function renderFolder(box) {
       renderFolder(box);
     };
     box.querySelector('.fd-table').onclick = e => { const b = e.target.closest('[data-open]'); if (b) openEpisode(+b.closest('tr').dataset.k); };
-    $('#fdPrev').onclick = () => openEpisode(k - 1);
-    $('#fdNext').onclick = () => openEpisode(k < 0 ? 0 : k + 1);
-    $('#fdClear').onclick = async () => { await Folders.saveHandles({ video: null, subs: [] }); S.folder = null; S.folderSaved = null; renderFolder(box); };
+    box.querySelector('#fdPrev').onclick = () => openEpisode(k - 1);
+    box.querySelector('#fdNext').onclick = () => openEpisode(k < 0 ? 0 : k + 1);
+    box.querySelector('#fdClear').onclick = async () => { await Folders.saveHandles({ video: null, subs: [] }); S.folder = null; S.folderSaved = null; renderEpPick(); renderFolder(box); };
   }
-  $('#fdVid').onclick = pickVideoFolder;
-  $('#fdSub').onclick = pickSubFolder;
-  $('#fdRe') && ($('#fdRe').onclick = async () => { if (!await folderFromHandles(S.folderSaved, true)) toast('Permission not given.', 'err'); });
-  $('#folderVidIn').onchange = async e => { const all = Folders.fromInput(e.target.files); await setFolder(all.filter(x => Folders.VIDEO.test(x.name)), all.filter(x => Folders.SUB.test(x.name)), 'Folder'); };
-  $('#folderSubIn').onchange = async e => { const subs = Folders.fromInput(e.target.files).filter(x => Folders.SUB.test(x.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], (S.folder ? S.folder.label + ' + ' : '') + 'subtitles'); };
+  box.querySelector('#fdVid').onclick = pickVideoFolder;
+  box.querySelector('#fdSub').onclick = pickSubFolder;
+  box.querySelector('#fdRe') && (box.querySelector('#fdRe').onclick = async () => { if (!await folderFromHandles(S.folderSaved, true)) toast('Permission not given.', 'err'); });
+  box.querySelector('#folderVidIn').onchange = async e => { const all = Folders.fromInput(e.target.files); await setFolder(all.filter(x => Folders.VIDEO.test(x.name)), all.filter(x => Folders.SUB.test(x.name)), 'Folder'); };
+  box.querySelector('#folderSubIn').onchange = async e => { const subs = Folders.fromInput(e.target.files).filter(x => Folders.SUB.test(x.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], (S.folder ? S.folder.label + ' + ' : '') + 'subtitles'); };
 }
 
 // ---------- scenes: a few minutes to study, loop, card and take with you ----------
@@ -3237,11 +3312,17 @@ const clipDeckName = (root, name, no) => `${root}::${name.replace(/::+/g, ' - ')
 const clipBase = (name, no) => `${safeName(name)} Clip ${pad2(no)}`;
 async function clipInfo() { const ep = S.subName && await Library.get(S.subName); return (ep && ep.clips) || { made: {} }; }
 
+// an open clips window follows the video and subtitles you switch to
+function clipsFollow() {
+  clearTimeout(S.clipFollowT);
+  S.clipFollowT = setTimeout(() => { const d = $('#dlgClips'); if (d.open && !S.clipRun) { stopClipPreview(); if (S.cues.length && S.videoFile) openClips(); else d.close(); } }, 300);
+}
 async function openClips() {
-  if (S.clipRun) { $('#dlgClips').showModal(); return; }
+  if (S.clipRun) { if (!$('#dlgClips').open) $('#dlgClips').showModal(); return; }
   if (!S.cues.length || !S.videoFile) { toast('Open an episode (video + Japanese subtitles) first.'); return; }
   const s = S.settings, info = await clipInfo();
-  $('#clipName').value = info.name || clipEpName();
+  $('#clipName').value = (info.name && (!info.video || info.video === S.videoName)) ? info.name : clipEpName();
+  $('#clipSrc').textContent = `${S.videoName} · Japanese: ${S.subName}`;
   $('#clipN').value = info.n || s.clipLines;
   $('#clipDeckRoot').value = s.clipDeck || `${s.deck}::Clips`;
   $('#clipCards').checked = s.clipCards; $('#clipBd').checked = s.clipBreakdown; $('#clipBd').disabled = s.aiMode === 'off';
@@ -3258,7 +3339,7 @@ async function openClips() {
   renderClipFolder();
   renderClipList(true);
   Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
-  $('#dlgClips').showModal();
+  if (!$('#dlgClips').open) $('#dlgClips').showModal();
 }
 function renderClipFolder() {
   $('#clipFolder').textContent = S.clipOut ? S.clipOut.name + ' / ' + safeName($('#clipName').value.trim() || clipEpName()) : 'Downloads';
@@ -3657,7 +3738,7 @@ async function makeClips() {
       }
       if (run.stop) break;
       info.made[c.key] = record; stats.clips++; S.clipMade = info.made;
-      await Library.update(S.subName, { clips: { name, n, made: info.made } });
+      await Library.update(S.subName, { clips: { name, n, made: info.made, video: S.videoName } });
       if (row && !row.querySelector('.clip-made')) row.lastElementChild.insertAdjacentHTML('afterbegin', '<span class="clip-made">✓ made</span> ');
       if (row) row.querySelector('input').checked = false;
     }
@@ -4064,7 +4145,7 @@ $('#btnKeys').onclick = () => openKeys();
 // ---------- responsive top bar ----------
 // Squeeze in steps (compact labels, then move the least-used buttons into the ⋯ menu)
 // until the bar fits the window. Re-runs on resize, zoom and whenever the bar's contents change.
-const BAR_OVERFLOW = ['btnKeys', 'btnFull', 'btnDicts', 'btnSettings', 'btnTranscript', 'btnSync', 'audioTrack'];
+const BAR_OVERFLOW = ['btnKeys', 'btnFull', 'btnDicts', 'btnSettings', 'btnTranscript', 'btnSync', 'btnFolder', 'audioTrack'];
 let barMO = null;
 function fitBar() {
   const bar = $('#bar'), menu = $('#moreMenu'), more = $('#barMore');

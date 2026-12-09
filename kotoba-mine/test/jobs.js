@@ -58,7 +58,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   check('dialog still open after drag', await v(() => document.getElementById('dlgClips').open));
 
   // audio only; start, then click outside: the dialog closes, the job keeps going as a card
-  await page.uncheck('#clipCards');
+  await page.uncheck('#clipCards'); await page.selectOption('#clipHow', 'browser'); // ffmpeg (the default since 0.23) runs no job
   await page.click('#clipGo'); await page.waitForTimeout(150);
   check('Cancel hidden while running', await v(() => document.getElementById('clipCancel').hidden));
   await page.mouse.click(6, 810);

@@ -272,3 +272,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - The commands shown in the dialog update while you type in Video folder.
 - The script ends with exit status 0 on non-Macs (was 1 from the Finder step).
 - Test: `test/clips.js` (re-made clip adds no cards; re-run keeps 6 files; a fake ffmpeg without libass gets the message and a subtitle track).
+
+## 0.26.0
+- **Open folder** in the top bar (next to Open video): pick the folder with your episodes. The Library tab opens on it, and a switcher appears in the top bar (`1 · Show - 01 ▾`) to jump between its episodes. Previous / Next and the episode table in Library → Episode folder still work.
+- With a folder open, the Library's list and **Check comprehension** are that folder's episodes (Known %, i+1 lines, new words per episode). The list of every subtitle file you've ever opened folds away underneath.
+- Subtitles you attached to a video are remembered and come back when you switch to it again, and the folder table shows them. They win over the folder's name match; attaching by hand also replaces an earlier pick in the folder table.
+- The Episode → clips window follows the video: switching episodes (or loading other subtitles) refreshes the name, line count and clip list, and the window shows which video and subtitles it's using. Opening a video whose subtitles aren't known clears the previous video's lines instead of keeping them. Episode names like "Welcome to the N.H.K. - 03" become "Welcome to the NHK Ep 03".
+- Test: `test/folderlib.js` (folder picker stood in by OPFS: switcher, remembered subtitles, clips window follows, folder comprehension, stale subtitles cleared).
