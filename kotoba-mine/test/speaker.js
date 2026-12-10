@@ -1,4 +1,4 @@
-// 0.30.4: speaker names like （桐乃） at the start of lines: hidden, asked about cards, per show. FRESH node test/servers.js first.
+// 0.30.4/0.30.5: speaker names like （桐乃） at the start of lines: hidden by default, no question; Subs ▾ + Settings. FRESH node test/servers.js first.
 const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
 const fs = require('fs'), path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
@@ -21,14 +21,13 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   let t = await texts(); console.log('  lines:', t.join(' | '));
   check('names hidden right away', t[0] === 'あんた何してんの' && t[1] === '別に何もしてねえよ' && t[4] === '学校に行くわけないじゃん');
   check('transcript has no names', !/桐乃|京介/.test(await page.textContent('#transcript')));
-  const tt = await page.textContent('#toasts');
-  check('asks about cards', /who's talking/.test(tt) && /Hide, keep on cards/.test(tt), tt.slice(0, 160));
-  await page.click('#toasts a:has-text("Hide, keep on cards")'); await page.waitForTimeout(400);
-  check('cards only: line still hidden', (await texts())[0] === 'あんた何してんの');
-  check('cards only: card sentence starts with the name', /km-speaker">（桐乃）/.test(await v(() => cardLineHTML(0, null, ''))));
-  check('remembered for this show', await v(async () => ((await chrome.storage.local.get('speakerModes')).speakerModes || {})[showKey()] === 'screen'));
+  check('no question asked', !/who's talking/.test(await page.textContent('#toasts')));
+  check('hidden from cards by default', !/桐乃/.test(await v(() => cardLineHTML(0, null, ''))));
   await page.click('#btnSubs'); await page.waitForTimeout(200);
   check('Subs menu has Speaker names', /Speaker names/.test(await page.textContent('#subMenu')));
+  await page.click('#subMenu [data-spk=screen]'); await page.waitForTimeout(400);
+  check('Cards only: line hidden, card starts with the name', (await texts())[0] === 'あんた何してんの' && /km-speaker">（桐乃）/.test(await v(() => cardLineHTML(0, null, ''))));
+  check('saved as the setting', await v(() => window.__km.settings.speakerTags === 'screen'));
   await page.click('#subMenu [data-spk=show]'); await page.waitForTimeout(400);
   t = await texts();
   check('Show brings them back', t[0] === '（桐乃）あんた何してんの');
@@ -38,7 +37,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   // reload the same subs: no question, the show's choice is used
   await v(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
   await page.setInputFiles('#pickSubs', out + 'speaker.srt'); await page.waitForTimeout(800);
-  check('second time: no question, still hidden', !/who's talking/.test(await page.textContent('#toasts')) && (await texts())[0] === 'あんた何してんの');
+  check('loading again: still hidden', (await texts())[0] === 'あんた何してんの');
   check('lines without names untouched; option in Settings', await v(() => !!document.querySelector('[name=speakerTags]')));
   check('no page errors', !errors.length, errors.join('\n'));
   await ctx.close();

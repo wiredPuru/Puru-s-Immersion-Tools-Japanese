@@ -390,3 +390,6 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - **Speaker names hidden.** Subtitles that start lines with who's talking — （桐乃）, (京介), ＜あやせ＞, 【…】, [..], 桐乃： — are spotted when they load (a short tag at a line start that comes back on several lines; no AI needed). By default they're hidden right away (subtitles, transcript, breakdowns, Mine/Level, English track too) and a note asks once per show: **Hide everywhere** / **Hide, keep on cards** (the card sentence starts with a faded （桐乃）) / **Show them**. The answer is remembered for that show.
 - Change it any time in Subs ▾ → Speaker names (Hide · Cards only · Show). Settings → Subtitles sets what happens for a new show: ask (default), always hide, always hide but keep on cards, always show.
 - Test: `test/speaker.js` (+ speaker.srt).
+
+## 0.30.5
+- **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.

@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'ask', syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -148,7 +148,7 @@ function subMenuHTML() {
     ${S.enCues && S.enCues.length ? `<div class="mi"><span>Match timings</span><span class="seg"><button type="button" data-act="matchEn" title="Move the English so its lines start with the Japanese ones">English → Japanese</button><button type="button" data-act="matchJa" title="Move the Japanese so its lines start with the English ones">Japanese → English</button></span></div>` : ''}
     <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
     <hr>
-    ${S.speakerNames && S.speakerNames.length ? `<div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${S.speakerMode === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>` : ''}
+    <div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${speakerPref() === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="mi"><span>Japanese</span>${seg('subJa', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English</span>${seg('subEn', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English goes</span>${seg('subEnPos', [['below', 'Below'], ['above', 'Above']])}</div>
@@ -482,20 +482,16 @@ function speakerStrip(cues, mode, names) {
     c.text = mode === 'show' || !sp.length ? c.raw : out.join('\n');
   }
 }
-async function speakerSetup(cues, quiet) {
+// one setting for every show (his choice, 0.30.5: no question): Settings → Subtitles and Subs ▾
+function speakerPref() { return ['hide', 'screen', 'show'].includes(S.settings.speakerTags) ? S.settings.speakerTags : 'hide'; }
+async function speakerSetup(cues) {
   S.speakerNames = speakerScan(cues);
-  if (!S.speakerNames.length) { S.speakerMode = null; return; }
-  const per = (await chrome.storage.local.get('speakerModes')).speakerModes || {}, key = showKey();
-  const pick = per[key] || (S.settings.speakerTags !== 'ask' ? S.settings.speakerTags : null);
-  if (pick) { setSpeakerMode(pick, false); return; }
-  setSpeakerMode('hide', false); // until you choose: hidden, as asked
-  const eg = (cues.find(c => c.speaker) || {}).speaker;
-  toast(`These subtitles say who's talking, like ${(eg && eg[0]) || S.speakerNames[0]}. Hidden for this show. Keep them on Anki cards?`, '', 0, [
-    ['Hide everywhere', () => setSpeakerMode('hide', true)], ['Hide, keep on cards', () => setSpeakerMode('screen', true)], ['Show them', () => setSpeakerMode('show', true)]]);
+  S.speakerMode = S.speakerNames.length ? speakerPref() : null;
+  if (S.speakerMode) setSpeakerMode(S.speakerMode, false);
 }
 async function setSpeakerMode(mode, remember) {
   S.speakerMode = mode;
-  if (remember) { const st = (await chrome.storage.local.get('speakerModes')).speakerModes || {}; st[showKey()] = mode; await chrome.storage.local.set({ speakerModes: st }); }
+  if (remember) { S.settings.speakerTags = mode; saveSettings(); }
   const before = S.cues.map(c => c.text).join('\u0001');
   speakerStrip(S.cues, mode); if (S.enCues) speakerStrip(S.enCues, mode);
   S.lastEn = -2; renderEnglish(true);
@@ -4803,6 +4799,7 @@ $('#dlgSettings').addEventListener('close', () => {
   if (Math.abs(eo - enShift()) > 0.001) setEnShift(eo);
   if (S.prime) endPrime(false);
   saveSettings();
+  if (S.speakerNames && S.speakerNames.length && S.speakerMode !== speakerPref()) setSpeakerMode(speakerPref(), false);
   S.words.clear(); if (S.cues.length) { analyzeEpisode(); renderTranscript(); }
   toast('Settings saved', 'ok', 1500);
 });
