@@ -92,7 +92,7 @@ rt{font-size:.55em}
 
   // Card types. Every type uses the same fields, so one mine can make any of them.
   const TYPES = {
-    cloze: { model: MODEL, cloze: true, deck: '', label: 'Sentence cloze (picture + sentence, recall the word)',
+    cloze: { model: MODEL, cloze: true, deck: 'Sentence Cloze', label: 'Sentence cloze (picture + sentence, recall the word)',
       front: FRONT, back: BACK },
     listenCloze: { model: 'Kotoba Mine Listening Cloze', cloze: true, deck: 'Listening Cloze', label: 'Listening cloze (line plays, sentence with the word hidden)',
       front: `{{Audio}}<div class="km-q">🎧 Listen first. Click the sentence to reveal it, then recall the hidden word.</div><div class="km-text km-blur" onclick="this.classList.remove('km-blur')">{{cloze:Text}}</div>`,

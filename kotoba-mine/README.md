@@ -290,3 +290,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - The loop, line-by-line and hide-subtitles scene tools are unchanged.
 - ffmpeg script: newer ffmpeg builds print `[mp4] Application provided duration … is invalid` for the subtitle track of each video. The videos were fine; that one line is now hidden (other errors still show). Not reproducible with the ffmpeg 6 used for testing here, so this hides the message rather than changing the subtitle timing.
 - Test: `test/markclips.js` (mark with the keys, ★ row, deck and file names, cards, audio, ffmpeg commands, reopening from the Library).
+
+## 0.27.1
+- Shadowing with recording: after your turn, Kotoba Mine plays back **all** of what you said (it used to stop after about the line's length) and repeats it until you press Space, then the video goes on. With "advance automatically" it plays your recording once, in full.
+- Decks: nothing goes straight into the parent deck any more. Sentence cloze cards now go to `<deck>::Sentence Cloze` (like Listening Cloze, Words …). When Anki connects, Kotoba Mine cards sitting directly in the parent deck are moved to their type's deck once, with a message saying how many. A deck you set yourself in Settings → Card types still wins. "Clips" never had cards of its own: Anki's counts on a parent deck include its subdecks.
+- Test: `test/shadowloop.js` (fake microphone: repeat until Space, auto plays once, parent-deck clean-up).

@@ -1976,17 +1976,19 @@ async function shadowTurn(i) {
     };
     tick();
   });
-  const skip = S.shadowSkip;
+  const skip = S.shadowSkip, recSec = (Date.now() - t0) / 1000;
   if (rec && skip) { await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec'); rec = null; }
   if (rec) {
     await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec');
     if (S.shadow && !S.shadowSkip) {
-      setShBadge(`You · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
-      const a = new Audio(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
+      // all of what you said: on repeat until Space (manual), or once (auto)
+      setShBadge(`You${manual ? ' ⟳' : ''} · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
+      const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })), a = new Audio(url);
+      a.loop = manual;
       S.shadowAudio = a;
       await a.play().catch(() => {});
-      await new Promise(r => { S.shadowAudioEnd = r; a.onended = r; setTimeout(r, (dur + 1) * 1000); });
-      a.pause(); S.shadowAudio = null; S.shadowAudioEnd = null;
+      await new Promise(r => { S.shadowAudioEnd = r; if (!manual) { a.onended = r; setTimeout(r, (recSec + 2) * 1000); } });
+      a.pause(); URL.revokeObjectURL(url); S.shadowAudio = null; S.shadowAudioEnd = null;
     }
   }
   const cut = S.shadowSkip;
@@ -3113,7 +3115,7 @@ async function sceneToAnki(sc) {
   const types = [...document.querySelectorAll('#sceneAnkiTypes input:checked')].map(x => x.dataset.t);
   if (!types.length) { $('#sceneAnkiMsg').textContent = 'Pick at least one card type.'; return; }
   const root = $('#sceneAnkiDeck').value.trim() || `${S.settings.deck}::Scenes::${sc.name}`;
-  const decks = {}; for (const t of types) decks[t] = (t === 'cloze' || types.length === 1) ? root : `${root}::${Anki.TYPES[t].deck || t}`;
+  const decks = {}; for (const t of types) decks[t] = types.length === 1 ? root : `${root}::${Anki.TYPES[t].deck || t}`;
   const msg = m => $('#sceneAnkiMsg').textContent = m;
   $('#sceneAnkiGo').disabled = true;
   const lines = []; for (let i = sc.a; i <= sc.b; i++) if (JP.hasJapanese(S.cues[i].text)) lines.push(i);
@@ -4007,8 +4009,24 @@ function renderStatusChip() {
   $('#statusChip').title = ['anki', 'ai', 'migaku'].map(k => `${({ anki: 'Anki', ai: 'AI', migaku: 'Migaku' })[k]}: ${STATUS[k].t}`).join('\n') + '\nClick for details';
   if (!$('#statusPanel').hidden) renderStatusPanel();
 }
+// Nothing lives in the parent deck: cards a type put straight into it (sentence cloze did, before 0.27.1) move to that type's subdeck
+async function moveRootCards() {
+  const root = (S.settings.deck || '').trim(); if (!root) return 0;
+  const q = x => x.replace(/"/g, '\\"');
+  let moved = 0; const where = [];
+  for (const [t, T] of Object.entries(Anki.TYPES)) {
+    if (!T.deck || (S.settings['ctDeck_' + t] || '').trim() === root) continue; // you chose the parent deck yourself
+    const cards = await Anki.invoke('findCards', { query: `deck:"${q(root)}" -deck:"${q(root)}::*" (note:"${q(T.model)}" OR note:"${q(T.model)} (fixed)")` });
+    if (!cards || !cards.length) continue;
+    const to = (S.settings['ctDeck_' + t] || '').trim() || `${root}::${T.deck}`;
+    await Anki.invoke('changeDeck', { cards, deck: to });
+    moved += cards.length; where.push(`${cards.length} → ${to}`);
+  }
+  if (moved) toast(`Moved ${moved} card${moved === 1 ? '' : 's'} out of the parent deck ${root} into their own decks (${where.join(', ')}).`, 'ok', 8000);
+  return moved;
+}
 async function checkAnki() {
-  try { const v = await Anki.invoke('version'); setStatus('anki', 'ok', 'Connected' + (v != null ? ` (AnkiConnect v${v})` : '')); }
+  try { const v = await Anki.invoke('version'); setStatus('anki', 'ok', 'Connected' + (v != null ? ` (AnkiConnect v${v})` : '')); if (!S.rootMoved) { S.rootMoved = true; moveRootCards().catch(e => console.warn('moveRootCards', e)); } }
   catch (e) { setStatus('anki', 'bad', /forbidden|403/.test(e.message) ? 'AnkiConnect refused this extension (add it to webCorsOriginList)' : 'Not reachable: is Anki open with AnkiConnect installed?'); }
 }
 async function checkAI() {
