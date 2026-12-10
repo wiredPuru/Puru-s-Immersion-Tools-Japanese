@@ -358,3 +358,7 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - **Words you've just heard don't count.** Words said in the last 40 words (changeable; 0 = count everything), names already said earlier in the episode, うん / えっと-type interjections and suffixes like さん are left out. In English mode the English reading time is scaled to the part of the line that's new.
 - **A line with nothing left to count just plays**, with no pause (for example a name that was just said).
 - Test: `test/primewait.js`.
+
+## 0.29.8
+- **×N badges list every line.** Hovering a ×N badge in Mine → Grammar, Mine → Words & sentences and the Level tab (grammar "×N here", words "×N ▾") shows every line it comes up in, with times and i+1 marks; the best line's time is gold. Click a line to play it. Clicking the badge keeps the list open (Esc or a click elsewhere closes it); in Level → Words a click still opens the list inline as before.
+- Test: `test/xnhover.js`.

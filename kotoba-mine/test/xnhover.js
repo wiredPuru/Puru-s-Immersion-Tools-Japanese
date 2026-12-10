@@ -1,0 +1,54 @@
+// 0.29.8: hovering a ×N badge (Mine → Grammar / Words, Level) lists every line it's in; clicking a line plays it
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-xn-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const mock = fs.readFileSync(out + 'migaku_mock.html', 'utf8');
+  await ctx.route('https://study.migaku.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: mock }));
+  const mig = await ctx.newPage(); await mig.goto('https://study.migaku.com/'); await mig.waitForFunction(() => document.title === 'ready');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'xn.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 8);
+  await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('video').pause(); });
+  await page.click('#btnSync'); await page.waitForFunction(() => /Known ✓/.test(document.getElementById('btnSync').textContent), null, { timeout: 30000 });
+  await page.click('.tab[data-tab=mine]'); await page.waitForTimeout(800);
+  await page.click('[data-view=grammar]'); await page.waitForTimeout(600);
+  const badge = '.gr-rec .xn >> nth=0';
+  const want = await page.getAttribute(badge, 'data-xl');
+  console.log('  grammar badge:', await page.textContent(badge), want);
+  check('grammar ×N is a hover badge', !!want && want.split(',').length > 1);
+  await page.hover(badge); await page.waitForTimeout(450);
+  const pop = () => v(() => ({ shown: !document.getElementById('xnPop').hidden, n: document.querySelectorAll('#xnPop [data-xc]').length, txt: document.getElementById('xnPop').innerText.slice(0, 200) }));
+  let p = await pop(); console.log('  pop:', JSON.stringify(p));
+  check('hover lists every line', p.shown && p.n === want.split(',').length);
+  await page.screenshot({ path: out + 'shot_xnhover.png' });
+  await page.hover('#xnPop [data-xc] >> nth=1'); await page.waitForTimeout(400);
+  check('stays open while over the list', (await pop()).shown);
+  const second = +want.split(',')[1];
+  await page.click('#xnPop [data-xc] >> nth=1'); await page.waitForTimeout(400);
+  check('click a line plays it', await v(i => { const S = window.__km, c = S.cues[i], t = document.getElementById('video').currentTime; return t >= c.start - 0.3 && t <= c.end + 0.5; }, second), await v(() => document.getElementById('video').currentTime));
+  await page.mouse.move(5, 880); await page.waitForTimeout(500);
+  check('leaves: closes', !(await pop()).shown);
+  // click pins it (and doesn't play the row)
+  await v(() => { document.getElementById('video').pause(); });
+  const t0 = await v(() => document.getElementById('video').currentTime);
+  await page.click(badge); await page.mouse.move(5, 880); await page.waitForTimeout(500);
+  check('click pins it open', (await pop()).shown);
+  check('badge click does not play the row', Math.abs(await v(() => document.getElementById('video').currentTime) - t0) < 0.05 && await v(() => document.getElementById('video').paused));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  check('Esc closes', !(await pop()).shown);
+  // words view: ×N badges where a word repeats
+  await page.click('[data-view=words]'); await page.waitForTimeout(600);
+  const nw = await page.$$eval('.mf-item .xn', es => es.length);
+  check('words view ×N badges hover too (or none repeat)', nw === 0 || await (async () => { await page.hover('.mf-item .xn >> nth=0'); await page.waitForTimeout(450); return (await pop()).n > 1; })(), nw);
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();

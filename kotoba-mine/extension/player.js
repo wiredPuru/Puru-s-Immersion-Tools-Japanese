@@ -1838,7 +1838,7 @@ function renderMine() {
     const w = wordsFor(e.best.i)[e.best.k];
     const badge = e.best.n === 1 ? '<span class="badge">i+1</span>' : `<span class="badge i2">i+${e.best.n}</span>`;
     const line = wordSpans(e.best.i, S.settings.pitchColors === 'all').replace(`data-w="${e.best.k}"`, `data-w="${e.best.k}" data-t="1"`);
-    return `<div class="mine-row" data-n="${n}"><div class="mr-top"><span class="mr-word">${esc(e.key)}</span>${badge}${e.count > 1 ? `<span class="badge n">×${e.count}</span>` : ''}<span class="mr-mean" data-mean="${n}"></span><button class="btn small ghost" type="button" data-q="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-card="${n}" title="Make a card for this word from this line">Card</button></div><div class="mr-line">${line}</div></div>`;
+    return `<div class="mine-row" data-n="${n}"><div class="mr-top"><span class="mr-word">${esc(e.key)}</span>${badge}${e.count > 1 ? (e.cues ? xnBadge(e.cues, e.best.i, `×${e.count}`) : `<span class="badge n">×${e.count}</span>`) : ''}<span class="mr-mean" data-mean="${n}"></span><button class="btn small ghost" type="button" data-q="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-card="${n}" title="Make a card for this word from this line">Card</button></div><div class="mr-line">${line}</div></div>`;
   }).join('') || '<p class="hint" style="padding:12px">No new words in this episode. Nice!</p>';
   box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
   // short English glosses, filled in as they come
@@ -1938,7 +1938,7 @@ async function renderMineFiltered(head, box) {
   const LIMIT = 150;
   box.innerHTML = shown.slice(0, LIMIT).map((x, n) => {
     const line = wordSpans(x.i, S.settings.pitchColors === 'all').replace(`data-w="${x.k}"`, `data-w="${x.k}" data-t="1"`);
-    return `<div class="mine-row mf-item" data-mn="${n}"><div class="mr-top"><span class="mr-word">${esc(x.ent.key)}</span><span class="badge${x.unk === 1 ? '' : ' i2'}">i+${x.unk}</span><span class="badge n">${({ noun: 'noun', verb: 'verb', adj: 'adj', adv: 'adverb', other: 'other' })[x.pos]}</span>${dict ? `<span class="badge n" title="${esc(freqName(dict))} rank">${x.rank != null ? '#' + x.rank.toLocaleString() : 'rare'}${x.lv !== 'rare' ? ' · ' + x.lv : ''}</span>` : ''}${x.ent.cues.size > 1 ? `<span class="badge n">×${x.ent.cues.size}</span>` : ''}<span class="mr-mean" data-mfmean="${n}"></span><button class="btn small ghost" type="button" data-mfq="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-mfcard="${n}">Card</button></div><div class="mr-line">${line}</div></div>`;
+    return `<div class="mine-row mf-item" data-mn="${n}"><div class="mr-top"><span class="mr-word">${esc(x.ent.key)}</span><span class="badge${x.unk === 1 ? '' : ' i2'}">i+${x.unk}</span><span class="badge n">${({ noun: 'noun', verb: 'verb', adj: 'adj', adv: 'adverb', other: 'other' })[x.pos]}</span>${dict ? `<span class="badge n" title="${esc(freqName(dict))} rank">${x.rank != null ? '#' + x.rank.toLocaleString() : 'rare'}${x.lv !== 'rare' ? ' · ' + x.lv : ''}</span>` : ''}${x.ent.cues.size > 1 ? xnBadge(x.ent.cues, x.i, `×${x.ent.cues.size}`) : ''}<span class="mr-mean" data-mfmean="${n}"></span><button class="btn small ghost" type="button" data-mfq="${n}" title="Add to the mining queue">+ Queue</button><button class="btn small" type="button" data-mfcard="${n}">Card</button></div><div class="mr-line">${line}</div></div>`;
   }).join('') || `<p class="hint" style="padding:12px">No words match these filters.${active ? ' Try turning some off.' : ''}</p>`;
   if (shown.length > LIMIT) box.insertAdjacentHTML('beforeend', `<p class="hint" style="padding:8px 12px">Showing the first ${LIMIT}. Narrow the filters to see the rest.</p>`);
   box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
@@ -2005,6 +2005,47 @@ function renderMineSentences(head, box) {
     const el = box.querySelector(`[data-rmean="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en);
   });
 }
+// ---------- ×N badges: hover (or click) lists every line the word / grammar point is in; click a line to play it ----------
+function xnBadge(lines, best, label, cls = 'badge n') {
+  return `<button type="button" class="${cls} xn" data-xl="${[...lines].sort((a, b) => a - b).join(',')}" data-xb="${best == null ? '' : best}">${label} ▾</button>`;
+}
+const xnPop = document.createElement('div'); xnPop.id = 'xnPop'; xnPop.hidden = true; document.body.appendChild(xnPop);
+let xnTimer = 0, xnFor = null;
+function xnShow(b, pin) {
+  clearTimeout(xnTimer); xnTimer = 0;
+  if (xnFor === b && !xnPop.hidden) { if (pin) xnPop.classList.add('pinned'); return; }
+  const lines = b.dataset.xl.split(',').filter(Boolean).map(Number).filter(i => S.cues[i]), best = b.dataset.xb === '' ? -1 : +b.dataset.xb;
+  const i1 = S.mine ? S.mine.i1 : new Set();
+  xnPop.innerHTML = `<div class="xn-h">${lines.length} line${lines.length === 1 ? '' : 's'} · click one to play it</div>` + lines.map(i => `<div class="lw-line${i === best ? ' best' : ''}${i === S.xnOn ? ' on' : ''}" data-xc="${i}"><time>${fmt(S.cues[i].start)}</time>${i1.has(i) ? '<span class="badge i1">i+1</span>' : ''}<span class="lw-tx">${esc(S.cues[i].text)}</span></div>`).join('');
+  xnPop.classList.toggle('pinned', !!pin);
+  xnPop.hidden = false; xnFor = b;
+  const r = b.getBoundingClientRect(), w = Math.min(420, innerWidth - 16);
+  xnPop.style.width = w + 'px';
+  xnPop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+  const h = xnPop.offsetHeight, below = innerHeight - r.bottom - 8;
+  xnPop.style.top = (below >= Math.min(h, 200) || below > r.top ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+  xnPop.style.maxHeight = Math.max(120, below >= Math.min(h, 200) || below > r.top ? below - 4 : r.top - 12) + 'px';
+}
+function xnHide(now) { clearTimeout(xnTimer); if (xnPop.classList.contains('pinned') && !now) return; xnTimer = setTimeout(() => { xnTimer = 0; xnPop.hidden = true; xnFor = null; xnPop.classList.remove('pinned'); }, now ? 0 : 250); }
+document.addEventListener('mouseover', e => {
+  const b = e.target.closest && e.target.closest('.xn[data-xl]');
+  if (b) { clearTimeout(xnTimer); xnTimer = setTimeout(() => xnShow(b), xnFor && !xnPop.hidden ? 0 : 200); return; }
+  if (e.target.closest && e.target.closest('#xnPop')) { clearTimeout(xnTimer); return; }
+  if (!xnPop.hidden || xnTimer) xnHide();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.xn[data-xl]');
+  if (b && b.classList.contains('lw-more')) { xnHide(true); return; }
+  if (b) { e.stopPropagation(); e.preventDefault(); xnPop.classList.contains('pinned') && xnFor === b ? xnHide(true) : xnShow(b, true); return; }
+  if (!xnPop.hidden && !(e.target.closest && e.target.closest('#xnPop')) && !b) xnHide(true);
+}, true);
+xnPop.addEventListener('click', e => {
+  const l = e.target.closest('[data-xc]'); if (!l) return;
+  xnPop.querySelectorAll('.on').forEach(x => x.classList.remove('on')); l.classList.add('on');
+  S.xnOn = +l.dataset.xc; playLineOnce(S.xnOn);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !xnPop.hidden) xnHide(true); }, true);
+
 // ---------- grammar to learn from this episode, each with its best example line ----------
 async function renderMineGrammar(head, box) {
   const known = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
@@ -2016,11 +2057,11 @@ async function renderMineGrammar(head, box) {
   const gs = Grammar.list.filter(g => !known.has(g.id) && (hits.get(g.id) || []).length).map(g => {
     const ex = (hits.get(g.id) || []).map(i => ({ i, s: lineScore(i) })).sort((a, b) => b.s - a.s)[0];
     const li = Grammar.LEVELS.indexOf(g.level);
-    return { g, n: hits.get(g.id).length, ex, li, d: Math.abs(li - ti) + (li < ti ? 0.5 : 0) };
+    return { g, n: hits.get(g.id).length, lines: hits.get(g.id), ex, li, d: Math.abs(li - ti) + (li < ti ? 0.5 : 0) };
   }).sort((a, b) => a.d - b.d || b.n - a.n || b.ex.s - a.ex.s);
   S.mineGrammar = gs;
   head.insertAdjacentHTML('beforeend', `<div class="hint">Grammar points in this episode you haven't marked as known${target ? `, closest to your level (${target}) first` : ', easiest first'}. Each shows its clearest example line.</div>`);
-  box.innerHTML = gs.map((x, n) => `<div class="mine-row gr-rec" data-gr="${n}"><div class="mr-top"><span class="mr-word" style="font-size:16px">${esc(x.g.name)}</span><span class="badge n">${x.g.level}</span><span class="badge n">×${x.n}</span><span class="mr-mean">${esc(x.g.meaning)}</span><button class="btn small ghost" type="button" data-gknow2="${n}">I know this</button><button class="btn small" type="button" data-gcard="${n}">Card</button></div><div class="mr-line">${wordSpans(x.ex.i, S.settings.pitchColors === 'all')}</div></div>`).join('')
+  box.innerHTML = gs.map((x, n) => `<div class="mine-row gr-rec" data-gr="${n}"><div class="mr-top"><span class="mr-word" style="font-size:16px">${esc(x.g.name)}</span><span class="badge n">${x.g.level}</span>${x.n > 1 ? xnBadge(x.lines, x.ex.i, `×${x.n}`) : `<span class="badge n">×${x.n}</span>`}<span class="mr-mean">${esc(x.g.meaning)}</span><button class="btn small ghost" type="button" data-gknow2="${n}">I know this</button><button class="btn small" type="button" data-gcard="${n}">Card</button></div><div class="mr-line">${wordSpans(x.ex.i, S.settings.pitchColors === 'all')}</div></div>`).join('')
     || '<p class="hint" style="padding:12px">No new grammar points spotted in this episode.</p>';
 }
 $('#mineList').addEventListener('click', async e => {
@@ -2548,7 +2589,7 @@ async function renderLevel() {
   const review = gs.filter(x => x.li < ti && x.hits.length).sort((a, b) => b.li - a.li || b.hits.length - a.hits.length);
   const later = gs.filter(x => x.li > ti && x.hits.length).sort((a, b) => a.li - b.li || b.hits.length - a.hits.length);
   const fo = k => (S.settings.levelFold || {})[k] === false ? '' : ' open';
-  const gRow = x => `<div class="gr-row" data-g="${esc(x.g.id)}"><div class="gr-top"><b>${esc(x.g.name)}</b><span class="badge n">${x.g.level}</span>${x.hits.length ? `<span class="badge">×${x.hits.length} here</span>` : ''}<span class="mr-mean">${esc(x.g.meaning)}</span></div>
+  const gRow = x => `<div class="gr-row" data-g="${esc(x.g.id)}"><div class="gr-top"><b>${esc(x.g.name)}</b><span class="badge n">${x.g.level}</span>${x.hits.length ? xnBadge(x.hits, null, `×${x.hits.length} here`, 'badge') : ''}<span class="mr-mean">${esc(x.g.meaning)}</span></div>
     <div class="gr-act">${x.hits.length ? `<button class="btn small ghost" type="button" data-gex>Examples (${x.hits.length}) ▾</button>` : ''}<button class="btn small ghost" type="button" data-gai>Explain</button><button class="btn small ghost" type="button" data-gknow>I know this</button></div><div class="gr-ex" hidden></div><div class="gr-ai"></div></div>`;
   box.innerHTML = `<div class="lv-sec">
       <div class="lv-big">${esc(levelTxt)}</div>
@@ -2571,7 +2612,7 @@ async function renderLevel() {
     </div>
     <details class="lv-sec lv-fold" data-fold="words"${fo('words')}><summary><h4>Words to learn from this episode${words.length ? ` (${words.length})` : ''}</h4></summary><p class="hint">New words in these subtitles, most common first (${esc(freqName(L.dict))} rank). Click one to play its best line. <span class="badge i1">i+1</span> = that line has only this one new word. ×N ▾ lists every line with the word.</p>
       <label class="chk lw-i1only"><input type="checkbox" id="lwI1Only"${S.settings.levelI1Only ? ' checked' : ''}> Only words with an i+1 line (${words.filter(x => x.ent.best.n === 1).length})</label>
-      <div id="lvWords">${!S.cues.length ? '<p class="hint">Open subtitles to see words from the episode.</p>' : words.map((x, n) => `<div class="lw-row${x.ent.best.n === 1 ? ' is-i1' : ''}" data-n="${n}" data-cue="${x.ent.best.i}"><span class="lw-rank">${x.v != null ? '#' + Math.round(x.v).toLocaleString() : 'rare'}</span><span class="lw-word">${JP.furiganaHTML(x.ent.w)}</span>${x.ent.best.n === 1 ? `<span class="badge i1" title="Its best line has only this one new word. Click the row to play that line.">i+1</span>` : ''}${x.ent.cues.size > 1 ? `<button type="button" class="badge n lw-more" data-lwmore="${n}" title="Show every line with this word">×${x.ent.cues.size} ▾</button>` : ''}<span class="mr-mean" data-lwm="${n}"></span><button class="btn small ghost" type="button" data-lwcard="${n}">Card</button></div><div class="lw-lines" data-lwl="${n}" hidden></div>`).join('') || '<p class="hint">No new words in this episode.</p>'}</div>
+      <div id="lvWords">${!S.cues.length ? '<p class="hint">Open subtitles to see words from the episode.</p>' : words.map((x, n) => `<div class="lw-row${x.ent.best.n === 1 ? ' is-i1' : ''}" data-n="${n}" data-cue="${x.ent.best.i}"><span class="lw-rank">${x.v != null ? '#' + Math.round(x.v).toLocaleString() : 'rare'}</span><span class="lw-word">${JP.furiganaHTML(x.ent.w)}</span>${x.ent.best.n === 1 ? `<span class="badge i1" title="Its best line has only this one new word. Click the row to play that line.">i+1</span>` : ''}${x.ent.cues.size > 1 ? `<button type="button" class="badge n lw-more xn" data-xl="${[...x.ent.cues].sort((a, b) => a - b).join(',')}" data-xb="${x.ent.best.i}" data-lwmore="${n}">×${x.ent.cues.size} ▾</button>` : ''}<span class="mr-mean" data-lwm="${n}"></span><button class="btn small ghost" type="button" data-lwcard="${n}">Card</button></div><div class="lw-lines" data-lwl="${n}" hidden></div>`).join('') || '<p class="hint">No new words in this episode.</p>'}</div>
     </details>
     ${S.cues.length && !nextUp.length && !review.length && !later.length ? '<div class="lv-sec"><p class="hint">No grammar points spotted in this episode (or you marked them all as known).</p></div>' : ''}
     ${nextUp.length ? `<details class="lv-sec lv-fold" data-fold="gNext"${fo('gNext')}><summary><h4>Grammar in this episode at your next level: ${target} (${nextUp.length})</h4></summary><p class="hint">Mark the ones you know to hide them.</p>${nextUp.map(gRow).join('')}</details>` : ''}
