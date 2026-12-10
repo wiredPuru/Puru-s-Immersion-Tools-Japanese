@@ -500,6 +500,8 @@ body.fs #main{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:m
 .mf-lab{width:84px;flex:none;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .mf-chip{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:2px 9px;font:12px system-ui;cursor:pointer}
 .mf-chip.on{border-color:var(--accent);color:var(--accent);background:transparent}
+.mf-row .mf-chip[data-mf=pos].on,.mf-row .mf-chip[data-mf=lv].on,.mf-row .mf-chip[data-mf=kata].on{border-color:#5fd38d;color:#5fd38d;background:#1f3a2a}
+.mf-chip.off{border-color:#ff6f6f;color:#ff6f6f;background:#3a1f22;text-decoration:line-through}
 .mf select{background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:6px;font-size:12px;padding:2px 4px}
 .mf .linkish{font-size:12px;margin-left:6px}
 .mf-count{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:8px}

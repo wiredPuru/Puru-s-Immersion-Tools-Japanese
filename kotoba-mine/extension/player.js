@@ -1633,7 +1633,14 @@ async function undoLastCard() {
 async function addExample(target, info, query) {
   const t = toast('Adding this sentence to your card…', '', 0);
   try {
-    const ci = target.cue, cue = S.cues[ci], words = wordsFor(ci) || [];
+    const ci = target.cue, cue = S.cues[ci];
+    // same reading fixes as a new card: the breakdown's, and the dictionary's for this word
+    if (S.settings.autoFixReadings !== false && S.tokenizer) {
+      const bd = S.settings.aiMode !== 'off' ? await withTimeout(getBreakdown(ci), 60000) : null;
+      const w0 = (wordsFor(ci) || []).find(w => w.surface === target.w.surface) || target.w;
+      await saveLineFixes(ci, cardReadingFixes(ci, bd, w0, info));
+    }
+    const words = wordsFor(ci) || [];
     const set = new Set(words.map((w, k) => (w.base === target.w.base && w.isContent) ? k : -1).filter(k => k >= 0));
     const line = cardLineHTML(ci, set, '').replace(/\{\{c1::([\s\S]*?)(?:::[^}]*)?\}\}/g, '<span class="km-target">$1</span>');
     const base = `kotobamine_${Date.now()}_ex`;
@@ -1849,7 +1856,8 @@ function renderMine() {
   });
 }
 // ---------- Mine filters: one panel for sentence type, word type, level and frequency ----------
-const MF_DEFAULT = { rec: true, newN: [1], pos: [], lv: [], top: 0, sort: 'best', dict: '' };
+const MF_DEFAULT = { rec: true, newN: [1], pos: [], posX: [], lv: [], lvX: [], kata: 0, top: 0, sort: 'best', dict: '' };
+const isKataWord = w => /^[\u30a0-\u30ffー・]+$/.test(w.surface) || /^[\u30a0-\u30ffー・]+$/.test(w.base || '');
 const MF_POS = [['noun', 'Nouns'], ['verb', 'Verbs'], ['adj', 'Adjectives'], ['adv', 'Adverbs'], ['other', 'Other']];
 const MF_LV = ['N5', 'N4', 'N3', 'N2', 'N1', 'rare'];
 function mf() { return S.settings.mineFilters = { ...MF_DEFAULT, ...(S.settings.mineFilters || {}) }; }
@@ -1883,13 +1891,18 @@ async function renderMineFiltered(head, box) {
   if (F.dict && !dicts.some(d => d.title === F.dict)) F.dict = '';
   const dict = F.dict || (dicts[0] && dicts[0].title) || '';
   const ranks = await mineRanks(dict);
-  const chip = (grp, val, label, on, tip) => `<button type="button" class="mf-chip${on ? ' on' : ''}" data-mf="${grp}" data-v="${val}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`;
+  const chip = (grp, val, label, on, tip) => `<button type="button" class="mf-chip${on === -1 ? ' off' : on ? ' on' : ''}" data-mf="${grp}" data-v="${val}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`;
+  // word type / katakana / level: click = only these (green), again = hide these (red), again = no filter
+  const tri = (inc, exc, v) => inc.includes(v) ? 1 : exc.includes(v) ? -1 : 0;
   // pick each word's best line under the current filters
   const shown = [];
   for (const e of m.list) {
     if (F.pos.length && !F.pos.includes(posGroup(e.w))) continue;
+    if (F.posX.includes(posGroup(e.w))) continue;
+    if (F.kata && (F.kata > 0) !== isKataWord(e.w)) continue;
     const rank = ranks.get(e.key);
     if (F.lv.length && !F.lv.includes(lvOf(rank))) continue;
+    if (F.lvX.includes(lvOf(rank))) continue;
     if (F.top && !(rank != null && rank <= F.top)) continue;
     let best = null;
     for (const i of e.cues) {
@@ -1908,11 +1921,11 @@ async function renderMineFiltered(head, box) {
     time: (a, b) => a.i - b.i };
   shown.sort(by[F.sort] || by.best);
   S.mineShown = shown;
-  const active = (F.rec ? 1 : 0) + F.newN.length + F.pos.length + F.lv.length + (F.top ? 1 : 0);
+  const active = (F.rec ? 1 : 0) + F.newN.length + F.pos.length + F.posX.length + F.lv.length + F.lvX.length + (F.kata ? 1 : 0) + (F.top ? 1 : 0);
   head.insertAdjacentHTML('beforeend', `<div class="mf">
     <div class="mf-row"><span class="mf-lab">Sentences</span>${chip('rec', 1, '★ Recommended', F.rec, 'Lines of 3–8 words with no filler, names in brackets or sound effects')}${chip('newN', 1, 'i+1', F.newN.includes(1), 'Lines with exactly one new word')}${chip('newN', 2, 'i+2', F.newN.includes(2), 'Lines with two new words')}${chip('newN', 3, 'i+3+', F.newN.includes(3), 'Lines with three or more new words')}</div>
-    <div class="mf-row"><span class="mf-lab">Word type</span>${MF_POS.map(([v, l]) => chip('pos', v, l, F.pos.includes(v))).join('')}</div>
-    <div class="mf-row"><span class="mf-lab">Level</span>${dict ? MF_LV.map(v => chip('lv', v, v === 'rare' ? 'Rarer' : v, F.lv.includes(v), v === 'rare' ? `Ranked past ${JLPT_VOCAB[4][1].toLocaleString()} (or not in the list)` : `About ${v}, by ${freqName(dict)} rank`)).join('') : '<span class="hint">Download a frequency list in Dictionaries to filter by level.</span>'}</div>
+    <div class="mf-row"><span class="mf-lab">Word type</span>${MF_POS.map(([v, l]) => chip('pos', v, l, tri(F.pos, F.posX, v))).join('')}${chip('kata', 1, 'Katakana', F.kata, 'Words written only in katakana (mostly loanwords)')}</div>
+    <div class="mf-row"><span class="mf-lab">Level</span>${dict ? MF_LV.map(v => chip('lv', v, v === 'rare' ? 'Rarer' : v, tri(F.lv, F.lvX, v), v === 'rare' ? `Ranked past ${JLPT_VOCAB[4][1].toLocaleString()} (or not in the list)` : `About ${v}, by ${freqName(dict)} rank`)).join('') : '<span class="hint">Download a frequency list in Dictionaries to filter by level.</span>'}</div>
     ${dict ? `<div class="mf-row"><span class="mf-lab">Most common</span><select id="mfTop">${[[0, 'Any'], [1000, 'Top 1,000'], [2000, 'Top 2,000'], [5000, 'Top 5,000'], [10000, 'Top 10,000'], [20000, 'Top 20,000']].map(([v, l]) => `<option value="${v}"${F.top === v ? ' selected' : ''}>${l}</option>`).join('')}</select>${dicts.length > 1 ? `<select id="mfDict" title="Frequency list used for level and rank">${dicts.map(d => `<option value="${esc(d.title)}"${d.title === dict ? ' selected' : ''}>${esc(freqName(d.title))}</option>`).join('')}</select>` : `<span class="hint">${esc(freqName(dict))}</span>`}</div>` : ''}
     <div class="mf-row"><span class="mf-lab">Sort</span><select id="mfSort">${[['best', 'Best sentence first'], ['common', 'Most common word first'], ['count', 'Most times in episode'], ['time', 'Order in episode']].map(([v, l]) => `<option value="${v}"${F.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
       ${active ? '<button type="button" class="linkish" id="mfClear">Clear filters</button>' : ''}<button type="button" class="linkish" id="mfReset" title="Recommended + i+1">Recommended preset</button></div>
@@ -1922,14 +1935,18 @@ async function renderMineFiltered(head, box) {
   head.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => {
     const g = b.dataset.mf, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
     if (g === 'rec') F.rec = !F.rec;
-    else { const a = F[g], j = a.indexOf(v); j >= 0 ? a.splice(j, 1) : a.push(v); }
+    else if (g === 'kata') F.kata = F.kata === 0 ? 1 : F.kata === 1 ? -1 : 0;
+    else if (g === 'pos' || g === 'lv') {
+      const inc = F[g], exc = F[g + 'X'], i = inc.indexOf(v), x = exc.indexOf(v);
+      if (i >= 0) { inc.splice(i, 1); exc.push(v); } else if (x >= 0) exc.splice(x, 1); else inc.push(v);
+    } else { const a = F[g], j = a.indexOf(v); j >= 0 ? a.splice(j, 1) : a.push(v); }
     save();
   });
   $('#mfTop') && ($('#mfTop').onchange = e => { F.top = +e.target.value; save(); });
   $('#mfDict') && ($('#mfDict').onchange = e => { F.dict = e.target.value; save(); });
   $('#mfSort').onchange = e => { F.sort = e.target.value; save(); };
-  $('#mfClear') && ($('#mfClear').onclick = () => { Object.assign(F, { rec: false, newN: [], pos: [], lv: [], top: 0 }); save(); });
-  $('#mfReset').onclick = () => { Object.assign(F, { rec: true, newN: [1], pos: [], lv: [], top: 0, sort: 'best' }); save(); };
+  $('#mfClear') && ($('#mfClear').onclick = () => { Object.assign(F, { rec: false, newN: [], pos: [], posX: [], lv: [], lvX: [], kata: 0, top: 0 }); save(); });
+  $('#mfReset').onclick = () => { Object.assign(F, { rec: true, newN: [1], pos: [], posX: [], lv: [], lvX: [], kata: 0, top: 0, sort: 'best' }); save(); };
   $('#mfQueue') && ($('#mfQueue').onclick = () => {
     let n = 0;
     for (const x of shown.slice(0, 50)) { if (S.queue.some(q => q.key === x.ent.key)) continue; S.queue.push({ key: x.ent.key, cue: x.i, idx: x.k }); n++; }

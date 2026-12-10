@@ -370,3 +370,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
   - Words: all in the episode, or only ones you know / are learning; nouns only or all kinds. Names, interjections and words with more than one listed pattern are left out.
   - A missed word comes back a few words later, and words you miss more come up more often. Scores per pattern are kept and shown in the Level tab.
 - Tests: `test/pitchshadow.js` (fake mic plays `pitch_you.wav`), `test/pitchquiz.js`.
+
+## 0.30.1
+- **Mine filters: on, off, or hide.** Word type, Level and the new **Katakana** chip cycle: click once = only these (green), again = hide these (red, struck through), again = no filter. Katakana = words written only in katakana, mostly loanwords. Clear filters / Recommended preset reset them.
+- **"Add this sentence to it"** (when a word already has a card) now applies the same reading fixes as new cards (breakdown first, then the dictionary) before the sentence goes to Anki, and fixes the line in the episode.
+- Test: `test/mfilter.js`.
