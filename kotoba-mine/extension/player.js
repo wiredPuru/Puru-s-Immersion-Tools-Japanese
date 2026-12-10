@@ -1549,6 +1549,9 @@ function showTab(tab) {
   $('#lineFilterWrap').hidden = tab !== 'transcript';
   if (tab !== 'transcript' && !S.settings.showTranscript) { S.settings.showTranscript = true; saveSettings(); }
   PANELS[tab]();
+  // the line / word you picked in another tab is picked here too
+  const pn = $(tab === 'mine' ? '#mineList' : '#' + tab);
+  setTimeout(() => applyPick(pn, true), 60); setTimeout(() => applyPick(pn, true), 400);
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function levelNote(pct) {
@@ -2271,7 +2274,7 @@ async function renderLevel() {
   if (!S.level) { box.innerHTML = '<p class="hint" style="padding:12px">Working out your level…</p>'; S.level = await computeLevel().catch(e => ({ err: e.message })); }
   const L = S.level;
   if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div>'; return; }
-  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); return; }
+  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); box.insertAdjacentHTML('beforeend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc')); return; }
   if (L.err) { box.innerHTML = `<p class="hint" style="padding:12px">${esc(L.err === 'tok' ? 'Still loading the tokenizer…' : L.err)}</p>`; if (L.err === 'tok') S.level = null; return; }
   const levelTxt = L.passed ? `Around ${L.passed}${L.next ? `, working toward ${L.next}` : ' or above'}` : 'Beginner, working toward N5';
   const bars = L.bands.slice(0, 15).map((b, i) => {
@@ -2322,6 +2325,7 @@ async function renderLevel() {
     ${review.length ? `<div class="lv-sec"><h4>Easier grammar in this episode</h4>${review.map(gRow).join('')}</div>` : ''}
     ${later.length ? `<div class="lv-sec"><h4>Harder grammar in this episode</h4>${later.map(gRow).join('')}</div>` : ''}`;
   S.levelWords = words;
+  box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc'));
   $('#lvWords')?.classList.toggle('i1only', !!S.settings.levelI1Only);
   const i1c = $('#lwI1Only'); if (i1c) i1c.onchange = () => { S.settings.levelI1Only = i1c.checked; saveSettings(); $('#lvWords').classList.toggle('i1only', i1c.checked); };
   words.forEach(async (x, n) => {
@@ -2795,9 +2799,10 @@ async function scanFolders(h) {
   for (const d of h.subs || []) for (const e of await Folders.walk(d)) if (Folders.SUB.test(e.name)) subs.push(e);
   return { vids, subs };
 }
-async function setFolder(vids, subs, label) {
-  const over = (await chrome.storage.local.get('folderOver')).folderOver || {};
-  S.folder = { label, vids, subs, over, eps: await Folders.build(vids, subs) };
+async function setFolder(vids, subs, label, handle) {
+  const st = await chrome.storage.local.get(['folderOver', 'folderImports']);
+  S.folder = { label, vids, subs, over: st.folderOver || {}, imports: (st.folderImports || {})[label] || [], handle: handle || null, eps: await Folders.build(vids, subs) };
+  if (handle) Folders.loadSaved().then(list => { const it = list.find(x => x.name === label); if (it) { it.opened = Date.now(); it.handle = handle; Folders.saveSaved(list); } }).catch(() => {});
   renderEpPick();
   if (S.tab === 'library') renderLibrary();
 }
@@ -2824,7 +2829,7 @@ async function folderFromHandles(h, ask) {
     if (p !== 'granted') return false;
   }
   const { vids, subs } = await scanFolders(h);
-  await setFolder(vids, subs, [h.video && h.video.name, ...(h.subs || []).map(d => d.name)].filter(Boolean).join(' + '));
+  await setFolder(vids, subs, [h.video && h.video.name, ...(h.subs || []).map(d => d.name)].filter(Boolean).join(' + '), h.video);
   return true;
 }
 async function pickVideoFolder() {
@@ -2833,16 +2838,6 @@ async function pickVideoFolder() {
   const h = { video: d, subs: [] };
   await Folders.saveHandles(h); await folderFromHandles(h, true);
   toast(`${S.folder.eps.length} episode${S.folder.eps.length === 1 ? '' : 's'} found in ${d.name}.`, 'ok', 3000);
-}
-async function pickSubFolder() {
-  if (!canPickDir) { $('#folderSubIn').click(); return; }
-  let d; try { d = await window.showDirectoryPicker({ id: 'km-subs', mode: 'read' }); } catch { return; }
-  const h = await Folders.loadHandles();
-  h.subs = [...(h.subs || []), d]; await Folders.saveHandles(h);
-  if (h.video) await folderFromHandles(h, true);
-  else { const subs = (await Folders.walk(d)).filter(e => Folders.SUB.test(e.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], d.name); }
-  const n = S.folder.eps.filter(e => e.ja || e.en).length;
-  toast(`Subtitles matched for ${n} of ${S.folder.eps.length} episodes.`, 'ok', 3000);
 }
 // Comprehension of every episode in the folder, from its Japanese subtitles (the ones you attached before, else the folder's match)
 async function folderComprehension(box) {
@@ -2870,7 +2865,7 @@ async function folderComprehension(box) {
 function epSub(ep, lang) {
   const o = (S.folder.over[ep.name] || {})[lang];
   if (o === '') return null; // you chose none
-  if (o) return S.folder.subs.find(s => s.path === o) || ep[lang];
+  if (o) return S.folder.subs.find(s => s.path === o.replace(/^f:/, '')) || ep[lang];
   return ep[lang];
 }
 async function openEpisode(k) {
@@ -2909,11 +2904,17 @@ async function renderFolder(box) {
     S.folderSaved = h && h.video ? h : null;
   }
   const F = S.folder, short = n => n.replace(/\.[a-z0-9]{2,4}$/i, '');
-  const acts = `<div class="mine-acts"><button class="btn small" type="button" id="fdVid">${F ? 'Change video folder' : 'Open video folder'}</button><button class="btn small ghost" type="button" id="fdSub">Add subtitle folder</button>
+  const saved = canPickDir ? await Folders.loadSaved().catch(() => []) : [];
+  if (!box.isConnected) return;
+  const isSaved = F && saved.some(x => x.name === F.label);
+  const shows = saved.length ? `<div class="fd-shows"><input id="fdFind" type="search" placeholder="Search your saved shows (${saved.length})" autocomplete="off"><div id="fdShowList"></div></div>` : '';
+  const acts = `<div class="mine-acts"><button class="btn small" type="button" id="fdVid">${F ? 'Change video folder' : 'Open video folder'}</button>
+    ${F ? '<label class="btn small ghost" title="Pick a folder of subtitle files: each one is matched to its episode (by its number, then by AI). Or drop files / a folder on this list.">Import subtitles<input type="file" id="fdSubIn" webkitdirectory hidden></label>' : ''}
+    ${F && F.handle ? `<button class="btn small ghost" type="button" id="fdSave" title="${isSaved ? 'Saved: find it again with the search box. Click to remove it.' : 'Keep this show in your list, with its subtitles, to open it again later'}">${isSaved ? '★ Saved' : '☆ Save show'}</button>` : ''}
     ${!F && S.folderSaved ? `<button class="btn small ghost" type="button" id="fdRe">Reconnect ${esc(S.folderSaved.video.name)}</button>` : ''}
-    ${F ? '<button class="btn small ghost" type="button" id="fdClear">Forget folders</button>' : ''}
-    <input type="file" id="folderVidIn" webkitdirectory hidden><input type="file" id="folderSubIn" webkitdirectory hidden></div>`;
-  if (!F) { box.innerHTML = acts + '<p class="hint">Pick the folder with your episodes, and the folder with your subtitle files if they are somewhere else. Japanese and English subtitles are found and matched to episodes by their names (S01E05, - 05, 第5話, [05] …).</p>'; }
+    ${F ? '<button class="btn small ghost" type="button" id="fdClear">Close folder</button>' : ''}
+    <input type="file" id="folderVidIn" webkitdirectory hidden></div>`;
+  if (!F) { box.innerHTML = shows + acts + '<p class="hint">Pick the folder with your episodes. Subtitles in it are matched to episodes by their names (S01E05, - 05, 第5話, [05] …); import others from anywhere with Import subtitles, or drop them here.</p>'; }
   else {
     const k = curEpisodeIndex();
     const comp = (await chrome.storage.local.get('epComp')).epComp || {};
@@ -2922,10 +2923,10 @@ async function renderFolder(box) {
     if (!box.isConnected) return;
     // the subtitles you attached to an episode before win over the folder's name match (see openEpisode)
     const remembered = (ep, lang) => { const m = mem[ep.name], key = lang === 'ja' ? 'jp' : 'en'; return m && !(lang in (F.over[ep.name] || {})) && m[key] !== undefined && !(lang === 'ja' && !m.jp) ? m[key] : null; };
-    const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, list = F.subs.filter(s => s.lang === lang);
+    const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, list = F.subs.filter(s => s.lang === lang), imp = F.imports.filter(s => s.lang === lang);
       const label = r != null ? (r ? short(r) : 'none') : cur ? short(cur.name) : (lang === 'ja' ? 'embedded / none' : 'none');
-      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : 'none')}"><option value="*">${esc(label)}</option>${list.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}</select>`; };
-    box.innerHTML = acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
+      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : 'none')}"${!r && !cur ? ' class="fd-none"' : ''}><option value="*">${esc(label)}</option>${list.length || imp.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="f:${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}${imp.length ? `<optgroup label="Imported">${imp.map(s => `<option value="l:${esc(s.name)}">${esc(short(s.name))}</option>`).join('')}</optgroup>` : ''}</select>`; };
+    box.innerHTML = shows + acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
         <button class="btn small ghost" type="button" id="fdPrev"${k > 0 ? '' : ' disabled'}>◀ Previous</button><button class="btn small ghost" type="button" id="fdNext"${k >= 0 && k < F.eps.length - 1 || k < 0 && F.eps.length ? '' : ' disabled'}>${k < 0 ? 'Start ▶' : 'Next ▶'}</button></div>
       ${Migaku.has() ? '<button class="btn small ghost" type="button" id="fdComp">Check comprehension</button>' : ''}<span id="fdMsg" class="hint"></span>
       <table class="lib-table fd-table"><tr><th>#</th><th>Episode · Japanese / English subtitles</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th></th></tr>
@@ -2934,9 +2935,10 @@ async function renderFolder(box) {
     box.querySelector('#fdComp') && (box.querySelector('#fdComp').onclick = () => folderComprehension(box));
     box.querySelector('.fd-table').onchange = async e => {
       const sel = e.target.closest('select'); if (!sel) return;
-      const ep = F.eps[+sel.closest('tr').dataset.k];
+      const ep = F.eps[+sel.closest('tr').dataset.k], lang = sel.dataset.lang, v = sel.value;
       const o = F.over[ep.name] = F.over[ep.name] || {};
-      if (sel.value === '*') delete o[sel.dataset.lang]; else o[sel.dataset.lang] = sel.value;
+      if (v.startsWith('l:')) { delete o[lang]; await subMemPut(ep.name, { [lang === 'ja' ? 'jp' : 'en']: v.slice(2) }); }
+      else if (v === '*') delete o[lang]; else o[lang] = v;
       await chrome.storage.local.set({ folderOver: F.over });
       renderFolder(box);
     };
@@ -2944,12 +2946,241 @@ async function renderFolder(box) {
     box.querySelector('#fdPrev').onclick = () => openEpisode(k - 1);
     box.querySelector('#fdNext').onclick = () => openEpisode(k < 0 ? 0 : k + 1);
     box.querySelector('#fdClear').onclick = async () => { await Folders.saveHandles({ video: null, subs: [] }); S.folder = null; S.folderSaved = null; renderEpPick(); renderFolder(box); };
+    box.querySelector('#fdSubIn').onchange = e => importSubs([...e.target.files]);
+    box.querySelector('#fdSave') && (box.querySelector('#fdSave').onclick = async () => {
+      const list = await Folders.loadSaved().catch(() => []), at = list.findIndex(x => x.name === F.label);
+      if (at >= 0) list.splice(at, 1); else list.unshift({ name: F.label, handle: F.handle, at: Date.now(), opened: Date.now(), eps: F.eps.length });
+      await Folders.saveSaved(list);
+      toast(at >= 0 ? `Removed ${F.label} from your saved shows.` : `Saved ${F.label}. Find it again with the search box in the Library.`, 'ok', 3000);
+      renderFolder(box);
+    });
+  }
+  // saved shows: search as you type (all local), click to open
+  const find = box.querySelector('#fdFind');
+  if (find) {
+    const list = box.querySelector('#fdShowList');
+    const show = () => {
+      const q = find.value.trim().toLowerCase(), hits = saved.filter(x => !q || x.name.toLowerCase().includes(q)).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+      list.innerHTML = (q || !F ? hits : hits.slice(0, 5)).map(x => `<div class="fd-show${F && x.name === F.label ? ' cur' : ''}" data-show="${esc(x.name)}"><b>${esc(x.name)}</b><span class="hint">${x.eps ? x.eps + ' episodes · ' : ''}opened ${new Date(x.opened || x.at).toLocaleDateString()}</span><button class="icon" type="button" data-unsave title="Remove from saved shows">×</button></div>`).join('') || '<p class="hint">No saved show matches.</p>';
+    };
+    find.oninput = show; show();
+    list.onclick = async e => {
+      const row = e.target.closest('[data-show]'); if (!row) return;
+      const all = await Folders.loadSaved().catch(() => []), it = all.find(x => x.name === row.dataset.show); if (!it) return;
+      if (e.target.closest('[data-unsave]')) { await Folders.saveSaved(all.filter(x => x !== it)); renderFolder(box); return; }
+      const h = { video: it.handle, subs: [] };
+      if (!await folderFromHandles(h, true).catch(() => false)) { toast(`Kotoba Mine can't read ${it.name} (permission not given, or the drive isn't connected).`, 'err', 5000); return; }
+      await Folders.saveHandles(h);
+      toast(`${it.name}: ${S.folder.eps.length} episodes.`, 'ok', 2500);
+    };
   }
   box.querySelector('#fdVid').onclick = pickVideoFolder;
-  box.querySelector('#fdSub').onclick = pickSubFolder;
   box.querySelector('#fdRe') && (box.querySelector('#fdRe').onclick = async () => { if (!await folderFromHandles(S.folderSaved, true)) toast('Permission not given.', 'err'); });
   box.querySelector('#folderVidIn').onchange = async e => { const all = Folders.fromInput(e.target.files); await setFolder(all.filter(x => Folders.VIDEO.test(x.name)), all.filter(x => Folders.SUB.test(x.name)), 'Folder'); };
-  box.querySelector('#folderSubIn').onchange = async e => { const subs = Folders.fromInput(e.target.files).filter(x => Folders.SUB.test(x.name)); await setFolder(S.folder ? S.folder.vids : [], [...(S.folder ? S.folder.subs : []), ...subs], (S.folder ? S.folder.label + ' + ' : '') + 'subtitles'); };
+  // drop subtitle files or folders on the list
+  if (!box.dataset.drop) {
+    box.dataset.drop = '1';
+    box.addEventListener('dragover', e => { if (S.folder && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); box.classList.add('drop'); } });
+    box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('drop'); });
+    box.addEventListener('drop', async e => { if (!S.folder) return; e.preventDefault(); box.classList.remove('drop'); importSubs(await droppedFiles(e.dataTransfer)); });
+  }
+}
+// every file in what you dropped, folders included
+async function droppedFiles(dt) {
+  const out = [], entries = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const walk = async (en, depth) => {
+    if (en.isFile) { const f = await new Promise((res, rej) => en.file(res, rej)).catch(() => null); if (f) out.push(f); return; }
+    if (!en.isDirectory || depth > 3) return;
+    const rd = en.createReader();
+    for (;;) { const batch = await new Promise((res, rej) => rd.readEntries(res, rej)).catch(() => []); if (!batch.length) break; for (const c of batch) await walk(c, depth + 1); }
+  };
+  if (entries.length) for (const en of entries) await walk(en, 0); else out.push(...dt.files);
+  return out;
+}
+async function subMemPut(video, patch) {
+  const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
+  all[video] = { ...(all[video] || {}), ...patch };
+  await chrome.storage.local.set({ subMemory: all });
+}
+// ---------- study calculator: when would you understand this episode (or the whole show)? ----------
+// Words you know = Known (and Ignored) in Migaku/Anki/your marks. "Learning" words count as learnt but not mature yet.
+const CALC_DEF = { scope: 'ep', mode: 'words', perDay: 10, target: 80, metric: 'words', mature: 30 };
+function calcLines(cueSets) {
+  // every line as the set of content words in it, and each word's status
+  const lines = [], st = new Map();
+  for (const cues of cueSets) for (const c of cues) {
+    if (!JP.hasJapanese(c.text)) continue;
+    const ws = new Set();
+    for (const w of JP.groupTokens(S.tokenizer.tokenize(c.text))) {
+      if (!isMineable(w)) continue;
+      const k = wordKey(w); ws.add(k);
+      if (!st.has(k)) { const x = Migaku.status(k, w.surface); st.set(k, x === 'KNOWN' || x === 'IGNORED' ? 'k' : x === 'LEARNING' ? 'l' : 'u'); }
+    }
+    if (ws.size) lines.push([...ws]);
+  }
+  return { lines, st };
+}
+// how much you understand when you know the words in `have`: share of word occurrences, and of lines with every word known
+function calcScore(lines, have) {
+  let tok = 0, kt = 0, full = 0;
+  for (const l of lines) { let u = 0; for (const k of l) { tok++; if (have.has(k)) kt++; else u++; } if (!u) full++; }
+  return { words: tok ? kt / tok : 1, lines: lines.length ? full / lines.length : 1 };
+}
+// learn in the best order: words = most frequent first; sentences = the line that needs the fewest new words (i+1 first),
+// whose new words come up most. Returns the card count at which each level of understanding is reached.
+function calcPlan(D, c) {
+  const { lines, st } = D, known = [...st].filter(([, v]) => v === 'k').map(([k]) => k);
+  const learning = [...st].filter(([, v]) => v === 'l').map(([k]) => k);
+  const have = new Set([...known, ...learning]);
+  const freq = new Map(); for (const l of lines) for (const k of l) if (!have.has(k)) freq.set(k, (freq.get(k) || 0) + 1);
+  const goals = [...new Set([50, 60, 70, 80, 90, 95, 100, +c.target])].filter(x => x > 0 && x <= 100).sort((a, b) => a - b);
+  const reach = {};
+  const check = n => { const sc = calcScore(lines, have)[c.metric]; for (const g of goals) if (reach[g] == null && sc * 100 >= g - 1e-9) reach[g] = n; };
+  check(0);
+  if (c.mode === 'words') {
+    const order = [...freq].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    const every = Math.max(1, Math.round(order.length / 400));
+    order.forEach((k, i) => { have.add(k); if (i < 300 || i % every === 0 || i === order.length - 1) check(i + 1); });
+    return { total: order.length, reach, goals, learning: learning.length, unit: 'word' };
+  }
+  // sentences: each card teaches the new words in its line
+  const left = lines.map(l => ({ u: l.filter(k => !have.has(k)) })).filter(x => x.u.length);
+  let n = 0;
+  for (;;) {
+    let best = null, bs = -1;
+    for (const x of left) {
+      if (!x.u.length) continue;
+      x.u = x.u.filter(k => !have.has(k)); if (!x.u.length) continue;
+      const score = 1000 / x.u.length + x.u.reduce((a, k) => a + (freq.get(k) || 0), 0) / x.u.length;
+      if (score > bs) { bs = score; best = x; }
+    }
+    if (!best) break;
+    best.u.forEach(k => have.add(k)); best.u = []; n++;
+    if (n < 300 || n % 10 === 0) check(n);
+  }
+  check(n);
+  return { total: n, reach, goals, learning: learning.length, unit: 'sentence' };
+}
+async function calcCueSets(scope) {
+  if (scope === 'ep' || !S.folder) return S.cues.length ? [S.cues] : [];
+  const out = [], mem = (await chrome.storage.local.get('subMemory')).subMemory || {};
+  for (const ep of S.folder.eps) {
+    try {
+      if (ep.name === S.videoName && S.cues.length) { out.push(S.cues); continue; }
+      const m = mem[ep.name] || {}, lib = m.jp && !('ja' in (S.folder.over[ep.name] || {})) && await Library.get(m.jp);
+      if (lib) { out.push(Library.toCues(lib)); continue; }
+      const f = epSub(ep, 'ja'); if (f) out.push(Subs.parse(await readSubFile(await Folders.fileOf(f)), f.name));
+    } catch (e) { console.warn('calc', ep.name, e); }
+  }
+  return out;
+}
+async function renderCalc(box) {
+  if (!box) return;
+  const c = { ...CALC_DEF, ...(S.settings.calc || {}) };
+  if (c.scope === 'show' && !S.folder) c.scope = 'ep';
+  const day = d => new Date(Date.now() + d * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d > 300 ? 'numeric' : undefined });
+  box.innerHTML = `<h4>Study calculator</h4>
+    <div class="calc-in">
+      <label>For <select data-c="scope"><option value="ep">this episode</option>${S.folder ? `<option value="show">the whole show (${S.folder.eps.length} episodes)</option>` : ''}</select></label>
+      <label>Learning <select data-c="mode"><option value="words">words</option><option value="sentences">sentences</option></select></label>
+      <label><input type="number" data-c="perDay" min="1" max="500"> new cards a day</label>
+      <label>Goal: understand <input type="number" data-c="target" min="10" max="100"> % of the <select data-c="metric"><option value="words">words</option><option value="lines">lines (every word known)</option></select></label>
+      <label title="Days from a new card until it is mature (interval of 21 days or more). About 30 with Anki's default settings.">Days for a card to mature <input type="number" data-c="mature" min="7" max="120"></label>
+    </div>
+    <div id="calcOut" class="calc-out"><p class="hint">Working it out…</p></div>`;
+  box.querySelectorAll('[data-c]').forEach(el => { el.value = String(c[el.dataset.c]); });
+  box.querySelector('.calc-in').onchange = e => {
+    const el = e.target.closest('[data-c]'); if (!el) return;
+    const v = el.type === 'number' ? Math.max(+el.min || 0, Math.min(+el.max || 1e9, +el.value || CALC_DEF[el.dataset.c])) : el.value;
+    S.settings.calc = { ...c, [el.dataset.c]: v }; saveSettings(); renderCalc(box);
+  };
+  const out = box.querySelector('#calcOut');
+  if (!Migaku.has()) { out.innerHTML = '<p class="hint">Sync Migaku (or Anki) first, so it knows which words you know.</p>'; return; }
+  const key = c.scope === 'show' ? 'show:' + S.folder.label : 'ep:' + S.subName;
+  if (!S.calcData || S.calcData.key !== key || S.calcData.at < ((Migaku.meta && Migaku.meta.at) || 0)) {
+    const sets = await calcCueSets(c.scope);
+    if (!sets.length) { out.innerHTML = '<p class="hint">Open an episode with Japanese subtitles (or a folder, for the whole show).</p>'; return; }
+    S.calcData = { key, at: Date.now(), eps: sets.length, ...calcLines(sets) };
+  }
+  if (!box.isConnected) return;
+  const D = S.calcData, P = calcPlan(D, c);
+  const now = calcScore(D.lines, new Set([...D.st].filter(([, v]) => v !== 'u').map(([k]) => k)));
+  const matureNow = calcScore(D.lines, new Set([...D.st].filter(([, v]) => v === 'k').map(([k]) => k)));
+  const unit = n => `${n.toLocaleString()} ${P.unit === 'word' ? 'new word' : 'sentence card'}${n === 1 ? '' : 's'}`;
+  const when = n => { const d = Math.ceil(n / c.perDay); return { d, add: d ? day(d) : 'now', mat: day(d + +c.mature) }; };
+  const goal = P.reach[+c.target], g = goal != null ? when(goal) : null;
+  out.innerHTML = `<p>Right now you understand <b>${Math.round(now[c.metric] * 100)}%</b> of the ${c.metric === 'words' ? 'words' : 'lines'}${D.eps > 1 ? ` in ${D.eps} episodes` : ''} (${Math.round(matureNow[c.metric] * 100)}% counting only words you already know well${P.learning ? `; ${P.learning.toLocaleString()} word${P.learning === 1 ? ' is' : 's are'} still learning, mature within about ${c.mature} days` : ''}).</p>
+    ${goal == null ? `<p>${c.target}% isn't reachable this way (some words never come up in a line you can learn). See the table for what is.</p>`
+      : goal === 0 ? `<p class="calc-big">You're already at ${c.target}%.</p>`
+      : `<p class="calc-big">${unit(goal)} → ${c.target}% in <b>${g.d} day${g.d === 1 ? '' : 's'}</b> (last new card ${g.add}); all of them mature by about <b>${g.mat}</b>.</p>`}
+    <table class="lib-table calc-table"><tr><th>Understand</th><th>${P.unit === 'word' ? 'New words' : 'Sentence cards'}</th><th>Last new card</th><th>All mature</th></tr>
+      ${P.goals.map(x => { const r = P.reach[x]; if (r == null) return `<tr><td>${x}%</td><td colspan="3" class="hint">not reachable</td></tr>`; const w = when(r); return `<tr${x === +c.target ? ' class="cur"' : ''}><td>${x}%</td><td>${r.toLocaleString()}</td><td>${w.add}</td><td>${r ? w.mat : 'now'}</td></tr>`; }).join('')}
+    </table>
+    <p class="hint">${unit(P.total)} would cover every word here. At ${c.perDay} new a day, expect roughly ${(c.perDay * 10).toLocaleString()} reviews a day once it's going (Anki rule of thumb: about 10 reviews a day per daily new card). ${c.mode === 'words' ? 'Order: the words that come up most, first.' : 'Order: lines with the fewest new words first (i+1), then the ones whose new words come up most; one card teaches every new word in its line.'} Assumes you study every day and keep what you learn.</p>`;
+}
+
+// Import subtitles into the open folder: kept in Kotoba Mine (no need to keep the files), matched to episodes by
+// episode number, the rest by AI; you fix any in the table, and ones it can't place stay blank.
+async function importSubs(files) {
+  const F = S.folder; if (!F) { toast('Open a video folder first.'); return; }
+  const subs = files.filter(f => Folders.SUB.test(f.name));
+  if (!subs.length) { toast('No subtitle files (.srt .ass .ssa .vtt) there.'); return; }
+  const job = Jobs.start('Importing subtitles · ' + F.label, { msg: `${subs.length} files` });
+  try {
+    const items = [];
+    for (const [k, f] of subs.entries()) {
+      job.update(`Reading ${k + 1} of ${subs.length}…`, 0.5 * k / subs.length);
+      try {
+        const lang = await Folders.langOf({ name: f.name, path: f.webkitRelativePath || f.name, file: f }).catch(() => 'ja');
+        const cues = Subs.parse(await readSubFile(f), f.name); if (!cues.length) continue;
+        if (lang === 'ja') await Library.remember(f.name, cues, false); else await enStore(f.name, cues);
+        items.push({ name: f.name, lang, ...Folders.parseEp(f.name) });
+      } catch (err) { console.warn('import', f.name, err); }
+    }
+    const all = (await chrome.storage.local.get('folderImports')).folderImports || {};
+    const keep = (all[F.label] || []).filter(x => !items.some(i => i.name === x.name));
+    F.imports = all[F.label] = [...keep, ...items.map(i => ({ name: i.name, lang: i.lang }))];
+    await chrome.storage.local.set({ folderImports: all });
+    // 1. by episode number
+    const plan = {}, seasons = new Set(F.eps.map(e => e.season).filter(x => x != null));
+    const left = { ja: items.filter(i => i.lang === 'ja'), en: items.filter(i => i.lang === 'en') };
+    const put = (ep, lang, sub) => { (plan[ep.name] = plan[ep.name] || {})[lang] = sub.name; left[lang] = left[lang].filter(x => x !== sub); };
+    for (const lang of ['ja', 'en']) for (const ep of F.eps) {
+      if (ep.ep == null) continue;
+      const m = left[lang].filter(s => s.ep === ep.ep && (s.season == null || ep.season == null || s.season === ep.season || seasons.size <= 1));
+      if (m.length === 1 || (m.length > 1 && ep.season != null && (m = m.filter(s => s.season === ep.season)).length === 1)) put(ep, lang, m[0]);
+    }
+    // 2. the rest by AI (names only)
+    let byAI = 0;
+    const need = lang => F.eps.filter(ep => !(plan[ep.name] || {})[lang]);
+    if (S.settings.aiMode !== 'off' && (left.ja.length && need('ja').length || left.en.length && need('en').length)) {
+      job.update('Asking AI to match the rest…', 0.6);
+      try {
+        const eps = F.eps.map((ep, i) => `${i + 1}. ${ep.name}`).join('\n');
+        const subsTxt = [...left.ja, ...left.en].map((s, i) => `${i + 1}. [${s.lang === 'ja' ? 'Japanese' : 'English'}] ${s.name}`).join('\n');
+        const r = await AI.ask(`Match subtitle files to the video files of one show. Use episode numbers, titles and any other clues in the names. Skip a subtitle if you are not sure.\n\nVideos:\n${eps}\n\nSubtitles:\n${subsTxt}\n\nReply with JSON only: {"pairs":[{"video":<video number>,"subtitle":<subtitle number>}]}`, { json: true });
+        const subsAll = [...left.ja, ...left.en];
+        for (const p of (r && r.pairs) || []) {
+          const ep = F.eps[+p.video - 1], sub = subsAll[+p.subtitle - 1];
+          if (!ep || !sub || (plan[ep.name] || {})[sub.lang] || !left[sub.lang].includes(sub)) continue;
+          put(ep, sub.lang, sub); byAI++;
+        }
+      } catch (e) { console.warn('AI match', e); job.update('AI matching failed (' + e.message + '); the rest stay blank.', 0.8); await sleep(800); }
+    }
+    // 3. save: remembered per video, like subtitles you attach yourself
+    const mem = (await chrome.storage.local.get('subMemory')).subMemory || {};
+    for (const [v, p] of Object.entries(plan)) {
+      mem[v] = { ...(mem[v] || {}), ...(p.ja ? { jp: p.ja } : {}), ...(p.en ? { en: p.en } : {}) };
+      const o = F.over[v]; if (o) { if (p.ja) delete o.ja; if (p.en) delete o.en; }
+    }
+    await chrome.storage.local.set({ subMemory: mem, folderOver: F.over });
+    const matched = Object.keys(plan).length, blank = left.ja.length + left.en.length;
+    const msg = `${items.length} subtitle file${items.length === 1 ? '' : 's'} imported · ${matched} of ${F.eps.length} episodes matched${byAI ? ` (${byAI} by AI)` : ''}${blank ? ` · ${blank} not placed (pick them in the table)` : ''}.`;
+    const k = curEpisodeIndex(), reload = k >= 0 && plan[F.eps[k].name];
+    job.done(msg, 'ok', reload ? [['Load them for this episode', () => openEpisode(k)]] : []);
+    toast(msg, 'ok', 5000);
+    if (S.tab === 'library') renderLibrary();
+  } catch (e) { job.done('Import failed: ' + e.message, 'err'); }
 }
 
 // ---------- scenes: a few minutes to study, loop, card and take with you ----------
@@ -4327,7 +4558,41 @@ $('#side').addEventListener('click', e => {
   panel.querySelectorAll('.picked').forEach(x => x.classList.remove('picked'));
   row.classList.add('picked');
   if (panel.id === 'transcript') setSync(false);
+  // remember the line (and word) you picked, so every tab shows it: Transcript, Mine, Level, Queue
+  const c = rowCue(row);
+  S.pick = { cue: c, key: rowKey(row), from: panel.id };
+  if (c == null) setTimeout(() => { if (S.pick && S.pick.cue == null) { const a = activeCue(); S.pick.cue = a >= 0 ? a : (S.lastActive >= 0 ? S.lastActive : null); } }, 500);
 }, true);
+function rowCue(row) {
+  const el = [row, ...row.querySelectorAll('[data-cue],[data-i],[data-pick]')].find(x => x.dataset.cue != null || x.dataset.i != null || x.dataset.pick != null);
+  if (!el || (row.closest('#library') && row.dataset.ep && row.dataset.ep !== S.subName)) return null; // a line from another episode
+  const v = +(el.dataset.cue ?? el.dataset.i ?? el.dataset.pick);
+  return Number.isFinite(v) ? v : null;
+}
+function rowKey(row) {
+  const w = row.querySelector('.mr-word,.lw-word'); if (!w) return null;
+  const c = w.cloneNode(true); c.querySelectorAll('rt').forEach(x => x.remove());
+  return c.textContent.trim() || null;
+}
+// mark the picked line / word in a panel (after it re-renders, or when you switch to it)
+function applyPick(panel, scroll) {
+  const p = S.pick; if (!p || !panel) return;
+  const rows = [...panel.querySelectorAll(PICK_ROWS)];
+  let hit = p.key ? rows.filter(r => !r.closest('.lw-lines,.mr-lines') && rowKey(r) === p.key) : [];
+  if (!hit.length && p.cue != null) hit = rows.filter(r => rowCue(r) === p.cue && !r.closest('#library'));
+  if (!hit.length) return;
+  rows.forEach(r => { if (!hit.includes(r)) r.classList.remove('picked'); });
+  hit.forEach(r => r.classList.add('picked'));
+  if (scroll && !(panel.id === 'transcript' && S.sync)) hit[0].scrollIntoView({ block: 'center' });
+}
+{
+  const panels = ['#transcript', '#mineList', '#level', '#queue', '#library'].map(q => $(q)).filter(Boolean);
+  const mo = new MutationObserver(recs => {
+    const seen = new Set(recs.map(r => r.target.closest && r.target.closest('#transcript,#mineList,#level,#queue,#library')).filter(Boolean));
+    clearTimeout(S.pickT); S.pickT = setTimeout(() => seen.forEach(pn => applyPick(pn, false)), 30);
+  });
+  panels.forEach(pn => mo.observe(pn, { childList: true, subtree: true }));
+}
 
 // ---------- find subtitles online (Jimaku, OpenSubtitles) ----------
 const SS_SRC = {

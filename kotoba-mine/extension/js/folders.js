@@ -17,6 +17,9 @@ const Folders = (() => {
   // where episode clips are saved (a folder you picked)
   async function saveOut(h) { const d = await db(); return reqP(d.transaction('h', 'readwrite').objectStore('h').put(h, 'clipOut')); }
   async function loadOut() { const d = await db(); return (await reqP(d.transaction('h').objectStore('h').get('clipOut'))) || null; }
+  // shows you saved: [{ name, handle, at, opened }]
+  async function loadSaved() { const d = await db(); return (await reqP(d.transaction('h').objectStore('h').get('saved'))) || []; }
+  async function saveSaved(list) { const d = await db(); return reqP(d.transaction('h', 'readwrite').objectStore('h').put(list, 'saved')); }
   async function loadHandles() { const d = await db(); return (await reqP(d.transaction('h').objectStore('h').get('set'))) || { video: null, subs: [] }; }
 
   // ---------- reading folders ----------
@@ -85,5 +88,5 @@ const Folders = (() => {
     for (const e of eps) { e.ja = pick(e, 'ja'); e.en = pick(e, 'en'); }
     return eps;
   }
-  return { VIDEO, SUB, walk, fromInput, fileOf, parseEp, langOf, build, saveHandles, loadHandles, saveOut, loadOut };
+  return { VIDEO, SUB, walk, fromInput, fileOf, parseEp, langOf, build, saveHandles, loadHandles, saveOut, loadOut, loadSaved, saveSaved };
 })();
