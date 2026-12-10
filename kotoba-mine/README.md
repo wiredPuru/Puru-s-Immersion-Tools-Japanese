@@ -393,3 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
+
+## 0.31.0 — Stats tab
+- New **Stats** side tab (Library → Today → "All stats ▸" also opens it). Range: 7 days / 30 days / 90 days / All.
+  - Tiles: day streak (and your best), time watched + cards today, words known (and the change over the range).
+  - Minutes watched per day and cards made per day (bars; hover a bar for the day and value).
+  - Words known over time (a line; each Sync records the count for that day).
+  - Activity calendar for the last 18 weeks (darker = more minutes).
+  - All time: time watched, cards, lines shadowed, active days, longest streak, average on an active day.
+- An active day = 1+ minute watched, a card made or a line shadowed. Today not done yet doesn't break the streak.
+- Now logged too: words known (on each Sync), lines shadowed. The Library's 14-day bars moved here.
+- Test: `test/stats.js`.

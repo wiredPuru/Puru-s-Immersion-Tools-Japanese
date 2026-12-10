@@ -52,6 +52,13 @@ const Library = (() => {
     for (const [k, v] of Object.entries(p)) d[k] = Math.max(0, (d[k] || 0) + v);
     await chrome.storage.local.set({ stats: st });
   }
+  // a value for today that replaces the old one (e.g. how many words you know), not added to it
+  async function setStat(key, v) {
+    await flush();
+    const st = (await chrome.storage.local.get('stats')).stats || {};
+    (st[today()] = st[today()] || {})[key] = v;
+    await chrome.storage.local.set({ stats: st });
+  }
   async function stats() { await flush(); return (await chrome.storage.local.get('stats')).stats || {}; }
 
   // ---------- condensed audio: only the spoken lines, back to back ----------
@@ -108,5 +115,5 @@ const Library = (() => {
     return encode(audio, lineSegments(cues, offset, audio.duration), onProgress);
   }
 
-  return { remember, update, get, all, remove, toCues, stat, stats, flush, condensed, decode, encode, lineSegments, today };
+  return { remember, update, get, all, remove, toCues, stat, setStat, stats, flush, condensed, decode, encode, lineSegments, today };
 })();

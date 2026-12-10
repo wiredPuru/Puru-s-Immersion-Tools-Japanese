@@ -273,7 +273,7 @@ body.sub-drag{cursor:ns-resize;user-select:none}
 .cue.active.gap{background:#211f1a;border-left-color:#ffb54788}
 body.mark-status .w.st-due,.w.st-due{box-shadow:inset 0 -2px 0 #6cb6ff;border-radius:2px}
 .toast.warn{border-color:#e0b341}
-#queue,#library{flex:1;overflow:auto;min-height:0}
+#queue,#library,#stats{flex:1;overflow:auto;min-height:0}
 #queueHead{padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px}
 .q-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .q-head b{flex:1}
@@ -717,3 +717,24 @@ button.xn:hover{color:var(--ink)}
 .pp-mk.on.mk-known{border-color:#5fd38d;color:#5fd38d}.pp-mk.on.mk-learning{border-color:#e8b04a;color:#e8b04a}
 .pp-mk.on.mk-unknown{border-color:#6fa8ff;color:#6fa8ff}.pp-mk.on.mk-ignored{border-color:#999;color:#ccc}
 .pp-mk.mine{font-weight:700}
+
+/* 0.31.0 Stats tab */
+.st-range{display:flex;gap:4px;margin-bottom:10px}
+.st-range button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--mute);border-radius:6px;font:12px system-ui;padding:4px 0;cursor:pointer}
+.st-range button.on{border-color:var(--accent);color:var(--ink)}
+.st-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st-tile{background:var(--panel2);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.st-tile b{font:600 20px system-ui;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-tile span{font-size:12px;color:var(--ink)}.st-tile i{font-style:normal;font-size:11px;color:var(--mute)}
+.st-svg{width:100%;height:auto;display:block;overflow:visible}
+.st-grid{stroke:var(--line);stroke-width:1}
+.st-ax{fill:var(--mute);font:10px system-ui}
+.st-bar{fill:var(--accent)}
+.st-hit.hov .st-bar{fill:#ffd27a}
+.st-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+.st-dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.st-c0{fill:var(--panel2)}.st-c1{fill:#5a4520}.st-c2{fill:#8a6526}.st-c3{fill:#c08a2e}.st-c4{fill:#f2b544}
+.st-hit.hov rect[class^=st-c]{stroke:var(--ink);stroke-width:1}
+.st-key{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);margin-top:4px}
+.st-tbl{width:100%;font-size:13px;border-collapse:collapse}.st-tbl td{padding:3px 0;border-bottom:1px solid var(--line)}.st-tbl td:last-child{text-align:right;color:var(--ink)}
+#stTip{position:fixed;z-index:70;background:#000e;color:#fff;font:12px system-ui;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}

@@ -1849,6 +1849,7 @@ async function ankiMatureFromMigaku() {
 }
 function showSyncState() {
   const b = $('#btnSync');
+  if (Migaku.has()) Library.setStat('known', Migaku.combined().known).catch(() => {});
   if (!Migaku.has()) { b.textContent = 'Sync'; b.title = 'Read your known and learning words from Migaku (open study.migaku.com in this browser) and Anki'; return; }
   const c = Migaku.combined(), m = Migaku.meta, a = Migaku.ankiMeta;
   b.textContent = `Known ✓ ${c.known.toLocaleString()}`;
@@ -1865,7 +1866,7 @@ function refreshStatus() {
   if (S.cues.length) renderTranscript();
   if (S.tab === 'mine') renderMine();
 }
-const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary() };
+const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary(), stats: () => renderStats() };
 function showTab(tab) {
   S.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -2257,6 +2258,114 @@ document.addEventListener('keydown', e => {
 }, true);
 $('#dlgPitch').addEventListener('close', () => { if (S.pqAudioEl) S.pqAudioEl.pause(); if ($('#lvPitch')) renderPitchSec($('#lvPitch')); S.pq = null; });
 
+// ---------- Stats tab (0.31.0): streak, time watched, cards, known words over time, activity calendar ----------
+const dayKey = t => new Date(t).toLocaleDateString('en-CA');
+const isActive = v => !!v && ((v.watchSec || 0) >= 60 || (v.cards || 0) > 0 || (v.shadow || 0) > 0);
+function streaks(st) {
+  let cur = 0, best = 0, run = 0;
+  const days = Object.keys(st).filter(d => isActive(st[d])).sort();
+  if (!days.length) return { cur: 0, best: 0 };
+  for (let t = new Date(days[0] + 'T12:00').getTime(), end = Date.now(); t <= end + 1; t += 864e5) {
+    if (isActive(st[dayKey(t)])) { run++; best = Math.max(best, run); } else run = 0;
+  }
+  // today not done yet doesn't break the streak
+  for (let k = isActive(st[dayKey(Date.now())]) ? 0 : 1; isActive(st[dayKey(Date.now() - k * 864e5)]); k++) cur++;
+  return { cur, best };
+}
+// one series of bars, one hue; hover a bar for its value
+function barChart(rows, fmtV, unit) {
+  const W = 340, H = 120, L = 30, B = 18, T = 8, n = rows.length, max = Math.max(1, ...rows.map(r => r.v));
+  const nice = (() => { const raw = max / 3, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })(), top = Math.ceil(max / nice) * nice;
+  const bw = (W - L) / n, gap = Math.min(2, bw * 0.25), y = v => T + (H - T - B) * (1 - v / top);
+  let g = '';
+  for (let v = 0; v <= top; v += nice) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/><text x="${L - 4}" y="${y(v) + 3}" class="st-ax" text-anchor="end">${fmtV(v)}</text>`;
+  const bars = rows.map((r, k) => {
+    const x = L + k * bw + gap / 2, w = Math.max(1, bw - gap), h = y(0) - y(r.v), rr = Math.min(4, w / 2, h);
+    const d = h <= 0 ? '' : `M${x},${y(0)}V${y(r.v) + rr}Q${x},${y(r.v)} ${x + rr},${y(r.v)}H${x + w - rr}Q${x + w},${y(r.v)} ${x + w},${y(r.v) + rr}V${y(0)}Z`;
+    return `<g class="st-hit" data-tip="${esc(r.label)}: ${esc(fmtV(r.v))}${unit}"><rect x="${L + k * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>${d ? `<path d="${d}" class="st-bar"/>` : ''}</g>`;
+  }).join('');
+  const lab = rows.map((r, k) => (k === 0 || k === n - 1 || (n <= 14) || k % Math.ceil(n / 6) === 0) ? `<text x="${L + k * bw + bw / 2}" y="${H - 4}" class="st-ax" text-anchor="middle">${esc(r.short)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="st-svg">${g}${bars}${lab}</svg>`;
+}
+function lineChart(pts) {
+  const W = 340, H = 120, L = 40, B = 18, T = 10;
+  const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 864e5), lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  const pad = Math.max(5, (hi - lo) * 0.15), a = Math.max(0, lo - pad), b = hi + pad;
+  const x = t => L + (W - L - 8) * (t - t0) / (t1 - t0), y = v => T + (H - T - B) * (1 - (v - a) / (b - a));
+  const ticks = [a, (a + b) / 2, b].map(v => Math.round(v));
+  const g = ticks.map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="st-grid"/><text x="${L - 4}" y="${y(v) + 3}" class="st-ax" text-anchor="end">${v.toLocaleString()}</text>`).join('');
+  const path = pts.map((p, k) => `${k ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const dots = pts.map(p => `<g class="st-hit" data-tip="${esc(p.label)}: ${p.v.toLocaleString()} known"><circle cx="${x(p.t)}" cy="${y(p.v)}" r="9" fill="transparent"/><circle cx="${x(p.t)}" cy="${y(p.v)}" r="4" class="st-dot"/></g>`).join('');
+  const lab = [pts[0], pts[pts.length - 1]].map((p, k) => `<text x="${x(p.t)}" y="${H - 4}" class="st-ax" text-anchor="${k ? 'end' : 'start'}">${esc(p.short)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="st-svg">${g}<path d="${path}" class="st-line"/>${dots}${lab}</svg>`;
+}
+// last 18 weeks, a square per day, darker = more minutes
+function calendar(st) {
+  const weeks = 18, cell = 15, gap = 3, L = 22, T = 14;
+  const end = new Date(); end.setHours(12, 0, 0, 0);
+  const start = new Date(end.getTime() - ((weeks - 1) * 7 + end.getDay()) * 864e5);
+  const lvl = m => m <= 0 ? 0 : m < 10 ? 1 : m < 30 ? 2 : m < 60 ? 3 : 4;
+  let cells = '', months = '';
+  for (let k = 0, t = start.getTime(); t <= end.getTime(); k++, t += 864e5) {
+    const d = new Date(t), w = Math.floor(k / 7), v = st[dayKey(t)] || {}, m = Math.round((v.watchSec || 0) / 60);
+    cells += `<g class="st-hit" data-tip="${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${m} min, ${v.cards || 0} cards"><rect x="${L + w * (cell + gap)}" y="${T + d.getDay() * (cell + gap)}" width="${cell}" height="${cell}" rx="3" class="st-c${lvl(m)}${!isActive(v) && v.cards ? '' : ''}"/></g>`;
+    if (d.getDate() <= 7 && d.getDay() === 0) months += `<text x="${L + w * (cell + gap)}" y="10" class="st-ax">${d.toLocaleDateString(undefined, { month: 'short' })}</text>`;
+  }
+  const wd = ['', 'M', '', 'W', '', 'F', ''].map((l, i) => l ? `<text x="0" y="${T + i * (cell + gap) + 11}" class="st-ax">${l}</text>` : '').join('');
+  const W = L + weeks * (cell + gap), H = T + 7 * (cell + gap);
+  const key = `<div class="st-key">Less ${[0, 1, 2, 3, 4].map(i => `<svg width="11" height="11"><rect width="11" height="11" rx="2" class="st-c${i}"/></svg>`).join('')} More <span class="hint">(minutes watched)</span></div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="st-svg">${months}${wd}${cells}</svg>${key}`;
+}
+async function renderStats() {
+  const box = $('#stats'), st = await Library.stats();
+  const range = S.statsRange || 30, today = dayKey(Date.now());
+  const days = Object.keys(st).sort(), first = days[0] || today;
+  const span = range === 'all' ? Math.max(7, Math.round((Date.now() - new Date(first + 'T12:00')) / 864e5) + 1) : range;
+  const rows = [...Array(span)].map((_, k) => { const t = Date.now() - (span - 1 - k) * 864e5, d = dayKey(t), v = st[d] || {};
+    return { d, t, v, label: new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), short: span <= 14 ? String(new Date(t).getDate()) : new Date(t).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) }; });
+  const sum = (k, list = rows) => list.reduce((a, r) => a + (r.v[k] || 0), 0);
+  const { cur, best } = streaks(st), td = st[today] || {};
+  const allRows = days.map(d => ({ v: st[d] }));
+  const known = days.filter(d => st[d].known).map(d => ({ t: new Date(d + 'T12:00').getTime(), v: st[d].known, label: new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), short: new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) }));
+  const inRange = known.filter(p => p.t >= rows[0].t - 864e5);
+  const kNow = known.length ? known[known.length - 1].v : null, kThen = inRange.length ? inRange[0].v : null;
+  const active = rows.filter(r => isActive(r.v)).length;
+  const tile = (big, lbl, sub = '') => `<div class="st-tile"><b>${big}</b><span>${lbl}</span>${sub ? `<i>${sub}</i>` : ''}</div>`;
+  const hm = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  const rangeLbl = range === 'all' ? 'all time' : `the last ${range} days`;
+  box.innerHTML = `<div class="lv-sec st-top">
+      <div class="st-range">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], ['all', 'All']].map(([v, l]) => `<button type="button" data-sr="${v}" class="${String(range) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="st-tiles">
+        ${tile(`${cur}`, `day streak`, best > cur ? `best ${best}` : cur ? 'your best' : 'watch 1 min or make a card')}
+        ${tile(hm(td.watchSec || 0), 'watched today', `${td.cards || 0} card${td.cards === 1 ? '' : 's'}`)}
+        ${tile(kNow != null ? kNow.toLocaleString() : '–', 'words known', kNow != null && kThen != null && kNow !== kThen ? `${kNow - kThen >= 0 ? '+' : ''}${(kNow - kThen).toLocaleString()} in ${rangeLbl.replace('the last ', '')}` : 'from Sync')}
+      </div></div>
+    <div class="lv-sec"><h4>Minutes watched per day</h4><p class="hint">${hm(sum('watchSec'))} in ${rangeLbl} · ${active} active day${active === 1 ? '' : 's'}</p>${barChart(rows.map(r => ({ ...r, v: Math.round((r.v.watchSec || 0) / 60) })), v => String(v), ' min')}</div>
+    <div class="lv-sec"><h4>Cards made per day</h4><p class="hint">${sum('cards').toLocaleString()} in ${rangeLbl}</p>${barChart(rows.map(r => ({ ...r, v: r.v.cards || 0 })), v => String(v), ' cards')}</div>
+    <div class="lv-sec"><h4>Words known</h4>${inRange.length >= 2 ? lineChart(inRange) : `<p class="hint">${known.length ? 'One point so far.' : 'No data yet.'} Each Sync records how many words you know; sync on a few different days to see the line.</p>`}</div>
+    <div class="lv-sec"><h4>Activity, last 18 weeks</h4>${calendar(st)}</div>
+    <div class="lv-sec"><h4>All time</h4><table class="st-tbl">
+      <tr><td>Time watched</td><td>${hm(sum('watchSec', allRows))}</td></tr>
+      <tr><td>Cards made</td><td>${sum('cards', allRows).toLocaleString()}</td></tr>
+      <tr><td>Lines shadowed</td><td>${sum('shadow', allRows).toLocaleString()}</td></tr>
+      <tr><td>Active days</td><td>${days.filter(d => isActive(st[d])).length}</td></tr>
+      <tr><td>Longest streak</td><td>${best} day${best === 1 ? '' : 's'}</td></tr>
+      <tr><td>Average on an active day</td><td>${(() => { const a = days.filter(d => isActive(st[d])); return a.length ? hm(sum('watchSec', a.map(d => ({ v: st[d] }))) / a.length) + ', ' + (sum('cards', a.map(d => ({ v: st[d] }))) / a.length).toFixed(1) + ' cards' : '–'; })()}</td></tr>
+    </table></div>`;
+  box.querySelectorAll('[data-sr]').forEach(b => b.onclick = () => { S.statsRange = b.dataset.sr === 'all' ? 'all' : +b.dataset.sr; renderStats(); });
+}
+// hover tooltip for every chart mark
+const stTip = document.createElement('div'); stTip.id = 'stTip'; stTip.hidden = true; document.body.appendChild(stTip);
+document.addEventListener('mouseover', e => {
+  const g = e.target.closest && e.target.closest('#stats .st-hit');
+  document.querySelectorAll('#stats .st-hit.hov').forEach(x => x !== g && x.classList.remove('hov'));
+  if (!g) { stTip.hidden = true; return; }
+  g.classList.add('hov'); stTip.textContent = g.dataset.tip; stTip.hidden = false;
+  const r = g.getBoundingClientRect(), w = stTip.offsetWidth;
+  stTip.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+  stTip.style.top = Math.max(6, r.top - stTip.offsetHeight - 6) + 'px';
+});
+
 // ---------- grammar to learn from this episode, each with its best example line ----------
 async function renderMineGrammar(head, box) {
   const known = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
@@ -2464,7 +2573,7 @@ function toggleShadow() {
   toast(S.shadow ? 'Shadowing on' : 'Shadowing off', '', 1500);
 }
 async function shadowTurn(i) {
-  S.shadowBusy = true;
+  S.shadowBusy = true; logStat('shadow', 1);
   const c = S.cues[i], dur = Math.max(1.2, (c.end - c.start) * (+S.settings.shadowPause || 1.3) + 0.4);
   const manual = S.settings.shadowAdvance !== 'auto';
   video.pause();
@@ -2599,8 +2708,7 @@ async function renderLibrary() {
     : `<div class="lv-sec"><h4>Episodes (${eps.length})</h4>${histInner}</div>`;
   box.innerHTML = thisEp + `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
     <div class="lv-sec"><h4>Today</h4>
-      <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total</div>
-      <div class="lv-bars st-bars">${days.map(([d, v]) => `<div class="lv-bar" title="${d}: ${v.cards || 0} cards, ${Math.round((v.watchSec || 0) / 60)} min"><i style="height:${Math.round(100 * (v.cards || 0) / maxC)}%"></i><span>${d.slice(8)}</span></div>`).join('')}</div>
+      <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total <button type="button" class="linkish" id="libStats">All stats ▸</button></div>
     </div>
     <div class="lv-sec"><h4>Search every episode</h4>
       <div class="lib-search"><input id="libQ" placeholder="A word, or part of a line"><select id="libG"><option value="">or pick a grammar point…</option>${Grammar.LEVELS.map(l => `<optgroup label="${l}">${Grammar.list.filter(g => g.level === l).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
@@ -2610,6 +2718,7 @@ async function renderLibrary() {
     ${hist}`;
   renderLibraryScenes($('#libScenes'));
   renderFolder($('#libFolder'));
+  $('#libStats').onclick = () => showTab('stats');
   const search = () => librarySearch($('#libQ').value.trim(), $('#libG').value);
   $('#libQ').oninput = () => { clearTimeout(S.libT); S.libT = setTimeout(search, 300); };
   $('#libG').onchange = () => { $('#libQ').value = ''; search(); };
