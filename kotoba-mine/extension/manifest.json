@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kotoba Mine",
-  "version": "0.31.4",
+  "version": "0.31.5",
   "description": "Watch local Japanese videos with .srt/.ass subtitles, look words up with pitch accent, break sentences down with Claude, and mine Anki cards in one key.",
   "icons": {
     "16": "icons/icon16.png",

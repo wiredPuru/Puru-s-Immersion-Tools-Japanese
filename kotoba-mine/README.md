@@ -394,6 +394,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.5 — Tidier subtitle lists; clip names
+
+- Episode folder dropdowns: subtitles with this episode's number come first ("Episode 5" group), then the folder's other files and the imported ones, each in episode order. Names are tidied ([JPN], Netflix ja[cc], 1080p… removed); hover shows the full name.
+- Clips cut from an episode show which clip they are: "OreImo · S1 E01 · Clip 2".
+- The # column only shows a season when the folder really has more than one.
+- Tests: test/prettyname.js, test/folderlib.js.
+
 ## 0.31.4 — Short episode names in the Library; no leftover brackets
 
 - With AI connected, the Library (episode folder table, folder title, subtitle history) and the top-bar episode switcher show short names like **OreImo · S1 E04** instead of the whole file name. AI gives each show's short title once; it's saved (storage showTitles). Hover a name to see the full file name.

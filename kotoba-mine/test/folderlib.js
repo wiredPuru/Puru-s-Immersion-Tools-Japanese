@@ -83,10 +83,10 @@ fs.writeFileSync('/tmp/km_alt.srt', ALT); fs.writeFileSync('/tmp/km_alt2.srt', A
   await page.waitForFunction(() => /checked/.test(document.getElementById('fdMsg')?.textContent || ''), null, { timeout: 20000 });
   const comp = await v(() => [...document.querySelectorAll('.fd-table tr[data-k]')].map(r => [...r.cells].slice(2, 5).map(c => c.textContent.trim()).join('/')));
   check('Check comprehension fills the folder table', comp.every(x => !x.startsWith('–')), JSON.stringify(comp) + ' ' + await page.textContent('#fdMsg'));
-  check('folder table shows the subtitles you attached to episode 1', await v(() => document.querySelector('.fd-table tr[data-k="0"] select[data-lang=ja]').selectedOptions[0].textContent === 'km_alt'),
+  check('folder table shows the subtitles you attached to episode 1', await v(() => document.querySelector('.fd-table tr[data-k="0"] select[data-lang=ja]').selectedOptions[0].textContent === 'km alt'),
     await v(() => document.querySelector('.fd-table tr[data-k="0"] select[data-lang=ja]').selectedOptions[0].textContent));
   // picking from the table, then attaching by hand: the hand-attached one wins next time
-  await page.selectOption('.fd-table tr[data-k="0"] select[data-lang=ja]', { label: 'Show - 02.ja' }); await page.waitForTimeout(500);
+  await page.selectOption('.fd-table tr[data-k="0"] select[data-lang=ja]', { label: 'Show - 02' }); await page.waitForTimeout(500);
   check('table pick is saved', await v(async () => ((await chrome.storage.local.get('folderOver')).folderOver['Show - 01.webm'] || {}).ja === 'f:Show - 02.ja.srt'));
   await page.setInputFiles('#pickSubs', '/tmp/km_alt2.srt'); await page.waitForTimeout(500);
   check('attaching by hand clears the table pick', await v(async () => !('ja' in (((await chrome.storage.local.get('folderOver')).folderOver || {})['Show - 01.webm'] || {}))));

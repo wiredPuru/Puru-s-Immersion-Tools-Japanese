@@ -35,6 +35,14 @@ const LONG = '[SubsPlease] Ore no Imouto ga Konna ni Kawaii Wake ga Nai - 04 (10
   check('episode switcher uses short names', await v(() => [...document.querySelectorAll('#epPick option')].some(o => o.textContent === 'OreImo · S1 E04')));
   const sub = await v(() => document.querySelector('.fd-table select[data-lang=ja]').options[0].textContent);
   check('subtitle file name tidied', !/SubsPlease|1080p|A1B2C3D4/.test(sub) && /Imouto/.test(sub), sub);
+  const so = await v(() => { const d = document.createElement('select'); d.innerHTML = subOptions({ ep: 5, season: null }, [{ path: 'a/x - 09.ja.srt', name: 'x - 09.ja.srt' }],
+      [{ name: '俺の妹 S01E10 「…」 Netflix ja[cc].srt' }, { name: 'Ore no Imouto - 07 [JPN].srt' }, { name: '俺の妹 S01E05 「…」 Netflix ja[cc].srt' }, { name: 'Ore no Imouto - 05 [JPN].srt' }, { name: 'Ore no Imouto - 02 [JPN].srt' }]);
+    return [...d.querySelectorAll('optgroup')].map(g => g.label + ': ' + [...g.children].map(o => o.textContent).join(' / ')); });
+  console.log('  ', JSON.stringify(so));
+  check('this episode\'s subtitles on top', /^Episode 5: /.test(so[0]) && (so[0].match(/05/g) || []).length === 2 && !/07|10/.test(so[0]));
+  check('the rest in episode order', /^Imported: Ore no Imouto - 02 \/ Ore no Imouto - 07 \/ 俺の妹 S01E10/.test(so[2]) && /^Folder: x - 09/.test(so[1]));
+  check('[JPN] / Netflix ja[cc] tidied away', !/JPN|Netflix|\[cc\]/.test(so.join()));
+  check('clip files say which clip', await v(() => { S.showTitles['oreimo ep 01 clip 01'] = 'OreImo'; S.showTitles[showKey('Oreimo Ep 01 Clip 02.ja.srt')] = 'OreImo'; return prettyName('Oreimo Ep 01 Clip 02.ja.srt'); }) === 'OreImo · S1 E01 · Clip 2', await v(() => prettyName('Oreimo Ep 01 Clip 02.ja.srt')));
   check('title saved (asked once)', await v(async () => Object.values((await chrome.storage.local.get('showTitles')).showTitles || {}).includes('OreImo')));
   // AI off: just tidied, no AI title
   await v(() => { window.__km.settings.aiMode = 'off'; });
