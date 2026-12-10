@@ -343,3 +343,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - **Episode → clips: word cards for new words.** A new checkbox makes a word card for every new word in each clip (word recognition by default, or word listening), in its own deck beside the clip's: `…::Clip 01 · Words` (never inside the clip deck, so parent decks still hold no cards). A word new in clip 1 isn't carded again in a later clip, and words that already have a Kotoba Mine card are skipped. Works with or without the per-line clip cards. Default in Settings → Clips.
 - The new words are worked out when you press Make (from your Migaku/Anki sync), so cards made during the run don't change the list.
 - Test: `test/clipwords.js`.
+
+## 0.29.6
+- **Cards fix a word's reading before they go to Anki.** When the dictionary or the AI breakdown reads a word differently from the subtitle line (台詞: the line said だいし, the dictionary and the word audio say せりふ), the line is fixed first, so the card's sentence furigana, pitch colours and reading all agree. The fix is saved for that line only, so the subtitle shows it too.
+  - The breakdown wins: its R: readings and its chunks read on their own. The dictionary is used for the card's own word when none of its entries has the subtitle's reading. One-kanji words (何, 方) are left to the breakdown, since they depend on context.
+  - Only fixes that cover exactly one word of the line are made automatically; the breakdown's "The subtitle reads this differently" bar still offers the rest.
+  - Clip cards get the breakdown fixes too.
+  - The pop-up now prefers the dictionary entry that matches the subtitle's reading when a word has several.
+  - On by default; turn off in Settings → Cards.
+- Test: `test/autofix.js`.

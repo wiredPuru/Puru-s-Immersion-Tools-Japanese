@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -925,7 +925,8 @@ async function lookupWord(w) {
   const ja = rows.filter(r => r.kind === 'ja');
   const en = rows.filter(r => r.kind !== 'ja');
   // reading: prefer dictionary entries matching the head expression
-  const head = rows.find(r => r.e === w.base) || rows[0];
+  const tokR = JP.kataToHira(tokBaseReading(w) || '');
+  const head = (tokR && rows.find(r => r.e === w.base && JP.kataToHira(r.r || '') === tokR)) || rows.find(r => r.e === w.base) || rows[0];
   let reading = head ? head.r : JP.kataToHira(w.tokens.length === 1 ? w.reading : (w.baseReading || w.tokens[0].reading));
   if (!reading || reading === '*') reading = JP.kataToHira(w.reading);
   const word = head ? head.e : w.base;
@@ -1253,6 +1254,61 @@ function chunkMismatches(i, bd) {
   }
   return out;
 }
+// The tokenizer's reading of a word's dictionary form (行った → いく)
+function tokBaseReading(w) {
+  if (w.surface === w.base && w.tokens.length === 1) return w.reading;
+  if (w.baseReading) return w.baseReading;
+  if (!S.tokenizer || !w.base) return null;
+  const b = S.tokenizer.tokenize(w.base);
+  return b.length === 1 && b[0].reading && b[0].reading !== '*' ? b[0].reading : null;
+}
+// Swap a reading between a word's surface and its dictionary form, keeping the kanji's part (行く いく ↔ 行った いった)
+function shiftReading(from, to, reading) {
+  let p = 0; while (p < from.length && p < to.length && from[p] === to[p]) p++;
+  const a = JP.kataToHira(from.slice(p)), b = JP.kataToHira(to.slice(p));
+  if (JP.hasKanji(a) || JP.hasKanji(b) || !reading.endsWith(a)) return null;
+  return reading.slice(0, reading.length - a.length) + b;
+}
+// The dictionary knows the word only with another reading than the subtitle line got (台詞: line だいし, dictionary せりふ)
+function dictReadingFix(w, info) {
+  if (!w || w.fix || !w.isContent || !JP.hasKanji(w.surface) || !info || !info.rows || !info.reading || info.word !== w.base) return null;
+  // one-kanji words (何 なに/なん, 方 かた/ほう) depend on context, and a dictionary may list only one reading: leave those to the breakdown
+  if ((w.base.match(/[\u4e00-\u9fff\u3400-\u4dbf々]/g) || []).length < 2) return null;
+  const rows = info.rows.filter(r => r.e === w.base && r.r);
+  const have = JP.kataToHira(tokBaseReading(w) || '');
+  if (!rows.length || !have || rows.some(r => JP.kataToHira(r.r) === have)) return null;
+  const want = JP.kataToHira(info.reading);
+  const reading = want && want !== have ? shiftReading(w.base, w.surface, want) : null;
+  if (!reading || !/^[ぁ-ゟー]+$/.test(reading)) return null;
+  return { surface: w.surface, have: JP.kataToHira(w.reading), fix: { reading, kind: 'word', meaning: '', base: w.base, baseReading: JP.hiraToKata(want), pos: w.pos, auto: 'dict' } };
+}
+// Readings to fix on line i before its card goes to Anki (his ask, 0.29.6): what the breakdown reads differently
+// (R: line, or a chunk read on its own), and the card word's dictionary reading. Only fixes that cover exactly one
+// word of the line, so word positions never shift.
+function cardReadingFixes(i, bd, w, info) {
+  const out = [], words = wordsFor(i) || [];
+  if (bd) for (const r of [...readingMismatches(i, bd), ...chunkMismatches(i, bd)]) {
+    const x = words.find(x => x.surface === r.surface);
+    if (!x || x.fix || out.some(o => o.surface === r.surface) || !/^[ぁ-ゟー]+$/.test(r.reading || '')) continue;
+    const fix = { reading: r.reading, kind: r.name ? 'name' : 'word', meaning: r.name ? (r.meaning || '') : '', auto: 'ai' };
+    if (r.base) Object.assign(fix, { base: r.base, baseReading: r.baseReading, pos: r.pos });
+    else if (!r.name && x.isContent) {
+      const br = x.surface === x.base ? r.reading : shiftReading(x.surface, x.base, r.reading);
+      if (br) Object.assign(fix, { base: x.base, baseReading: JP.hiraToKata(br), pos: x.pos });
+    }
+    out.push({ surface: r.surface, have: JP.kataToHira(x.reading), fix });
+  }
+  const d = dictReadingFix(w, info);
+  // the breakdown has the last word: it saw the whole line
+  if (d && !out.some(o => o.surface === d.surface) && !(bd && (bd.readings || []).some(r => r.surface === d.surface))) out.push(d);
+  return out;
+}
+async function saveLineFixes(i, list) {
+  if (!list.length) return;
+  const L = S.fixes.lines = S.fixes.lines || {}, own = L[S.cues[i].text] = L[S.cues[i].text] || {};
+  for (const f of list) own[f.surface] = f.fix;
+  await saveFixes();
+}
 // Readings Claude gave (R: line) that differ from what the subtitles show
 function readingMismatches(i, bd) {
   const out = [];
@@ -1358,7 +1414,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
   cardBusy = true;
   const s = S.settings;
   const ci = target.cue, cue = S.cues[ci];
-  const words = wordsFor(ci) || [];
+  let words = wordsFor(ci) || [];
   const working = toast('Making card…', '', 0);
   try {
     // what is being clozed
@@ -1369,7 +1425,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     } else if (target.line) {
       headWord = words.find(w => w.isContent);
     }
-    const info = headWord ? ((S.popupWord && S.popupWord.cue === ci && S.popupWord.idx === target.idx) ? S.popupWord.info : await lookupWord(headWord)) : { word: '', reading: '', ja: [], en: [], pitch: null };
+    let info = headWord ? ((S.popupWord && S.popupWord.cue === ci && S.popupWord.idx === target.idx) ? S.popupWord.info : await lookupWord(headWord)) : { word: '', reading: '', ja: [], en: [], pitch: null };
     if (!chunk && !target.line) targetSet = new Set(words.map((w, k) => (w.base === headWord.base && w.pos === headWord.pos && w.isContent) ? k : -1).filter(k => k >= 0));
 
     // already have a card for this word? ask first
@@ -1396,6 +1452,23 @@ async function makeCard(target, withContext, pick, opt = {}) {
         withTimeout(getBreakdown(ci), 60000),
         s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null
       ]);
+    }
+    // the breakdown or the dictionary reads a word differently than the line: fix the line first, so the card's furigana match
+    let fixedNote = '';
+    if (s.autoFixReadings !== false && S.tokenizer) {
+      const fx = cardReadingFixes(ci, bd, target.line || target.chunk ? null : headWord, info);
+      if (fx.length) {
+        const hk = words.indexOf(headWord);
+        await saveLineFixes(ci, fx);
+        words = wordsFor(ci) || [];
+        if (hk >= 0) headWord = words[hk];
+        if (headWord && headWord.fix && !target.line && !target.chunk) {
+          const r = JP.kataToHira(headWord.baseReading || headWord.reading);
+          info = { ...info, reading: r, pitch: JP.pitchFor(info.word, r, headWord.pos) || headWord.pitch || null };
+        }
+        fixedNote = fx.map(f => `${f.surface} ${f.have} → ${f.fix.reading}`).join(', ');
+        if (!opt.batch) toast(`Fixed the reading on this line: ${fixedNote}`, 'ok', 5000);
+      }
     }
     if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
 
@@ -4168,6 +4241,7 @@ async function makeClips() {
       if (doCards) {
         if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`, fr(0.05)));
         if (run.stop) break;
+        if (s.autoFixReadings !== false) for (const i of todoLines) { const bd = S.aiCache.get(S.cues[i].text); if (bd) await saveLineFixes(i, cardReadingFixes(i, bd, null, null)); }
         await Anki.ensureDeck(deck);
         const stamp = Date.now(), clipFile = `kotobamine_clip_${stamp}.mp3`;
         await Anki.storeMedia(clipFile, await blobToB64(clipMp3));
