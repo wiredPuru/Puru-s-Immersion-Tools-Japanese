@@ -647,3 +647,15 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 .dict .icon:disabled{opacity:.35;cursor:default}
 .dl-row > div{min-width:0;flex:1}
 .dl-row > .btn{flex:0 0 118px;justify-content:center;box-sizing:border-box}
+
+.lv-fold>summary,.lv-fold-in>summary{cursor:pointer;list-style:none}
+.lv-fold>summary::-webkit-details-marker,.lv-fold-in>summary::-webkit-details-marker{display:none}
+.lv-fold>summary h4,.lv-fold-in>summary h4{display:inline}
+.lv-fold>summary h4::before,.lv-fold-in>summary h4::before{content:'▸ ';color:var(--mute)}
+.lv-fold[open]>summary h4::before,.lv-fold-in[open]>summary h4::before{content:'▾ '}
+.lv-fold[open]>summary,.lv-fold-in[open]>summary{margin-bottom:6px}
+
+.q-alts .gr-exl{display:flex;align-items:center;gap:6px}
+.q-alts .gr-exl>span:first-of-type{flex:1;min-width:0}
+.q-alts .gr-exl.playing{outline:1px solid var(--accent);outline-offset:-1px}
+.q-use-on{white-space:nowrap}

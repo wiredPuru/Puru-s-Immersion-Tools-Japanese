@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
 };
@@ -734,7 +734,9 @@ document.addEventListener('mouseover', e => {
   S.hover = h;
   if (S.settings.pauseOnHover && el.closest('#subLine') && !video.paused) { video.pause(); S.resumeOnLeave = true; $('#subLine').classList.add('paused-hover'); }
   clearTimeout(S.hoverTimer);
-  if (h.w.isContent) S.hoverTimer = setTimeout(() => showPopup(h), 110);
+  // the pop-up waits until you've stayed on the word (Settings → Player: pop-up delay); once it's open, moving to another word switches quickly
+  const wait = popupOpen() ? 110 : Math.max(0, +S.settings.popupDelay || 0) * 1000 || 110;
+  if (h.w.isContent) S.hoverTimer = setTimeout(() => { if (S.hover === h && (h.el.matches(':hover') || popupOpen())) showPopup(h); }, wait);
 });
 document.addEventListener('mouseout', e => {
   const el = e.target.closest('.w');
@@ -2295,6 +2297,7 @@ async function renderLevel() {
   const nextUp = gs.filter(x => x.li === ti && x.hits.length).sort((a, b) => b.hits.length - a.hits.length || a.g.order - b.g.order);
   const review = gs.filter(x => x.li < ti && x.hits.length).sort((a, b) => b.li - a.li || b.hits.length - a.hits.length);
   const later = gs.filter(x => x.li > ti && x.hits.length).sort((a, b) => a.li - b.li || b.hits.length - a.hits.length);
+  const fo = k => (S.settings.levelFold || {})[k] === false ? '' : ' open';
   const gRow = x => `<div class="gr-row" data-g="${esc(x.g.id)}"><div class="gr-top"><b>${esc(x.g.name)}</b><span class="badge n">${x.g.level}</span>${x.hits.length ? `<span class="badge">×${x.hits.length} here</span>` : ''}<span class="mr-mean">${esc(x.g.meaning)}</span></div>
     <div class="gr-act">${x.hits.length ? `<button class="btn small ghost" type="button" data-gex>Examples (${x.hits.length}) ▾</button>` : ''}<button class="btn small ghost" type="button" data-gai>Explain</button><button class="btn small ghost" type="button" data-gknow>I know this</button></div><div class="gr-ex" hidden></div><div class="gr-ai"></div></div>`;
   box.innerHTML = `<div class="lv-sec">
@@ -2316,14 +2319,16 @@ async function renderLevel() {
       <div class="lv-bars">${bars}</div>
       <div class="hint">Each bar is a band of 1,000 words by frequency, from most common. ${L.frontier >= 0 ? `Your learning edge is around words ${(L.frontier * 1000 + 1).toLocaleString()}–${((L.frontier + 1) * 1000).toLocaleString()}.` : ''} Level is a rough guide from vocabulary size (${JLPT_VOCAB.map(([l, n]) => l + ' ≈ ' + n.toLocaleString()).join(', ')}).</div>
     </div>
-    <div class="lv-sec"><h4>Words to learn from this episode</h4><p class="hint">New words in these subtitles, most common first (${esc(freqName(L.dict))} rank). Click one to play its best line. <span class="badge i1">i+1</span> = that line has only this one new word. ×N ▾ lists every line with the word.</p>
+    <details class="lv-sec lv-fold" data-fold="words"${fo('words')}><summary><h4>Words to learn from this episode${words.length ? ` (${words.length})` : ''}</h4></summary><p class="hint">New words in these subtitles, most common first (${esc(freqName(L.dict))} rank). Click one to play its best line. <span class="badge i1">i+1</span> = that line has only this one new word. ×N ▾ lists every line with the word.</p>
       <label class="chk lw-i1only"><input type="checkbox" id="lwI1Only"${S.settings.levelI1Only ? ' checked' : ''}> Only words with an i+1 line (${words.filter(x => x.ent.best.n === 1).length})</label>
       <div id="lvWords">${!S.cues.length ? '<p class="hint">Open subtitles to see words from the episode.</p>' : words.map((x, n) => `<div class="lw-row${x.ent.best.n === 1 ? ' is-i1' : ''}" data-n="${n}" data-cue="${x.ent.best.i}"><span class="lw-rank">${x.v != null ? '#' + Math.round(x.v).toLocaleString() : 'rare'}</span><span class="lw-word">${JP.furiganaHTML(x.ent.w)}</span>${x.ent.best.n === 1 ? `<span class="badge i1" title="Its best line has only this one new word. Click the row to play that line.">i+1</span>` : ''}${x.ent.cues.size > 1 ? `<button type="button" class="badge n lw-more" data-lwmore="${n}" title="Show every line with this word">×${x.ent.cues.size} ▾</button>` : ''}<span class="mr-mean" data-lwm="${n}"></span><button class="btn small ghost" type="button" data-lwcard="${n}">Card</button></div><div class="lw-lines" data-lwl="${n}" hidden></div>`).join('') || '<p class="hint">No new words in this episode.</p>'}</div>
-    </div>
+    </details>
     ${S.cues.length && !nextUp.length && !review.length && !later.length ? '<div class="lv-sec"><p class="hint">No grammar points spotted in this episode (or you marked them all as known).</p></div>' : ''}
-    ${nextUp.length ? `<div class="lv-sec"><h4>Grammar in this episode at your next level: ${target}</h4><p class="hint">Mark the ones you know to hide them.</p>${nextUp.map(gRow).join('')}</div>` : ''}
-    ${review.length ? `<div class="lv-sec"><h4>Easier grammar in this episode</h4>${review.map(gRow).join('')}</div>` : ''}
-    ${later.length ? `<div class="lv-sec"><h4>Harder grammar in this episode</h4>${later.map(gRow).join('')}</div>` : ''}`;
+    ${nextUp.length ? `<details class="lv-sec lv-fold" data-fold="gNext"${fo('gNext')}><summary><h4>Grammar in this episode at your next level: ${target} (${nextUp.length})</h4></summary><p class="hint">Mark the ones you know to hide them.</p>${nextUp.map(gRow).join('')}</details>` : ''}
+    ${review.length ? `<details class="lv-sec lv-fold" data-fold="gEasy"${fo('gEasy')}><summary><h4>Easier grammar in this episode (${review.length})</h4></summary>${review.map(gRow).join('')}</details>` : ''}
+    ${later.length ? `<details class="lv-sec lv-fold" data-fold="gHard"${fo('gHard')}><summary><h4>Harder grammar in this episode (${later.length})</h4></summary>${later.map(gRow).join('')}</details>` : ''}`;
+  // each section folds open / closed; remembered
+  box.querySelectorAll('details.lv-fold').forEach(d => d.addEventListener('toggle', () => { S.settings.levelFold = { ...(S.settings.levelFold || {}), [d.dataset.fold]: d.open }; saveSettings(); }));
   S.levelWords = words;
   box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc'));
   $('#lvWords')?.classList.toggle('i1only', !!S.settings.levelI1Only);
@@ -2458,10 +2463,10 @@ function renderQueue() {
     return `<div class="q-row${it.state ? ' ' + it.state : ''}" data-n="${n}">
       <div class="mr-top"><span class="mr-word">${w ? JP.furiganaHTML(w) : esc(it.key)}</span>${cur.n ? lineBadges(cur) : ''}${it.state === 'dup' ? '<span class="badge i2">already has a card</span>' : it.state === 'err' ? `<span class="badge i2" title="${esc(it.err || '')}">failed</span>` : ''}
       <span class="mr-mean" data-qm="${n}"></span>
-      ${alts.length > 1 ? `<button class="btn small ghost" type="button" data-alt="${n}">Lines (${alts.length}) ▾</button>` : ''}
+      ${alts.length > 1 ? `<button class="btn small ghost" type="button" data-alt="${n}">Lines (${alts.length}) ${S.qOpen && S.qOpen.has(it.key) ? '▴' : '▾'}</button>` : ''}
       ${it.state === 'dup' ? `<button class="btn small ghost" type="button" data-force="${n}">Make anyway</button>` : ''}
       <button class="icon" type="button" data-del="${n}" title="Remove">×</button></div>
-      <div class="mr-line">${line}</div><div class="q-alts" hidden></div></div>`;
+      <div class="mr-line">${line}</div><div class="q-alts"${S.qOpen && S.qOpen.has(it.key) && alts.length > 1 ? '' : ' hidden'}>${S.qOpen && S.qOpen.has(it.key) && alts.length > 1 ? qAltsHTML(it) : ''}</div></div>`;
   }).join('');
   box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
   q.forEach(async (it, n) => { const w = (wordsFor(it.cue) || [])[it.idx]; if (!w) return; const info = await lookupWord(w).catch(() => null); const el = box.querySelector(`[data-qm="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en); });
@@ -2476,15 +2481,22 @@ $('#queueList').addEventListener('click', async e => {
   if (e.target.closest('[data-force]')) { const r = await makeCard({ cue: it.cue, idx: it.idx, w: wordsFor(it.cue)[it.idx] }, false, null, { batch: true, force: true }); if (r && r.ok) { S.queue.splice(n, 1); saveQueue(); } renderQueue(); return; }
   const alt = e.target.closest('[data-alt]');
   if (alt) {
-    const box = row.querySelector('.q-alts');
-    if (!box.hidden) { box.hidden = true; return; }
-    box.innerHTML = linesFor(it.key).map(l => `<div class="gr-exl${l.i === it.cue ? ' on' : ''}" data-pick="${l.i}" data-k="${l.k}"><time>${fmt(S.cues[l.i].start)}</time><span>${esc(S.cues[l.i].text)} ${lineBadges(l)}</span></div>`).join('');
-    box.hidden = false; return;
+    // the list stays open while you play lines; Lines ▴ closes it
+    const box = row.querySelector('.q-alts'); S.qOpen = S.qOpen || new Set();
+    if (!box.hidden) { box.hidden = true; S.qOpen.delete(it.key); alt.textContent = alt.textContent.replace('▴', '▾'); return; }
+    box.innerHTML = qAltsHTML(it); box.hidden = false; S.qOpen.add(it.key); alt.textContent = alt.textContent.replace('▾', '▴');
+    return;
   }
+  const use = e.target.closest('[data-use]');
+  if (use) { const l = use.closest('[data-pick]'); it.cue = +l.dataset.pick; it.idx = +l.dataset.k; it.state = ''; saveQueue(); renderQueue(); return; }
   const pick = e.target.closest('[data-pick]');
-  if (pick) { it.cue = +pick.dataset.pick; it.idx = +pick.dataset.k; it.state = ''; saveQueue(); renderQueue(); playLineOnce(it.cue); return; }
+  if (pick) { playLineOnce(+pick.dataset.pick); row.querySelectorAll('.q-alts .playing').forEach(x => x.classList.remove('playing')); pick.classList.add('playing'); return; }
   if (!e.target.closest('button')) playLineOnce(it.cue);
 });
+// a queued word's other lines: click one to hear it (the list stays open), "Use" makes it the card's line
+function qAltsHTML(it) {
+  return linesFor(it.key).map(l => `<div class="gr-exl${l.i === it.cue ? ' on' : ''}" data-pick="${l.i}" data-k="${l.k}"><time>${fmt(S.cues[l.i].start)}</time><span>${esc(S.cues[l.i].text)} ${lineBadges(l)}</span>${l.i === it.cue ? '<span class="badge n q-use-on">card line</span>' : '<button class="btn small ghost" type="button" data-use title="Make the card from this line">Use</button>'}</div>`).join('');
+}
 async function runQueue() {
   if (S.batchRun) return;
   S.batchRun = true; S.batchStop = false;
@@ -3079,7 +3091,8 @@ async function renderCalc(box) {
   const c = { ...CALC_DEF, ...(S.settings.calc || {}) };
   if (c.scope === 'show' && !S.folder) c.scope = 'ep';
   const day = d => new Date(Date.now() + d * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d > 300 ? 'numeric' : undefined });
-  box.innerHTML = `<h4>Study calculator</h4>
+  const fold = (S.settings.levelFold || {}).calc !== false;
+  box.innerHTML = `<details class="lv-fold-in"${fold ? ' open' : ''}><summary><h4>Study calculator</h4></summary>
     <div class="calc-in">
       <label>For <select data-c="scope"><option value="ep">this episode</option>${S.folder ? `<option value="show">the whole show (${S.folder.eps.length} episodes)</option>` : ''}</select></label>
       <label>Learning <select data-c="mode"><option value="words">words</option><option value="sentences">sentences</option></select></label>
@@ -3087,7 +3100,8 @@ async function renderCalc(box) {
       <label>Goal: understand <input type="number" data-c="target" min="10" max="100"> % of the <select data-c="metric"><option value="words">words</option><option value="lines">lines (every word known)</option></select></label>
       <label title="Days from a new card until it is mature (interval of 21 days or more). About 30 with Anki's default settings.">Days for a card to mature <input type="number" data-c="mature" min="7" max="120"></label>
     </div>
-    <div id="calcOut" class="calc-out"><p class="hint">Working it out…</p></div>`;
+    <div id="calcOut" class="calc-out"><p class="hint">Working it out…</p></div></details>`;
+  box.querySelector('details').addEventListener('toggle', e => { S.settings.levelFold = { ...(S.settings.levelFold || {}), calc: e.target.open }; saveSettings(); });
   box.querySelectorAll('[data-c]').forEach(el => { el.value = String(c[el.dataset.c]); });
   box.querySelector('.calc-in').onchange = e => {
     const el = e.target.closest('[data-c]'); if (!el) return;

@@ -304,3 +304,9 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Settings → Subtitles: the whole list scrolls again (the live-preview window cut off the bottom).
 - Dictionaries: rows line up (fixed kind column, centered ↑ and × of one size), every button in "Get free dictionaries" is the same width and nothing runs past the edge.
 - Test: `test/v028.js` (import + AI matching, saved shows, picked line across tabs, calculator, settings scroll, dictionaries).
+
+## 0.28.1
+- The pop-up dictionary waits until you've stayed on a word for **1 second** (Settings → Player → "Pop-up dictionary opens after…", 0 = right away). Passing over words opens nothing. Once a pop-up is open, moving to another word switches right away.
+- Level tab: Words to learn, each Grammar section and the Study calculator fold open and closed (click the title); what you fold stays folded.
+- Queue: Lines ▾ stays open while you click lines to hear them; **Use** on a line makes it the card's line (the current one says "card line"). Lines ▴ closes the list.
+- Tests: `test/popdelay.js`, `test/v0281.js`.
