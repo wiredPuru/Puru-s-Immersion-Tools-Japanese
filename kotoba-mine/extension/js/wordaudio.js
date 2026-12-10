@@ -157,5 +157,10 @@ const WordAudio = (() => {
     return r;
   }
 
-  return { jpod, get, pitchSet, patterns, aquesKana, melody };
+  // the word with が after it, said by VOICEVOX with this accent (null if VOICEVOX isn't running)
+  async function withGa(reading, accent, opt = {}) {
+    if (!opt.voicevoxUrl || !reading || !await voicevoxAvailable(opt.voicevoxUrl)) return null;
+    try { return await voicevoxSynth(opt.voicevoxUrl, opt.speaker || 2, reading, accent); } catch { return null; }
+  }
+  return { jpod, get, pitchSet, patterns, aquesKana, melody, withGa };
 })();

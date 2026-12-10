@@ -682,3 +682,28 @@ button.xn{border:0;cursor:pointer;font:inherit;font-size:10px}
 button.xn:hover{color:var(--ink)}
 #xnPop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0008;padding:6px;overflow:auto}
 #xnPop .xn-h{font-size:11px;color:var(--mute);padding:2px 4px 4px}
+
+/* 0.30.0 pitch curves while shadowing */
+#pitchPanel{position:absolute;top:12px;right:12px;z-index:30;width:min(380px,45%);background:#000c;border:1px solid #fff2;border-radius:10px;padding:6px 8px;pointer-events:auto}
+#pitchPanel canvas{width:100%;height:auto;display:block}
+.pp-leg{display:flex;gap:10px;align-items:center;font:12px system-ui;color:#ccc;margin-top:2px}
+.pl-nat{color:#e8b04a}.pl-you{color:#ff6fa3}
+#pitchScore b.good{color:#5fd38d}#pitchScore b.ok{color:#e8b04a}#pitchScore b.low{color:#ff6f6f}
+#pitchAvg{color:#888;margin-left:auto}
+.pp-x{background:none;border:0;color:#aaa;cursor:pointer;font-size:12px}
+
+/* 0.30.0 pitch quiz */
+.pq-form{min-width:min(560px,92vw)}
+.pq-opts{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--mute)}
+.pq-card{text-align:center;margin:14px 0 8px}
+.pq-word{font:600 34px var(--jp);color:var(--ink)}
+.pq-word rt{font-size:13px;color:var(--mute)}
+.pq-line{font:18px var(--jp);margin:6px 0}
+.pq-line u{text-decoration-color:var(--accent);text-underline-offset:4px}
+.pq-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
+.pq-b kbd{font:11px ui-monospace,monospace;opacity:.6;margin-right:4px}
+.pq-b.right{border-color:#5fd38d;color:#5fd38d}.pq-b.wrong{border-color:#ff6f6f;color:#ff6f6f}
+.pq-res{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:40px;justify-content:center}
+.pq-verdict.ok{color:#5fd38d;font-weight:700}.pq-verdict.no{color:#ff6f6f;font-weight:700}
+.pq-graph{font:18px var(--jp)}.pq-acc{color:var(--mute);font-size:12px}
+.pq-stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin:6px 0}

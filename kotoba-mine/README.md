@@ -362,3 +362,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.29.8
 - **×N badges list every line.** Hovering a ×N badge in Mine → Grammar, Mine → Words & sentences and the Level tab (grammar "×N here", words "×N ▾") shows every line it comes up in, with times and i+1 marks; the best line's time is gold. Click a line to play it. Clicking the badge keeps the list open (Esc or a click elsewhere closes it); in Level → Words a click still opens the list inline as before.
 - Test: `test/xnhover.js`.
+
+## 0.30.0 — pitch accent training
+- **Pitch curves while shadowing (H).** While it waits for you, a small panel (top right of the video) draws the line's pitch curve (gold), read from the episode audio. After you speak, your curve (pink) is laid over it, matched in time, with a match score and your average over the last 10 lines. Voices are compared by shape, so a higher or lower voice than the actor's doesn't count against you; if you say the line more than once, your longest try is used. Hides when the video plays on; ✕ hides it; Settings → Player turns it off. `js/pitch.js` (YIN pitch tracker + DTW).
+- **Pitch quiz: "Hear the pattern"** (G, or Level tab → Pitch accent → Start pitch quiz). A word from this episode is played, you pick 平板 / 頭高 / 中高 / 尾高 (verbs and adjectives: 平板 / 起伏), keys 1–4, R again, Space next. After answering: the pitch graph and a button to hear the word in its line.
+  - Sound: the word on its own with が after it (VOICEVOX; without it, JapanesePod101's recording, where heiban and odaka both count since they sound the same without a particle; else a hummed melody), or its line in the episode.
+  - Words: all in the episode, or only ones you know / are learning; nouns only or all kinds. Names, interjections and words with more than one listed pattern are left out.
+  - A missed word comes back a few words later, and words you miss more come up more often. Scores per pattern are kept and shown in the Level tab.
+- Tests: `test/pitchshadow.js` (fake mic plays `pitch_you.wav`), `test/pitchquiz.js`.

@@ -10,13 +10,13 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
-    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', pitchQuiz: 'g' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
-  toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
+  pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
   card: 'Make card from hovered word', cardContext: 'Make card with extra context lines',
   breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
@@ -29,7 +29,7 @@ const HOTKEY_GROUPS = [
   ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
-  ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
+  ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'pitchQuiz', 'help']]];
 
 const S = {
   settings: null, cues: [], words: new Map(), videoUrl: null, videoName: '', subName: '', offset: 0,
@@ -2046,6 +2046,133 @@ xnPop.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !xnPop.hidden) xnHide(true); }, true);
 
+// ---------- pitch quiz (0.30.0): hear a word from the episode, pick its pitch pattern ----------
+const PQ_NOUN = ['heiban', 'atamadaka', 'nakadaka', 'odaka'], PQ_VA = ['heiban', 'kifuku'];
+async function pqStats() { return (await chrome.storage.local.get('pitchQuiz')).pitchQuiz || { pat: {}, words: {} }; }
+function pitchPool() {
+  const s = S.settings, map = new Map();
+  S.cues.forEach((c, i) => (wordsFor(i) || []).forEach((w, k) => {
+    if (!w.isContent || !w.pitch || w.pitch.accents.length !== 1 || w.pitch.accent == null || !w.pitch.pattern) return;
+    if (w.pos === '感動詞' || w.pos === 'フィラー' || ['接尾', '非自立', '固有名詞', '数'].includes(w.head && w.head.pos_detail_1) || (w.fix && w.fix.kind === 'name')) return;
+    const va = w.pos === '動詞' || w.pos === '形容詞';
+    if (s.pqPos === 'noun' && w.pos !== '名詞') return;
+    if (!['名詞', '動詞', '形容詞', '副詞'].includes(w.pos)) return;
+    if (s.pqWords === 'known') { const st = wordStatus(i, k); if (st !== 'KNOWN' && st !== 'LEARNING') return; }
+    const key = w.base + '|' + w.pitch.reading;
+    const e = map.get(key) || { key, base: w.base, reading: JP.kataToHira(w.pitch.reading), accent: w.pitch.accent, pattern: w.pitch.pattern, va, lines: [], k };
+    if (!e.lines.includes(i)) e.lines.push(i);
+    map.set(key, e);
+  }));
+  return [...map.values()];
+}
+async function openPitchQuiz() {
+  if (!S.cues.length || !S.tokenizer) { toast('Open an episode with Japanese subtitles first.'); return; }
+  const d = $('#dlgPitch');
+  for (const id of ['pqAudio', 'pqWords', 'pqPos']) $('#' + id).value = S.settings[id];
+  S.pq = { n: 0, ok: 0, recent: [], retry: [], stats: await pqStats() };
+  if (!d.open) d.showModal();
+  pqNext();
+}
+function pqPick() {
+  const q = S.pq;
+  const due = q.retry.findIndex(r => r.at <= q.n);
+  if (due >= 0) { const key = q.retry.splice(due, 1)[0].key, e = q.pool.find(x => x.key === key); if (e) return e; }
+  const cand = q.pool.filter(e => !q.recent.includes(e.key));
+  const list = cand.length ? cand : q.pool;
+  const wt = e => { const st = q.stats.words[e.key] || {}; return Math.max(0.3, 1 + 2 * (st.miss || 0) - 0.5 * (st.ok || 0)); };
+  let r = Math.random() * list.reduce((a, e) => a + wt(e), 0);
+  for (const e of list) { r -= wt(e); if (r <= 0) return e; }
+  return list[list.length - 1];
+}
+async function pqNext(force) {
+  const q = S.pq; if (!q || (q.cur && !q.answered && !force)) return; // Space and the button's own click: move on once
+  q.pool = pitchPool();
+  if (!q.pool.length) { $('#pqWord').innerHTML = ''; $('#pqLine').textContent = ''; $('#pqBtns').innerHTML = ''; $('#pqResult').innerHTML = '<p class="hint">No words with a known pitch pattern match these choices in this episode.</p>'; return; }
+  const e = q.cur = pqPick(); q.answered = false;
+  q.recent = [e.key, ...q.recent.filter(k => k !== e.key)].slice(0, Math.min(6, q.pool.length - 1));
+  e.line = e.lines[Math.floor(Math.random() * e.lines.length)];
+  const lineMode = S.settings.pqAudio === 'line';
+  $('#pqWord').innerHTML = JP.rubyFor(e.base, e.reading);
+  const ws = wordsFor(e.line) || [];
+  $('#pqLine').innerHTML = lineMode ? ws.map(w => w.base + '|' + (w.pitch && w.pitch.reading) === e.key ? `<u>${esc(w.surface)}</u>` : esc(w.surface)).join('') : '';
+  const opts = e.va ? PQ_VA : PQ_NOUN;
+  $('#pqBtns').innerHTML = opts.map((p, k) => `<button type="button" class="btn ghost pq-b" data-p="${p}"><kbd>${k + 1}</kbd> ${esc(JP.PATTERN_LABEL[p])}</button>`).join('');
+  $('#pqResult').innerHTML = ''; $('#pqNext').disabled = true;
+  pqScore();
+  await pqPlay();
+}
+async function pqSound(e) {
+  const s = S.settings, opt = { voicevoxUrl: s.voicevoxUrl, speaker: +s.voicevoxSpeaker };
+  if (e.sound) return e.sound;
+  let blob = await WordAudio.withGa(e.reading, e.accent, opt), particle = true, src = 'VOICEVOX';
+  if (!blob) { const r = await WordAudio.get(e.base, e.reading, e.accent, opt).catch(() => null); if (r) { blob = r.blob; particle = false; src = r.source; } }
+  if (!blob) { blob = WordAudio.melody(e.reading, e.accent); src = 'melody'; }
+  return (e.sound = { url: URL.createObjectURL(blob), particle, src });
+}
+async function pqPlay() {
+  const e = S.pq && S.pq.cur; if (!e) return;
+  if (S.settings.pqAudio === 'line') { playLineOnce(e.line); return; }
+  const snd = await pqSound(e);
+  if (S.pq.cur !== e) return;
+  S.pq.noParticle = !snd.particle;
+  if (S.pqAudioEl) S.pqAudioEl.pause();
+  S.pqAudioEl = new Audio(snd.url); S.pqAudioEl.play().catch(() => {});
+  $('#pqSrc').textContent = snd.src === 'melody' ? 'A hummed melody (start VOICEVOX for a voice)' : snd.particle ? '' : 'The word alone, no が after it: heiban and odaka sound the same here, so either counts';
+}
+async function pqAnswer(p) {
+  const q = S.pq, e = q && q.cur; if (!e || q.answered) return;
+  q.answered = true; q.n++;
+  const same = (q.noParticle && S.settings.pqAudio !== 'line') && ['heiban', 'odaka'].includes(p) && ['heiban', 'odaka'].includes(e.pattern);
+  const right = p === e.pattern || same;
+  if (right) q.ok++; else q.retry.push({ key: e.key, at: q.n + 3 });
+  const st = q.stats, ps = st.pat[e.pattern] = st.pat[e.pattern] || { n: 0, ok: 0 }, ws = st.words[e.key] = st.words[e.key] || { n: 0, ok: 0, miss: 0 };
+  ps.n++; ws.n++; if (right) { ps.ok++; ws.ok++; ws.miss = Math.max(0, ws.miss - 1); } else ws.miss++;
+  const keys = Object.keys(st.words); if (keys.length > 3000) for (const k of keys.slice(0, keys.length - 3000)) delete st.words[k];
+  chrome.storage.local.set({ pitchQuiz: st });
+  $('#pqBtns').querySelectorAll('[data-p]').forEach(b => { b.disabled = true; b.classList.toggle('right', b.dataset.p === e.pattern); b.classList.toggle('wrong', b.dataset.p === p && !right); });
+  $('#pqResult').innerHTML = `<div class="pq-verdict ${right ? 'ok' : 'no'}">${right ? '✓ Right' : '✗ It’s ' + esc(JP.PATTERN_LABEL[e.pattern])}</div>
+    <div class="pq-graph pa-${e.pattern}">${JP.pitchGraphHTML(e.reading, e.accent)}</div><span class="pq-acc">[${e.accent}]</span>
+    <button type="button" class="btn small ghost" id="pqLineBtn">▶ Hear it in its line</button>`;
+  $('#pqLineBtn').onclick = () => playLineOnce(e.line);
+  $('#pqNext').disabled = false; $('#pqNext').focus();
+  pqScore();
+}
+function pqScore() {
+  const q = S.pq; if (!q) return;
+  $('#pqScore').textContent = q.n ? `This round: ${q.ok} / ${q.n}` : '';
+  $('#pqStats').innerHTML = pqStatsHTML(q.stats);
+}
+function pqStatsHTML(st) {
+  const row = ['heiban', 'atamadaka', 'nakadaka', 'odaka', 'kifuku'].filter(p => st.pat[p] && st.pat[p].n).map(p => {
+    const x = st.pat[p], pc = Math.round(100 * x.ok / x.n);
+    return `<span class="pq-st"><span class="pa-${p}">${esc(JP.PATTERN_LABEL[p].split(' ')[1])}</span> <b>${pc}%</b> <span class="hint">(${x.ok}/${x.n})</span></span>`;
+  });
+  return row.length ? row.join('') : '<span class="hint">No answers yet.</span>';
+}
+async function renderPitchSec(box) {
+  if (!box) return;
+  const st = await pqStats();
+  box.innerHTML = `<h4>Pitch accent</h4><p class="hint">Hear a word from this episode and pick its pattern (${esc(keyName(S.settings.hotkeys.pitchQuiz))}). Misses come back more often. Shadowing (${esc(keyName(S.settings.hotkeys.shadow))}) shows your pitch curve against the line's.</p>
+    <div class="pq-stats">${pqStatsHTML(st)}</div><button class="btn small" type="button" id="lvPitchGo">Start pitch quiz</button>`;
+  $('#lvPitchGo').onclick = openPitchQuiz;
+}
+$('#pqBtns').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pqAnswer(b.dataset.p); });
+$('#pqPlay').onclick = () => pqPlay();
+$('#pqNext').onclick = () => pqNext();
+['pqAudio', 'pqWords', 'pqPos'].forEach(id => $('#' + id).onchange = e => { S.settings[id] = e.target.value; saveSettings(); pqNext(true); });
+// on the whole page while the quiz is open: focus may sit on a button that just got disabled
+document.addEventListener('keydown', e => {
+  if (!$('#dlgPitch').open || e.target.closest('select,input') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const q = S.pq; if (!q || !q.cur) return;
+  if (e.key !== 'Escape') e.stopPropagation();
+  const opts = q.cur.va ? PQ_VA : PQ_NOUN;
+  if (/^[1-4]$/.test(e.key) && opts[+e.key - 1]) { e.preventDefault(); pqAnswer(opts[+e.key - 1]); }
+  else if (e.key.toLowerCase() === 'r') { e.preventDefault(); pqPlay(); }
+  else if ((e.key === ' ' || e.key === 'Enter') && q.answered) { e.preventDefault(); pqNext(); }
+  else if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+}, true);
+$('#dlgPitch').addEventListener('close', () => { if (S.pqAudioEl) S.pqAudioEl.pause(); if ($('#lvPitch')) renderPitchSec($('#lvPitch')); S.pq = null; });
+
 // ---------- grammar to learn from this episode, each with its best example line ----------
 async function renderMineGrammar(head, box) {
   const known = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
@@ -2240,7 +2367,7 @@ function saveProgress() { if (S.subName && video.duration) Library.update(S.subN
 function toggleShadow() {
   S.shadow = !S.shadow; S.shadowCue = null; S.shadowLast = null; S.shadowDone = null;
   $('#shadowBadge').hidden = !S.shadow; setShBadge('Shadowing');
-  if (!S.shadow) shadowCut(true); // turning it off ends any wait / recording / playback right away
+  if (!S.shadow) { shadowCut(true); hidePitchPanel(); } // turning it off ends any wait / recording / playback right away
   toast(S.shadow ? 'Shadowing on' : 'Shadowing off', '', 1500);
 }
 async function shadowTurn(i) {
@@ -2252,6 +2379,10 @@ async function shadowTurn(i) {
   S.lastActive = -2; renderSubtitle(true);
   const badge = $('#shadowBadge');
   let rec = null, chunks = [];
+  // pitch curves (0.30.0): the native line's, read while you speak; yours is added after
+  let natC = null;
+  const natP = S.settings.shadowPitch && !S.clipRun ? Clipper.recordPCM(S.videoUrl, cueStartVideo(c), c.end + S.offset, 2)
+    .then(r => { natC = Pitch.contour(Pitch.track(r.pcm, r.rate)); if (natC && S.shadow && S.shadowDone === i) showPitchPanel(i, natC, null); return natC; }).catch(e => { console.warn('pitch', e); return null; }) : null;
   if (S.settings.shadowRecord) {
     try {
       S.mic = S.mic || await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -2276,6 +2407,13 @@ async function shadowTurn(i) {
   if (rec && skip) { await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec'); rec = null; }
   if (rec) {
     await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec');
+    if (natP && S.shadow && !S.shadowSkip) {
+      try {
+        const nat = await natP, mine = await Pitch.decode(new Blob(chunks, { type: rec.mimeType }));
+        const you = Pitch.contour(Pitch.track(mine.pcm, mine.rate), 120, true);
+        if (nat && S.shadowDone === i) showPitchPanel(i, nat, you ? Pitch.compare(nat, you) : null, !you);
+      } catch (e) { console.warn('pitch (you)', e); }
+    }
     if (S.shadow && !S.shadowSkip) {
       // all of what you said: on repeat until Space (manual), or once (auto)
       setShBadge(`You${manual ? ' ⟳' : ''} · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
@@ -2299,6 +2437,19 @@ video.addEventListener('seeking', () => {
   if (t >= c.start - 0.3 && t <= c.end + 0.3) return; // same line (↓ replay)
   shadowCut(true);
 });
+// the pitch panel: native curve (gold) and yours (pink) laid onto it, with a match score
+function showPitchPanel(i, nat, cmp, noVoice) {
+  const p = $('#pitchPanel'); p.hidden = false; p.dataset.cue = i;
+  Pitch.draw($('#pitchCanvas'), nat, cmp);
+  const sc = cmp ? cmp.score : null;
+  $('#pitchScore').innerHTML = cmp ? `<b class="${sc >= 75 ? 'good' : sc >= 50 ? 'ok' : 'low'}">${sc}%</b> match` : noVoice ? 'No voice heard in your recording' : 'Your turn';
+  if (cmp) { (S.pitchScores = S.pitchScores || []).push(sc); const last = S.pitchScores.slice(-10); $('#pitchAvg').textContent = last.length > 1 ? `last ${last.length}: ${Math.round(last.reduce((a, b) => a + b, 0) / last.length)}%` : ''; }
+  $('#pitchYou').hidden = !cmp;
+}
+function hidePitchPanel() { $('#pitchPanel').hidden = true; }
+$('#pitchX').onclick = e => { e.stopPropagation(); hidePitchPanel(); };
+['mousedown', 'click'].forEach(ev => $('#pitchPanel').addEventListener(ev, e => e.stopPropagation()));
+video.addEventListener('play', () => { if (!$('#pitchPanel').hidden && !S.shadowBusy) hidePitchPanel(); });
 function setShBadge(html) { $('#shTxt').innerHTML = html; }
 // skip whatever shadowing is doing (waiting for you, or playing you back); cancel = don't resume either
 function shadowCut(cancel) {
@@ -2566,8 +2717,8 @@ async function renderLevel() {
   const box = $('#level');
   if (!S.level) { box.innerHTML = '<p class="hint" style="padding:12px">Working out your level…</p>'; S.level = await computeLevel().catch(e => ({ err: e.message })); }
   const L = S.level;
-  if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div>'; return; }
-  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); box.insertAdjacentHTML('beforeend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc')); return; }
+  if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div><div class="lv-sec" id="lvPitch"></div>'; renderPitchSec($('#lvPitch')); return; }
+  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); box.insertAdjacentHTML('beforeend', '<div class="lv-sec" id="lvCalc"></div><div class="lv-sec" id="lvPitch"></div>'); renderCalc($('#lvCalc')); renderPitchSec($('#lvPitch')); return; }
   if (L.err) { box.innerHTML = `<p class="hint" style="padding:12px">${esc(L.err === 'tok' ? 'Still loading the tokenizer…' : L.err)}</p>`; if (L.err === 'tok') S.level = null; return; }
   const levelTxt = L.passed ? `Around ${L.passed}${L.next ? `, working toward ${L.next}` : ' or above'}` : 'Beginner, working toward N5';
   const bars = L.bands.slice(0, 15).map((b, i) => {
@@ -2621,7 +2772,7 @@ async function renderLevel() {
   // each section folds open / closed; remembered
   box.querySelectorAll('details.lv-fold').forEach(d => d.addEventListener('toggle', () => { S.settings.levelFold = { ...(S.settings.levelFold || {}), [d.dataset.fold]: d.open }; saveSettings(); }));
   S.levelWords = words;
-  box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc'));
+  box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div><div class="lv-sec" id="lvPitch"></div>'); renderCalc($('#lvCalc')); renderPitchSec($('#lvPitch'));
   $('#lvWords')?.classList.toggle('i1only', !!S.settings.levelI1Only);
   const i1c = $('#lwI1Only'); if (i1c) i1c.onchange = () => { S.settings.levelI1Only = i1c.checked; saveSettings(); $('#lvWords').classList.toggle('i1only', i1c.checked); };
   words.forEach(async (x, n) => {
@@ -4415,6 +4566,7 @@ document.addEventListener('keydown', e => {
   else if (is('markKnown')) markWord(hoverOrActive(), 'KNOWN');
   else if (is('markIgnore')) markWord(hoverOrActive(), 'IGNORED');
   else if (is('queue')) queueAdd(hoverOrActive());
+  else if (is('pitchQuiz')) openPitchQuiz();
   else if (is('shadow')) { toggleShadow(); if (S.scene) renderSceneBar(); }
   else if (is('fullscreen')) toggleFullscreen();
   else if (is('toggleBar')) { S.settings.hideBar = !S.settings.hideBar; saveSettings(); }
