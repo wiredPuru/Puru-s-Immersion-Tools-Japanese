@@ -324,3 +324,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - The breakdown reads each chunk on its own, so it can get a word right that the subtitle line got wrong (あたしも行った: line おこなった, breakdown いった). Now the breakdown compares the two and shows "The subtitle reads this differently" with **Fix this line**, **This show** or **Everywhere**. The fix keeps the word's dictionary form (行く), so look-ups, pitch and cards still work.
 - Fixes can now be for one line only (`wordFixes.lines[line text]`); they win over show and global fixes.
 - Test: `test/fixline.js` (+ `test/v013.js` paths fixed).
+
+## 0.29.3
+- Study calculator: three boxes at the top show where you are now: different words known (of all in this episode or show), % of the words said, and lines where you know every word (count and %). Known = known or learning, the same as the top-bar chip.
+- Fixed: changing a calculator field could throw an error when the field lost focus (it redrew itself inside the change event).
+- Test: `test/v028.js`.

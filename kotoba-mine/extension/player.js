@@ -3225,7 +3225,7 @@ async function renderCalc(box) {
   box.querySelector('.calc-in').onchange = e => {
     const el = e.target.closest('[data-c]'); if (!el) return;
     const v = el.type === 'number' ? Math.max(+el.min || 0, Math.min(+el.max || 1e9, +el.value || CALC_DEF[el.dataset.c])) : el.value;
-    S.settings.calc = { ...c, [el.dataset.c]: v }; saveSettings(); renderCalc(box);
+    S.settings.calc = { ...c, [el.dataset.c]: v }; saveSettings(); setTimeout(() => renderCalc(box)); // not inside the change event: it can fire while the input is being blurred
   };
   const out = box.querySelector('#calcOut');
   if (!Migaku.has()) { out.innerHTML = '<p class="hint">Sync Migaku (or Anki) first, so it knows which words you know.</p>'; return; }
@@ -3242,7 +3242,15 @@ async function renderCalc(box) {
   const unit = n => `${n.toLocaleString()} ${P.unit === 'word' ? 'new word' : 'sentence card'}${n === 1 ? '' : 's'}`;
   const when = n => { const d = Math.ceil(n / c.perDay); return { d, add: d ? day(d) : 'now', mat: day(d + +c.mature) }; };
   const goal = P.reach[+c.target], g = goal != null ? when(goal) : null;
-  out.innerHTML = `<p>Right now you understand <b>${Math.round(now[c.metric] * 100)}%</b> of the ${c.metric === 'words' ? 'words' : 'lines'}${D.eps > 1 ? ` in ${D.eps} episodes` : ''} (${Math.round(matureNow[c.metric] * 100)}% counting only words you already know well${P.learning ? `; ${P.learning.toLocaleString()} word${P.learning === 1 ? ' is' : 's are'} still learning, mature within about ${c.mature} days` : ''}).</p>
+  // where you are now, in counts: different words you know, and lines where you know every word
+  const kw = [...D.st.values()].filter(x => x !== 'u').length, tw = D.st.size;
+  const kl = Math.round(now.lines * D.lines.length), tl = D.lines.length, pc = (a, b) => b ? Math.round(100 * a / b) : 100;
+  out.innerHTML = `<div class="calc-now">
+      <div><b>${kw.toLocaleString()}</b> / ${tw.toLocaleString()}<span>different words known (${pc(kw, tw)}%)</span></div>
+      <div><b>${Math.round(now.words * 100)}%</b><span>of the words said</span></div>
+      <div><b>${kl.toLocaleString()}</b> / ${tl.toLocaleString()}<span>lines where you know every word (${pc(kl, tl)}%)</span></div>
+    </div>
+    <p>Right now you understand <b>${Math.round(now[c.metric] * 100)}%</b> of the ${c.metric === 'words' ? 'words' : 'lines'}${D.eps > 1 ? ` in ${D.eps} episodes` : ''} (${Math.round(matureNow[c.metric] * 100)}% counting only words you already know well${P.learning ? `; ${P.learning.toLocaleString()} word${P.learning === 1 ? ' is' : 's are'} still learning, mature within about ${c.mature} days` : ''}).</p>
     ${goal == null ? `<p>${c.target}% isn't reachable this way (some words never come up in a line you can learn). See the table for what is.</p>`
       : goal === 0 ? `<p class="calc-big">You're already at ${c.target}%.</p>`
       : `<p class="calc-big">${unit(goal)} → ${c.target}% in <b>${g.d} day${g.d === 1 ? '' : 's'}</b> (last new card ${g.add}); all of them mature by about <b>${g.mat}</b>.</p>`}

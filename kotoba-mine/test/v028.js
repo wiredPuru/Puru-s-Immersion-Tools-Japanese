@@ -93,6 +93,9 @@ fs.writeFileSync(SUBS + '/mystery.srt', '1\n00:00:01,000 --> 00:00:03,000\næœ¬ã‚
   const c1 = await v(() => ({ big: document.querySelector('#calcOut .calc-big')?.textContent, rows: [...document.querySelectorAll('.calc-table tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()) }));
   console.log('  calc:', c1.big, '\n   ', c1.rows.join('\n    '));
   check('calculator shows the goal and a table', !!c1.big && c1.rows.length >= 5);
+  const now1 = await v(() => [...document.querySelectorAll('.calc-now > div')].map(d => d.textContent.replace(/\s+/g, ' ').trim()));
+  console.log('  now:', now1.join(' | '));
+  check('calculator shows words known, % said and lines known', now1.length === 3 && /different words known \(\d+%\)/.test(now1[0]) && /lines where you know every word \(\d+%\)/.test(now1[2]));
   await page.fill('#lvCalc [data-c=perDay]', '1'); await page.dispatchEvent('#lvCalc [data-c=perDay]', 'change'); await page.waitForTimeout(500);
   const all1 = await v(() => [...document.querySelectorAll('.calc-table tr')].find(r => /^100%/.test(r.textContent.trim()))?.textContent.replace(/\s+/g, ' '));
   check('1 a day: last new card = today + words', /^100%18[A-Z]/.test((all1 || '').replace(/\s/g, '')), all1);
