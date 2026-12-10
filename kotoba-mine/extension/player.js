@@ -518,11 +518,30 @@ function speakerStrip(cues, mode, names) {
         else cur += SPK_WRAP[gi][0] + g[gi] + SPK_WRAP[gi][1] + next;
       }
       if (cur.trim()) keep.push(cur.trim());
+      if (mode !== 'show') for (let q = 0; q < keep.length; q++) keep[q] = dropOrphanBrackets(keep[q]);
+      for (let q = keep.length - 1; q >= 0; q--) if (!keep[q]) keep.splice(q, 1);
       if (join) { if (keep.length) out.push(keep.join(' ')); } else out.push(...keep);
     }
     c.speaker = sp.length ? sp : null;
-    c.text = mode === 'show' || !sp.length ? c.raw : (out.length ? out.join('\n') : '');
+    const cleaned = out.join('\n');
+    c.text = mode === 'show' || (!sp.length && cleaned === String(c.raw)) ? c.raw : cleaned;
   }
+}
+// a ）at the start or （ at the end with no partner: what's left of a name the subtitles split oddly (his screenshot: ）京ちゃんに…)
+const BR_PAIRS = { '（': '）', '(': ')', '＜': '＞', '<': '>', '【': '】', '［': '］', '[': ']', '〈': '〉', '《': '》', '〔': '〕' };
+const BR_CLOSE = Object.fromEntries(Object.entries(BR_PAIRS).map(([a, b]) => [b, a]));
+function dropOrphanBrackets(l) {
+  let t = String(l).trim();
+  for (;;) { // leading closer whose opener is not before it
+    const c = t[0]; if (!(c in BR_CLOSE)) break; t = t.slice(1).trim();
+  }
+  for (;;) { // trailing opener never closed
+    const c = t[t.length - 1]; if (!(c in BR_PAIRS)) break; t = t.slice(0, -1).trim();
+  }
+  // an opener with a short name and no closer at the end of the line: 「…（麻奈実」
+  t = t.replace(/[（(＜【［〈《〔][^）)＞】］〉》〕\s]{1,12}$/, m => (S.speakerNames || []).includes(m.slice(1)) ? '' : m).trim();
+  t = t.replace(/^[^（(＜【［〈《〔\s]{1,12}[）)＞】］〉》〕]\s*/, m => (S.speakerNames || []).includes(m.replace(/[）)＞】］〉》〕\s]+$/, '')) ? '' : m);
+  return t;
 }
 // AI: which of the bracketed tags are people's names (who's talking)? Asked once per show, only for tags not asked before.
 async function speakerAI(cues, force) {
@@ -2760,6 +2779,8 @@ async function renderLibrary() {
   let streak = 0; for (let k = 13; k >= 0; k--) { if ((days[k][1].cards || 0) > 0 || (days[k][1].watchSec || 0) > 300) streak++; else if (k < 13) break; }
   const totalCards = Object.values(stats).reduce((a, v) => a + (v.cards || 0), 0);
   eps.sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+  await loadShowTitles();
+  ensureShowTitles(eps.slice(0, 60).map(e => e.name), () => S.tab === 'library' && renderLibrary());
   const thisEp = S.videoFile ? `<div class="lv-sec"><h4>This episode</h4><div class="mine-acts">
       ${S.cues.length ? '<button class="btn small" type="button" id="libClips" title="Cut this episode into clips of N lines: a deck per clip, a card per line, audio or video files">Episode → clips</button>' : ''}
       <button class="btn small ghost" type="button" id="libCondensed">Condensed audio</button></div><div id="libMsg" class="hint"></div></div>` : '';
@@ -2768,7 +2789,7 @@ async function renderLibrary() {
       ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}</div>
       <div id="libMsgAll" class="hint"></div>
       <table class="lib-table"><tr><th>Episode</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th>Watched</th><th></th></tr>
-      ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(ep.name.replace(/\.(srt|ass|ssa|vtt)$/i, ''))}</td>
+      ${eps.map(ep => `<tr data-ep="${esc(ep.name)}"${ep.name === S.subName ? ' class="cur"' : ''}><td title="${esc(ep.name)}">${esc(prettyName(ep.name))}</td>
         <td>${compCell(ep.comp)}</td><td>${ep.comp ? ep.comp.i1 : '–'}</td><td>${ep.comp ? ep.comp.fresh : '–'}</td>
         <td>${ep.dur ? Math.round(100 * ep.pos / ep.dur) + '%' : '–'}</td>
         <td><button class="btn small ghost" type="button" data-open>Open</button><button class="icon" type="button" data-rm title="Remove from library">×</button></td></tr>`).join('')}</table>`;
@@ -3295,6 +3316,39 @@ async function playWordAudio(info, userAsked) {
 }
 
 // ---------- your own word fixes: readings for names (唯 → ゆい) and words the tokenizer gets wrong ----------
+// ---------- short names in the Library: "OreImo · S1 E04" instead of the whole file name (his ask, 0.31.4) ----------
+// The show's short title comes from AI (once per show, saved in showTitles); without AI the file name is just tidied.
+S.showTitles = null;
+const TECH = /\b(?:\d{3,4}p|[xh]\.?26[45]|hevc|avc|av1|10 ?bit|8 ?bit|hi10p?|web(?:-?dl|rip)?|bd(?:rip)?|blu-?ray|dvd(?:rip)?|tv|aac(?:\d\.\d)?|flac|opus|ac3|e?ac-?3|ddp?\d?(?:\.\d)?|dual[- ]?audio|multi[- ]?subs?|uncensored|remux|v\d|[0-9a-f]{8})\b/gi;
+function tidyFile(n) {
+  const t = String(n || '').replace(/\.(mkv|mp4|webm|m4v|avi|mov|srt|ass|ssa|vtt)$/i, '').replace(/\.(ja|jp|jpn|en|eng)$/i, m => ' ' + m.slice(1))
+    .replace(/[_.]+/g, ' ').replace(/^\s*\[[^\]]*\]\s*/, '').replace(/[\[(（【][^\])）】]*[\])）】]/g, b => TECH.test(b) || /^\W*\d+\W*$/.test(b) ? (TECH.lastIndex = 0, ' ') : (TECH.lastIndex = 0, b))
+    .replace(TECH, ' ').replace(/\s+-\s*$/, '').replace(/\s+/g, ' ').trim();
+  return t || String(n || '');
+}
+function prettyName(n) {
+  const name = String(n || ''), titles = S.showTitles || {};
+  const t = S.settings.aiMode !== 'off' && titles[showKey(name)];
+  if (!t) return tidyFile(name);
+  const { season, ep } = Folders.parseEp(name);
+  return ep == null ? tidyFile(name) : `${t} · S${season || 1} E${String(ep).padStart(2, '0')}`;
+}
+async function loadShowTitles() { if (!S.showTitles) S.showTitles = (await chrome.storage.local.get('showTitles')).showTitles || {}; return S.showTitles; }
+// ask AI for the short titles of shows it hasn't named yet; calls done() if anything new came in
+async function ensureShowTitles(names, done) {
+  if (S.settings.aiMode === 'off') return;
+  const titles = await loadShowTitles(), groups = new Map();
+  for (const n of names) { const k = showKey(n); if (k && k !== 'unknown' && !(k in titles) && !groups.has(k)) groups.set(k, n); }
+  const want = [...groups.entries()].filter(([k]) => !(S.titleAsked || (S.titleAsked = new Set())).has(k)).slice(0, 40);
+  if (!want.length) return;
+  want.forEach(([k]) => S.titleAsked.add(k));
+  try {
+    const r = await AI.ask(`For each video or subtitle file name below, give the show's short, common title: the name or abbreviation fans use (for example "OreImo" for Ore no Imouto ga Konna ni Kawaii Wake ga Nai, "K-On!" for Keion). Leave out the season, episode, group, quality and language. If a name is not a show, give a short clean title.\n\n${want.map(([, n], i) => `${i + 1}. ${n}`).join('\n')}\n\nReply with JSON only: {"titles":{"1":"...","2":"..."}}`, { json: true });
+    let got = 0;
+    want.forEach(([k], i) => { const t = r && r.titles && String(r.titles[i + 1] || '').trim(); if (t && t.length <= 40) { titles[k] = t; got++; } });
+    if (got) { await chrome.storage.local.set({ showTitles: titles }); done && done(); }
+  } catch (e) { console.warn('show titles', e); }
+}
 function showKey(name = S.videoName || S.subName) {
   return String(name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】/g, ' ').replace(/[_.]+/g, ' ')
     .replace(/\bS\d{1,2}\s*E\d{1,4}\b.*$/i, '').replace(/\s-\s*\d{1,4}\b.*$/, '').replace(/第\s*\d+\s*[話回].*$/, '').replace(/\b(?:EP?|Episode)\s*\d{1,4}\b.*$/i, '')
@@ -3589,12 +3643,13 @@ async function setFolder(vids, subs, label, handle) {
   if (S.tab === 'library') renderLibrary();
 }
 // top-bar episode switcher for the folder you opened
+const folderTitle = F => (S.settings.aiMode !== 'off' && F.eps[0] && (S.showTitles || {})[showKey(F.eps[0].name)]) || F.label;
 function renderEpPick() {
   const sel = $('#epPick'), F = S.folder;
   if (!F || !F.eps.length) { sel.hidden = true; sel.innerHTML = ''; return; }
   const k = curEpisodeIndex(), short = n => n.replace(/\.[a-z0-9]{2,4}$/i, '');
-  sel.innerHTML = (k < 0 ? `<option value="-1">${esc(F.label)} · ${F.eps.length} episodes…</option>` : '') +
-    F.eps.map((ep, i) => `<option value="${i}">${ep.ep != null ? ep.ep + ' · ' : ''}${esc(short(ep.name))}</option>`).join('');
+  sel.innerHTML = (k < 0 ? `<option value="-1">${esc(folderTitle(F))} · ${F.eps.length} episodes…</option>` : '') +
+    F.eps.map((ep, i) => `<option value="${i}" title="${esc(ep.name)}">${esc(prettyName(ep.name))}</option>`).join('');
   sel.value = String(k);
   sel.hidden = false;
 }
@@ -3724,14 +3779,16 @@ async function renderFolder(box) {
       (async () => { for (const ep of probe) known[ep.name] = await epTracks(ep); F.probing = false; if (box.isConnected) renderFolder(box); })();
     }
     const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, et = r == null && !cur && !(lang in (F.over[ep.name] || {})) ? emb(ep, lang) : null, list = F.subs.filter(s => s.lang === lang), imp = F.imports.filter(s => s.lang === lang);
-      const shortR = n => { const m = n.match(/\.(?:mkv|webm) \[([^\] ]+)\s*([^\]]*)\]$/i); return m ? 'embedded · ' + [langName(m[1]), m[2]].filter(Boolean).join(' · ') : short(n); };
-      const label = r != null ? (r ? shortR(r) : 'none') : cur ? short(cur.name) : et ? 'embedded · ' + trackLabel(et) : known[ep.name] || !/\.(mkv|webm)$/i.test(ep.name) ? 'none' : '…';
-      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : et ? 'Subtitle track inside the video' : 'none')}"${!r && !cur && !et ? ' class="fd-none"' : ''}><option value="*">${esc(label)}</option>${list.length || imp.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="f:${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}${imp.length ? `<optgroup label="Imported">${imp.map(s => `<option value="l:${esc(s.name)}">${esc(short(s.name))}</option>`).join('')}</optgroup>` : ''}</select>`; };
-    box.innerHTML = shows + acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
+      const shortR = n => { const m = n.match(/\.(?:mkv|webm) \[([^\] ]+)\s*([^\]]*)\]$/i); return m ? 'embedded · ' + [langName(m[1]), m[2]].filter(Boolean).join(' · ') : tidyFile(n); };
+      const label = r != null ? (r ? shortR(r) : 'none') : cur ? tidyFile(cur.name) : et ? 'embedded · ' + trackLabel(et) : known[ep.name] || !/\.(mkv|webm)$/i.test(ep.name) ? 'none' : '…';
+      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : et ? 'Subtitle track inside the video' : 'none')}"${!r && !cur && !et ? ' class="fd-none"' : ''}><option value="*">${esc(label)}</option>${list.length || imp.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="f:${esc(s.path)}" title="${esc(s.name)}">${esc(tidyFile(s.name))}</option>`).join('')}${imp.length ? `<optgroup label="Imported">${imp.map(s => `<option value="l:${esc(s.name)}" title="${esc(s.name)}">${esc(tidyFile(s.name))}</option>`).join('')}</optgroup>` : ''}</select>`; };
+    await loadShowTitles(); if (!box.isConnected) return;
+    ensureShowTitles(F.eps.slice(0, 3).map(e => e.name), () => { if (box.isConnected) renderFolder(box); renderEpPick(); });
+    box.innerHTML = shows + acts + `<div class="fd-nav"><b title="${esc(F.label)}">${esc(folderTitle(F))}</b> · ${F.eps.length} episodes
         <button class="btn small ghost" type="button" id="fdPrev"${k > 0 ? '' : ' disabled'}>◀ Previous</button><button class="btn small ghost" type="button" id="fdNext"${k >= 0 && k < F.eps.length - 1 || k < 0 && F.eps.length ? '' : ' disabled'}>${k < 0 ? 'Start ▶' : 'Next ▶'}</button></div>
       ${Migaku.has() ? '<button class="btn small ghost" type="button" id="fdComp">Check comprehension</button>' : ''}<span id="fdMsg" class="hint"></span>
       <table class="lib-table fd-table"><tr><th>#</th><th>Episode · Japanese / English subtitles</th><th title="Words you know">Known</th><th title="Lines with one new word">i+1</th><th title="New words">New</th><th></th></tr>
-      ${F.eps.map((ep, i) => `<tr data-k="${i}"${i === k ? ' class="cur"' : ''}><td>${ep.ep != null ? (ep.season && new Set(F.eps.map(e => e.season)).size > 1 ? ep.season + '-' : '') + ep.ep : ''}</td><td><div class="fd-name" title="${esc(ep.path)}">${esc(short(ep.name))}</div>
+      ${F.eps.map((ep, i) => `<tr data-k="${i}"${i === k ? ' class="cur"' : ''}><td>${ep.ep != null ? (ep.season && new Set(F.eps.map(e => e.season)).size > 1 ? ep.season + '-' : '') + ep.ep : ''}</td><td><div class="fd-name" title="${esc(ep.path)}">${esc(prettyName(ep.name))}</div>
         <div class="fd-subs">${opts(ep, 'ja')}${opts(ep, 'en')}</div></td><td>${compCell(comp[ep.name])}</td><td>${comp[ep.name] ? comp[ep.name].i1 : '–'}</td><td>${comp[ep.name] ? comp[ep.name].fresh : '–'}</td><td><button class="btn small ghost" type="button" data-open>Open</button></td></tr>`).join('')}</table>`;
     box.querySelector('#fdComp') && (box.querySelector('#fdComp').onclick = () => folderComprehension(box));
     box.querySelector('.fd-table').onchange = async e => {
