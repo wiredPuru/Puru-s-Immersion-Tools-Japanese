@@ -375,3 +375,9 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - **Mine filters: on, off, or hide.** Word type, Level and the new **Katakana** chip cycle: click once = only these (green), again = hide these (red, struck through), again = no filter. Katakana = words written only in katakana, mostly loanwords. Clear filters / Recommended preset reset them.
 - **"Add this sentence to it"** (when a word already has a card) now applies the same reading fixes as new cards (breakdown first, then the dictionary) before the sentence goes to Anki, and fixes the line in the episode.
 - Test: `test/mfilter.js`.
+
+## 0.30.2
+- **Mark words from the pop-up.** Unknown / Learning / Known / Ignore buttons under the word's status. The current status is lit; clicking your own mark again removes it. Marks count everywhere (subtitle colours, Mine, Level, i+1) and go on the "to send to Migaku" list like K / I.
+- **Sync reminder.** Every 10 new cards (Settings → Migaku / Anki, 0 = never) a note offers "Sync now". The count resets after a sync.
+- **Migaku known → mature in Anki.** After a sync, Kotoba Mine cards in Anki whose word Migaku says you know but whose interval is under 21 days are listed with "Make mature" (Anki's set due date `21!`: next review in 21 days, interval 21), "Show in Anki" or "Not now". Settings → Migaku / Anki: ask (default), do it by itself, or leave Anki alone.
+- Test: `test/marksync.js` (mock AnkiConnect logs setDueDate to out_due.log).

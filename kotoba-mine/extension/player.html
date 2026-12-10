@@ -360,6 +360,8 @@
       <label>Shadowing pause, if it moves on by itself (× line length) <input type="number" name="shadowPause" min="0.5" max="4" step="0.1"></label>
     </fieldset>
     <fieldset><legend>Migaku / Anki</legend>
+      <label>Offer a sync after this many new cards (0 = never) <input name="syncEvery" type="number" min="0" max="200" step="1"></label>
+      <label>When Migaku knows a word whose Kotoba Mine card is still young in Anki <select name="ankiMatureFromMigaku"><option value="ask">Ask me after a sync whether to make it mature</option><option value="auto">Make it mature by itself after a sync</option><option value="off">Leave Anki alone</option></select></label>
       <label class="chk"><input type="checkbox" name="ankiSync"> Sync also reads your Anki cards (mature = known, reviewed = learning)</label>
       <label>Anki cards to read (Anki search) <input name="ankiKnownQuery" placeholder="deck:*"></label>
       <label>Field that holds the word (first one found) <input name="ankiWordFields"></label>

@@ -709,3 +709,11 @@ button.xn:hover{color:var(--ink)}
 .pq-verdict.ok{color:#5fd38d;font-weight:700}.pq-verdict.no{color:#ff6f6f;font-weight:700}
 .pq-graph{font:18px var(--jp)}.pq-acc{color:var(--mute);font-size:12px}
 .pq-stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin:6px 0}
+
+/* 0.30.2 pop-up status buttons */
+.pp-mks{display:flex;gap:4px;margin:0 0 6px}
+.pp-mk{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--mute);border-radius:6px;font:12px system-ui;padding:3px 0;cursor:pointer}
+.pp-mk:hover{color:var(--ink)}
+.pp-mk.on.mk-known{border-color:#5fd38d;color:#5fd38d}.pp-mk.on.mk-learning{border-color:#e8b04a;color:#e8b04a}
+.pp-mk.on.mk-unknown{border-color:#6fa8ff;color:#6fa8ff}.pp-mk.on.mk-ignored{border-color:#999;color:#ccc}
+.pp-mk.mine{font-weight:700}

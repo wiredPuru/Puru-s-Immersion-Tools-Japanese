@@ -24,6 +24,7 @@ http.createServer((req, res) => {
     else if (j.action === 'notesInfo') { result = p.notes.map(id => ({ noteId: id, fields: { Examples: { value: '' } } })); }
     else if (j.action === 'updateNoteFields') { fs.appendFileSync(__dirname + '/out_updated.log', JSON.stringify(p.note).slice(0, 400) + '\n'); result = null; }
     else if (j.action === 'guiBrowse') result = [];
+    else if (j.action === 'setDueDate') { fs.appendFileSync(__dirname + '/out_due.log', JSON.stringify(p) + '\n'); result = true; }
     else if (j.action === 'addNote' && models[p.note.modelName] !== undefined && (models[p.note.modelName] ? !/\{\{c\d+::/.test(p.note.fields.Text || '') : Object.values(p.note.fields).some(v => /\{\{c\d+::/.test(v)))) {
       fs.appendFileSync(__dirname + '/out_rejected.log', p.note.modelName + '\n');
       res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ result: null, error: 'cannot create note for unknown reason' })); return; }

@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', pitchQuiz: 'g' }
 };
@@ -957,7 +957,7 @@ async function showPopup(h) {
   else if (info.reading && info.reading !== info.word) html += `<span class="pp-read">${esc(info.reading)}</span>`;
   if (pat) html += `<span class="pp-pat pa-${pat}">${esc(JP.PATTERN_LABEL[pat])} [${info.pitch.accent}]</span>`;
   if (info.word) html += `<button type="button" class="pp-say" id="ppSay" title="Hear the word on its own (${keyName(S.settings.hotkeys.playWord)})">🔊</button>`;
-  html += `</div><div class="pp-freq" id="ppFreq"></div><div class="pp-status" id="ppStatus"></div>${conj}`;
+  html += `</div><div class="pp-freq" id="ppFreq"></div><div class="pp-status" id="ppStatus"></div>${h.w.isContent ? markRowHTML(h) : ''}${conj}`;
   if (info.fix) html += `<div class="pp-sec pp-fix"><b>${info.fix.kind === 'name' ? 'Name' : 'Your reading'}</b> ${esc(info.reading)}${info.fix.meaning ? ' · ' + esc(info.fix.meaning) : ''}</div>`;
   if (!info.rows.length && !info.fix) {
     const none = !(await DictDB.listDicts()).length;
@@ -1779,8 +1779,31 @@ $('#btnSync').onclick = async () => {
       toast(`Synced: ${msgs.join(' · ')}. Combined: ${c.known.toLocaleString()} known words.`, 'ok', 7000);
     }
     S.level = null; showSyncState(); refreshStatus(); if (S.tab === 'level') renderLevel();
+    if (msgs.length) { await chrome.storage.local.set({ cardsSinceSync: 0 }); S.syncAsked = 0; }
+    if (Migaku.meta && S.settings.ankiMatureFromMigaku !== 'off') ankiMatureFromMigaku().catch(e => console.warn('mature', e));
   } finally { b.disabled = false; }
 };
+// Kotoba Mine cards in Anki whose word Migaku says you know, but that aren't mature yet (interval under 21 days):
+// offer to make them mature (next review in 21 days, interval 21). Asks first unless set to do it by itself.
+async function ankiMatureFromMigaku() {
+  const ids = await Anki.invoke('findCards', { query: '"note:Kotoba Mine*" prop:ivl<21 -is:suspended' });
+  if (!ids || !ids.length) return 0;
+  const todo = [], words = new Set();
+  for (let i = 0; i < ids.length; i += 400) for (const c of await Anki.invoke('cardsInfo', { cards: ids.slice(i, i + 400) })) {
+    const w = ((c.fields.Word && c.fields.Word.value) || '').replace(/<[^>]*>/g, '').trim();
+    if (w && Migaku.migakuStatus(w) === 'KNOWN' && c.interval < 21) { todo.push(c.cardId); words.add(w); }
+  }
+  if (!todo.length) return 0;
+  const go = async () => {
+    await Anki.invoke('setDueDate', { cards: todo, days: '21!' });
+    toast(`Made ${todo.length} Anki card${todo.length > 1 ? 's' : ''} mature (${words.size} word${words.size > 1 ? 's' : ''} Migaku says you know).`, 'ok', 5000);
+  };
+  if (S.settings.ankiMatureFromMigaku === 'auto') { await go(); return todo.length; }
+  const list = [...words].slice(0, 6).join('、') + (words.size > 6 ? '…' : '');
+  toast(`Migaku says you know ${words.size} word${words.size > 1 ? 's' : ''} whose Kotoba Mine card${todo.length > 1 ? 's are' : ' is'} still young in Anki (${list}). Make ${todo.length > 1 ? 'them' : 'it'} mature (next review in 21 days)?`, '', 0,
+    [['Make mature', () => go().catch(e => toast('Anki: ' + e.message, 'err'))], ['Show in Anki', () => Anki.guiBrowse('cid:' + todo.join(','))], ['Not now', () => {}]]);
+  return todo.length;
+}
 function showSyncState() {
   const b = $('#btnSync');
   if (!Migaku.has()) { b.textContent = 'Sync'; b.title = 'Read your known and learning words from Migaku (open study.migaku.com in this browser) and Anki'; return; }
@@ -2377,7 +2400,16 @@ $('#mgRestore').onclick = async () => {
 $('#dlgMigaku').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 // ---------- stats + progress ----------
-function logStat(k, n) { Library.stat(k, n); }
+function logStat(k, n) { Library.stat(k, n); if (k === 'cards') cardsSinceSync(n); }
+// every N new cards (Settings → Migaku / Anki, 0 = never): offer a sync
+async function cardsSinceSync(n) {
+  const every = +S.settings.syncEvery || 0;
+  const c = Math.max(0, ((await chrome.storage.local.get('cardsSinceSync')).cardsSinceSync || 0) + n);
+  await chrome.storage.local.set({ cardsSinceSync: c });
+  if (!every || n <= 0 || c < every || S.clipRun || S.syncAsked === Math.floor(c / every)) return;
+  S.syncAsked = Math.floor(c / every);
+  toast(`${c} new cards since your last sync. Sync Migaku and Anki now?`, '', 0, [['Sync now', () => $('#btnSync').click()], ['Later', () => {}]]);
+}
 function saveProgress() { if (S.subName && video.duration) Library.update(S.subName, { pos: video.currentTime, dur: video.duration }).catch(() => {}); }
 
 // ---------- shadowing: line plays, it pauses for you to repeat (and records you) ----------
@@ -2599,6 +2631,18 @@ $('#library').addEventListener('click', async e => {
 });
 
 // ---------- mark words known / ignored while watching ----------
+// the pop-up's own status buttons: click one to mark the word that way here (again = remove your mark)
+function markRowHTML(h) {
+  const key = wordKey(h.w), mk = Migaku.mark(key), st = mk || wordStatus(h.cue, h.idx) || '';
+  const b = (v, l) => `<button type="button" class="pp-mk${st === v ? ' on' : ''}${mk === v ? ' mine' : ''} mk-${v.toLowerCase()}" data-mk="${v}">${l}</button>`;
+  return `<div class="pp-mks">${b('UNKNOWN', 'Unknown')}${b('LEARNING', 'Learning')}${b('KNOWN', 'Known')}${b('IGNORED', 'Ignore')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#popup [data-mk]'); if (!b || !S.popupWord) return;
+  e.stopPropagation();
+  const h = S.popupWord;
+  markWord(h, b.dataset.mk).then(() => { const row = b.closest('.pp-mks'); if (row && S.popupWord === h) row.outerHTML = markRowHTML(h); });
+});
 async function markWord(h, status) {
   if (!h || !h.w || !h.w.isContent) { toast('Hover over a word first.'); return; }
   const key = wordKey(h.w);
@@ -2607,7 +2651,7 @@ async function markWord(h, status) {
   if (!Migaku.has()) toast('Marked. Sync once so Kotoba Mine knows your other words too.', '', 3000);
   refreshStatus(); showSyncState();
   if (S.popupWord && S.popupWord.idx === h.idx && S.popupWord.cue === h.cue) showPopup(h);
-  toast(on ? `${key}: marked ${status === 'KNOWN' ? 'known' : 'ignored'}` : `${key}: mark removed`, 'ok', 1800);
+  toast(on ? `${key}: marked ${({ KNOWN: 'known', IGNORED: 'ignored', LEARNING: 'learning', UNKNOWN: 'unknown' })[status]}` : `${key}: mark removed`, 'ok', 1800);
   MigakuWrite.queue(key, on ? status : null);
 }
 
@@ -2623,7 +2667,7 @@ async function wordStatusLine(h, info) {
     const mlbl = Migaku.meta ? ({ KNOWN: 'known', LEARNING: 'learning', UNKNOWN: 'unknown', IGNORED: 'ignored' }[ms] || 'not in Migaku') : null;
     if (mlbl) parts.push(`<span class="ps ${ms === 'KNOWN' || ms === 'IGNORED' ? 'ok' : ms === 'LEARNING' ? 'mid' : 'no'}">Migaku: ${mlbl}${card ? ' · has a card' : ''}</span>`);
     const mk = Migaku.mark(info.word) || Migaku.mark(wordKey(h.w));
-    if (mk) parts.push(`<span class="ps ok">Marked ${mk === 'KNOWN' ? 'known' : 'ignored'} here (${keyName(S.settings.hotkeys[mk === 'KNOWN' ? 'markKnown' : 'markIgnore'])} to undo)</span>`);
+    if (mk) parts.push(`<span class="ps ok">Marked ${({ KNOWN: 'known', IGNORED: 'ignored', LEARNING: 'learning', UNKNOWN: 'unknown' })[mk]} here</span>`);
     const ai = Migaku.ankiInfo(info.word) || Migaku.ankiInfo(wordKey(h.w));
     if (ai) parts.push(`<span class="ps ${ai.status === 'KNOWN' ? 'ok' : ai.status ? 'mid' : 'no'}">Anki card: ${ai.status === 'KNOWN' ? 'mature' : ai.status ? 'young' : 'new'}${ai.ivl > 0 ? ` (${ai.ivl} d)` : ''}${ai.due ? ' · due today' : ''}</span>`);
   }

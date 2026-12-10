@@ -189,7 +189,7 @@ const Migaku = (() => {
     const add = (w, s) => { if (s === 'KNOWN') known.add(w); else if (s === 'LEARNING') learning.add(w); };
     for (const [w, s] of migakuOnly) add(w, s);
     for (const [w, a] of anki) add(w, a.status);
-    for (const [w, s] of marks) add(w, s === 'KNOWN' ? 'KNOWN' : '');
+    for (const [w, s] of marks) add(w, s === 'KNOWN' || s === 'LEARNING' ? s : '');
     for (const w of known) learning.delete(w);
     let mk = 0, ak = 0;
     for (const s of migakuOnly.values()) if (s === 'KNOWN') mk++;
