@@ -330,7 +330,14 @@
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
       <label>Listening mode (N)
         <select name="listenMode"><option value="normal">Normal</option><option value="prime">Prime listening: the English shows first, then the line plays</option><option value="primePlus">Prime listening + i+1: same, but i+1 lines stop on the Japanese until you press play</option></select></label>
-      <label>Prime: English shows for (s, plus a little per word) <input name="primeSec" type="number" min="0.3" max="6" step="0.1"></label>
+      <label>Prime: time the pause by <select name="primeBy"><option value="en">The English words (my English reading speed)</option><option value="ja">The new Japanese words (my Japanese speed)</option></select></label>
+      <div class="row">
+        <label>English reading speed (words a minute) <input name="primeEnWpm" type="number" min="40" max="600" step="10"></label>
+        <label>Japanese speed (words a minute) <input name="primeJaWpm" type="number" min="20" max="400" step="10"></label>
+      </div>
+      <label>Prime: don't count words heard in the last (words; 0 = count every word) <input name="primeRecent" type="number" min="0" max="400" step="5"></label>
+      <p class="hint">Names already said in the episode, うん / えっと and suffixes like さん never count. A line with nothing left to count just plays.</p>
+      <label>Prime: extra pause on top of the reading time (s) <input name="primeSec" type="number" min="0" max="6" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="primeHideJa"> Prime: hide the Japanese while the line plays (pure listening)</label>
       <label class="chk"><input type="checkbox" name="shadowRecord"> Shadowing (H): record me and play me back</label>
       <label>Shadowing: go to the next line <select name="shadowAdvance"><option value="manual">When I press Space (or click)</option><option value="auto">By itself after a pause</option></select></label>

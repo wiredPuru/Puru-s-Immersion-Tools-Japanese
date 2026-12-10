@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -3024,6 +3024,8 @@ function primeTick() {
   const plus = mode === 'primePlus' && !!(S.mine && S.mine.i1 && S.mine.i1.has(i));
   const en = plus ? '' : enTextFor(i);
   if (!plus && !en) return; // no English for this line: just play it
+  const ms = plus ? 0 : primeWait(i, en);
+  if (!plus && !ms) return; // nothing new to read (a name just said, うん, a repeat): just play it
   video.pause();
   S.prime = { i, plus };
   S.primeOwnSeek = true;
@@ -3032,9 +3034,39 @@ function primeTick() {
   S.lastEn = -2; renderEnglish(true); renderSubtitle(true);
   if (plus) primePopup(i);
   if (!plus) {
-    const ms = Math.min(8000, (+S.settings.primeSec || 1.5) * 1000 + en.length * 45);
     S.primeTimer = setTimeout(() => { if (S.prime && S.prime.i === i) endPrime(true); }, ms);
   }
+}
+// Prime: the words of line i worth pausing for. Left out (his ask, 0.29.7): words heard in the last N words
+// (primeRecent), names already said earlier in the episode, interjections and fillers (うん, えっと), suffixes (さん).
+function primeWords(i) {
+  const skip = w => !w.isContent || w.pos === '感動詞' || w.pos === 'フィラー' || ['接尾', '非自立'].includes(w.head && w.head.pos_detail_1);
+  const isName = w => (w.fix && w.fix.kind === 'name') || (w.head && w.head.pos_detail_1 === '固有名詞');
+  const words = (wordsFor(i) || []).filter(w => !skip(w));
+  const N = Math.max(0, +S.settings.primeRecent || 0), recent = new Set(), names = new Set();
+  let n = 0;
+  for (let k = i - 1; k >= 0; k--) for (const w of (wordsFor(k) || []).slice().reverse()) {
+    if (skip(w)) continue;
+    if (n < N) { recent.add(w.base); n++; }
+    if (isName(w)) names.add(w.base);
+  }
+  const seen = new Set(), count = [];
+  for (const w of words) {
+    if (seen.has(w.base) || recent.has(w.base) || (isName(w) && names.has(w.base))) continue;
+    seen.add(w.base); count.push(w);
+  }
+  return { all: words.length, count };
+}
+// How long the English shows first (ms), or 0 for nothing new: a short base pause plus reading time, by the English
+// words (at your English speed, scaled to the part of the line that's new) or by the new Japanese words (your Japanese speed)
+function primeWait(i, en) {
+  const s = S.settings, { all, count } = primeWords(i);
+  if (!count.length) return 0;
+  const base = (+s.primeSec || 0) * 1000;
+  let read;
+  if (s.primeBy === 'ja') read = (all ? count.length : 1) / Math.max(20, +s.primeJaWpm || 120) * 60000;
+  else read = String(en || '').split(/\s+/).filter(Boolean).length * (all ? count.length / all : 1) / Math.max(40, +s.primeEnWpm || 200) * 60000;
+  return Math.round(Math.min(10000, base + read));
 }
 // prime + i+1: open the pop-up for the line's one new word right away; clicking the video closes it and plays on
 function primePopup(i) {

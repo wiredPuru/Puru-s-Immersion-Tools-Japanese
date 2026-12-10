@@ -352,3 +352,9 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
   - The pop-up now prefers the dictionary entry that matches the subtitle's reading when a word has several.
   - On by default; turn off in Settings → Cards.
 - Test: `test/autofix.js`.
+
+## 0.29.7
+- **Prime listening pauses only as long as the line needs.** The English now shows for a short extra pause (default 1 s) plus reading time, timed either by the English words at your English reading speed (default 200 words a minute) or by the new Japanese words at your Japanese speed (default 120). Settings → Player.
+- **Words you've just heard don't count.** Words said in the last 40 words (changeable; 0 = count everything), names already said earlier in the episode, うん / えっと-type interjections and suffixes like さん are left out. In English mode the English reading time is scaled to the part of the line that's new.
+- **A line with nothing left to count just plays**, with no pause (for example a name that was just said).
+- Test: `test/primewait.js`.
