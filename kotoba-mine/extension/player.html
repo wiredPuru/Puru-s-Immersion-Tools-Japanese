@@ -147,6 +147,8 @@
   <h3>Make</h3>
   <label class="chk"><input type="checkbox" id="clipCards"> Anki cards: one per line (i+1 lines as listening cloze), the clip on the back, a deck per clip</label>
   <div class="pack-sub"><label class="chk"><input type="checkbox" id="clipBd"> AI breakdown on every card</label></div>
+  <label class="chk"><input type="checkbox" id="clipWords"> Word cards for each clip's new words, in their own deck beside the clip's</label>
+  <div class="pack-sub"><label>Card type <select id="clipWordType"><option value="word">Word recognition (word + sentence, recall the meaning)</option><option value="wordListen">Word listening (hear the word, recall it)</option></select></label></div>
   <label class="chk"><input type="checkbox" id="clipAudio"> Audio (MP3)</label>
   <label class="chk"><input type="checkbox" id="clipVideo"> <span>Video<span id="clipVideoNote">, recorded in real time (<span id="clipVideoTime">0 min</span>; keep this tab open)</span></span></label>
   <div class="pack-sub clip-vopts" id="clipVOpts"><label>Subtitles in the picture <select id="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>
@@ -269,6 +271,8 @@
       <label>Deck for clips (each clip gets its own deck inside) <input name="clipDeck" placeholder="Kotoba Mine::Clips"></label>
       <label class="chk"><input type="checkbox" name="clipCards"> Make Anki cards (one per line)</label>
       <label class="chk"><input type="checkbox" name="clipBreakdown"> AI breakdown on every clip card</label>
+      <label class="chk"><input type="checkbox" name="clipWords"> Word cards for each clip's new words (own deck: "… · Words")</label>
+      <label>Word card type <select name="clipWordType"><option value="word">Word recognition</option><option value="wordListen">Word listening</option></select></label>
       <label class="chk"><input type="checkbox" name="clipAudio"> Save each clip's audio (MP3)</label>
       <label class="chk"><input type="checkbox" name="clipVideo"> Save each clip's video (recorded in real time)</label>
       <label>Subtitles in the clip video <select name="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>

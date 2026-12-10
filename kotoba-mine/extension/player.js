@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -3760,6 +3760,8 @@ function clipNameFits(info) {
 }
 const clipLabel = c => c.custom ? c.label : `Clip ${pad2(c.no)}`;
 const clipDeckFor = (root, name, c) => `${root}::${name.replace(/::+/g, ' - ')}::${c.custom ? 'My clips::' + c.label.replace(/::+/g, ' - ') : 'Clip ' + pad2(c.no)}`;
+// the clip's new words go in a deck beside the clip's own (never inside it: parent decks hold no cards)
+const clipWordDeckFor = (root, name, c) => clipDeckFor(root, name, c) + ' · Words';
 const clipBaseFor = (name, c) => c.custom ? `${safeName(name)} ${safeName(c.label)}` : `${safeName(name)} Clip ${pad2(c.no)}`;
 // ranges you marked with [ and ] (saved scenes of this episode) are clips too, in front of the auto-split ones
 async function clipCustom() {
@@ -3787,7 +3789,7 @@ async function openClips(focus) {
   $('#clipSrc').textContent = `${S.videoName} · Japanese: ${S.subName}`;
   $('#clipN').value = info.n || s.clipLines;
   $('#clipDeckRoot').value = s.clipDeck || `${s.deck}::Clips`;
-  $('#clipCards').checked = s.clipCards; $('#clipBd').checked = s.clipBreakdown; $('#clipBd').disabled = s.aiMode === 'off';
+  $('#clipCards').checked = s.clipCards; $('#clipBd').checked = s.clipBreakdown; $('#clipWords').checked = !!s.clipWords; $('#clipWordType').value = s.clipWordType || 'word'; $('#clipBd').disabled = s.aiMode === 'off';
   $('#clipAudio').checked = s.clipAudio; $('#clipVideo').checked = s.clipVideo;
   $('#clipBurn').value = BURN[s.clipBurn] ? s.clipBurn : 'furi'; $('#clipSize').value = String(s.clipSize || 0); $('#clipSoft').checked = !!s.clipSoft;
   [...$('#clipBurn').options].forEach(o => o.disabled = /En$|^en$/.test(o.value) && !S.enCues);
@@ -4088,10 +4090,12 @@ async function makeClips() {
   stopClipPreview();
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
+    words: $('#clipWords').checked, wordType: $('#clipWordType').value || 'word',
     video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked, replace: $('#clipReplace').checked };
   const msg = (m, frac) => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.job) S.clipRun.job.update(m, frac); };
   if (!list.length) { msg('Pick at least one clip.'); return; }
-  if (!want.cards && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
+  if (!want.cards && !want.words && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
+  if (want.words && !S.mine) { analyzeEpisode(); if (!S.mine) { msg('Sync Migaku (or Anki) first, so I know which words are new.'); return; } }
   const name = $('#clipName').value.trim() || clipEpName(), n = +$('#clipN').value || s.clipLines;
   const root = $('#clipDeckRoot').value.trim() || `${s.deck}::Clips`;
   const viaFF = $('#clipHow').value === 'ffmpeg';
@@ -4100,7 +4104,7 @@ async function makeClips() {
     const cmd = clipFfmpeg(list, name, want);
     navigator.clipboard.writeText(cmd).catch(() => {});
     showClipCmd(cmd, name);
-    if (!want.cards) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them into Terminal (or Save as .sh).`); return; }
+    if (!want.cards && !want.words) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them into Terminal (or Save as .sh).`); return; }
     want.audio = want.video = want.srt = false; // the script makes the files; here we only make cards
     want.ff = true;
   }
@@ -4116,10 +4120,14 @@ async function makeClips() {
   }
   $('#clipGo').textContent = 'Stop'; $('#clipCancel').hidden = true;
   run.job = Jobs.start('Clips · ' + name, { msg: 'Starting…', show: () => $('#dlgClips').showModal(), stop: () => { run.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; } });
-  const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0, dupCards: 0, dupFiles: 0 };
+  const stats = { clips: 0, cards: 0, failed: 0, files: 0, i1: 0, dupCards: 0, dupFiles: 0, words: 0, wordDup: 0 };
+  // each clip's new words, worked out now (making cards re-analyses the episode as it goes); a word new in clip 1 isn't carded again in clip 3
+  const clipNewWords = new Map();
+  if (want.words && S.mine) { const seen = new Set(); for (const c of list) { const todo = []; for (const i of c.lines) { const ml = S.mine.lines[i]; if (ml) for (const [key, idx] of ml.unk) if (!seen.has(key)) { seen.add(key); todo.push({ i, idx }); } } clipNewWords.set(c.key, todo); } }
   const errs = [];
   try {
     if (want.cards) { await Anki.ensureModel('clip'); if (S.mine) await Anki.ensureModel('listenCloze'); }
+    if (want.words) await Anki.ensureModel(want.wordType);
     const info = await clipInfo();
     const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), 'km-clip', 'clip::' + sceneTagSlug(name)];
     for (const c of list) {
@@ -4141,6 +4149,19 @@ async function makeClips() {
       const doVideo = want.video && !(await fileThere(base + '.mp4')) && !(await fileThere(base + '.webm'));
       stats.dupFiles += (want.audio && !doAudio) + (want.srt && !doSrt) + (want.video && !doVideo);
       const doCards = want.cards && todoLines.length > 0;
+      // the clip's new words, each as a word card in "<clip deck> · Words" (first, so the clip's own i+1 card doesn't count as a duplicate)
+      if (want.words) {
+        const wdeck = clipWordDeckFor(root, name, c), todo = clipNewWords.get(c.key) || [];
+        if (todo.length) await Anki.ensureDeck(wdeck);
+        for (let k = 0; k < todo.length && !run.stop; k++) {
+          const { i, idx } = todo[k], w = (wordsFor(i) || [])[idx]; if (!w) continue;
+          msg(`${tag}: word card ${k + 1} of ${todo.length} (${w.base})…`, fr(0.02));
+          while (cardBusy) await sleep(200);
+          const r = await makeCard({ cue: i, idx, w }, false, { types: [want.wordType], decks: { [want.wordType]: wdeck } },
+            { batch: true, tags: [...tags, 'km-clip-word'] }).catch(e => ({ err: e.message }));
+          if (r && r.ok) stats.words++; else if (r && r.dup) stats.wordDup++; else { stats.failed++; if (r && r.err) errs.push(Anki.explainError(String(r.err))); }
+        }
+      }
       let clipMp3 = null, cap = null;
       if (doAudio || doCards) { msg(`${tag}: reading its audio…`, fr(0)); cap = await clipCapture(t0, t1); clipMp3 = Clipper.encodeMp3(cap.pcm, cap.rate); }
       const record = { at: Date.now(), n, deck: prev.deck, cards: prev.cards || 0, files: [...prevFiles] };
@@ -4209,6 +4230,7 @@ async function makeClips() {
     const where = run.dir ? `${S.clipOut.name}/${run.dir.name}` : 'Downloads';
     const parts = [`${stats.clips} clip${stats.clips === 1 ? '' : 's'} done`];
     if (want.cards) parts.push(`${stats.cards} cards${stats.i1 ? ` (${stats.i1} i+1 as listening cloze)` : ''} in ${root}::${name.replace(/::+/g, ' - ')}`);
+    if (want.words) parts.push(`${stats.words} word card${stats.words === 1 ? '' : 's'} in the “· Words” decks${stats.wordDup ? ` (${stats.wordDup} word${stats.wordDup === 1 ? ' already had' : 's already had'} a card, skipped)` : ''}`);
     if (stats.dupCards) parts.push(`${stats.dupCards} line${stats.dupCards === 1 ? ' was' : 's were'} already in Anki (skipped)`);
     if (stats.dupFiles) parts.push(`${stats.dupFiles} file${stats.dupFiles === 1 ? '' : 's'} already there (kept)`);
     if (want.ff) parts.push('files: paste the ffmpeg commands in Terminal');
@@ -4217,7 +4239,7 @@ async function makeClips() {
     if (run.aiDead) parts.push(`no AI breakdowns after it stopped answering: ${run.aiDead}`);
     msg((run.stop ? 'Stopped. ' : '') + parts.join(' · ') + '.');
     run.job.done((run.stop ? 'Stopped. ' : '') + parts.join(' · '), stats.failed || run.stop ? 'warn' : 'ok',
-      want.cards && stats.cards ? [['Open in Anki', () => Anki.guiBrowse(`tag:"clip::${sceneTagSlug(name)}"`)]] : []);
+      (want.cards && stats.cards) || stats.words ? [['Open in Anki', () => Anki.guiBrowse(`tag:"clip::${sceneTagSlug(name)}"`)]] : []);
   } catch (e) {
     msg('Stopped: ' + (/decode/i.test(e.message) ? e.message + ' (Chrome can\'t decode this audio)' : Anki.explainError(e.message)));
     run.job.done($('#clipMsg').textContent, 'err');

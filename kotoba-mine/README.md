@@ -338,3 +338,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Play in a row: own seeks are recognised by position (no timing window), so clicking another line always stops it.
 - Settings label "Play in a row: times to play each line".
 - Tests: `test/stopend.js`, `test/v0294.js` (+ `clips_en_late.srt`), `test/playrow.js`; `shadow.js`, `primepop.js` paths fixed.
+
+## 0.29.5
+- **Episode → clips: word cards for new words.** A new checkbox makes a word card for every new word in each clip (word recognition by default, or word listening), in its own deck beside the clip's: `…::Clip 01 · Words` (never inside the clip deck, so parent decks still hold no cards). A word new in clip 1 isn't carded again in a later clip, and words that already have a Kotoba Mine card are skipped. Works with or without the per-line clip cards. Default in Settings → Clips.
+- The new words are worked out when you press Make (from your Migaku/Anki sync), so cards made during the run don't change the list.
+- Test: `test/clipwords.js`.
