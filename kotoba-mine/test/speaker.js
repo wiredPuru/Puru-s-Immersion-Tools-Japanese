@@ -1,0 +1,45 @@
+// 0.30.4: speaker names like （桐乃） at the start of lines: hidden, asked about cards, per show. FRESH node test/servers.js first.
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-xn-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'speaker.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 6);
+  await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('video').pause(); });
+  await page.click('.tab[data-tab=mine]'); await page.waitForTimeout(800);
+  await page.waitForTimeout(600);
+  const texts = () => v(() => window.__km.cues.map(c => c.text));
+  let t = await texts(); console.log('  lines:', t.join(' | '));
+  check('names hidden right away', t[0] === 'あんた何してんの' && t[1] === '別に何もしてねえよ' && t[4] === '学校に行くわけないじゃん');
+  check('transcript has no names', !/桐乃|京介/.test(await page.textContent('#transcript')));
+  const tt = await page.textContent('#toasts');
+  check('asks about cards', /who's talking/.test(tt) && /Hide, keep on cards/.test(tt), tt.slice(0, 160));
+  await page.click('#toasts a:has-text("Hide, keep on cards")'); await page.waitForTimeout(400);
+  check('cards only: line still hidden', (await texts())[0] === 'あんた何してんの');
+  check('cards only: card sentence starts with the name', /km-speaker">（桐乃）/.test(await v(() => cardLineHTML(0, null, ''))));
+  check('remembered for this show', await v(async () => ((await chrome.storage.local.get('speakerModes')).speakerModes || {})[showKey()] === 'screen'));
+  await page.click('#btnSubs'); await page.waitForTimeout(200);
+  check('Subs menu has Speaker names', /Speaker names/.test(await page.textContent('#subMenu')));
+  await page.click('#subMenu [data-spk=show]'); await page.waitForTimeout(400);
+  t = await texts();
+  check('Show brings them back', t[0] === '（桐乃）あんた何してんの');
+  await page.click('#subMenu [data-spk=hide]'); await page.waitForTimeout(400);
+  check('Hide everywhere: none on cards', (await texts())[0] === 'あんた何してんの' && !/桐乃/.test(await v(() => cardLineHTML(0, null, ''))));
+  await page.keyboard.press('Escape');
+  // reload the same subs: no question, the show's choice is used
+  await v(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
+  await page.setInputFiles('#pickSubs', out + 'speaker.srt'); await page.waitForTimeout(800);
+  check('second time: no question, still hidden', !/who's talking/.test(await page.textContent('#toasts')) && (await texts())[0] === 'あんた何してんの');
+  check('lines without names untouched; option in Settings', await v(() => !!document.querySelector('[name=speakerTags]')));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();

@@ -385,3 +385,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.3
 - **Pitch training removed for now** (his ask: not working as intended). The pitch quiz (G, Level → Pitch accent) and the shadowing pitch curves are gone from the UI, and their settings are hidden. The code (`js/pitch.js`, `openPitchQuiz`, `showPitchPanel`) stays; `PITCH_TRAINING = true` in player.js plus the hotkey/Settings rows from 0.30.0 bring it back. Shadowing itself is unchanged.
 - Test: `test/nopitch.js`.
+
+## 0.30.4
+- **Speaker names hidden.** Subtitles that start lines with who's talking — （桐乃）, (京介), ＜あやせ＞, 【…】, [..], 桐乃： — are spotted when they load (a short tag at a line start that comes back on several lines; no AI needed). By default they're hidden right away (subtitles, transcript, breakdowns, Mine/Level, English track too) and a note asks once per show: **Hide everywhere** / **Hide, keep on cards** (the card sentence starts with a faded （桐乃）) / **Show them**. The answer is remembered for that show.
+- Change it any time in Subs ▾ → Speaker names (Hide · Cards only · Show). Settings → Subtitles sets what happens for a new show: ask (default), always hide, always hide but keep on cards, always show.
+- Test: `test/speaker.js` (+ speaker.srt).

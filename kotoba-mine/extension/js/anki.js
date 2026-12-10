@@ -45,6 +45,7 @@ rt{font-size:.55em}
 .km-meaning{font:600 24px system-ui,sans-serif;color:#ffd479;margin:-4px 0 12px}.km-meaning-long{font-size:17px;font-weight:400;text-align:left;display:inline-block;max-width:90%}
 .km-wa-top{margin:4px 0 8px}.km-wa-top .km-btn{font-size:16px}
 .km-target{color:#7cc4ff}
+.km-speaker{opacity:.55;font-size:.8em;margin-right:.3em}
 .card:not(.nightMode) .km-target{color:#0a66c2}
 .km-en{font-size:24px;margin:16px auto;max-width:720px}
 .km-hint{max-width:720px;margin:8px auto;font-size:16px}
