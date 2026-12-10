@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -149,6 +149,7 @@ function subMenuHTML() {
     <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
     <hr>
     <div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${speakerPref() === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
+    <div class="mi"><span>Two speakers in one line</span><span class="seg">${[['stack', 'Stack'], ['join', 'One line']].map(([v, l]) => `<button type="button" data-spsplit="${v}" class="${(S.settings.speakerSplit || 'stack') === v ? 'on' : ''}" title="${v === 'stack' ? 'Each speaker on their own line' : 'Keep it on one line, names removed'}">${l}</button>`).join('')}</span></div>
     <div class="mi"><span>Japanese</span>${seg('subJa', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English</span>${seg('subEn', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English goes</span>${seg('subEnPos', [['below', 'Below'], ['above', 'Above']])}</div>
@@ -205,6 +206,7 @@ $('#btnSubs').addEventListener('mousedown', e => e.stopPropagation());
 $('#subMenu').addEventListener('click', e => {
   const s = S.settings, b = e.target.closest('button'); if (!b) return;
   if (b.dataset.src) { pickSource(b.dataset.src, b.dataset.v); return; }
+  if (b.dataset.spsplit) { setSpeakerMode(b.dataset.spsplit, 'split').then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.spk) { setSpeakerMode(b.dataset.spk, true).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.act === 'fixes') { $('#subMenu').hidden = true; openFixDialog(null); return; }
   if (b.dataset.act === 'subSearch') { $('#subMenu').hidden = true; openSubSearch(); return; }
@@ -343,8 +345,10 @@ function englishOff() { S.enCues = null; S.enName = ''; S.lastEn = -2; renderEng
 // ---------- subtitle sources: remembered per video, embedded tracks, files you opened before ----------
 const baseName = n => String(n || '').replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[._ -](ja|jp|jpn|japanese|en|eng|english)$/i, '').toLowerCase().replace(/[\s._\-\[\]()]+/g, ' ').trim();
 async function subMemGet(v) { return ((await chrome.storage.local.get('subMemory')).subMemory || {})[v] || null; }
-async function subMemSet(patch) {
-  const v = S.videoName; if (!v) return;
+// one write at a time: Japanese and English are often saved together and must not overwrite each other
+let subMemQ = Promise.resolve();
+function subMemSet(patch) { const v = S.videoName; if (!v) return Promise.resolve(); return (subMemQ = subMemQ.then(() => subMemSet1(v, patch)).catch(e => console.warn('subMemory', e))); }
+async function subMemSet1(v, patch) {
   const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
   all[v] = { ...(all[v] || {}), ...patch };
   // what you attach now beats an earlier pick in the folder table
@@ -467,17 +471,41 @@ function loadSubText(txt, name) {
 // what happens for a new show: ask, or always one of the three.
 const SPK_RE = /^\s*(?:[（(]([^）)\n]{1,12})[）)]|[＜<]([^＞>\n]{1,12})[＞>]|【([^】\n]{1,12})】|\[([^\]\n]{1,12})\]|([^\s：:「」（）()、。!?！？]{1,10})[：:])\s*/;
 function speakerOf(line) { const m = line.match(SPK_RE); return m ? { tag: m[0], name: (m[1] || m[2] || m[3] || m[4] || m[5]).trim() } : null; }
+// a bracketed tag in the middle of a line: （桐乃）で？ — a second speaker on the same line
+const SPK_MID = /\s*(?:[（(]([^）)\n]{1,12})[）)]|[＜<]([^＞>\n]{1,12})[＞>]|【([^】\n]{1,12})】)\s*/g;
 function speakerScan(cues) {
-  const count = new Map(); let lines = 0;
-  for (const c of cues) for (const l of String(c.raw ?? c.text).split('\n')) { const sp = speakerOf(l); if (sp && l.length > sp.tag.length) { lines++; count.set(sp.name, (count.get(sp.name) || 0) + 1); } }
-  const names = [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([w]) => w);
+  const lead = new Map(), all = new Map(); let lines = 0;
+  for (const c of cues) for (const l of String(c.raw ?? c.text).split('\n')) {
+    const sp = speakerOf(l);
+    if (sp && l.length > sp.tag.length) { lines++; lead.set(sp.name, (lead.get(sp.name) || 0) + 1); }
+    for (const m of l.matchAll(SPK_MID)) { const n = (m[1] || m[2] || m[3]).trim(); all.set(n, (all.get(n) || 0) + 1); }
+  }
+  // a name: starts a line at least once, and shows up as a tag at least twice in all
+  const names = [...lead.keys()].filter(n => (lead.get(n) || 0) + (all.get(n) || 0) - (lead.get(n) && all.get(n) ? Math.min(lead.get(n), all.get(n)) : 0) >= 2 || lead.get(n) >= 2)
+    .sort((a, b) => (lead.get(b) || 0) - (lead.get(a) || 0));
   return lines >= 3 && names.length ? names : [];
 }
 function speakerStrip(cues, mode, names) {
   names = names || S.speakerNames || [];
   for (const c of cues) {
     if (c.raw == null) c.raw = c.text;
-    const sp = [], out = String(c.raw).split('\n').map(l => { const m = speakerOf(l); if (m && names.includes(m.name) && l.length > m.tag.length) { sp.push(m.tag.trim()); return l.slice(m.tag.length); } return l; });
+    const sp = [], out = [];
+    for (let l of String(c.raw).split('\n')) {
+      const m = speakerOf(l);
+      if (m && names.includes(m.name) && l.length > m.tag.length) { sp.push(m.tag.trim()); l = l.slice(m.tag.length); }
+      // another speaker later in the same line: split there, so each speaker gets their own line
+      const parts = l.split(SPK_MID), keep = [];
+      // split() with groups interleaves: text, g1, g2, g3, text, ...
+      let cur = parts[0];
+      for (let k = 1; k < parts.length; k += 4) {
+        const name = (parts[k] || parts[k + 1] || parts[k + 2] || '').trim(), next = parts[k + 3] ?? '';
+        if (names.includes(name) && next.trim()) { sp.push(`（${name}）`); if (cur.trim()) keep.push(cur.trim()); cur = next; }
+        else cur += (parts[k] != null ? `（${parts[k]}）` : parts[k + 1] != null ? `＜${parts[k + 1]}＞` : `【${parts[k + 2]}】`) + next;
+      }
+      keep.push(cur);
+      // his choice per setting: each speaker on its own line (stack) or all on one line (join)
+      if (S.settings.speakerSplit === 'join') out.push(keep.map(x => x.trim()).filter(Boolean).join(' ')); else out.push(...keep);
+    }
     c.speaker = sp.length ? sp : null;
     c.text = mode === 'show' || !sp.length ? c.raw : out.join('\n');
   }
@@ -491,7 +519,8 @@ async function speakerSetup(cues) {
 }
 async function setSpeakerMode(mode, remember) {
   S.speakerMode = mode;
-  if (remember) { S.settings.speakerTags = mode; saveSettings(); }
+  if (remember === 'split') { S.settings.speakerSplit = mode; saveSettings(); mode = S.speakerMode || speakerPref(); S.speakerMode = mode; }
+  else if (remember) { S.settings.speakerTags = mode; saveSettings(); }
   const before = S.cues.map(c => c.text).join('\u0001');
   speakerStrip(S.cues, mode); if (S.enCues) speakerStrip(S.enCues, mode);
   S.lastEn = -2; renderEnglish(true);
@@ -3561,6 +3590,16 @@ async function folderComprehension(box) {
       const m = mem[ep.name] || {}, lib = m.jp && await Library.get(m.jp);
       if (lib && !('ja' in (F.over[ep.name] || {}))) cues = Library.toCues(lib);
       else { const f = epSub(ep, 'ja'); if (f) cues = Subs.parse(await readSubFile(await Folders.fileOf(f)), f.name); }
+      if (!cues && !('ja' in (F.over[ep.name] || {}))) {
+        // Japanese track inside the video: read it once and keep it, so opening the episode uses it too
+        const t = embPick(await epTracks(ep), 'ja');
+        if (t) {
+          const vf = await Folders.fileOf(ep), { track, cues: raw } = await MKV.extractSubs(vf, t.number, p => $('#fdMsg') && ($('#fdMsg').textContent = ` Checking ${k + 1} of ${F.eps.length} (reading its subtitles ${Math.round(p * 100)}%)…`));
+          const nm = `${vf.name} [${[track.language, track.name].filter(Boolean).join(' ') || 'track ' + t.number}]`;
+          cues = Subs.parse(MKV.toSRT(raw), 'x.srt');
+          if (cues.length) { await Library.remember(nm, cues, false); await subMemPut(ep.name, { jp: nm }); }
+        }
+      }
     } catch (e) { console.warn('comprehension', ep.name, e); }
     if (!cues || !cues.length) { none++; continue; }
     all[ep.name] = episodeComprehension(cues); done++;
@@ -3568,7 +3607,7 @@ async function folderComprehension(box) {
   await chrome.storage.local.set({ epComp: all });
   box = box.isConnected ? box : $('#libFolder'); if (!box) return;
   renderFolder(box);
-  setTimeout(() => $('#fdMsg') && ($('#fdMsg').textContent = ` ${done} checked${none ? `, ${none} without Japanese subtitles (embedded ones are read when you open the episode)` : ''}.`), 50);
+  setTimeout(() => $('#fdMsg') && ($('#fdMsg').textContent = ` ${done} checked${none ? `, ${none} without Japanese subtitles` : ''}.`), 50);
 }
 function epSub(ep, lang) {
   const o = (S.folder.over[ep.name] || {})[lang];
@@ -3631,9 +3670,18 @@ async function renderFolder(box) {
     if (!box.isConnected) return;
     // the subtitles you attached to an episode before win over the folder's name match (see openEpisode)
     const remembered = (ep, lang) => { const m = mem[ep.name], key = lang === 'ja' ? 'jp' : 'en'; return m && !(lang in (F.over[ep.name] || {})) && m[key] !== undefined && !(lang === 'ja' && !m.jp) ? m[key] : null; };
-    const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, list = F.subs.filter(s => s.lang === lang), imp = F.imports.filter(s => s.lang === lang);
-      const label = r != null ? (r ? short(r) : 'none') : cur ? short(cur.name) : (lang === 'ja' ? 'embedded / none' : 'none');
-      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : 'none')}"${!r && !cur ? ' class="fd-none"' : ''}><option value="*">${esc(label)}</option>${list.length || imp.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="f:${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}${imp.length ? `<optgroup label="Imported">${imp.map(s => `<option value="l:${esc(s.name)}">${esc(short(s.name))}</option>`).join('')}</optgroup>` : ''}</select>`; };
+    // MKV episodes: read which subtitle tracks are inside (once), so the table shows what will play
+    const known = F.trackList || (F.trackList = {});
+    const emb = (ep, lang) => { const t = known[ep.name]; return t ? embPick(t, lang) : null; };
+    const probe = F.eps.filter(ep => /\.(mkv|webm)$/i.test(ep.name) && !known[ep.name]);
+    if (probe.length && !F.probing) {
+      F.probing = true;
+      (async () => { for (const ep of probe) known[ep.name] = await epTracks(ep); F.probing = false; if (box.isConnected) renderFolder(box); })();
+    }
+    const opts = (ep, lang) => { const r = remembered(ep, lang), cur = r == null ? epSub(ep, lang) : null, et = r == null && !cur && !(lang in (F.over[ep.name] || {})) ? emb(ep, lang) : null, list = F.subs.filter(s => s.lang === lang), imp = F.imports.filter(s => s.lang === lang);
+      const shortR = n => { const m = n.match(/\.(?:mkv|webm) \[([^\] ]+)\s*([^\]]*)\]$/i); return m ? 'embedded · ' + [langName(m[1]), m[2]].filter(Boolean).join(' · ') : short(n); };
+      const label = r != null ? (r ? shortR(r) : 'none') : cur ? short(cur.name) : et ? 'embedded · ' + trackLabel(et) : known[ep.name] || !/\.(mkv|webm)$/i.test(ep.name) ? 'none' : '…';
+      return `<select data-lang="${lang}" title="${esc(r != null ? (r ? 'You attached ' + r : 'You turned these off') : cur ? cur.path : et ? 'Subtitle track inside the video' : 'none')}"${!r && !cur && !et ? ' class="fd-none"' : ''}><option value="*">${esc(label)}</option>${list.length || imp.length ? '<option value="">— none —</option>' : ''}${list.map(s => `<option value="f:${esc(s.path)}">${esc(short(s.name))}</option>`).join('')}${imp.length ? `<optgroup label="Imported">${imp.map(s => `<option value="l:${esc(s.name)}">${esc(short(s.name))}</option>`).join('')}</optgroup>` : ''}</select>`; };
     box.innerHTML = shows + acts + `<div class="fd-nav"><b>${esc(F.label)}</b> · ${F.eps.length} episodes
         <button class="btn small ghost" type="button" id="fdPrev"${k > 0 ? '' : ' disabled'}>◀ Previous</button><button class="btn small ghost" type="button" id="fdNext"${k >= 0 && k < F.eps.length - 1 || k < 0 && F.eps.length ? '' : ' disabled'}>${k < 0 ? 'Start ▶' : 'Next ▶'}</button></div>
       ${Migaku.has() ? '<button class="btn small ghost" type="button" id="fdComp">Check comprehension</button>' : ''}<span id="fdMsg" class="hint"></span>
@@ -3705,10 +3753,24 @@ async function droppedFiles(dt) {
   if (entries.length) for (const en of entries) await walk(en, 0); else out.push(...dt.files);
   return out;
 }
-async function subMemPut(video, patch) {
-  const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
-  all[video] = { ...(all[video] || {}), ...patch };
-  await chrome.storage.local.set({ subMemory: all });
+function subMemPut(video, patch) {
+  return (subMemQ = subMemQ.then(async () => {
+    const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
+    all[video] = { ...(all[video] || {}), ...patch };
+    await chrome.storage.local.set({ subMemory: all });
+  }).catch(e => console.warn('subMemory', e)));
+}
+// subtitle tracks inside an episode's MKV (header only, so it's quick); cached per folder
+async function epTracks(ep) {
+  const F = S.folder; if (!F || !/\.(mkv|webm)$/i.test(ep.name)) return [];
+  F.tracks = F.tracks || {};
+  if (!F.tracks[ep.name]) F.tracks[ep.name] = Folders.fileOf(ep).then(f => MKV.probe(f)).then(i => i.tracks.filter(MKV.isTextSub)).catch(() => []);
+  return F.tracks[ep.name];
+}
+// the embedded track an episode would play with when opened (same pick as autoSubs)
+function embPick(tracks, lang) {
+  if (lang === 'en') return tracks.find(isEnglishTrack) || null;
+  return tracks.find(MKV.isJapanese) || (tracks.length === 1 && !isEnglishTrack(tracks[0]) ? tracks[0] : null);
 }
 // ---------- study calculator: when would you understand this episode (or the whole show)? ----------
 // Words you know = Known (and Ignored) in Migaku/Anki/your marks. "Learning" words count as learnt but not mature yet.
@@ -4908,7 +4970,7 @@ $('#dlgSettings').addEventListener('close', () => {
   if (Math.abs(eo - enShift()) > 0.001) setEnShift(eo);
   if (S.prime) endPrime(false);
   saveSettings();
-  if (S.speakerNames && S.speakerNames.length && S.speakerMode !== speakerPref()) setSpeakerMode(speakerPref(), false);
+  if (S.speakerNames && S.speakerNames.length) setSpeakerMode(speakerPref(), false); // also re-applies "Two speakers in one line"
   S.words.clear(); if (S.cues.length) { analyzeEpisode(); renderTranscript(); }
   toast('Settings saved', 'ok', 1500);
 });

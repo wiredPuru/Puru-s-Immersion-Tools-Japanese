@@ -127,7 +127,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
 #breakdown[hidden],#popup[hidden],[hidden]{display:none!important}
 
 rt{font-size:.45em;font-weight:500;opacity:.92;user-select:none}
-#subLine{line-height:1.9}
+#subLine{line-height:1.9;white-space:pre-line}
 .furi-hover #subLine rt{visibility:hidden}
 .furi-hover #subLine:hover rt{visibility:visible}
 #audioTrack{max-width:220px}

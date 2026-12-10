@@ -394,6 +394,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.1 — Episode folder shows embedded subtitles; two speakers in one line
+
+- Library → episode folder: MKV episodes now show the subtitle tracks inside them (e.g. "embedded · Japanese", "embedded · English") instead of "embedded / none". Only the file header is read, so it's quick.
+- Check comprehension reads those embedded Japanese tracks too, and remembers them, so opening the episode uses the same lines.
+- Japanese and English subtitle choices saved at the same moment no longer overwrite each other.
+- Speaker names in the middle of a line, like （京介）した（桐乃）で？: new setting "Two speakers in one line" (Settings → Subtitles and Subs ▾). Stack (default) puts each speaker's part on its own line; One line just removes the names.
+- Tests: test/foldermkv.js, test/speaker.js.
+
 ## 0.31.0 — Stats tab
 - New **Stats** side tab (Library → Today → "All stats ▸" also opens it). Range: 7 days / 30 days / 90 days / All.
   - Tiles: day streak (and your best), time watched + cards today, words known (and the change over the range).
