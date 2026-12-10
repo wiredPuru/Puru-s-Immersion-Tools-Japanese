@@ -1,6 +1,6 @@
 // 0.13: reading fixes (manual, AI names, breakdown R:), line edit, prime robustness
-const { chromium } = require('/home/user/deps/node_modules/playwright');
-const EXT = '/home/user/km/extension', out = '/home/user/km/test/';
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const EXT = require('path').join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-13-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 800 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });

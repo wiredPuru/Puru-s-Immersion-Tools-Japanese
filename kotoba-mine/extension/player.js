@@ -261,7 +261,7 @@ function buildTokenizer() {
 function wordsFor(i) {
   if (S.words.has(i)) return S.words.get(i);
   if (!S.tokenizer) return null;
-  const w = applyFixes(JP.groupTokens(S.tokenizer.tokenize(S.cues[i].text)));
+  const w = applyFixes(JP.groupTokens(S.tokenizer.tokenize(S.cues[i].text)), S.cues[i].text);
   for (const x of w) {
     if (x.isContent && !x.fix) {
       const p = JP.pitchFor(x.base, x.baseReading || (x.tokens.length === 1 ? x.reading : null), x.pos);
@@ -860,7 +860,7 @@ function candidates(w) {
 
 async function lookupWord(w) {
   if (w.fix) { // your own fix: show it first, plus any dictionary entries for the same spelling
-    const rows = w.fix.kind === 'name' ? [] : await DictDB.lookup([w.surface]).catch(() => []);
+    const rows = w.fix.kind === 'name' ? [] : await DictDB.lookup([...new Set([w.fix.base || w.surface, w.surface])]).catch(() => []);
     return { word: w.surface, reading: w.fix.reading, ja: rows.filter(r => r.kind === 'ja'), en: rows.filter(r => r.kind !== 'ja'), pitch: w.pitch || null, rows, fix: w.fix };
   }
   const rows = await DictDB.lookup(candidates(w)).catch(() => []);
@@ -1145,21 +1145,47 @@ function renderAI(i, bd) {
   if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
   box.innerHTML = '';
   const wrong = readingMismatches(i, bd);
+  for (const m of chunkMismatches(i, bd)) if (!wrong.some(r => r.surface === m.surface)) wrong.push(m);
   if (wrong.length) {
     const bar = add(box, 'div', 'bd-fixbar', '');
-    bar.innerHTML = `<b>Furigana looks wrong here</b>` + wrong.map((r, k) => `<div class="bd-fixrow"><span><b>${esc(r.surface)}</b> is read <b>${esc(r.reading)}</b>${r.name ? ' (a name)' : ''}, the subtitles show ${esc(r.have || '?')}</span>
-      <button class="btn small" type="button" data-fx="${k}" data-sc="show">Fix for this show</button><button class="btn small ghost" type="button" data-fx="${k}" data-sc="global">Everywhere</button></div>`).join('');
+    bar.innerHTML = `<b>The subtitle reads this differently</b>` + wrong.map((r, k) => `<div class="bd-fixrow"><span><b>${esc(r.surface)}</b> is read <b>${esc(r.reading)}</b>${r.name ? ' (a name)' : ''}, the subtitle shows ${esc(r.have || '?')}</span>
+      <button class="btn small" type="button" data-fx="${k}" data-sc="line">Fix this line</button><button class="btn small ghost" type="button" data-fx="${k}" data-sc="show">This show</button><button class="btn small ghost" type="button" data-fx="${k}" data-sc="global">Everywhere</button></div>`).join('');
     bar.onclick = async e => {
       const b = e.target.closest('[data-fx]'); if (!b) return;
-      const r = wrong[+b.dataset.fx];
-      const chunk = bd.chunks.find(c => c.chunk.includes(r.surface));
+      const r = wrong[+b.dataset.fx], sc = b.dataset.sc;
       const fix = { reading: r.reading, kind: r.name ? 'name' : 'word', meaning: r.name ? (r.meaning || '') : '' };
-      if (b.dataset.sc === 'global') S.fixes.global[r.surface] = fix; else (S.fixes.shows[showKey()] = S.fixes.shows[showKey()] || {})[r.surface] = fix;
+      if (r.base) Object.assign(fix, { base: r.base, baseReading: r.baseReading, pos: r.pos });
+      if (sc === 'global') S.fixes.global[r.surface] = fix;
+      else if (sc === 'line') { const L = S.fixes.lines = S.fixes.lines || {}; (L[S.cues[i].text] = L[S.cues[i].text] || {})[r.surface] = fix; }
+      else (S.fixes.shows[showKey()] = S.fixes.shows[showKey()] || {})[r.surface] = fix;
       await saveFixes();
-      toast(`Fixed: ${r.surface} → ${r.reading}${b.dataset.sc === 'global' ? ' (everywhere)' : ' (this show)'}`, 'ok');
+      toast(`Fixed: ${r.surface} → ${r.reading} (${sc === 'global' ? 'everywhere' : sc === 'line' ? 'this line' : 'this show'})`, 'ok');
     };
   }
   box.appendChild(d);
+}
+// The breakdown reads its chunks on their own, which can pick another reading than the whole line got
+// (あたしも行った: the line got 行う おこなった, the chunk 行った alone gets 行く いった). Offer the chunk's reading.
+function chunkMismatches(i, bd) {
+  const out = [], words = wordsFor(i) || [], text = words.map(w => w.surface).join('');
+  if (!S.tokenizer) return out;
+  for (const c of bd.chunks || []) {
+    const at = text.indexOf(c.chunk); if (at < 0) continue;
+    let off = 0;
+    for (const x of JP.groupTokens(S.tokenizer.tokenize(c.chunk))) {
+      const a = at + off, len = x.surface.length; off += len;
+      if (!x.isContent || !JP.hasKanji(x.surface)) continue;
+      let pos = 0, cover = [];
+      for (const w of words) { const s0 = pos, e0 = pos + w.surface.length; pos = e0; if (e0 > a && s0 < a + len) cover.push([s0, e0, w]); }
+      if (!cover.length || cover[0][0] !== a || cover[cover.length - 1][1] !== a + len || cover.some(([, , w]) => w.fix)) continue;
+      const have = cover.map(([, , w]) => JP.kataToHira(w.reading || '')).join(''), want = JP.kataToHira(x.reading || '');
+      if (!want || have === want || out.some(o => o.surface === x.surface)) continue;
+      let baseReading = x.baseReading || null;
+      if (!baseReading && x.base && x.base !== x.surface) { const b = S.tokenizer.tokenize(x.base); if (b.length === 1 && b[0].reading && b[0].reading !== '*') baseReading = b[0].reading; }
+      out.push({ surface: x.surface, reading: want, have, base: x.base, baseReading, pos: x.pos });
+    }
+  }
+  return out;
 }
 // Readings Claude gave (R: line) that differ from what the subtitles show
 function readingMismatches(i, bd) {
@@ -2655,17 +2681,23 @@ function showKey(name = S.videoName || S.subName) {
     .replace(/\bS\d{1,2}\s*E\d{1,4}\b.*$/i, '').replace(/\s-\s*\d{1,4}\b.*$/, '').replace(/第\s*\d+\s*[話回].*$/, '').replace(/\b(?:EP?|Episode)\s*\d{1,4}\b.*$/i, '')
     .replace(/#\d+.*$/, '').replace(/\s\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase() || 'unknown';
 }
-async function loadFixes() { S.fixes = (await chrome.storage.local.get('wordFixes')).wordFixes || { global: {}, shows: {} }; S.fixList = null; }
+async function loadFixes() { S.fixes = (await chrome.storage.local.get('wordFixes')).wordFixes || { global: {}, shows: {} }; S.fixes.lines = S.fixes.lines || {}; S.fixList = null; }
 async function saveFixes() { await chrome.storage.local.set({ wordFixes: S.fixes }); S.fixList = null; S.words.clear(); renderSubtitle(true); renderTranscript(); if (S.bdCue >= 0 && !$('#breakdown').hidden) openBreakdown(S.bdCue); }
-function fixList() {
+// fixes for one line only (S.fixes.lines[line text]) come first, then this show's, then everywhere
+function fixList(line) {
+  const own = line && S.fixes && S.fixes.lines && S.fixes.lines[line];
+  if (own) {
+    const mine = Object.entries(own).map(([surface, f]) => ({ surface, ...f }));
+    return [...mine, ...fixList().filter(f => !own[f.surface])].sort((a, b) => b.surface.length - a.surface.length);
+  }
   if (S.fixList && S.fixListKey === showKey()) return S.fixList;
   const F = S.fixes || { global: {}, shows: {} };
   const all = { ...F.global, ...(F.shows[showKey()] || {}) };
   S.fixListKey = showKey();
   return (S.fixList = Object.entries(all).map(([surface, f]) => ({ surface, ...f })).sort((a, b) => b.surface.length - a.surface.length));
 }
-function applyFixes(words) {
-  const list = fixList(); if (!list.length) return words;
+function applyFixes(words, line) {
+  const list = fixList(line); if (!list.length) return words;
   const out = [];
   for (let k = 0; k < words.length; k++) {
     let hit = null, end = k;
@@ -2676,8 +2708,10 @@ function applyFixes(words) {
     }
     if (!hit) { out.push(words[k]); continue; }
     const toks = words.slice(k, end + 1).flatMap(w => w.tokens);
-    out.push({ tokens: toks, head: toks[0], surface: hit.surface, reading: JP.hiraToKata(hit.reading), base: hit.surface, baseReading: JP.hiraToKata(hit.reading),
-      pos: '名詞', isContent: true, isJapanese: true, fix: hit, pitch: JP.pitchFor(hit.surface, JP.hiraToKata(hit.reading), '名詞') || null });
+    // a fix taken from the breakdown keeps the word's dictionary form (行った → 行く, いく), so look-ups and cards still work
+    const base = hit.base || hit.surface, baseReading = hit.base ? hit.baseReading || null : JP.hiraToKata(hit.reading), pos = hit.pos || '名詞';
+    out.push({ tokens: toks, head: toks[0], surface: hit.surface, reading: JP.hiraToKata(hit.reading), base, baseReading,
+      pos, isContent: true, isJapanese: true, fix: hit, pitch: JP.pitchFor(base, baseReading, pos) || null });
     k = end;
   }
   return out;

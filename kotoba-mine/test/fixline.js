@@ -1,0 +1,36 @@
+// 0.29.2: when the breakdown reads a chunk differently from the subtitle line (行った: おこなった vs いった), offer to fix the line
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-fl-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'fixline.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 3);
+  const reading = i => v(i => wordsFor(i).filter(w => /行/.test(w.surface)).map(w => w.surface + '=' + JP.kataToHira(w.reading)).join(), i);
+  console.log('  before:', await reading(0), '|', await reading(1));
+  const bd = { translation: 'Yeah, yeah, I went too.', literal: '', chunks: [{ chunk: 'うんうん', meaning: 'yeah yeah', explanation: '' }, { chunk: 'あたしも', meaning: 'me too', explanation: '' }, { chunk: '行った', meaning: 'went', explanation: 'past tense of going' }], nuance: '', readings: [] };
+  await v(bd => { window.__km.aiCache.set(window.__km.cues[0].text, bd); openBreakdown(0); }, bd);
+  await page.waitForTimeout(500);
+  const bar = await v(() => document.querySelector('.bd-fixbar')?.innerText || '');
+  console.log('  bar:', bar.replace(/\s+/g, ' '));
+  check('offers the breakdown reading', /行った is read いった.*shows おこなった/.test(bar.replace(/\s+/g, ' ')));
+  await page.click('.bd-fixrow [data-sc=line]'); await page.waitForTimeout(600);
+  check('line now reads いった', (await reading(0)) === '行った=いった', await reading(0));
+  check('the same line text elsewhere too', (await reading(2)) === '行った=いった', await reading(2));
+  check('fix keeps the dictionary form 行く', await v(() => { const w = wordsFor(0).find(w => w.surface === '行った'); return w.base === '行く' && w.pos === '動詞'; }));
+  check('no fix bar after fixing', await v(() => !document.querySelector('.bd-fixbar')));
+  check('saved', await v(async () => !!(await chrome.storage.local.get('wordFixes')).wordFixes.lines['うんうん あたしも行った']['行った']));
+  await page.keyboard.press('Escape');
+  await v(() => { const vd = document.getElementById('video'); vd.pause(); vd.currentTime = 2; }); await page.waitForTimeout(400);
+  check('subtitle furigana いった', /行いった|いっ/.test(await page.textContent('#subLine')), await page.textContent('#subLine'));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();

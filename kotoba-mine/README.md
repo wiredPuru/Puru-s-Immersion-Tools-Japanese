@@ -319,3 +319,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.29.1
 - **S** = stop at the end of this line: the line that's playing finishes, then the video pauses on it with the subtitle still up. Press S again before it ends to keep playing. Between lines it pauses right away. It also stops Play in a row. Change the key in the hotkey editor (?) under Playback.
 - Test: `test/stopend.js`.
+
+## 0.29.2
+- The breakdown reads each chunk on its own, so it can get a word right that the subtitle line got wrong (あたしも行った: line おこなった, breakdown いった). Now the breakdown compares the two and shows "The subtitle reads this differently" with **Fix this line**, **This show** or **Everywhere**. The fix keeps the word's dictionary form (行く), so look-ups, pitch and cards still work.
+- Fixes can now be for one line only (`wordFixes.lines[line text]`); they win over show and global fixes.
+- Test: `test/fixline.js` (+ `test/v013.js` paths fixed).
