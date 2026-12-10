@@ -33,3 +33,4 @@ Each rule says where it came from, so nobody "fixes" it back.
 - Add or update a Playwright test in `<extension>/test/` and run it. Note in the extension's README what changed and what couldn't be tested.
 - The picked row (blue) is shared by every side tab: picking a line or word in one tab picks it in the others (`S.pick`, `applyPick`).
 - Buttons that sit in a column of rows (e.g. Download / Choose .zip) share one fixed width; icon buttons in a row are the same square size and centered.
+- A mode that changes playback (like S, stop at every line end) shows a small, subtle status dot while it's on, never a text badge, and Settings can hide it. _Why: Anthony, 2026-12-09._

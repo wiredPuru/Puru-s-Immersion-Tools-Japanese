@@ -329,3 +329,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Study calculator: three boxes at the top show where you are now: different words known (of all in this episode or show), % of the words said, and lines where you know every word (count and %). Known = known or learning, the same as the top-bar chip.
 - Fixed: changing a calculator field could throw an error when the field lost focus (it redrew itself inside the change event).
 - Test: `test/v028.js`.
+
+## 0.29.4
+- **S is now a toggle**: while it's on, every line stops at its end with the subtitle still up; press play (Space) for the next line. S again plays straight through. A small, slow-blinking amber dot (top-left of the video) shows it's on; Settings → Player can hide the dot. ↓ replays the line and stops at its end again. Turning it on ends Play in a row; it doesn't act during shadowing.
+- Line-end stops (S, play once, Play in a row) are also checked on a 40 ms timer, not only every frame, so a slow frame can't run past the end of a line.
+- **Transcript search**: a search box in the filter row matches the Japanese, its kana reading (がっこう finds 学校) or the English line. Works with Known / i+1 lines; Enter plays the first match, Esc clears; Play in a row plays the results.
+- **Match timings** (Subs ▾ and Settings → Subtitles): "English → Japanese" shifts the English so its lines start with the Japanese ones; "Japanese → English" does the reverse. It finds the best shift (±30 s) from the line starts and says how many lines line up; it won't move anything when there's no clear match.
+- Play in a row: own seeks are recognised by position (no timing window), so clicking another line always stops it.
+- Settings label "Play in a row: times to play each line".
+- Tests: `test/stopend.js`, `test/v0294.js` (+ `clips_en_late.srt`), `test/playrow.js`; `shadow.js`, `primepop.js` paths fixed.

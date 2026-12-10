@@ -47,6 +47,7 @@
     <div id="clipNote" hidden></div>
     <div id="shadowBadge" hidden><span id="shTxt">Shadowing</span><button type="button" class="sh-x" title="Turn shadowing off (H)">✕</button></div>
     <div id="primeBadge" hidden></div>
+    <div id="stopDot" hidden title="Stops at the end of every line (S)"></div>
     <div id="modeBadge" hidden title="Listening mode (N to change)"></div>
     <div id="vctl">
       <input type="range" id="vSeek" min="0" max="1000" value="0" step="1" title="Drag to move through the video">
@@ -73,6 +74,7 @@
     </div>
     <div id="lineFilterWrap"><select id="lineFilter" title="Show all lines, only lines where you know every word (to test your reading), or i+1 lines"><option value="all">All lines</option><option value="known">Known lines</option><option value="i1">i+1 lines</option></select>
       <label class="chk" id="lineTestWrap" hidden title="Test yourself: furigana hidden until you hover, and Check shows the English"><input type="checkbox" id="lineTest"> Test myself</label>
+      <input id="txSearch" type="search" placeholder="Search lines" autocomplete="off" title="Search the transcript: Japanese, kana reading or English. Enter plays the first match, Esc clears.">
       <span id="runWrap" hidden><button type="button" id="runBtn" class="btn ghost small" title="Play the lines in this list one after another">▶ Play in a row</button><details id="runOpts"><summary title="Play-in-a-row options">⋯</summary><div class="run-menu">
         <label>Pause between lines (s) <input id="runGapIn" data-run="runGap" type="number" min="0" max="10" step="0.5"></label>
         <label>Play each line <input id="runRepeatIn" data-run="runRepeat" type="number" min="1" max="5" step="1"> time(s)</label>
@@ -294,6 +296,7 @@
       <label>Dark box behind subtitles (% darkness, 0 = none) <input name="subBox" type="number" min="0" max="90" step="5"></label>
       <label>Japanese timing for this video (s) <input name="_jpOff" type="number" step="0.1"></label>
       <label>English timing for this video (s) <input name="_enOff" type="number" step="0.1"></label>
+      <div class="row" id="setMatch" hidden><span class="hint">Match timings</span><button class="btn small ghost" type="button" data-match="en">English → Japanese</button><button class="btn small ghost" type="button" data-match="ja">Japanese → English</button></div>
       <label class="chk"><input type="checkbox" name="hideBar"> Hide the top bar (X)</label>
       <p class="hint">Changes here show on the video right away. Cancel puts them back.</p>
     </fieldset>
@@ -314,8 +317,9 @@
       <label class="chk"><input type="checkbox" name="pauseOnHover"> Pause while hovering a subtitle</label>
       <label>Pop-up dictionary opens after you stay on a word for (s; 0 = right away) <input name="popupDelay" type="number" min="0" max="5" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
+      <label class="chk"><input type="checkbox" name="stopDot"> Show a small blinking dot while S (stop at the end of every line) is on</label>
       <label>Play in a row (known / i+1 lines): pause between lines (s) <input name="runGap" type="number" min="0" max="10" step="0.5"></label>
-      <label>Play in a row: play each line <input name="runRepeat" type="number" min="1" max="5" step="1"> time(s)</label>
+      <label>Play in a row: times to play each line <input name="runRepeat" type="number" min="1" max="5" step="1"></label>
       <label class="chk"><input type="checkbox" name="runLoop"> Play in a row: start over at the end</label>
       <label>Clicking a line in the transcript
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
