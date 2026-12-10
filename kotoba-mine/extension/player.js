@@ -2857,13 +2857,18 @@ async function wordStatusLine(h, info) {
     let r = ankiFindCache.get(info.word);
     if (!r) { r = await Anki.findWord(info.word).catch(() => ({ err: true })); if (!r.err) ankiFindCache.set(info.word, r); }
     if (r.err) parts.push('<span class="ps dim">Anki: not reachable</span>');
-    else if (r.mine || r.other) parts.push(`<a class="ps ok" data-anki="${esc(r.mine ? r.mineQuery : r.anyQuery)}" title="Open in Anki's browser">Anki: ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' + ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''}</a>`);
+    else if (r.mine || r.other) {
+      const q = esc(r.mine && r.other ? `(${r.mineQuery}) OR ${r.anyQuery}` : r.mine ? r.mineQuery : r.anyQuery);
+      parts.push(`<a class="ps ok" data-anki="${q}" title="Open in Anki's browser">Anki: ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' + ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''}</a>`,
+        `<button type="button" class="ps pp-anki" data-anki="${q}" title="Show this word's cards in Anki's browser">Open in Anki ↗</button>`);
+    }
     else parts.push('<span class="ps no">Anki: no card yet</span>');
   }
   return parts.join('');
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-anki]'); if (!a) return;
+  e.stopPropagation();
   Anki.guiBrowse(a.dataset.anki).catch(err => toast('Anki: ' + err.message, 'err'));
 });
 

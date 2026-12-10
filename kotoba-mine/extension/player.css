@@ -239,6 +239,7 @@ body.resizing video{pointer-events:none}
 .ps{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--panel2);color:var(--mute)}
 .ps.ok{background:#1f3a2a;color:#5fd38d}.ps.mid{background:#40381f;color:#e0b341}.ps.no{background:#3a2a2d;color:#ff8b8f}
 a.ps{cursor:pointer;text-decoration:none}a.ps:hover{text-decoration:underline}
+.pp-anki{border:1px solid var(--accent,#6aa9ff);background:transparent;color:var(--accent,#6aa9ff);cursor:pointer;font:inherit;font-size:11px}.pp-anki:hover{background:var(--accent,#6aa9ff);color:#111}
 
 /* dual subtitles, drag, quick menu */
 #subEn{pointer-events:auto;font:500 var(--sub-en-size,24px)/1.35 system-ui,sans-serif;color:#f3f3f3;text-align:center;text-shadow:0 0 4px #000,0 0 4px #000,0 2px 3px #000;padding:2px 12px;border-radius:6px;cursor:ns-resize;transition:filter .15s}

@@ -394,6 +394,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.2 — Open in Anki from the pop-up
+
+- When the word you hover already has a card in Anki (a Kotoba Mine card or any other note with the word), the pop-up shows an **Open in Anki ↗** button. It opens Anki's card browser on those cards (AnkiConnect guiBrowse). The "Anki: N cards" label is still clickable too.
+- Test: test/openanki.js.
+
 ## 0.31.1 — Episode folder shows embedded subtitles; two speakers in one line
 
 - Library → episode folder: MKV episodes now show the subtitle tracks inside them (e.g. "embedded · Japanese", "embedded · English") instead of "embedded / none". Only the file header is read, so it's quick.
