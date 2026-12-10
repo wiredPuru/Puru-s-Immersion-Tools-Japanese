@@ -394,6 +394,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.3 — Speaker names found by AI
+
+- Kotoba Mine now asks AI (once per show, remembered) which texts in brackets are the name of who's speaking: （京介）, 〈店員〉, ［母］, 【桐乃】, 《…》, 〔…〕 and 名前： at a line start. Sound effects like （ドアの音） and readings like （きょうは） stay.
+- Names on their own line (（京介） then the dialogue on the next line) are removed too; before, they were missed.
+- The quick check without AI still runs first, so names hide right away.
+- Subs ▾ shows the names found, with **Find with AI** to ask again. Settings → Subtitles: "Find speaker names with AI" (on by default).
+- Test: test/speakerai.js (+ speakerai.srt).
+
 ## 0.31.2 — Open in Anki from the pop-up
 
 - When the word you hover already has a card in Anki (a Kotoba Mine card or any other note with the word), the pop-up shows an **Open in Anki ↗** button. It opens Anki's card browser on those cards (AnkiConnect guiBrowse). The "Anki: N cards" label is still clickable too.

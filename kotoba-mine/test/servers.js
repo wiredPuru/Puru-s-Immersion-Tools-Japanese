@@ -46,6 +46,7 @@ window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) =
   if (/TARGET:/.test(p)) return { text: ['T: The jaw features are perfect, but this face is a bit creepy.', 'L: lower-jaw features TOPIC perfect but, this face TOPIC a little creepy', '#1 下顎の', '#2 of the lower jaw', '#3 Noun meaning lower jaw, followed by の which links it to the next noun.', '', '#1 特徴は', '#2 the features (as the topic)', '#3 Noun for characteristics, marked as the topic by は.', '', '#1 完璧だけど', '#2 are flawless, but', '#3 だ plus けど for contrast', '#1 気持ち悪いね', '#2 creepy, right', '#3', 'N: Casual, half-joking disgust.'].join(String.fromCharCode(10)) };
   if (/flashcard/.test(p)) return { text: JSON.stringify({ definition_en: '1. A point that stands out compared with others. 2. A special mark.', meaning_here: 'feature', sentence_en: 'The jaw features are perfect, but...', note: 'Used as the topic with は.' }) };
   if (/Lines to translate:/.test(p)) return { text: p.split('Lines to translate:')[1].split('\\n').map(l => l.match(/^(\\d+): (.*)/)).filter(Boolean).map(m => m[1] + ': EN(' + m[2].slice(0, 6) + ')').join('\\n') };
+  if (/tell who is speaking/.test(p)) { const ids = (p.match(/^\\d+\\. [^　\\n]+/gm) || []).filter(l => /\\. (京介|桐乃|母|店員)$/.test(l)).map(l => +l.split('.')[0]); return { text: JSON.stringify({ speakers: ids }) }; }
   if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
   return { text: 'English translation of the definition.' };
 }, {}) : null };

@@ -1,0 +1,38 @@
+// 0.31.3: speaker names found by AI (any bracket, name on its own line, 名：), cached per show; Find with AI in Subs ▾. FRESH node test/servers.js first.
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-sa-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
+  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack)); page.on('console', m => /speaker|AI/i.test(m.text()) && console.log('  console:', m.text().slice(0, 300)));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { companionUrl: 'http://127.0.0.1:8766/companion.html', autoBreakdownAI: false } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'speakerai.srt']);
+  await page.waitForFunction(() => window.__km.cues.length === 6);
+  await page.waitForFunction(() => (window.__km.speakerNames || []).length >= 4, null, { timeout: 20000 }).catch(() => {});
+  await v(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const t = await v(() => window.__km.cues.map(c => c.text));
+  console.log('  names:', await v(() => window.__km.speakerNames.join(',')), '| lines:', JSON.stringify(t));
+  check('name on its own line removed', t[0] === '何してんの');
+  check('sound effects kept', t[1] === '（ドアの音）');
+  check('名： at line start removed', t[2] === 'ご飯できたよ');
+  check('〈name〉 brackets removed', t[3] === 'いらっしゃいませ');
+  check('reading in brackets kept', t[4] === '今日は（きょうは）雨だ');
+  check('mid-line name split', t[5] === 'した\nで？');
+  const mem = await v(async () => (await chrome.storage.local.get('speakerAI')).speakerAI);
+  check('AI answer saved per show', mem && Object.values(mem)[0].names.includes('京介'), JSON.stringify(mem));
+  await page.click('#btnSubs'); await page.waitForTimeout(200);
+  check('Subs menu lists the names + Find with AI', /Names found: .*京介/.test(await page.textContent('#subMenu')) && !!(await page.$('#subMenu [data-act=spkAI]')));
+  await page.click('#subMenu [data-act=spkAI]'); await page.waitForTimeout(2500);
+  check('Find with AI again works', (await v(() => window.__km.cues[0].text)) === '何してんの' && /Speaker names:/.test(await page.textContent('#toasts')));
+  check('Settings has the AI option', await v(() => !!document.querySelector('[name=speakerAI]')));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();
