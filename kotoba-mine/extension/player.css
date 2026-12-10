@@ -430,6 +430,12 @@ label.field select{padding:6px 8px;border-radius:6px;border:1px solid var(--line
 #lineFilter{background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;font-size:12px;padding:2px 4px}
 #lineFilter option{background:#222}
 #transcript.filtered .cue:not(.keep){display:none}
+#runWrap{display:flex;align-items:center;gap:4px;margin-left:auto}
+#runBtn.on{border-color:var(--accent);color:var(--accent)}
+#runOpts{position:relative}#runOpts summary{list-style:none;cursor:pointer;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px}
+#runOpts summary::-webkit-details-marker{display:none}
+.run-menu{position:absolute;right:0;top:30px;z-index:20;background:var(--panel2,#222);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:8px;width:230px;color:var(--ink)}
+.run-menu input[type=number]{width:52px}
 .filter-note{padding:8px 12px;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)}
 .cue.kn time::before{content:"✓";display:block;color:#5fd38d;font-size:10px}
 .cue .check-btn{display:none}

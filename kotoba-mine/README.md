@@ -310,3 +310,8 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - Level tab: Words to learn, each Grammar section and the Study calculator fold open and closed (click the title); what you fold stays folded.
 - Queue: Lines ▾ stays open while you click lines to hear them; **Use** on a line makes it the card's line (the current one says "card line"). Lines ▴ closes the list.
 - Tests: `test/popdelay.js`, `test/v0281.js`.
+
+## 0.29.0
+- **Play in a row** (Transcript → Known lines or i+1 lines): ▶ Play in a row plays every line in that list one after another, each pausing on its subtitle for a moment before the next. It starts at the picked line (or the next one from where the video is). The button shows "■ Stop · 3/42"; click it to stop. Clicking a line, the arrows, the scrub bar or changing the filter also stops it. Space during the pause goes straight to the next line.
+- ⋯ next to it: pause between lines (1 s), play each line 1–5 times, start over at the end. The same three are in Settings → Player.
+- Test: `test/playrow.js`. (`test/playonce.js` and `test/sync.js` paths fixed.)

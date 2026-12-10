@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
 };
@@ -606,6 +606,8 @@ function applyLineFilter() {
   box.classList.toggle('filtered', f !== 'all');
   box.classList.toggle('testing', f === 'known' && !!S.settings.lineTest);
   $('#lineTestWrap').hidden = f !== 'known';
+  $('#runWrap').hidden = f === 'all';
+  if (S.run && S.run.filter !== f) endRun();
   $('#lineTest').checked = !!S.settings.lineTest;
   box.querySelectorAll('.cue').forEach(el => {
     const i = +el.dataset.i;
@@ -619,6 +621,76 @@ function applyLineFilter() {
     : f === 'known' ? `${m.knownLines.size} lines where you know every word.${S.settings.lineTest ? ' Read each one, then click Check to see the English.' : ''}`
     : `${m.i1.size} lines with exactly one new word.`;
 }
+// ---------- play in a row: the known / i+1 lines of the transcript, one after another ----------
+// Each line plays once (or runRepeat times), pauses runGap s on its subtitle, then the next starts.
+// Jumping anywhere yourself (click a line, arrows, scrub bar) or changing the filter stops it.
+function runList() {
+  const m = S.mine, f = lineFilter();
+  if (!m || f === 'all') return [];
+  const set = f === 'known' ? m.knownLines : m.i1;
+  return [...set].filter(i => S.cues[i]).sort((a, b) => a - b);
+}
+function startRun() {
+  const list = runList();
+  if (!list.length) { toast(S.mine ? 'No lines in this list' : 'Sync Migaku (or Anki) first', 'info'); return; }
+  // start at the picked line if it's in the list, else at the first line from where the video is
+  const t = subTime(), pick = S.pick && S.pick.cue;
+  let k = pick != null ? list.indexOf(pick) : -1;
+  if (k < 0) k = list.findIndex(i => S.cues[i].end > t + 0.1);
+  if (k < 0) k = 0;
+  S.run = { list, k, rep: 0, filter: lineFilter(), timer: null, waiting: false };
+  runPlay();
+}
+function runPlay() {
+  const r = S.run; if (!r) return;
+  const i = r.list[r.k];
+  r.waiting = false; S.runSeekAt = performance.now();
+  playLineOnce(i);
+  if (S.stopAt) S.stopAt.run = true;
+  runShow();
+}
+// called by loop() when a line played by the run reaches its end
+function runLineDone() {
+  const r = S.run; if (!r) return;
+  if (++r.rep >= Math.max(1, +S.settings.runRepeat || 1)) {
+    r.rep = 0;
+    if (++r.k >= r.list.length) {
+      if (!S.settings.runLoop) { toast(`Played ${r.list.length} line${r.list.length > 1 ? 's' : ''}`, 'info'); endRun(); return; }
+      r.list = runList(); r.k = 0;
+      if (!r.list.length) { endRun(); return; }
+    }
+  }
+  r.waiting = true; runShow();
+  r.timer = setTimeout(() => { if (S.run === r && r.waiting) runPlay(); }, Math.max(0, +S.settings.runGap || 0) * 1000);
+}
+function endRun() {
+  if (!S.run) return;
+  clearTimeout(S.run.timer);
+  if (S.stopAt && S.stopAt.run) S.stopAt.run = false; // the line playing now still stops at its end
+  S.run = null; runShow();
+}
+function runShow() {
+  const b = $('#runBtn'), r = S.run;
+  b.classList.toggle('on', !!r);
+  b.textContent = r ? `■ Stop · ${r.k + 1}/${r.list.length}` : '▶ Play in a row';
+}
+$('#runBtn').onclick = () => S.run ? endRun() : startRun();
+// the same options sit in Settings → Player
+function fillRunOpts() {
+  document.querySelectorAll('[data-run]').forEach(el => {
+    const v = S.settings[el.dataset.run];
+    el.type === 'checkbox' ? el.checked = !!v : el.value = v;
+  });
+}
+$('#runOpts').addEventListener('toggle', () => { if ($('#runOpts').open) fillRunOpts(); });
+document.querySelectorAll('[data-run]').forEach(el => el.addEventListener('change', () => {
+  S.settings[el.dataset.run] = el.type === 'checkbox' ? el.checked : +el.value; saveSettings();
+}));
+document.addEventListener('click', e => { if ($('#runOpts').open && !e.target.closest('#runOpts')) $('#runOpts').open = false; });
+// you pressed play (Space) during the pause between lines: go on to the next line now
+video.addEventListener('play', () => { if (S.run && S.run.waiting) { clearTimeout(S.run.timer); runPlay(); } });
+// you jumped somewhere yourself: stop
+video.addEventListener('seeking', () => { if (S.run && performance.now() - (S.runSeekAt || 0) > 400) endRun(); });
 function setLineFilter(f) {
   S.settings.lineFilter = f; saveSettings();
   if (S.tab !== 'transcript') showTab('transcript');
@@ -689,9 +761,12 @@ function loop() {
   if (S.cues.length) {
     if (S.stopAt && video.currentTime < cueStartVideo(S.cues[S.stopAt.i]) - 0.5) S.stopAt = null; // user jumped away
     if (S.stopAt && !video.paused && video.currentTime >= S.stopAt.t) {
+      const run = S.stopAt.run;
+      if (run) S.runSeekAt = performance.now();
       video.pause();
       video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.t);
       S.stopAt = null;
+      if (run) runLineDone();
     }
     sceneTick();
     primeTick();

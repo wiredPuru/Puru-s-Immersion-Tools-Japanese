@@ -72,7 +72,11 @@
       <span id="followWrap"><button type="button" id="syncBtn" class="on" title="Sync: keep the line being played near the top of the transcript, with the line before it above. Scrolling or clicking a line turns it off.">⟳ Synced</button><input type="checkbox" id="followToggle" checked hidden></span>
     </div>
     <div id="lineFilterWrap"><select id="lineFilter" title="Show all lines, only lines where you know every word (to test your reading), or i+1 lines"><option value="all">All lines</option><option value="known">Known lines</option><option value="i1">i+1 lines</option></select>
-      <label class="chk" id="lineTestWrap" hidden title="Test yourself: furigana hidden until you hover, and Check shows the English"><input type="checkbox" id="lineTest"> Test myself</label></div>
+      <label class="chk" id="lineTestWrap" hidden title="Test yourself: furigana hidden until you hover, and Check shows the English"><input type="checkbox" id="lineTest"> Test myself</label>
+      <span id="runWrap" hidden><button type="button" id="runBtn" class="btn ghost small" title="Play the lines in this list one after another">▶ Play in a row</button><details id="runOpts"><summary title="Play-in-a-row options">⋯</summary><div class="run-menu">
+        <label>Pause between lines (s) <input id="runGapIn" data-run="runGap" type="number" min="0" max="10" step="0.5"></label>
+        <label>Play each line <input id="runRepeatIn" data-run="runRepeat" type="number" min="1" max="5" step="1"> time(s)</label>
+        <label class="chk"><input type="checkbox" id="runLoopIn" data-run="runLoop"> Start over at the end</label></div></details></span></div>
     <div id="sceneBar" hidden></div>
     <div id="transcript"></div>
     <div id="level" hidden></div>
@@ -310,6 +314,9 @@
       <label class="chk"><input type="checkbox" name="pauseOnHover"> Pause while hovering a subtitle</label>
       <label>Pop-up dictionary opens after you stay on a word for (s; 0 = right away) <input name="popupDelay" type="number" min="0" max="5" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
+      <label>Play in a row (known / i+1 lines): pause between lines (s) <input name="runGap" type="number" min="0" max="10" step="0.5"></label>
+      <label>Play in a row: play each line <input name="runRepeat" type="number" min="1" max="5" step="1"> time(s)</label>
+      <label class="chk"><input type="checkbox" name="runLoop"> Play in a row: start over at the end</label>
       <label>Clicking a line in the transcript
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
       <label>Listening mode (N)

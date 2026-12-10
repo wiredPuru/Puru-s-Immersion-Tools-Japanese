@@ -1,5 +1,5 @@
-const { chromium } = require('/home/user/deps/node_modules/playwright');
-const EXT = '/home/user/km/extension', out = '/home/user/km/test/';
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const EXT = require('path').join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-po-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
