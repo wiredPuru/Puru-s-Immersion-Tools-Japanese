@@ -381,3 +381,7 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 - **Sync reminder.** Every 10 new cards (Settings → Migaku / Anki, 0 = never) a note offers "Sync now". The count resets after a sync.
 - **Migaku known → mature in Anki.** After a sync, Kotoba Mine cards in Anki whose word Migaku says you know but whose interval is under 21 days are listed with "Make mature" (Anki's set due date `21!`: next review in 21 days, interval 21), "Show in Anki" or "Not now". Settings → Migaku / Anki: ask (default), do it by itself, or leave Anki alone.
 - Test: `test/marksync.js` (mock AnkiConnect logs setDueDate to out_due.log).
+
+## 0.30.3
+- **Pitch training removed for now** (his ask: not working as intended). The pitch quiz (G, Level → Pitch accent) and the shadowing pitch curves are gone from the UI, and their settings are hidden. The code (`js/pitch.js`, `openPitchQuiz`, `showPitchPanel`) stays; `PITCH_TRAINING = true` in player.js plus the hotkey/Settings rows from 0.30.0 bring it back. Shadowing itself is unchanged.
+- Test: `test/nopitch.js`.

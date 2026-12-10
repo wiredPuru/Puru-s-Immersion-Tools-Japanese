@@ -1,0 +1,30 @@
+// 0.30.3: pitch training removed from the UI
+const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const fs = require('fs'), path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-xn-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const mock = fs.readFileSync(out + 'migaku_mock.html', 'utf8');
+  await ctx.route('https://study.migaku.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: mock }));
+  const mig = await ctx.newPage(); await mig.goto('https://study.migaku.com/'); await mig.waitForFunction(() => document.title === 'ready');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'xn.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 8);
+  await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('video').pause(); });
+  await page.click('#btnSync'); await page.waitForFunction(() => /Known ✓/.test(document.getElementById('btnSync').textContent), null, { timeout: 30000 });
+  await page.click('.tab[data-tab=mine]'); await page.waitForTimeout(800);
+  await page.keyboard.press('g'); await page.waitForTimeout(300);
+  check('G no longer opens a pitch quiz', await v(() => !document.getElementById('dlgPitch').open));
+  await page.click('.tab[data-tab=level]'); await page.waitForTimeout(1500);
+  check('no pitch section in Level', !(await page.$('#lvPitchGo')));
+  check('no pitch options in Settings', await v(() => !document.querySelector('[name=shadowPitch],[name=pqAudio]')));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();

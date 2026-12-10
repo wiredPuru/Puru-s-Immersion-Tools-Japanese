@@ -12,7 +12,7 @@ const DEFAULTS = {
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
-    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', pitchQuiz: 'g' }
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
@@ -29,7 +29,7 @@ const HOTKEY_GROUPS = [
   ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
-  ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'pitchQuiz', 'help']]];
+  ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
 
 const S = {
   settings: null, cues: [], words: new Map(), videoUrl: null, videoName: '', subName: '', offset: 0,
@@ -2087,6 +2087,7 @@ xnPop.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !xnPop.hidden) xnHide(true); }, true);
 
 // ---------- pitch quiz (0.30.0): hear a word from the episode, pick its pitch pattern ----------
+const PITCH_TRAINING = false; // 0.30.3: he asked to remove the pitch quiz + shadowing pitch curves for now
 const PQ_NOUN = ['heiban', 'atamadaka', 'nakadaka', 'odaka'], PQ_VA = ['heiban', 'kifuku'];
 async function pqStats() { return (await chrome.storage.local.get('pitchQuiz')).pitchQuiz || { pat: {}, words: {} }; }
 function pitchPool() {
@@ -2430,7 +2431,7 @@ async function shadowTurn(i) {
   let rec = null, chunks = [];
   // pitch curves (0.30.0): the native line's, read while you speak; yours is added after
   let natC = null;
-  const natP = S.settings.shadowPitch && !S.clipRun ? Clipper.recordPCM(S.videoUrl, cueStartVideo(c), c.end + S.offset, 2)
+  const natP = PITCH_TRAINING && S.settings.shadowPitch && !S.clipRun ? Clipper.recordPCM(S.videoUrl, cueStartVideo(c), c.end + S.offset, 2)
     .then(r => { natC = Pitch.contour(Pitch.track(r.pcm, r.rate)); if (natC && S.shadow && S.shadowDone === i) showPitchPanel(i, natC, null); return natC; }).catch(e => { console.warn('pitch', e); return null; }) : null;
   if (S.settings.shadowRecord) {
     try {
@@ -2778,8 +2779,8 @@ async function renderLevel() {
   const box = $('#level');
   if (!S.level) { box.innerHTML = '<p class="hint" style="padding:12px">Working out your level…</p>'; S.level = await computeLevel().catch(e => ({ err: e.message })); }
   const L = S.level;
-  if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div><div class="lv-sec" id="lvPitch"></div>'; renderPitchSec($('#lvPitch')); return; }
-  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); box.insertAdjacentHTML('beforeend', '<div class="lv-sec" id="lvCalc"></div><div class="lv-sec" id="lvPitch"></div>'); renderCalc($('#lvCalc')); renderPitchSec($('#lvPitch')); return; }
+  if (L.err === 'nosync') { box.innerHTML = '<div class="lv-sec"><b>Sync Migaku first.</b><p class="hint">Press <b>Sync Migaku</b> at the top so Kotoba Mine knows which words you know.</p></div>'; return; }
+  if (L.err === 'nofreq') { box.innerHTML = '<div class="lv-sec"><b>Download a frequency list.</b><p class="hint">Open <b>Dictionaries</b> and download the JPDB frequency list. Your level is worked out by checking your Migaku words against it.</p><button class="btn small" type="button" id="lvDicts">Open Dictionaries</button></div>'; $('#lvDicts').onclick = () => $('#btnDicts').click(); box.insertAdjacentHTML('beforeend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc')); return; }
   if (L.err) { box.innerHTML = `<p class="hint" style="padding:12px">${esc(L.err === 'tok' ? 'Still loading the tokenizer…' : L.err)}</p>`; if (L.err === 'tok') S.level = null; return; }
   const levelTxt = L.passed ? `Around ${L.passed}${L.next ? `, working toward ${L.next}` : ' or above'}` : 'Beginner, working toward N5';
   const bars = L.bands.slice(0, 15).map((b, i) => {
@@ -2833,7 +2834,7 @@ async function renderLevel() {
   // each section folds open / closed; remembered
   box.querySelectorAll('details.lv-fold').forEach(d => d.addEventListener('toggle', () => { S.settings.levelFold = { ...(S.settings.levelFold || {}), [d.dataset.fold]: d.open }; saveSettings(); }));
   S.levelWords = words;
-  box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div><div class="lv-sec" id="lvPitch"></div>'); renderCalc($('#lvCalc')); renderPitchSec($('#lvPitch'));
+  box.firstElementChild.insertAdjacentHTML('afterend', '<div class="lv-sec" id="lvCalc"></div>'); renderCalc($('#lvCalc')); if (PITCH_TRAINING) renderPitchSec($('#lvPitch'));
   $('#lvWords')?.classList.toggle('i1only', !!S.settings.levelI1Only);
   const i1c = $('#lwI1Only'); if (i1c) i1c.onchange = () => { S.settings.levelI1Only = i1c.checked; saveSettings(); $('#lvWords').classList.toggle('i1only', i1c.checked); };
   words.forEach(async (x, n) => {
@@ -4627,7 +4628,6 @@ document.addEventListener('keydown', e => {
   else if (is('markKnown')) markWord(hoverOrActive(), 'KNOWN');
   else if (is('markIgnore')) markWord(hoverOrActive(), 'IGNORED');
   else if (is('queue')) queueAdd(hoverOrActive());
-  else if (is('pitchQuiz')) openPitchQuiz();
   else if (is('shadow')) { toggleShadow(); if (S.scene) renderSceneBar(); }
   else if (is('fullscreen')) toggleFullscreen();
   else if (is('toggleBar')) { S.settings.hideBar = !S.settings.hideBar; saveSettings(); }
