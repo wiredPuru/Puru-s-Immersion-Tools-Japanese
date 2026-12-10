@@ -12,21 +12,21 @@ const DEFAULTS = {
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1.5, wordFrontSentence: 'blur', bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
-    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j' }
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
   toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
   card: 'Make card from hovered word', cardContext: 'Make card with extra context lines',
-  breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line',
+  breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of this line (again: keep playing)',
   playPause: 'Play / pause', back5: 'Back 5 s', fwd5: 'Forward 5 s', offMinus: 'Subtitles earlier', offPlus: 'Subtitles later',
   autoPause: 'Toggle auto-pause', mine: 'Show the Mine list (words to mine)', level: 'Show your level and what to learn next', english: 'English subtitles: show / blur / hide', chooseCard: 'Make card, choosing types and decks', undoCard: 'Undo the last card', markKnown: 'Mark hovered word known (again: unmark)', markIgnore: 'Ignore hovered word (names, filler)', queue: 'Add hovered word to the mining queue', shadow: 'Shadowing mode on / off', help: 'Show this hotkey list', playWord: 'Hear the hovered word on its own'
 };
 const HOTKEY_GROUPS = [
   ['Cards', ['card', 'cardContext', 'chooseCard', 'queue', 'undoCard']],
   ['Words', ['playWord', 'markKnown', 'markIgnore', 'breakdown']],
-  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
+  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
   ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
@@ -987,6 +987,16 @@ function toggleBreakdown() {
   openBreakdown(i);
 }
 // Let the line finish, then pause on it so the subtitle stays up while you read the breakdown.
+// S: let the line that's playing finish, then pause on it (press again to cancel). Between lines it pauses right away.
+function stopAtLineEnd() {
+  if (video.paused || !S.cues.length) return;
+  if (S.stopAt && S.stopAt.user) { S.stopAt = null; toast('Keeps playing', 'info', 1000); return; }
+  endRun();
+  const i = activeCue();
+  if (i < 0) { video.pause(); return; }
+  holdAtLineEnd(i);
+  if (S.stopAt) { S.stopAt.user = true; toast('Stops at the end of this line', 'info', 1200); }
+}
 function holdAtLineEnd(i) {
   const c = S.cues[i];
   if (!c || video.paused) return;
@@ -4146,6 +4156,7 @@ document.addEventListener('keydown', e => {
   else if (is('playPause')) video.paused ? video.play() : video.pause();
   else if (is('prevLine')) { const i = Subs.activeIndex(S.cues, subTime() - 0.3); seekCue(activeCue() >= 0 ? Math.max(0, activeCue() - 1) : i); }
   else if (is('nextLine')) { const i = Subs.activeIndex(S.cues, subTime()); seekCue(i + 1); }
+  else if (is('stopAtEnd')) stopAtLineEnd();
   else if (is('replay') && S.shadowWait && S.shadowDone != null) playLineOnce(S.shadowDone);
   else if (is('replay')) { const i = activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()); seekCue(i); }
   else if (is('back5')) video.currentTime = Math.max(0, video.currentTime - 5);
