@@ -394,6 +394,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.0 — Grammar forms explained in the breakdown
+
+- When a breakdown note names a form (non-past, past, te-form, negative, passive, causative, potential, volitional, conditionals, 〜ている, 〜てしまう, polite, honorific/humble, contractions...), a closed ▸ toggle appears under it: what the form means, how it's made, and an example. Click to open.
+- The same toggles are on cards (Breakdown field). The list lives in `js/forms.js` (no AI call); Claude is asked to use these common form names in its notes.
+
 ## 0.31.10 — Hotkey list fix + developer setup
 
 - Fix: Settings → Hotkeys stopped part-way (the removed pitch quiz had no key), so the keys after it were missing. All keys show again.

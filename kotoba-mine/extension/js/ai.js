@@ -137,7 +137,7 @@ Break the sentence into small, contiguous chunks, in order, covering the whole s
 Usually one chunk is one word with its particle. When several words work together as one phrase or set expression, keep them together as one chunk.
 'Chunk' MUST be in its original language, copied exactly from the sentence.
 'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
-'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise.
+'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise. When the note names a verb or adjective form, use its common English name (non-past, past, te-form, negative, passive, causative, potential, volitional, imperative, ba-conditional, tara-conditional, polite masu form, contraction).
 Do NOT give parts of speech, grammar lessons, or grammar labels.
 ALWAYS count like so: #1 ... #2 ... #3 ... DO NOT count higher.
 DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.

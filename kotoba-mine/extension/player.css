@@ -740,3 +740,6 @@ button.xn:hover{color:var(--ink)}
 .st-key{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--mute);margin-top:4px}
 .st-tbl{width:100%;font-size:13px;border-collapse:collapse}.st-tbl td{padding:3px 0;border-bottom:1px solid var(--line)}.st-tbl td:last-child{text-align:right;color:var(--ink)}
 #stTip{position:fixed;z-index:70;background:#000e;color:#fff;font:12px system-ui;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
+
+/* 0.32.0 grammar form toggles under breakdown notes */
+.bd-form{margin:4px 0 0;font-size:13px}.bd-form summary{cursor:pointer;color:#7cc4ff;width:max-content}.bd-form div{margin:3px 0 0 14px;color:var(--ink)}.bd-form-ex{font-style:italic;opacity:.85}

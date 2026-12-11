@@ -20,7 +20,7 @@ rt{font-size:.5em;opacity:.85}
 .km-freq{font-size:12px;opacity:.6;margin-top:2px}
 .km-sec{text-align:left;max-width:720px;margin:12px auto;padding:10px 14px;background:#2a2c30;border-radius:8px;font-size:17px}
 .km-sec h4{margin:0 0 6px;font-size:13px;letter-spacing:.04em;opacity:.6;font-weight:600}
-.km-bd{margin:8px 0;padding-left:22px}.km-bd-tr{font-size:18px}.km-bd-lit{opacity:.7;font-size:15px}.km-bd-nu{opacity:.8;font-size:15px;font-style:italic}.km-bd li{margin:6px 0}.km-bd b{font-size:19px}.km-bd-m{color:#ffb547;margin-left:6px}.km-bd-x{font-size:15px;opacity:.85}.km-bd-target b{background:rgba(124,196,255,.18);border-radius:4px;padding:0 3px}
+.km-bd{margin:8px 0;padding-left:22px}.km-bd-tr{font-size:18px}.km-bd-lit{opacity:.7;font-size:15px}.km-bd-nu{opacity:.8;font-size:15px;font-style:italic}.km-bd li{margin:6px 0}.km-bd b{font-size:19px}.km-bd-m{color:#ffb547;margin-left:6px}.km-bd-x{font-size:15px;opacity:.85}.km-form{margin:4px 0 2px;font-size:14px;opacity:.9}.km-form summary{cursor:pointer;color:#7cc4ff}.km-form div{margin:3px 0 0 14px}.km-form-ex{font-style:italic;opacity:.85}.km-bd-target b{background:rgba(124,196,255,.18);border-radius:4px;padding:0 3px}
 .card:not(.nightMode) .km-bd-m{color:#b06b00}
 .km-more{max-width:720px;margin:10px auto;text-align:left;font-size:15px}
 .km-more summary{cursor:pointer;opacity:.75;font-size:14px;text-align:center;list-style:none}

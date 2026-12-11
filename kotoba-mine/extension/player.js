@@ -1339,6 +1339,7 @@ function renderAI(i, bd) {
     btn.type = 'button'; btn.title = 'Cloze this chunk, with its English meaning in the brackets';
     btn.onclick = () => makeCard({ cue: i, chunk: c }, false);
     if (c.explanation) addJ(row, 'div', 'bd-cex', c.explanation);
+    if (c.explanation) { const fh = Forms.html(c.explanation, 'bd-form'); if (fh) row.insertAdjacentHTML('beforeend', fh); } // 0.32.0: open-able explanation of the named form
   });
   if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
   box.innerHTML = '';
@@ -1491,7 +1492,7 @@ function breakdownHTML(bd, highlight) {
   let h = '';
   if (bd.literal) h += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
   if (bd.chunks.length) h += '<ol class="km-bd">' + bd.chunks.map(c =>
-    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}</li>`).join('') + '</ol>';
+    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>${Forms.html(c.explanation)}` : ''}</li>`).join('') + '</ol>';
   if (bd.nuance) h += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
   return h;
 }
