@@ -599,7 +599,7 @@ function clearJa() {
 function loadCues(cues, name, quiet) {
   if (!cues.length) { toast('No subtitle lines found in ' + name, 'err'); return; }
   if (S.scene) { S.scene = null; renderSceneBar(); document.body.classList.remove('subs-hidden'); }
-  S.cues = cues; S.words.clear(); S.subName = name; S.lastActive = -2;
+  S.cues = cues; S.words.clear(); S.subName = name; S.lastActive = -2; S.primeMax = -1; S.primeBack = null;
   speakerSetup(cues, quiet);
   updateNames();
   analyzeEpisode();
@@ -3579,11 +3579,16 @@ function primeTick() {
   // a busy page can miss the exact moment a line starts: catch it anywhere in its first part and go back to its start
   if (t > c.start + Math.min(1.5, Math.max(0.35, (c.end - c.start) * 0.4))) { S.primeDone = i; return; }
   S.primeDone = i;
+  // 0.32.1 (his ask): a line you went back to gets the full prime: nothing skipped, normal reading time.
+  // Every line up to the furthest one you'd reached counts as gone back to; past it the skip rules apply again.
+  const full = S.primeBack != null && i <= S.primeBack;
+  if (S.primeBack != null && i > S.primeBack) S.primeBack = null;
+  S.primeMax = Math.max(S.primeMax ?? -1, i);
   if (!JP.hasJapanese(c.text)) return;
   const plus = mode === 'primePlus' && !!(S.mine && S.mine.i1 && S.mine.i1.has(i));
   const en = plus ? '' : enTextFor(i);
   if (!plus && !en) return; // no English for this line: just play it
-  const ms = plus ? 0 : primeWait(i, en);
+  const ms = plus ? 0 : primeWait(i, en, full);
   if (!plus && !ms) return; // nothing new to read (a name just said, うん, a repeat): just play it
   video.pause();
   S.prime = { i, plus };
@@ -3598,10 +3603,11 @@ function primeTick() {
 }
 // Prime: the words of line i worth pausing for. Left out (his ask, 0.29.7): words heard in the last N words
 // (primeRecent), names already said earlier in the episode, interjections and fillers (うん, えっと), suffixes (さん).
-function primeWords(i) {
+function primeWords(i, full) {
   const skip = w => !w.isContent || w.pos === '感動詞' || w.pos === 'フィラー' || ['接尾', '非自立'].includes(w.head && w.head.pos_detail_1);
   const isName = w => (w.fix && w.fix.kind === 'name') || (w.head && w.head.pos_detail_1 === '固有名詞');
   const words = (wordsFor(i) || []).filter(w => !skip(w));
+  if (full) return { all: words.length, count: words, full: true };
   const N = Math.max(0, +S.settings.primeRecent || 0), recent = new Set(), names = new Set();
   let n = 0;
   for (let k = i - 1; k >= 0; k--) for (const w of (wordsFor(k) || []).slice().reverse()) {
@@ -3618,9 +3624,9 @@ function primeWords(i) {
 }
 // How long the English shows first (ms), or 0 for nothing new: a short base pause plus reading time, by the English
 // words (at your English speed, scaled to the part of the line that's new) or by the new Japanese words (your Japanese speed)
-function primeWait(i, en) {
-  const s = S.settings, { all, count } = primeWords(i);
-  if (!count.length) return 0;
+function primeWait(i, en, full) {
+  const s = S.settings, { all, count } = primeWords(i, full);
+  if (!count.length && !full) return 0;
   const base = (+s.primeSec || 0) * 1000;
   let read;
   if (s.primeBy === 'ja') read = (all ? count.length : 1) / Math.max(20, +s.primeJaWpm || 120) * 60000;
@@ -3650,6 +3656,7 @@ video.addEventListener('play', () => { if (S.prime) endPrime(false); });
 video.addEventListener('seeking', () => {
   if (S.primeOwnSeek) { S.primeOwnSeek = false; return; }
   S.primeDone = null; // you jumped (arrows, replay, transcript): prime that line again
+  if ((S.primeMax ?? -1) >= 0) S.primeBack = Math.max(S.primeBack ?? -1, S.primeMax); // lines up to here are "gone back to"
 });
 
 // ---------- episode folders: open a video folder (+ subtitle folders), subtitles matched by name ----------

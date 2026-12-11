@@ -38,6 +38,16 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   let primed = [];
   for (let k = 0; k < 45; k++) { const p = await v(() => window.__km.prime && window.__km.prime.i); if (p != null && !primed.includes(p)) primed.push(p); if (p === 3) break; await page.waitForTimeout(100); }
   check('plays through the name-only and うん lines, primes the new one', !primed.includes(1) && !primed.includes(2) && primed.includes(3), JSON.stringify(primed));
+  // 0.32.1: going back to a line = full prime (nothing skipped, normal reading time)
+  check('full prime counts every word of the repeat line', await v(() => primeWait(4, enTextFor(4), true)) > 0);
+  check('full prime of the name-only line still pauses', await v(() => primeWait(1, enTextFor(1), true)) >= 1000);
+  await v(() => { endPrime(false); const x = document.getElementById('video'); x.pause(); x.currentTime = window.__km.cues[1].start + 0.05; });
+  await page.waitForTimeout(300);
+  await v(() => document.getElementById('video').play());
+  let back = []; // headless rAF can stall here, so the loop below also ticks prime by hand
+  for (let k = 0; k < 40; k++) { const p = await v(() => { primeTick(); return window.__km.prime && window.__km.prime.i; }); if (p != null && !back.includes(p)) { back.push(p); await v(() => endPrime(true)); } if (back.includes(2)) break; await page.waitForTimeout(100); }
+  check('gone back: the name-only and うん lines now prime too', back.includes(1) && back.includes(2), JSON.stringify(back));
+  check('past the furthest line reached, the skip rules apply again', await v(() => { window.__km.primeBack = null; return primeWait(4, enTextFor(4)); }) === 0);
   check('settings in Settings → Player', await v(() => ['primeBy', 'primeEnWpm', 'primeJaWpm', 'primeRecent'].every(n => document.querySelector(`[name=${n}]`))));
   check('no page errors', !errors.length, errors.join('\n'));
   await ctx.close();

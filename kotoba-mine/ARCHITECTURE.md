@@ -44,7 +44,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 
 ## State
 
-- `S` (top of player.js): the live session. Important fields: `settings`, `cues` (Japanese lines; `c.raw` = original text when speaker names were removed), `enCues`, `videoFile/videoName/videoUrl`, `subName` (Library key of the Japanese subtitles), `offset`, `words` (cache of tokenized lines, `wordsFor(i)`), `mine` (analysis from `analyzeEpisode()`), `folder` (open episode folder: `eps`, `subs`, `imports`, `over`), `aiCache` (breakdowns by line text), `speakerNames`, `showTitles`.
+- `S` (top of player.js): the live session. Important fields: `settings`, `cues` (Japanese lines; `c.raw` = original text when speaker names were removed), `enCues`, `videoFile/videoName/videoUrl`, `subName` (Library key of the Japanese subtitles), `offset`, `words` (cache of tokenized lines, `wordsFor(i)`), `mine` (analysis from `analyzeEpisode()`), `folder` (open episode folder: `eps`, `subs`, `imports`, `over`), `aiCache` (breakdowns by line text), `primeMax`/`primeBack` (furthest line primed / lines you went back to get the full prime), `speakerNames`, `showTitles`.
 - `DEFAULTS` (top of player.js): every setting with its default. Settings are saved as one object `settings` in `chrome.storage.local`; the Settings dialog binds inputs by `name`.
 - `video` = the main `<video>`.
 

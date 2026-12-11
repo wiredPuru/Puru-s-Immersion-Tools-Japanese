@@ -394,6 +394,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.1 — Prime listening: lines you go back to get the full prime
+
+- When you jump back (← / ↓ / transcript click / scrubbing), every line up to the furthest one you'd reached primes in full: no words skipped (the last-40-words rule, names already said, うん/えっと), normal reading time, and even short lines pause for their English.
+- Once you're past the furthest line you'd reached, the usual skip rules apply again.
+
 ## 0.32.0 — Grammar forms explained in the breakdown
 
 - When a breakdown note names a form (non-past, past, te-form, negative, passive, causative, potential, volitional, conditionals, 〜ている, 〜てしまう, polite, honorific/humble, contractions...), a closed ▸ toggle appears under it: what the form means, how it's made, and an example. Click to open.
