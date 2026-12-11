@@ -5306,7 +5306,7 @@ async function checkAI() {
   if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
   if (s.aiMode === 'apikey') return setStatus('ai', s.apiKey ? 'ok' : 'bad', s.apiKey ? 'Using your API key' : 'No API key set');
   if (!s.companionUrl) return setStatus('ai', 'bad', 'No companion link set');
-  try { const r = await AI.ensureCompanion(false); setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
+  try { const r = await AI.ensureCompanion(false); if (r.connected && !s.aiConnectedOnce) { s.aiConnectedOnce = true; saveSettings(); } setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
   catch (e) { setStatus('ai', 'warn', 'Companion tab not open yet (opens by itself when needed)'); }
 }
 function checkMigaku() {
@@ -5339,24 +5339,41 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('#statusPane
 async function renderSetup() {
   const box = $('#setupList'); if (!box) return;
   const hasFolder = !!S.folder || !!(await Folders.loadHandles().catch(() => null) || {}).video;
+  const jk = !!(await chrome.storage.local.get('jimakuKey')).jimakuKey;
+  const comp = S.settings.aiMode === 'companion';
+  // [text, done, action, button, optional, hint]
   const items = [
-    ['Install the dictionaries', STATUS.dict.s === 'ok', 'dicts', 'Open Dictionaries'],
-    ['Connect Anki (open Anki with AnkiConnect)', STATUS.anki.s === 'ok', 'anki', 'Check again'],
-    ['Set up AI (companion or API key)', STATUS.ai.s === 'ok' || STATUS.ai.s === 'warn', 'aiset', 'AI settings'],
-    ['Sync your Migaku words', Migaku.has(), 'sync', 'Sync now'],
-    ['Open your episode folder', hasFolder, 'folder', 'Open folder']];
-  const done = items.filter(i => i[1]).length;
-  $('#setup').hidden = !!S.settings.setupDismissed || done === items.length;
-  box.innerHTML = `<div class="su-head"><b>Get set up</b> <span class="hint">${done} of ${items.length} done</span><button class="icon" type="button" data-su="hide" title="Hide this">×</button></div>` +
-    items.map(([t, ok, a, l]) => `<div class="su-row${ok ? ' ok' : ''}"><i>${ok ? '✓' : '○'}</i><span>${t}</span>${ok ? '' : `<button class="btn small ghost" type="button" data-su="${a}">${l}</button>`}</div>`).join('');
+    ['Install the dictionaries', STATUS.dict.s === 'ok', 'dicts', 'Open Dictionaries', false, 'Japanese + English definitions and word frequency, downloaded once (a minute or two).'],
+    ['Connect Anki', STATUS.anki.s === 'ok', 'anki', 'Check again', false, 'Open Anki with the <a href="https://ankiweb.net/shared/info/2055492159" target="_blank" rel="noopener">AnkiConnect add-on</a> (code 2055492159: Tools → Add-ons → Get Add-ons), then press Check again.'],
+    ['Connect Claude for the AI', STATUS.ai.s === 'ok' || (comp ? !!S.settings.aiConnectedOnce : STATUS.ai.s !== 'bad'), comp ? 'aiopen' : 'aiset', comp ? 'Open companion' : 'AI settings', false,
+      comp ? 'Opens the Kotoba Mine companion on claude.ai. Sign in with <b>your own</b> Claude account and press <b>Connect</b>: the AI then runs on your plan, no API key. (Or use an API key in <a href="#" data-su="aiset">AI settings</a>.)' : 'Using an API key. Settings → AI.'],
+    ['Open your episode folder', hasFolder, 'folder', 'Open folder', true, 'A folder of videos. Subtitles next to them (or inside MKVs) are found by episode number.'],
+    ['Jimaku key for finding subtitles', jk, 'jimaku', 'Add key', true, 'Free key from <a href="https://jimaku.cc/login" target="_blank" rel="noopener">jimaku.cc</a> (Account → API). Then the Library can fill a whole folder with Japanese subtitles.'],
+    ['Sync your Migaku words', Migaku.has(), 'sync', 'Sync now', true, 'Only if you use Migaku: your known words make the underlines and the Mine tab smarter. Anki cards count too.']];
+  const need = items.filter(i => !i[4]), done = need.filter(i => i[1]).length;
+  $('#setup').hidden = !!S.settings.setupDismissed || items.every(i => i[1]);
+  const hk = S.settings.hotkeys, K = k => `<kbd>${esc(keyName(hk[k]))}</kbd>`;
+  box.innerHTML = `<div class="su-head"><b>Get set up</b> <span class="hint">${done} of ${need.length} needed done</span><button class="icon" type="button" data-su="hide" title="Hide this (Settings → Player brings it back)">×</button></div>` +
+    items.map(([t, ok, a, l, opt, hint]) => `<div class="su-row${ok ? ' ok' : ''}"><i>${ok ? '✓' : '○'}</i><span>${t}${opt ? ' <em class="hint">optional</em>' : ''}${ok ? '' : `<small class="su-hint">${hint}</small>`}</span>${ok ? '' : `<button class="btn small ghost" type="button" data-su="${a}">${l}</button>`}</div>`).join('') +
+    `<details class="su-tour"><summary>Quick tour (1 minute)</summary><ol>
+      <li><b>Open a video</b> (or a folder) and its Japanese subtitles. Subs ▾ at the top picks or finds them; right-click the subtitles for more.</li>
+      <li><b>Hover a word</b> for the pop-up dictionary: meaning, pitch, audio (${K('playWord')}), and Unknown / Learning / Known buttons.</li>
+      <li><b>${K('card')} makes a card</b> of the hovered word with the line, picture and audio; ${K('chooseCard')} lets you pick card types; ${K('undoCard')} undoes.</li>
+      <li>${K('breakdown')} <b>breaks the line down</b> with AI. ${K('prevLine')} ${K('nextLine')} go line by line, ${K('replay')} repeats it, ${K('stopAtEnd')} stops at every line end.</li>
+      <li>The side tabs: <b>Mine</b> ranks the best new words and sentences, <b>Level</b> shows what's in this episode, <b>Library</b> holds your folder, clips and stats.</li>
+      <li>${K('shadow')} shadowing, ${K('listenMode')} listening modes, ${K('help')} all hotkeys (change any of them there).</li></ol></details>`;
 }
+$('#setShowSetup') && ($('#setShowSetup').onclick = () => { S.settings.setupDismissed = false; saveSettings(); tryCloseSettings(); if (!S.videoFile) renderSetup(); else toast('The checklist shows on the start screen (before a video is open).', '', 4000); });
 $('#setup').addEventListener('click', async e => {
   const b = e.target.closest('[data-su]'); if (!b) return;
+  e.preventDefault();
   const a = b.dataset.su;
   if (a === 'hide') { S.settings.setupDismissed = true; saveSettings(); renderSetup(); }
   else if (a === 'dicts') $('#btnDicts').click();
   else if (a === 'anki') checkAnki();
   else if (a === 'aiset') { $('#btnSettings').click(); setTab('AI'); }
+  else if (a === 'aiopen') AI.focusCompanion().then(checkAI).then(renderSetup).catch(err => toast('Companion: ' + err.message, 'err', 5000));
+  else if (a === 'jimaku') openSubSearch();
   else if (a === 'sync') $('#btnSync').click();
   else if (a === 'folder') { showTab('library'); if (!S.settings.showTranscript) { S.settings.showTranscript = true; saveSettings(); } setTimeout(() => $('#fdVid') && $('#fdVid').click(), 300); }
 });
