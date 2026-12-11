@@ -1,0 +1,31 @@
+const { chromium } = require('../pw');
+const EXT = require('path').join(__dirname, '../../extension'), out = __dirname + '/../';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-s-' + Date.now(), { channel: 'chromium', executablePath: require('../pw').executablePath, headless: true, viewport: { width: 1300, height: 800 },
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => /error|warn/.test(m.type()) && errors.push(m.text()));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`); await page.bringToFront();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  const st = () => page.evaluate(() => ({ jp: window.__km.subName, en: window.__km.enName || null, lines: window.__km.cues.length, enLines: (window.__km.enCues || []).length }));
+  const menu = async () => { await page.click('#btnSubs'); await page.waitForTimeout(500); return page.evaluate(() => [...document.querySelectorAll('#subMenu .src')].map(b => (b.classList.contains('on') ? '*' : ' ') + b.dataset.src + ':' + b.textContent.slice(1, 50))); };
+  await page.setInputFiles('#pickVideo', out + 'test_dualsubs.mkv'); await page.waitForTimeout(3000);
+  console.log('1 mkv auto:', await st());
+  console.log('  menu:', await menu());
+  await page.screenshot({ path: out + 'shot_subsmenu.png' });
+  await page.click('#subMenu .src[data-src=en-off]'); await page.waitForTimeout(300);
+  console.log('2 en off:', await st());
+  await menu(); await page.setInputFiles('#menuJp', out + 'test.srt'); await page.waitForTimeout(800);
+  console.log('3 import jp:', await st());
+  await page.setInputFiles('#pickVideo', [out + 'test.webm', out + 'mine.srt', out + 'test_en.srt']); await page.waitForTimeout(2500);
+  console.log('4 webm+2 subs:', await st());
+  await page.setInputFiles('#pickVideo', out + 'test_dualsubs.mkv'); await page.waitForTimeout(3000);
+  console.log('5 mkv remembered:', await st());
+  console.log('  menu:', await menu());
+  await page.click('#subMenu .src[data-src=en-emb]'); await page.waitForTimeout(1500);
+  console.log('6 pick embedded en:', await st());
+  await page.keyboard.press('Escape');
+  await page.setInputFiles('#pickVideo', out + 'test.webm'); await page.waitForTimeout(2500);
+  console.log('7 webm remembered:', await st());
+  console.log('ERR', errors); await ctx.close();
+})();

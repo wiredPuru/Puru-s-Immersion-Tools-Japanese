@@ -1,11 +1,11 @@
 // 0.21.1: background job cards, dialogs you can drag, shift-click ranges in checkbox lists,
 // closing a dialog keeps its job running. Run `node test/servers.js` first.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-jobs-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   await ctx.route('https://raw.githubusercontent.com/**', r => r.fulfill({ body: fs.readFileSync(out + 'jpdb_freq.zip'), headers: { 'content-type': 'application/zip', 'content-length': String(fs.statSync(out + 'jpdb_freq.zip').size) } }));

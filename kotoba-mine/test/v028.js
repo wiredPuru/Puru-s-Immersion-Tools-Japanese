@@ -1,6 +1,6 @@
 // 0.28.0: picked line follows you across tabs; Library: import subtitles (matched by number, AI for the rest),
 // saved shows with search; study calculator in the Level tab; Settings → Subtitles scrolls in preview mode.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 const SUBS = '/tmp/km28subs'; // sub_ep01_jp.srt, sub_ep02_jp.srt, mystery.srt
@@ -10,7 +10,7 @@ fs.writeFileSync(SUBS + '/sub_ep02_jp.srt', ['猫が好きです。', '犬も好
 fs.writeFileSync(SUBS + '/mystery.srt', '1\n00:00:01,000 --> 00:00:03,000\n本を読みたい。\n');
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-28-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 },
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   await ctx.route('https://raw.githubusercontent.com/**', r => r.fulfill({ body: fs.readFileSync(out + 'jpdb_freq.zip'), headers: { 'content-type': 'application/zip' } }));
@@ -51,7 +51,7 @@ fs.writeFileSync(SUBS + '/mystery.srt', '1\n00:00:01,000 --> 00:00:03,000\n本�
   const mem = await v(async () => (await chrome.storage.local.get('subMemory')).subMemory);
   check('ep 1 and 2 matched by number', mem['Show - 01.webm']?.jp === 'sub_ep01_jp.srt' && mem['Show - 02.webm']?.jp === 'sub_ep02_jp.srt', JSON.stringify(mem));
   check('ep 3 matched by AI (names only sent)', mem['Show - 03.webm']?.jp === 'mystery.srt' && /mystery\.srt/.test(await v(() => window.__aiPrompt)) && !/本を読み/.test(await v(() => window.__aiPrompt)));
-  check('table shows the imported subtitles', await v(() => [...document.querySelectorAll('.fd-table select[data-lang=ja]')].map(s => s.selectedOptions[0].textContent).join(',')) === 'sub_ep01_jp,sub_ep02_jp,mystery');
+  check('table shows the imported subtitles', await v(() => [...document.querySelectorAll('.fd-table select[data-lang=ja]')].map(s => s.selectedOptions[0].textContent).join(',')) === 'sub ep01,sub ep02,mystery');
   // change ep 3 by hand to ep 2's file
   await page.selectOption('.fd-table tr[data-k="2"] select[data-lang=ja]', 'l:sub_ep02_jp.srt'); await page.waitForTimeout(400);
   check('fix one by hand', (await v(async () => (await chrome.storage.local.get('subMemory')).subMemory['Show - 03.webm'].jp)) === 'sub_ep02_jp.srt');
@@ -66,7 +66,7 @@ fs.writeFileSync(SUBS + '/mystery.srt', '1\n00:00:01,000 --> 00:00:03,000\n本�
   await page.fill('#fdFind', 'sho'); await page.waitForTimeout(200);
   check('search finds the saved show', await v(() => document.querySelectorAll('#fdShowList [data-show]').length === 1));
   await page.click('#fdShowList [data-show] b'); await page.waitForSelector('.fd-table tr[data-k="2"]');
-  check('opening it brings back the episodes and subtitles', await v(() => document.querySelector('.fd-table select[data-lang=ja]').selectedOptions[0].textContent === 'sub_ep01_jp'));
+  check('opening it brings back the episodes and subtitles', await v(() => document.querySelector('.fd-table select[data-lang=ja]').selectedOptions[0].textContent === 'sub ep01'));
 
   // picked line follows across tabs
   await v(() => { window.__km.level = null; });

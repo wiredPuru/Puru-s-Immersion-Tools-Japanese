@@ -1,10 +1,10 @@
 // 0.29.7: prime listening times its pause by English (or Japanese) reading speed, and leaves out words heard in the
 // last 40 words, names already said, うん / えっと and さん. A line with nothing left to count just plays.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-pw-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-pw-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);

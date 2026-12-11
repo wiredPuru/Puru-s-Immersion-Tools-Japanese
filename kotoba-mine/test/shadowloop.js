@@ -1,13 +1,13 @@
 // 0.27.1: shadowing plays back ALL of your recording, on repeat until Space (manual advance); auto plays it once in full.
 // Also: cards straight in the parent deck move to their type's subdeck (sentence cloze → <deck>::Sentence Cloze).
 // Run a FRESH `node test/servers.js` first (mock AnkiConnect :8765).
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 for (const f of ['out_find.log', 'out_change.log']) fs.rmSync(out + f, { force: true });
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-shl-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1290, height: 800 },
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1290, height: 800 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = [];

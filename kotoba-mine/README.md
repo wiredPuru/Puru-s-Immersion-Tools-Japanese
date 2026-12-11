@@ -394,6 +394,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.10 — Hotkey list fix + developer setup
+
+- Fix: Settings → Hotkeys stopped part-way (the removed pitch quiz had no key), so the keys after it were missing. All keys show again.
+- For developers: `ARCHITECTURE.md` maps the files, saved data and main flows. `npm install && npx playwright install chromium`, then `npm test` runs every test with fresh mocks (`node test/run-tests.js <name>` for one). Print-only scripts live in `test/probes/`.
+
 ## 0.31.9 — Friendlier first run
 
 - Start screen "Get set up": Connect Claude (opens the companion; the friend signs in with their OWN Claude account and presses Connect, no API key), Connect Anki (AnkiConnect link + code 2055492159), dictionaries; optional rows for episode folder, Jimaku key and Migaku. Each open row has a one-line how-to.

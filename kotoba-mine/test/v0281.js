@@ -1,11 +1,11 @@
 // 0.28.1: pop-up delay is covered by popdelay.js. Here: Level sections fold (remembered), Queue line list stays open while you play lines.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 const SRT = '/tmp/km281.srt';
 fs.writeFileSync(SRT, ['猫が好きです。', '黒い猫を見た。', '犬と猫が遊ぶ。', '猫はどこ？', '今日は晴れ。'].map((t, i) => `${i + 1}\n00:00:0${1 + 2 * i},000 --> 00:00:0${2 + 2 * i},500\n${t}\n`).join('\n'));
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-281-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-281-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   await ctx.route('https://raw.githubusercontent.com/**', r => r.fulfill({ body: fs.readFileSync(out + 'jpdb_freq.zip'), headers: { 'content-type': 'application/zip' } }));
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));

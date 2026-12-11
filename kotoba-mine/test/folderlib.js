@@ -1,6 +1,6 @@
 // 0.26.0: Open folder in the top bar, episode switcher, Library list + comprehension = the folder,
 // subtitles you attached are remembered per video, and an open clips window follows the video you switch to.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 const srt = ls => ls.map((t, i) => `${i + 1}\n00:00:${String(1 + 3 * i).padStart(2, '0')},000 --> 00:00:${String(3 + 3 * i).padStart(2, '0')},000\n${t}\n`).join('\n');
@@ -9,7 +9,7 @@ const ALT = srt(['本を読みたい。', '映画を見に行こう。', '海で
 fs.writeFileSync('/tmp/km_alt.srt', ALT); fs.writeFileSync('/tmp/km_alt2.srt', ALT);
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-fl-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 },
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = [];

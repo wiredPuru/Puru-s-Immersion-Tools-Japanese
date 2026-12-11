@@ -1,10 +1,10 @@
 // 0.31.7: subtitles for a whole folder from Jimaku: Library "Auto-fill subtitles" (AI picks the show) + "Get for all episodes" in Find subtitles online. FRESH node test/servers.js first.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const fs = require('fs'), path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 const JA = n => `1\n00:00:01,000 --> 00:00:03,000\n猫が好きです。第${n}話\n\n2\n00:00:04,000 --> 00:00:06,000\n犬も好きです。\n`;
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-fs-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-fs-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const seen = [];
   await ctx.route('https://jimaku.cc/**', r => {

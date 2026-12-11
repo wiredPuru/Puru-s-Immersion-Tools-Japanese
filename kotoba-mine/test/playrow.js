@@ -1,9 +1,9 @@
 // 0.29.0: transcript Known / i+1 filter → "Play in a row" plays those lines one after another
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-pr-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-pr-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);

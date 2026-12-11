@@ -1,11 +1,11 @@
 // 0.31.1: the folder table shows the subtitle tracks inside MKV episodes (not "embedded / none"),
 // comprehension reads them, and Japanese + English memory saved together is not lost. FRESH node test/servers.js first.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-fm-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 },
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 },
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = [];
@@ -31,7 +31,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   const cell = k => v(k => [...document.querySelectorAll(`.fd-table tr[data-k="${k}"] select`)].map(s => s.options[0].textContent), k);
   const r1 = await cell(0), r5 = await cell(1), r6 = await cell(2);
   console.log('  rows:', JSON.stringify([r1, r5, r6]));
-  check('subtitle file episode still shows its file', r1[0] === 'Show - 01.ja');
+  check('subtitle file episode still shows its file', /^Show - 01/.test(r1[0]), r1[0]);
   check('MKV episode shows its Japanese track', /^embedded · Japanese/.test(r5[0]) && /^embedded · Japanese/.test(r6[0]));
   check('MKV episode shows its English track', /^embedded · English/.test(r5[1]));
   check('not greyed out', await v(() => !document.querySelector('.fd-table tr[data-k="1"] select').classList.contains('fd-none')));

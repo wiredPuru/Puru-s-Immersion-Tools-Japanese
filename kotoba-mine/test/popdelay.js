@@ -1,9 +1,9 @@
 // 0.28.1: the pop-up dictionary opens after you stay on a word for popupDelay seconds (default 1)
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-pd-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-pd-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);

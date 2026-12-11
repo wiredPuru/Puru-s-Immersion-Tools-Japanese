@@ -1,9 +1,9 @@
 // 0.31.2: pop-up "Open in Anki ↗" button when the word already has a card. FRESH node test/servers.js first.
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const fs = require('fs'), path = require('path'); fs.rmSync(__dirname + '/out_browse.log', { force: true });
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/km-oa-' + Date.now(), { channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const ctx = await chromium.launchPersistentContext('/tmp/km-oa-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);

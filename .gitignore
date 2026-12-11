@@ -3,3 +3,4 @@
 **/test/out_*
 node_modules/
 .DS_Store
+**/test/shot_*.png

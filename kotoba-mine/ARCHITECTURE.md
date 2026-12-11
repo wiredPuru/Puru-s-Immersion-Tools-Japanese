@@ -1,0 +1,85 @@
+# Kotoba Mine: how it fits together
+
+Read this before changing Kotoba Mine. It says where things live so you can open the right part instead of the whole thing.
+Feature history (what each version added and why) is in README.md. UI rules are in ../UI.md.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `extension/player.html` | The whole app page: top bar, video stage, side tabs, every `<dialog>`, the Settings form (fields are `name=` the setting key). |
+| `extension/player.js` | All app logic (~5,900 lines, plain script, everything global). Sections start with `// ---------- name ----------`; `grep -n "^// ----------" player.js` gives the table of contents. |
+| `extension/player.css` | All styles. |
+| `extension/background.js` | Service worker: toolbar button, omnibox `jimaku`, Migaku capture (webRequest), and `importScripts` of the js/ modules for the Kotoba Everywhere / Manga link. Keep `js/external.js` imported. |
+| `extension/bridge.js` | Content script on every page, active only on the Claude companion artifact (`<meta name="kotoba-mine-companion">`); relays AI requests via `postMessage`. |
+| `extension/migaku-sync.js`, `migaku-hook.js` | Content scripts on study.migaku.com: read Migaku's IndexedDB word list; capture its writes. |
+| `extension/data/config.json` | `defaultCompanion`: the shared companion artifact link every new install uses. |
+| `extension/js/*.js` | Modules, each an IIFE that defines one global (below). Loaded by player.html before player.js. |
+| `extension/lib/` | kuromoji (tokenizer), lame (MP3), sql.js (Migaku DB), jszip. |
+| `extension/dict/` | kuromoji dictionary files. |
+| `companion/index.html` | Source of the "Kotoba Mine companion" Claude artifact (AI via the user's own Claude account). |
+| `test/` | Playwright tests, mocks and fixtures. See Testing. |
+
+### js/ modules (global name → job)
+
+| Global | File | Job |
+|---|---|---|
+| `AI` | ai.js | `AI.ask(prompt, {json})` through the companion tab (default) or API key; prompts incl. `BREAKDOWN_RULES`, `breakdownPrompt`, `cardPrompt`. |
+| `Anki` | anki.js | AnkiConnect: `invoke(action, params)` (60 s limit), `TYPES` (card types → note types + templates), `ensureModel/ensureDeck/addNote/storeMedia/findWord/guiBrowse`. |
+| `Clipper` | audio.js | Audio from the video: `recordPCM(url,t0,t1,speed)` on a hidden `<video>` through an AudioWorklet, `record` → MP3, `encodeMp3`, `frameFromVideo`. Never decode a whole file for clips. |
+| `JP` | jp.js | Kana/kanji helpers, morae, pitch pattern names. |
+| `DictDB` | dictdb.js | Yomitan dictionaries + frequency lists in IndexedDB `kotoba-mine`. |
+| `Migaku`, `MigakuWrite` | migaku.js, migaku-write.js | Known/learning words (Migaku + Anki + own marks), `status/mark/setMark/combined`; writing statuses back into Migaku's DB. |
+| `WordAudio` | wordaudio.js | Word audio: JapanesePod101, VOICEVOX (:50021), hummed melody; pitch-pattern sets. |
+| `Library` | library.js | IndexedDB `kotoba-lib`: every subtitle file opened (cues, comprehension, scenes, clips), daily `stats`. |
+| `Folders` | folders.js | Episode folders: directory handles in IDB `kotoba-folders`, `parseEp(name)` (season/episode from a file name), `langOf`, saved shows. |
+| `Subs` | subs.js | Parse .srt/.ass/.vtt → cues `{start,end,text}`; `activeIndex`. |
+| `MKV` | mkv.js | Read MKV headers: tracks, embedded subtitles (`extractSubs`), keep one audio track (`onlyAudio`). |
+| `SubSearch` | subsearch.js | Jimaku + OpenSubtitles APIs, zip unpacking (`fetchFiles`), `guessTitle`. |
+| `Grammar` | grammar.js | Grammar points N5–N1 (regex). |
+| `Jobs` | jobs.js | Background job cards (`Jobs.start(title)` → `update/done`). |
+| `Pitch` | pitch.js | Pitch tracking (feature turned off: `PITCH_TRAINING=false`). |
+| (external) | external.js | `onMessageExternal` API for Kotoba Everywhere / Kotoba Manga (fixed extension IDs). |
+
+## State
+
+- `S` (top of player.js): the live session. Important fields: `settings`, `cues` (Japanese lines; `c.raw` = original text when speaker names were removed), `enCues`, `videoFile/videoName/videoUrl`, `subName` (Library key of the Japanese subtitles), `offset`, `words` (cache of tokenized lines, `wordsFor(i)`), `mine` (analysis from `analyzeEpisode()`), `folder` (open episode folder: `eps`, `subs`, `imports`, `over`), `aiCache` (breakdowns by line text), `speakerNames`, `showTitles`.
+- `DEFAULTS` (top of player.js): every setting with its default. Settings are saved as one object `settings` in `chrome.storage.local`; the Settings dialog binds inputs by `name`.
+- `video` = the main `<video>`.
+
+## Saved data
+
+`chrome.storage.local` keys: `settings`, `subMemory` (per video name: `{jp, en}` subtitles you attached; write only through `subMemSet`/`subMemPut`, which queue writes), `folderOver` (table picks), `folderImports`, `epComp` (comprehension per episode), `en:<name>` + `enList` (English subtitles), `wordFixes` (reading fixes: global + per show), `wordMarks`, `migakuWords`, `ankiWords`, `migakuPending`, `mineQueue`, `minedWords`, `grammarKnown`, `stats`, `cardsSinceSync`, `speakerAI` (AI speaker names per show), `showTitles` (AI short titles per show), `audioPicks`, `offsets`, `enOffsets`, `videoDirs`, `jimakuKey`, `jimakuCatalog/Queries/Counts`, `bdCache`, `pitchQuiz`.
+
+IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders` (folder handles, saved shows, clip output folder), `kotoba-migaku-backup`.
+
+`showKey(name)` turns a file name into a per-show key (used by wordFixes, speakerAI, showTitles).
+
+## Main flows
+
+- **Open a video**: `openVideo(file)` → MKV probe (`inspectMkv`) → `autoSubs(file)` picks Japanese/English (memory → embedded track → Library basename match). Folder episodes go through `openEpisode(k)` (memory beats folder match).
+- **Load subtitles**: `openSubs(file)` → `loadSubText` → `loadCues(cues, name)` → `speakerSetup` (regex, then AI) → `analyzeEpisode()` → `renderTranscript/renderSubtitle` → `Library.remember` → `subMemSet({jp})`. English: `loadEnglish`.
+- **Hover**: `showPopup(h)` → `lookupWord(w)` (dictionaries + pitch) → `wordStatusLine` (Migaku/Anki status, Open in Anki), `markRowHTML` (status buttons).
+- **Breakdown**: `getBreakdown(i)` → `AI.ask(AI.breakdownPrompt…)`, cached in `S.aiCache` + `bdCache`; reading mismatches → `wordFixes`.
+- **Make a card**: `makeCard(target, withContext, pick, opt)` (guarded by `cardBusy`): breakdown + AI card text → `cardReadingFixes` → picture `frameAt`/`Clipper.frameFromVideo` + audio `Clipper.record` → word audio + pitch clips → `Anki.storeMedia` + `Anki.addNote` per chosen card type (`Anki.TYPES`, deck `Deck::Type`). Every step has a time limit.
+- **Clips**: `openClips()` dialog → `makeClips()`: per clip, word cards (`makeCard`), `clipCapture` (2× speed PCM), clip cards, files (ffmpeg script or folder handle).
+- **Folder**: `pickVideoFolder` → `folderFromHandles` → `renderFolder(box)` (table, `subOptions`, embedded-track probe `epTracks`), `importSubs(files, {eps, preset})`, Jimaku whole-folder `folderAutoSubs` / `folderSubsOnline`.
+- **Side tabs**: `PANELS[tab]()` renders (`renderMine`, `renderLevel`, `renderQueue`, `renderLibrary`, `renderStats`). `showTab(tab)`.
+- **Sync**: `#btnSync` → Migaku read (study.migaku.com tab) + Anki known (`ivl≥21`) → `showSyncState`.
+- **Settings dialog**: `SET_ORDER` tabs; closing saves via the form; `PREVIEW` keys apply live.
+
+## Testing
+
+- `node test/run-tests.js` runs every test, each with a fresh mock AnkiConnect (:8765) + stub companion (:8766) from `test/servers.js`, and prints one line per test plus a summary. `node test/run-tests.js clips stats` runs only those; `--failed` re-runs the last failures; `--list` lists them. Results: `test/out_last_run.json`.
+- A test is a Node script that loads Playwright + Chromium through `test/pw.js` (`require('./pw')`; it finds Playwright from `PW`, local node_modules or the cloud copy, and uses the cloud Chromium when present, else Playwright's own) and prints `PASS …` / `FAIL …` lines. Copy a recent one (e.g. `test/setup.js`, `test/foldersubs.js`) as a template.
+- `test/probes/` = old scripts that only print values/screenshots (no PASS/FAIL); the runner skips them.
+- First time on a Mac: `cd kotoba-mine && npm install && npx playwright install chromium`, then `npm test` (= run-tests.js). Full-suite runs go on Anthony's Mac.
+- Mocks: `servers.js` (AnkiConnect actions, companion stub answers by prompt text: add a branch when a new prompt needs a fake answer), `migaku_mock.html` (routed at study.migaku.com), Jimaku/OpenSubtitles via `ctx.route`. The stub companion page must be opened and `#connect` clicked before AI works.
+- Use `.webm` test videos (Chromium in the cloud has no H.264). Folders: OPFS stands in for `showDirectoryPicker`.
+- Outputs (`out_*`, `shot_*.png`) are ignored by git.
+
+## Rules that bite
+
+- Load path `~/Developer/kotoba-mine` on Anthony's Mac must never change (no manifest key → extension ID = path).
+- Every change: bump `manifest.json` version, add a README section, add/extend a test.
+- Don't write to `/mnt/project-files` copies; the repo is the master.

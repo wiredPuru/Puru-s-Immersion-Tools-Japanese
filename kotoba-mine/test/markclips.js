@@ -1,13 +1,13 @@
 // 0.27.0: ranges marked with [ and ] become clips: Make clips… on the scene bar opens the Episode → clips dialog
 // with the range first (★, only it ticked), own deck "<root>::<episode>::My clips::<name>", per-line cards, audio, ffmpeg commands.
 // Run a FRESH `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766).
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { force: true });
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-mark-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);

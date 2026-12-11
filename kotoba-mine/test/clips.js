@@ -1,13 +1,13 @@
 // 0.21.0: Episode → clips. Split into N-line clips, pick some, make one card per line in a deck per clip
 // (clip context on the back, AI breakdown), save audio / srt / video to a folder or Downloads.
 // Run a FRESH `node test/servers.js` first (mock AnkiConnect :8765 + stub companion :8766; it remembers notes, so restart it between runs).
-const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
+const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { force: true });
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-clips-' + Date.now(), {
-    channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
+    channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, acceptDownloads: true,
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);

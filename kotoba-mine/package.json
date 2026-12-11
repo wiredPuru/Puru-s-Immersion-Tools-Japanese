@@ -1,0 +1,11 @@
+{
+  "name": "kotoba-mine-dev",
+  "private": true,
+  "description": "Dev tooling for Kotoba Mine (tests only; the extension itself is in extension/)",
+  "scripts": {
+    "test": "node test/run-tests.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

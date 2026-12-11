@@ -5062,7 +5062,7 @@ async function makeClips() {
 }
 
 // ---------- hotkeys ----------
-function keyName(k) { const A = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; return k === ' ' ? 'Space' : A[k] || (k.length === 1 ? (k === k.toUpperCase() && /[A-Z]/.test(k) ? 'Shift+' + k : k.toUpperCase()) : k); }
+function keyName(k) { if (!k) return ''; const A = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; return k === ' ' ? 'Space' : A[k] || (k.length === 1 ? (k === k.toUpperCase() && /[A-Z]/.test(k) ? 'Shift+' + k : k.toUpperCase()) : k); }
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,select,textarea,dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
   const hk = S.settings.hotkeys;
@@ -5154,6 +5154,7 @@ $('#btnSettings').onclick = () => {
   $('#setMatch').hidden = !(S.enCues && S.enCues.length);
   const list = $('#hotkeyList'); list.innerHTML = '';
   for (const [name, label] of Object.entries(HOTKEY_LABELS)) {
+    if (name === 'pitchQuiz' && !PITCH_TRAINING) continue; // 0.31.10: removed feature has no key; it used to crash this list
     const row = document.createElement('div'); row.className = 'hk';
     const inp = document.createElement('input'); inp.readOnly = true; inp.dataset.hk = name; inp.dataset.key = S.settings.hotkeys[name]; inp.value = keyName(S.settings.hotkeys[name]);
     inp.addEventListener('keydown', ev => { ev.preventDefault(); ev.stopPropagation(); if (['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'Escape'].includes(ev.key)) return; inp.dataset.key = ev.key; inp.value = keyName(ev.key); });
