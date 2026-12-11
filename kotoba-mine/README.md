@@ -394,6 +394,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.8 — Card making never hangs
+
+- Episode → clips with word cards could stop forever on one word ("word card 5 of 17"). Every step that waits now has a limit: picture grab (15 s load / 10 s seek → card without picture), line audio (stops if playback stalls 8 s), AnkiConnect (1 minute, with a message to close open Anki windows or wait for a sync), JapanesePod101 (10 s) and VOICEVOX (15–20 s).
+- In the clips job a word card that still takes over 2.5 minutes is skipped (counted as failed) and the job goes on.
+- Test: test/stalls.js.
+
 ## 0.31.7 — Subtitles for a whole folder from Jimaku
 
 - Library → episode folder: **Find subtitles online** opens the Jimaku search with the show's name, and **✨ Auto-fill subtitles** does it all: searches Jimaku, AI picks the right show/season, then every episode WITHOUT Japanese subtitles (none attached, no folder file, no track inside the video) gets one.

@@ -11,7 +11,7 @@ const WordAudio = (() => {
     const kana = JP.kataToHira(reading || '');
     const u = `https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji=${encodeURIComponent(word)}&kana=${encodeURIComponent(kana)}`;
     try {
-      const r = await fetch(u);
+      const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return null;
       const b = await r.blob();
       if (b.size === JPOD_MISSING_SIZE || b.size < 2000) return null;
@@ -47,12 +47,12 @@ const WordAudio = (() => {
   async function voicevoxSynth(url, speaker, reading, accent) {
     const base = url.replace(/\/$/, '');
     const kana = JP.hiraToKata(JP.kataToHira(reading));
-    const q = await (await fetch(`${base}/audio_query?speaker=${speaker}&text=${encodeURIComponent(kana + 'が')}`, { method: 'POST' })).json();
-    const ap = await fetch(`${base}/accent_phrases?speaker=${speaker}&is_kana=true&text=${encodeURIComponent(aquesKana(reading, accent))}`, { method: 'POST' });
+    const q = await (await fetch(`${base}/audio_query?speaker=${speaker}&text=${encodeURIComponent(kana + 'が')}`, { method: 'POST', signal: AbortSignal.timeout(15000) })).json();
+    const ap = await fetch(`${base}/accent_phrases?speaker=${speaker}&is_kana=true&text=${encodeURIComponent(aquesKana(reading, accent))}`, { method: 'POST', signal: AbortSignal.timeout(15000) });
     if (!ap.ok) throw new Error('VOICEVOX could not read ' + reading);
     q.accent_phrases = await ap.json();
     q.speedScale = 0.95;
-    const wav = await fetch(`${base}/synthesis?speaker=${speaker}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
+    const wav = await fetch(`${base}/synthesis?speaker=${speaker}`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
     if (!wav.ok) throw new Error('VOICEVOX synthesis failed');
     return wavToMp3(await wav.arrayBuffer());
   }
@@ -128,15 +128,15 @@ const WordAudio = (() => {
   async function voicevoxWord(url, speaker, reading, accent) {
     const base = url.replace(/\/$/, '');
     const kana = JP.hiraToKata(JP.kataToHira(reading));
-    const q = await (await fetch(`${base}/audio_query?speaker=${speaker}&text=${encodeURIComponent(kana)}`, { method: 'POST' })).json();
+    const q = await (await fetch(`${base}/audio_query?speaker=${speaker}&text=${encodeURIComponent(kana)}`, { method: 'POST', signal: AbortSignal.timeout(15000) })).json();
     if (accent != null) {
       const ms = JP.morae(reading).map(JP.hiraToKata);
       const pos = accent === 0 ? ms.length : accent;
-      const ap = await fetch(`${base}/accent_phrases?speaker=${speaker}&is_kana=true&text=${encodeURIComponent(ms.map((x, i) => x + (i + 1 === pos ? "'" : '')).join(''))}`, { method: 'POST' });
+      const ap = await fetch(`${base}/accent_phrases?speaker=${speaker}&is_kana=true&text=${encodeURIComponent(ms.map((x, i) => x + (i + 1 === pos ? "'" : '')).join(''))}`, { method: 'POST', signal: AbortSignal.timeout(15000) });
       if (ap.ok) q.accent_phrases = await ap.json();
     }
     q.speedScale = 0.9; q.prePhonemeLength = 0.05; q.postPhonemeLength = 0.1;
-    const wav = await fetch(`${base}/synthesis?speaker=${speaker}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
+    const wav = await fetch(`${base}/synthesis?speaker=${speaker}`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
     if (!wav.ok) throw new Error('VOICEVOX synthesis failed');
     return wavToMp3(await wav.arrayBuffer());
   }

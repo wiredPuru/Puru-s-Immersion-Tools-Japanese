@@ -139,8 +139,9 @@ rt{font-size:.55em}
   async function invoke(action, params = {}) {
     let res;
     try {
-      res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, version: 6, params }) });
+      res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, version: 6, params }), signal: AbortSignal.timeout(action === 'sync' ? 600000 : 60000) });
     } catch (e) {
+      if (e && e.name === 'TimeoutError') throw new Error(`Anki didn't answer for a minute (${action}). Close any open Anki window (Preferences, Check Media, Browse dialogs) or wait for a sync to finish, then try again.`);
       throw new Error('Could not reach Anki. Is Anki open with AnkiConnect installed?');
     }
     if (!res.ok) throw new Error(`AnkiConnect answered HTTP ${res.status}. If it says forbidden, add this extension's origin to AnkiConnect's webCorsOriginList.`);

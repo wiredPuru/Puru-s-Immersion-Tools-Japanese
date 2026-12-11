@@ -31,9 +31,10 @@ const Clipper = (() => {
   }
 
   function seek(t) {
-    return new Promise(res => {
+    return new Promise((res, rej) => {
       if (Math.abs(hidden.currentTime - t) < 0.01) return res();
-      hidden.onseeked = () => { hidden.onseeked = null; res(); };
+      const to = setTimeout(() => { hidden.onseeked = null; rej(new Error('the video did not seek (timed out)')); }, 15000);
+      hidden.onseeked = () => { clearTimeout(to); hidden.onseeked = null; res(); };
       hidden.currentTime = t;
     });
   }
@@ -58,13 +59,20 @@ const Clipper = (() => {
     hidden.muted = false;
     await hidden.play();
     node.port.postMessage('start');
+    // never wait forever: stop if playback stalls for 8 s, or takes much longer than it should
+    const t0 = Date.now(), limit = ((end - start) / speed) * 1000 + 20000;
+    let last = hidden.currentTime, lastMove = Date.now(), stalled = false;
     await new Promise(res => {
       const tick = () => {
         if (hidden.currentTime >= end || hidden.ended) return res();
+        if (hidden.currentTime !== last) { last = hidden.currentTime; lastMove = Date.now(); }
+        else if (hidden.paused) hidden.play().catch(() => {});
+        if (Date.now() - lastMove > 8000 || Date.now() - t0 > limit) { stalled = true; return res(); }
         setTimeout(tick, 15);
       };
       tick();
     });
+    if (stalled && !chunks.length) { node.port.postMessage('stop'); hidden.pause(); hidden.playbackRate = 1; node.port.onmessage = null; throw new Error('the audio did not play (timed out)'); }
     node.port.postMessage('stop');
     hidden.pause(); hidden.playbackRate = 1;
     await new Promise(r => setTimeout(r, 60));

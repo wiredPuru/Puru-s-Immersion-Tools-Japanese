@@ -1525,8 +1525,9 @@ function blobToB64(blob) {
 async function frameAt(t) {
   if (!S.frameVideo) { S.frameVideo = document.createElement('video'); S.frameVideo.muted = true; S.frameVideo.preload = 'auto'; }
   const v = S.frameVideo;
-  if (v.dataset.url !== S.videoUrl) { v.src = S.videoUrl; v.dataset.url = S.videoUrl; await new Promise(r => v.onloadeddata = r); }
-  await new Promise(r => { v.onseeked = r; v.currentTime = t; });
+  const wait = (setup, ms) => new Promise(r => { const to = setTimeout(() => r(false), ms); setup(() => { clearTimeout(to); r(true); }); });
+  if (v.dataset.url !== S.videoUrl) { v.src = S.videoUrl; v.dataset.url = S.videoUrl; if (!await wait(done => v.onloadeddata = done, 15000)) { v.dataset.url = ''; return null; } }
+  if (!await wait(done => { v.onseeked = done; v.currentTime = t; }, 10000)) return null; // no picture rather than a stuck job
   return Clipper.frameFromVideo(v);
 }
 // Character ranges of each word in a line.
@@ -4961,9 +4962,11 @@ async function makeClips() {
         for (let k = 0; k < todo.length && !run.stop; k++) {
           const { i, idx } = todo[k], w = (wordsFor(i) || [])[idx]; if (!w) continue;
           msg(`${tag}: word card ${k + 1} of ${todo.length} (${w.base})…`, fr(0.02));
-          while (cardBusy) await sleep(200);
-          const r = await makeCard({ cue: i, idx, w }, false, { types: [want.wordType], decks: { [want.wordType]: wdeck } },
-            { batch: true, tags: [...tags, 'km-clip-word'] }).catch(e => ({ err: e.message }));
+          for (let t = 0; cardBusy && t < 900; t++) await sleep(200); // a card still being made (max 3 min)
+          cardBusy = false;
+          const r = await Promise.race([
+            makeCard({ cue: i, idx, w }, false, { types: [want.wordType], decks: { [want.wordType]: wdeck } }, { batch: true, tags: [...tags, 'km-clip-word'] }).catch(e => ({ err: e.message })),
+            sleep(150000).then(() => ({ err: `${w.base}: took over 2.5 minutes, skipped` }))]);
           if (r && r.ok) stats.words++; else if (r && r.dup) stats.wordDup++; else { stats.failed++; if (r && r.err) errs.push(Anki.explainError(String(r.err))); }
         }
       }
