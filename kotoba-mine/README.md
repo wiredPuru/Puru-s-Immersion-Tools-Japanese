@@ -394,6 +394,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.7 — Subtitles for a whole folder from Jimaku
+
+- Library → episode folder: **Find subtitles online** opens the Jimaku search with the show's name, and **✨ Auto-fill subtitles** does it all: searches Jimaku, AI picks the right show/season, then every episode WITHOUT Japanese subtitles (none attached, no folder file, no track inside the video) gets one.
+- Find subtitles online → pick a show: with a folder open, **Get for all episodes** does the same for that show.
+- How files are chosen: by episode number first (.srt over .ass, CC versions last), then season packs (.zip), then AI matches the rest by name (specials, odd numbering). Only the files needed are downloaded; they're placed like Import subtitles and show in the table.
+- Test: test/foldersubs.js (mock Jimaku + stub AI).
+
 ## 0.31.6 — Check card audio + pictures in Anki
 
 - Settings → Cards: **Check card audio + pictures in Anki** reads your last 400 Kotoba Mine notes, lists every [sound:…] / <img src> file and asks AnkiConnect (getMediaFilesNames) whether each is in Anki's media folder. All there → the cards are fine and a phone/AnkiWeb without audio or pictures means Anki's media sync is off or unfinished (steps shown). Some missing → it names them.

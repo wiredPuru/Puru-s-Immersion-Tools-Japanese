@@ -3792,6 +3792,7 @@ async function renderFolder(box) {
     ${F ? '<label class="btn small ghost" title="Pick a folder of subtitle files: each one is matched to its episode (by its number, then by AI). Or drop files / a folder on this list.">Import subtitles<input type="file" id="fdSubIn" webkitdirectory hidden></label>' : ''}
     ${F && F.handle ? `<button class="btn small ghost" type="button" id="fdSave" title="${isSaved ? 'Saved: find it again with the search box. Click to remove it.' : 'Keep this show in your list, with its subtitles, to open it again later'}">${isSaved ? '★ Saved' : '☆ Save show'}</button>` : ''}
     ${!F && S.folderSaved ? `<button class="btn small ghost" type="button" id="fdRe">Reconnect ${esc(S.folderSaved.video.name)}</button>` : ''}
+    ${F ? '<button class="btn small ghost" type="button" id="fdFindSubs" title="Search Jimaku for this show and get subtitles for the whole folder">Find subtitles online</button><button class="btn small ghost" type="button" id="fdAutoSubs" title="AI finds this show on Jimaku and fills every episode that has no Japanese subtitles">✨ Auto-fill subtitles</button>' : ''}
     ${F ? '<button class="btn small ghost" type="button" id="fdClear">Close folder</button>' : ''}
     <input type="file" id="folderVidIn" webkitdirectory hidden></div>`;
   if (!F) { box.innerHTML = shows + acts + '<p class="hint">Pick the folder with your episodes. Subtitles in it are matched to episodes by their names (S01E05, - 05, 第5話, [05] …); import others from anywhere with Import subtitles, or drop them here.</p>'; }
@@ -3838,6 +3839,8 @@ async function renderFolder(box) {
     box.querySelector('#fdNext').onclick = () => openEpisode(k < 0 ? 0 : k + 1);
     box.querySelector('#fdClear').onclick = async () => { await Folders.saveHandles({ video: null, subs: [] }); S.folder = null; S.folderSaved = null; renderEpPick(); renderFolder(box); };
     box.querySelector('#fdSubIn').onchange = e => importSubs([...e.target.files]);
+    box.querySelector('#fdFindSubs').onclick = () => openFolderSubSearch();
+    box.querySelector('#fdAutoSubs').onclick = () => folderAutoSubs();
     box.querySelector('#fdSave') && (box.querySelector('#fdSave').onclick = async () => {
       const list = await Folders.loadSaved().catch(() => []), at = list.findIndex(x => x.name === F.label);
       if (at >= 0) list.splice(at, 1); else list.unshift({ name: F.label, handle: F.handle, at: Date.now(), opened: Date.now(), eps: F.eps.length });
@@ -4036,11 +4039,100 @@ async function renderCalc(box) {
 
 // Import subtitles into the open folder: kept in Kotoba Mine (no need to keep the files), matched to episodes by
 // episode number, the rest by AI; you fix any in the table, and ones it can't place stay blank.
-async function importSubs(files) {
+// ---------- subtitles for the whole folder from Jimaku (his ask, 0.31.7) ----------
+// Episodes that already play with Japanese subtitles (yours, the folder's, or a track inside the video) are left alone.
+async function folderEpsWithoutJa() {
+  const F = S.folder; if (!F) return [];
+  const mem = (await chrome.storage.local.get('subMemory')).subMemory || {};
+  const out = [];
+  for (const ep of F.eps) {
+    const o = F.over[ep.name] || {}, m = mem[ep.name] || {};
+    if (!('ja' in o) && m.jp) continue;
+    if (epSub(ep, 'ja')) continue;
+    if (!('ja' in o) && embPick(await epTracks(ep), 'ja')) continue;
+    out.push(ep);
+  }
+  return out;
+}
+const subScore = n => (/\.srt$/i.test(n) ? 3 : /\.ass$/i.test(n) ? 2 : 1) - (/\b(cc|sdh)\b|\[cc\]/i.test(n) ? 0.5 : 0);
+// files: Jimaku's file list for one show → download what the folder needs, then place them like Import subtitles
+async function folderSubsOnline(entry, files, eps) {
   const F = S.folder; if (!F) { toast('Open a video folder first.'); return; }
+  eps = eps || await folderEpsWithoutJa();
+  if (!eps.length) { toast('Every episode in this folder already has Japanese subtitles.', 'ok', 4000); return; }
+  const job = Jobs.start('Subtitles from Jimaku · ' + (entry.title || F.label), { msg: `${eps.length} episodes need Japanese subtitles` });
+  try {
+    files = files || await SubSearch.jimakuFiles(entry.id, null, S.ss ? S.ss.keys.jimaku : (await chrome.storage.local.get('jimakuKey')).jimakuKey);
+    const single = files.filter(f => !/\.(zip|rar|7z)$/i.test(f.name)), packs = files.filter(f => /\.zip$/i.test(f.name));
+    const preset = {}, want = new Map(); // file name → File object or Jimaku file
+    const best = (list, ep) => list.filter(f => { const p = Folders.parseEp(f.name); return p.ep === ep.ep && (p.season == null || ep.season == null || p.season === ep.season); }).sort((a, b) => subScore(b.name) - subScore(a.name))[0];
+    let open = eps.filter(ep => { const f = ep.ep != null && best(single, ep); if (f) { want.set(f.name, f); preset[f.name] = ep.name; } return !f; });
+    // season packs (.zip) for the rest
+    const unpacked = [];
+    for (const z of packs.slice(0, 4)) {
+      if (!open.length) break;
+      job.update(`Opening ${z.name}…`, 0.15);
+      try { unpacked.push(...await SubSearch.fetchFiles(z.url, z.name)); } catch (e) { console.warn('zip', e); }
+      open = open.filter(ep => { const f = ep.ep != null && best(unpacked, ep); if (f) { want.set(f.name, f); preset[f.name] = ep.name; } return !f; });
+    }
+    // AI on the names for anything still open (numbering that doesn't match, specials, OVAs …)
+    if (open.length && S.settings.aiMode !== 'off') {
+      const pool = [...single, ...unpacked].filter(f => !want.has(f.name)).slice(0, 150);
+      if (pool.length) {
+        job.update('Asking AI to match the rest by name…', 0.3);
+        try {
+          const r = await AI.ask(`Match Japanese subtitle files to the video files of one show. Use episode numbers, titles and any other clues in the names. Skip a video if you are not sure.\n\nVideos:\n${open.map((ep, i) => `${i + 1}. ${ep.name}`).join('\n')}\n\nSubtitle files:\n${pool.map((f, i) => `${i + 1}. ${f.name}`).join('\n')}\n\nReply with JSON only: {"pairs":[{"video":<video number>,"subtitle":<subtitle number>}]}`, { json: true });
+          for (const p of (r && r.pairs) || []) { const ep = open[+p.video - 1], f = pool[+p.subtitle - 1]; if (ep && f && !Object.values(preset).includes(ep.name) && !want.has(f.name)) { want.set(f.name, f); preset[f.name] = ep.name; } }
+          open = open.filter(ep => !Object.values(preset).includes(ep.name));
+        } catch (e) { console.warn('AI match', e); }
+      }
+    }
+    if (!want.size) { job.done(`Jimaku has no files that fit these ${eps.length} episodes.`, 'err'); return; }
+    const got = []; let k = 0;
+    for (const [name, f] of want) {
+      job.update(`Downloading ${++k} of ${want.size}…`, 0.35 + 0.45 * k / want.size);
+      try { got.push(f instanceof File ? f : (await SubSearch.fetchFiles(f.url, f.name))[0]); } catch (e) { console.warn('download', name, e); }
+    }
+    job.update('Placing them in the folder…', 0.85);
+    await importSubs(got, { eps, preset, job });
+  } catch (e) { job.done('Could not get subtitles: ' + e.message, 'err'); }
+}
+// Library → folder: search Jimaku for this show, let AI pick the right entry, fill every episode that has no Japanese subtitles
+async function folderAutoSubs() {
+  const F = S.folder; if (!F) return;
+  const key = (await chrome.storage.local.get('jimakuKey')).jimakuKey;
+  if (!key) { toast('Add your Jimaku API key first (in Find subtitles online).', '', 5000); openFolderSubSearch(); return; }
+  const eps = await folderEpsWithoutJa();
+  if (!eps.length) { toast('Every episode in this folder already has Japanese subtitles.', 'ok', 4000); return; }
+  await loadShowTitles();
+  const queries = [...new Set([folderTitle(F), SubSearch.guessTitle(F.eps[0].name), SubSearch.guessTitle(F.label)].filter(q => q && q.length > 1))];
+  const seen = new Map();
+  for (const q of queries) { try { for (const x of await SubSearch.jimakuSearch(q, key)) if (!seen.has(x.id)) seen.set(x.id, x); } catch (e) { console.warn('jimaku', q, e); } if (seen.size >= 8) break; }
+  const list = [...seen.values()].slice(0, 20);
+  if (!list.length) { toast(`Jimaku found nothing for "${queries[0]}". Try another name.`, 'err', 5000); openFolderSubSearch(); return; }
+  let pick = list[0];
+  if (list.length > 1 && S.settings.aiMode !== 'off') {
+    try {
+      const r = await AI.ask(`A folder of anime video files: "${F.label}" (${F.eps.length} files, e.g. ${F.eps.slice(0, 3).map(e => e.name).join(' | ')}). Which of these Jimaku entries is the same show and season? If none is, answer 0.\n\n${list.map((x, i) => `${i + 1}. ${x.title} / ${x.ja} / ${x.romaji}`).join('\n')}\n\nReply with JSON only: {"pick":<number>}`, { json: true });
+      const n = +(r && r.pick);
+      if (n === 0) { toast('AI found no matching show on Jimaku. Pick one yourself.', '', 5000); openFolderSubSearch(); return; }
+      if (list[n - 1]) pick = list[n - 1];
+    } catch (e) { console.warn('AI pick', e); }
+  }
+  toast(`Getting Japanese subtitles for ${eps.length} episode${eps.length > 1 ? 's' : ''} from Jimaku: ${pick.title}`, 'ok', 4000);
+  await folderSubsOnline(pick, null, eps);
+}
+async function openFolderSubSearch() {
+  const F = S.folder; if (!F) return;
+  await loadShowTitles();
+  await openSubSearch(folderTitle(F) !== F.label ? folderTitle(F) : SubSearch.guessTitle(F.eps[0] ? F.eps[0].name : F.label));
+}
+async function importSubs(files, opts = {}) {
+  const F = S.folder; if (!F) { toast('Open a video folder first.'); return; }
+  const EPS = opts.eps || F.eps; // online import: only the episodes still without Japanese subtitles
   const subs = files.filter(f => Folders.SUB.test(f.name));
   if (!subs.length) { toast('No subtitle files (.srt .ass .ssa .vtt) there.'); return; }
-  const job = Jobs.start('Importing subtitles · ' + F.label, { msg: `${subs.length} files` });
+  const job = opts.job || Jobs.start('Importing subtitles · ' + F.label, { msg: `${subs.length} files` });
   try {
     const items = [];
     for (const [k, f] of subs.entries()) {
@@ -4057,26 +4149,31 @@ async function importSubs(files) {
     F.imports = all[F.label] = [...keep, ...items.map(i => ({ name: i.name, lang: i.lang }))];
     await chrome.storage.local.set({ folderImports: all });
     // 1. by episode number
-    const plan = {}, seasons = new Set(F.eps.map(e => e.season).filter(x => x != null));
+    const plan = {}, seasons = new Set(EPS.map(e => e.season).filter(x => x != null));
     const left = { ja: items.filter(i => i.lang === 'ja'), en: items.filter(i => i.lang === 'en') };
     const put = (ep, lang, sub) => { (plan[ep.name] = plan[ep.name] || {})[lang] = sub.name; left[lang] = left[lang].filter(x => x !== sub); };
-    for (const lang of ['ja', 'en']) for (const ep of F.eps) {
+    // 0. picks made before downloading (online import: by number or by AI on the file names)
+    for (const [fname, epName] of Object.entries(opts.preset || {})) {
+      const ep = EPS.find(e => e.name === epName), sub = [...left.ja, ...left.en].find(x => x.name === fname);
+      if (ep && sub && !(plan[ep.name] || {})[sub.lang]) put(ep, sub.lang, sub);
+    }
+    for (const lang of ['ja', 'en']) for (const ep of EPS) {
       if (ep.ep == null) continue;
       const m = left[lang].filter(s => s.ep === ep.ep && (s.season == null || ep.season == null || s.season === ep.season || seasons.size <= 1));
       if (m.length === 1 || (m.length > 1 && ep.season != null && (m = m.filter(s => s.season === ep.season)).length === 1)) put(ep, lang, m[0]);
     }
     // 2. the rest by AI (names only)
     let byAI = 0;
-    const need = lang => F.eps.filter(ep => !(plan[ep.name] || {})[lang]);
+    const need = lang => EPS.filter(ep => !(plan[ep.name] || {})[lang]);
     if (S.settings.aiMode !== 'off' && (left.ja.length && need('ja').length || left.en.length && need('en').length)) {
       job.update('Asking AI to match the rest…', 0.6);
       try {
-        const eps = F.eps.map((ep, i) => `${i + 1}. ${ep.name}`).join('\n');
+        const eps = EPS.map((ep, i) => `${i + 1}. ${ep.name}`).join('\n');
         const subsTxt = [...left.ja, ...left.en].map((s, i) => `${i + 1}. [${s.lang === 'ja' ? 'Japanese' : 'English'}] ${s.name}`).join('\n');
         const r = await AI.ask(`Match subtitle files to the video files of one show. Use episode numbers, titles and any other clues in the names. Skip a subtitle if you are not sure.\n\nVideos:\n${eps}\n\nSubtitles:\n${subsTxt}\n\nReply with JSON only: {"pairs":[{"video":<video number>,"subtitle":<subtitle number>}]}`, { json: true });
         const subsAll = [...left.ja, ...left.en];
         for (const p of (r && r.pairs) || []) {
-          const ep = F.eps[+p.video - 1], sub = subsAll[+p.subtitle - 1];
+          const ep = EPS[+p.video - 1], sub = subsAll[+p.subtitle - 1];
           if (!ep || !sub || (plan[ep.name] || {})[sub.lang] || !left[sub.lang].includes(sub)) continue;
           put(ep, sub.lang, sub); byAI++;
         }
@@ -4090,7 +4187,7 @@ async function importSubs(files) {
     }
     await chrome.storage.local.set({ subMemory: mem, folderOver: F.over });
     const matched = Object.keys(plan).length, blank = left.ja.length + left.en.length;
-    const msg = `${items.length} subtitle file${items.length === 1 ? '' : 's'} imported · ${matched} of ${F.eps.length} episodes matched${byAI ? ` (${byAI} by AI)` : ''}${blank ? ` · ${blank} not placed (pick them in the table)` : ''}.`;
+    const msg = `${items.length} subtitle file${items.length === 1 ? '' : 's'} imported · ${matched} of ${F.eps.length} episodes matched${opts.eps ? ` (of ${EPS.length} without Japanese subtitles)` : ''}${byAI ? ` (${byAI} by AI)` : ''}${blank ? ` · ${blank} not placed (pick them in the table)` : ''}.`;
     const k = curEpisodeIndex(), reload = k >= 0 && plan[F.eps[k].name];
     job.done(msg, 'ok', reload ? [['Load them for this episode', () => openEpisode(k)]] : []);
     toast(msg, 'ok', 5000);
@@ -5632,13 +5729,20 @@ $('#ssList').addEventListener('click', async e => {
       if (!ep) SubSearch.saveCount(x.id, files, n => Folders.parseEp(n).ep);
       if (!files.length && ep) { files = await SubSearch.jimakuFiles(x.id, null, S.ss.keys.jimaku); SubSearch.saveCount(x.id, files, n => Folders.parseEp(n).ep); ssMsg(`No files tagged episode ${ep}; showing all ${files.length} files of ${x.title}.`); }
       else ssMsg(`${files.length} files for ${x.title}${ep ? `, episode ${ep}` : ''}.`);
-      S.ss.files = files;
+      S.ss.files = files; S.ss.entry = x;
       ssFiles();
-      $('#ssList').insertAdjacentHTML('afterbegin', '<div class="ss-item ss-back" data-back="1">← Back to shows</div>');
+      $('#ssList').insertAdjacentHTML('afterbegin', '<div class="ss-item ss-back" data-back="1">← Back to shows</div>'
+        + (S.folder ? `<div class="ss-item ss-all"><span><b>Whole folder</b> · ${esc(folderTitle(S.folder))}: every episode without Japanese subtitles gets its file (by number, then AI)</span><button class="btn small" type="button" data-ssall>Get for all episodes</button></div>` : ''));
     } catch (err) { ssMsg(err.message, true); }
     return;
   }
   if (e.target.closest('[data-back]')) { $('#dlgSubSearch form').requestSubmit(); return; }
+  if (e.target.closest('[data-ssall]')) {
+    const x = S.ss.entry; $('#dlgSubSearch').close();
+    // the list shown may be one episode's files: fetch the show's full list
+    folderSubsOnline(x, +$('#ssEp').value ? null : S.ss.files);
+    return;
+  }
   const row = e.target.closest('[data-file]'); if (!row) return;
   const f = S.ss.files[+row.dataset.file];
   ssMsg('Downloading ' + f.name + '…');
