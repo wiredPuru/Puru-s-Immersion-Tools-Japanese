@@ -1497,6 +1497,28 @@ function breakdownHTML(bd, highlight) {
 }
 
 // ---------- cards ----------
+// Are the audio + pictures of Kotoba Mine cards really in Anki's media folder on this computer? (his phone showed none, 0.31.6)
+async function checkCardMedia() {
+  const ids = (await Anki.invoke('findNotes', { query: '"note:Kotoba Mine*"' })).slice(-400);
+  const refs = new Set();
+  for (let k = 0; k < ids.length; k += 100) {
+    for (const n of await Anki.invoke('notesInfo', { notes: ids.slice(k, k + 100) }))
+      for (const f of Object.values(n.fields || {})) for (const m of String(f.value || '').matchAll(/\[sound:([^\]]+)\]|src="([^"]+)"/g)) { const x = m[1] || m[2]; if (!/^(https?:|data:)/.test(x)) refs.add(x); }
+  }
+  const have = new Set(await Anki.invoke('getMediaFilesNames', { pattern: 'kotobamine_*' }));
+  const ours = [...refs].filter(x => x.startsWith('kotobamine_')), missing = ours.filter(x => !have.has(x)), odd = [...refs].filter(x => !x.startsWith('kotobamine_'));
+  return { notes: ids.length, files: ours.length, missing, odd };
+}
+const MEDIA_SYNC_HELP = 'On the computer: Anki → Settings (Preferences) → Syncing → tick "Synchronize audio and images too", press Sync and leave Anki open until the media sync at the bottom finishes. On the phone: AnkiMobile → Settings → Syncing → media on; AnkiDroid → Settings → Sync → "Fetch media on sync" on. Then sync the phone again.';
+$('#setCheckMedia') && ($('#setCheckMedia').onclick = async () => {
+  const out = $('#setCheckMediaMsg'); out.textContent = 'Checking…';
+  try {
+    const r = await checkCardMedia();
+    out.textContent = !r.notes ? 'No Kotoba Mine cards in Anki yet.'
+      : r.missing.length ? `${r.missing.length} of ${r.files} audio/picture files of your last ${r.notes} Kotoba Mine notes are missing from Anki on this computer (e.g. ${r.missing.slice(0, 3).join(', ')}). In Anki run Tools → Check Media, then make those cards again.`
+      : `All ${r.files} audio and picture files of your last ${r.notes} Kotoba Mine notes are in Anki on this computer, so the cards are fine. If your phone doesn't show them, it's Anki's media sync: ${MEDIA_SYNC_HELP}`;
+  } catch (e) { out.textContent = 'Anki: ' + e.message; }
+});
 function blobToB64(blob) {
   return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(blob); });
 }

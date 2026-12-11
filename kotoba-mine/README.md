@@ -394,6 +394,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.31.6 — Check card audio + pictures in Anki
+
+- Settings → Cards: **Check card audio + pictures in Anki** reads your last 400 Kotoba Mine notes, lists every [sound:…] / <img src> file and asks AnkiConnect (getMediaFilesNames) whether each is in Anki's media folder. All there → the cards are fine and a phone/AnkiWeb without audio or pictures means Anki's media sync is off or unfinished (steps shown). Some missing → it names them.
+- Why: cards store media with AnkiConnect storeMediaFile (real MP3 / JPEG, plain kotobamine_… names, [sound:] and <img src>), which AnkiWeb syncs like any media, as long as media sync is on and finishes.
+- Test: test/mediacheck.js.
+
 ## 0.31.5 — Tidier subtitle lists; clip names
 
 - Episode folder dropdowns: subtitles with this episode's number come first ("Episode 5" group), then the folder's other files and the imported ones, each in episode order. Names are tidied ([JPN], Netflix ja[cc], 1080p… removed); hover shows the full name.
