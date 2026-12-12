@@ -3220,6 +3220,17 @@ function queueMany(entries) {
   }
   saveQueue(); toast(`Queued ${n} word${n === 1 ? '' : 's'}. Review them in the Queue tab.`, 'ok', 2500, [['Open Queue', () => showTab('queue')]]);
 }
+const qTypes = () => Object.entries(Anki.TYPES).filter(([, T]) => !T.hidden);
+function qCardSetText() {
+  const on = qTypes().filter(([id]) => S.settings['ct_' + id]).map(([, T]) => T.label.replace(/\s*\(.*$/, ''));
+  return (on.length ? on.join(' + ') : 'no card type ticked') + (S.settings.chooseCtx ? ' · with context lines' : '');
+}
+function qCardSetSummary() { const el = $('#qCardSetSum'); if (el) el.textContent = qCardSetText(); }
+function qCardSetHTML() {
+  return `<details class="q-cardset" id="qCardSet"${S.qSetOpen ? ' open' : ''}><summary>Cards: <span id="qCardSetSum">${esc(qCardSetText())}</span></summary>
+    ${qTypes().map(([id, T]) => `<div class="ct-row"><label class="chk" title="${esc(T.label)}"><input type="checkbox" data-qct="${id}"${S.settings['ct_' + id] ? ' checked' : ''}> ${esc(T.label.replace(/\s*\(.*$/, ''))}</label><input data-qdeck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('')}
+    <label class="chk"><input type="checkbox" id="qCtx"${S.settings.chooseCtx ? ' checked' : ''}> Include the extra context lines</label></details>`;
+}
 function renderQueue() {
   const head = $('#queueHead'), box = $('#queueList');
   if (!S.cues.length) { head.innerHTML = '<p class="hint" style="padding:12px">Open subtitles first.</p>'; box.innerHTML = ''; return; }
@@ -3227,7 +3238,8 @@ function renderQueue() {
   head.innerHTML = `<div class="q-head"><b>${q.length} word${q.length === 1 ? '' : 's'} queued</b>
     ${q.length ? `<button class="btn small" type="button" id="qMake" ${S.batchRun ? 'disabled' : ''}>Make all cards</button><button class="btn small ghost" type="button" id="qClear">Clear</button>` : ''}
     ${S.batchRun ? '<button class="btn small ghost" type="button" id="qStop">Stop</button>' : ''}</div>
-    <p class="hint">Press ${keyName(S.settings.hotkeys.queue)} on a word while watching, or queue i+1 words from the Mine tab. Each card uses your card types from Settings. Pick a different line with "Lines".</p>
+    <p class="hint">Press ${keyName(S.settings.hotkeys.queue)} on a word while watching, or queue i+1 words from the Mine tab. Pick a different line with "Lines".</p>
+    ${qCardSetHTML()}
     <div class="hint" id="qMsg">${esc(S.batchMsg || '')}</div>`;
   box.innerHTML = q.map((it, n) => {
     const ws = wordsFor(it.cue) || []; const w = ws[it.idx];
@@ -3244,6 +3256,11 @@ function renderQueue() {
   }).join('');
   box.querySelectorAll('[data-t]').forEach(el => el.classList.add('target'));
   q.forEach(async (it, n) => { const w = (wordsFor(it.cue) || [])[it.idx]; if (!w) return; const info = await lookupWord(w).catch(() => null); const el = box.querySelector(`[data-qm="${n}"]`); if (el && info) el.textContent = shortEnglish(info.en); });
+  // 0.32.4 (his ask): change card types / decks / context right here; same saved defaults as C and Settings → Cards
+  head.querySelectorAll('[data-qct]').forEach(c => c.onchange = () => { S.settings['ct_' + c.dataset.qct] = c.checked; saveSettings(); qCardSetSummary(); });
+  head.querySelectorAll('[data-qdeck]').forEach(i => i.onchange = () => { const t = i.dataset.qdeck, T = Anki.TYPES[t], base = T.deck ? `${S.settings.deck}::${T.deck}` : S.settings.deck, v = i.value.trim(); S.settings['ctDeck_' + t] = v && v !== base ? v : ''; i.value = defaultDeck(t); saveSettings(); });
+  const qc = head.querySelector('#qCtx'); if (qc) qc.onchange = () => { S.settings.chooseCtx = qc.checked; saveSettings(); qCardSetSummary(); };
+  const qd = head.querySelector('#qCardSet'); if (qd) qd.ontoggle = () => { S.qSetOpen = qd.open; };
   $('#qMake') && ($('#qMake').onclick = () => runQueue());
   $('#qClear') && ($('#qClear').onclick = () => { S.queue = []; saveQueue(); renderQueue(); });
   $('#qStop') && ($('#qStop').onclick = () => { S.batchStop = true; });
@@ -3252,7 +3269,7 @@ $('#queueList').addEventListener('click', async e => {
   const row = e.target.closest('.q-row'); if (!row) return;
   const n = +row.dataset.n, it = S.queue[n];
   if (e.target.closest('[data-del]')) { S.queue.splice(n, 1); saveQueue(); renderQueue(); return; }
-  if (e.target.closest('[data-force]')) { const r = await makeCard({ cue: it.cue, idx: it.idx, w: wordsFor(it.cue)[it.idx] }, false, null, { batch: true, force: true }); if (r && r.ok) { S.queue.splice(n, 1); saveQueue(); } renderQueue(); return; }
+  if (e.target.closest('[data-force]')) { const r = await makeCard({ cue: it.cue, idx: it.idx, w: wordsFor(it.cue)[it.idx] }, !!S.settings.chooseCtx, null, { batch: true, force: true }); if (r && r.ok) { S.queue.splice(n, 1); saveQueue(); } renderQueue(); return; }
   const alt = e.target.closest('[data-alt]');
   if (alt) {
     // the list stays open while you play lines; Lines ▴ closes it
@@ -3281,7 +3298,7 @@ async function runQueue() {
     S.batchMsg = `Making ${k + 1} of ${items.length}: ${it.key}…`; renderQueue();
     while (cardBusy) await new Promise(r => setTimeout(r, 200));
     const w = (wordsFor(it.cue) || [])[it.idx];
-    const r = w ? await makeCard({ cue: it.cue, idx: it.idx, w }, false, null, { batch: true }) : { err: 'line changed' };
+    const r = w ? await makeCard({ cue: it.cue, idx: it.idx, w }, !!S.settings.chooseCtx, null, { batch: true }) : { err: 'line changed' };
     if (r && r.ok) { made++; S.queue.splice(S.queue.indexOf(it), 1); }
     else if (r && r.dup) { dups++; it.state = 'dup'; }
     else { errs++; it.state = 'err'; it.err = r && r.err; }

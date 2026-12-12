@@ -393,6 +393,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.4 — Queue shows and changes the card types
+
+- Queue tab: "Cards: Word listening · with context lines" shows what "Make all cards" will make. Open it to tick card types, change decks and the extra-context-lines box right there. These are the same saved defaults as the Make card window (C) and Settings → Cards.
+
 ## 0.32.3 — No more Shift+Q
 
 - Shift+Q (card with extra context lines) and the pop-up's "With context" button are gone. Whether cards get the extra context lines is now a saved default: the checkbox in the Make card window (C) or Settings → Cards ("Include the extra context lines"). Q and "Add card" follow it.

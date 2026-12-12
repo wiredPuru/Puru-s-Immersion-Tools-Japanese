@@ -62,7 +62,7 @@ IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders
 - **Load subtitles**: `openSubs(file)` → `loadSubText` → `loadCues(cues, name)` → `speakerSetup` (regex, then AI) → `analyzeEpisode()` → `renderTranscript/renderSubtitle` → `Library.remember` → `subMemSet({jp})`. English: `loadEnglish`.
 - **Hover**: `showPopup(h)` → `lookupWord(w)` (dictionaries + pitch) → `wordStatusLine` (Migaku/Anki status, Open in Anki), `markRowHTML` (status buttons).
 - **Breakdown**: `getBreakdown(i)` → `AI.ask(AI.breakdownPrompt…)`, cached in `S.aiCache` + `bdCache`; reading mismatches → `wordFixes`.
-- **Card types**: `settings.ct_<type>` / `ctDeck_<type>` = defaults for every mine; the C chooser (`openCardChooser`) writes back to them (+ `chooseCtx`).
+- **Card types**: `settings.ct_<type>` / `ctDeck_<type>` = defaults for every mine; the C chooser (`openCardChooser`) and the Queue tab's `#qCardSet` (`qCardSetHTML`) write back to them (+ `chooseCtx`, used by Q and batches).
 - **Make a card**: `makeCard(target, withContext, pick, opt)` (guarded by `cardBusy`): breakdown + AI card text → `cardReadingFixes` → picture `frameAt`/`Clipper.frameFromVideo` + audio `Clipper.record` → word audio + pitch clips → `Anki.storeMedia` + `Anki.addNote` per chosen card type (`Anki.TYPES`, deck `Deck::Type`). Every step has a time limit.
 - **Clips**: `openClips()` dialog → `makeClips()`: per clip, word cards (`makeCard`), `clipCapture` (2× speed PCM), clip cards, files (ffmpeg script or folder handle).
 - **Folder**: `pickVideoFolder` → `folderFromHandles` → `renderFolder(box)` (table, `subOptions`, embedded-track probe `epTracks`), `importSubs(files, {eps, preset})`, Jimaku whole-folder `folderAutoSubs` / `folderSubsOnline`.

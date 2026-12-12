@@ -743,3 +743,7 @@ button.xn:hover{color:var(--ink)}
 
 /* 0.32.0 grammar form toggles under breakdown notes */
 .bd-form{margin:4px 0 0;font-size:13px}.bd-form summary{cursor:pointer;color:#7cc4ff;width:max-content}.bd-form div{margin:3px 0 0 14px;color:var(--ink)}.bd-form-ex{font-style:italic;opacity:.85}
+
+/* 0.32.4 queue card settings */
+.q-cardset{margin:6px 0 4px;font-size:13px}.q-cardset summary{cursor:pointer;color:var(--mute)}.q-cardset summary span{color:var(--ink)}.q-cardset [data-qdeck]{font-size:12px}
+.q-cardset input[type=checkbox]{flex-shrink:0}

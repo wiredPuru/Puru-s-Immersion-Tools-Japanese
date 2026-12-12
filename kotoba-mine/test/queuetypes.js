@@ -1,0 +1,33 @@
+// 0.32.4: the Queue tab shows and changes the card types / decks / context the batch will use (same saved defaults as C)
+const { chromium } = require('./pw');
+const path = require('path');
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-qt-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'fixline.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 3);
+  await v(() => { const ws = wordsFor(1); const idx = ws.findIndex(w => w.surface === '京都'); window.__km.queue = [{ key: ws[idx].base, cue: 1, idx }]; showTab('queue'); });
+  await page.waitForTimeout(300);
+  const sum = () => v(() => document.getElementById('qCardSetSum').textContent);
+  check('queue shows what the batch will make', /Sentence cloze \+ Listening cloze/.test(await sum()), await sum());
+  check('closed by default', await v(() => !document.getElementById('qCardSet').open));
+  await page.click('#qCardSet summary');
+  await page.uncheck('[data-qct=cloze]'); await page.uncheck('[data-qct=listenCloze]'); await page.check('[data-qct=wordListen]'); await page.check('#qCtx');
+  await page.screenshot({ path: out + 'shot_queuetypes.png', clip: { x: 880, y: 40, width: 420, height: 420 } });
+  check('summary follows the ticks', /^Word listening · with context lines$/.test(await sum()), await sum());
+  await page.fill('[data-qdeck=wordListen]', 'My Deck::Ears'); await page.press('[data-qdeck=wordListen]', 'Tab');
+  check('saved as the defaults', await v(async () => { const s = (await chrome.storage.local.get('settings')).settings; return s.ct_wordListen && !s.ct_cloze && !s.ct_listenCloze && s.chooseCtx && s.ctDeck_wordListen === 'My Deck::Ears'; }));
+  const got = await v(async () => { const got = []; window.makeCard = (t, c, pick) => { got.push({ c, pick }); return Promise.resolve({ ok: true }); }; await runQueue(); return got; });
+  check('batch uses context + saved types (no per-line pick)', got.length === 1 && got[0].c === true && got[0].pick === null, JSON.stringify(got));
+  check('C window shows the same ticks', await v(() => { const ws = wordsFor(1); openCardChooser({ cue: 1, idx: 0, w: ws[0] }); const t = [...document.querySelectorAll('#chooseList [data-ct]')].filter(c => c.checked).map(c => c.dataset.ct).join(); document.getElementById('dlgChoose').close(); return t === 'wordListen' && document.getElementById('chooseCtx').checked; }));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();
