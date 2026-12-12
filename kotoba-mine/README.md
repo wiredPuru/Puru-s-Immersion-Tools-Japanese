@@ -394,6 +394,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.2 — Make card (C) remembers your card types
+
+- The card types, decks and "extra context lines" you pick in the Make card window become the defaults: the next mine (hotkey or C) uses them, and Settings → Cards shows the same ticks. Sentence cloze + listening cloze is only the first-time default.
+
 ## 0.32.1 — Prime listening: lines you go back to get the full prime
 
 - When you jump back (← / ↓ / transcript click / scrubbing), every line up to the furthest one you'd reached primes in full: no words skipped (the last-40-words rule, names already said, うん/えっと), normal reading time, and even short lines pause for their English.

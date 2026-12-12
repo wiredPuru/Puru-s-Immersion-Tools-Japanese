@@ -3303,6 +3303,7 @@ async function openCardChooser(target) {
   $('#chooseList').innerHTML = Object.entries(Anki.TYPES).filter(([, T]) => !T.hidden).map(([id, T]) =>
     `<div class="ct-row"><label class="chk"><input type="checkbox" data-ct="${id}" ${S.settings['ct_' + id] ? 'checked' : ''}> ${esc(T.label)}</label>
      <input data-deck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('');
+  $('#chooseCtx').checked = !!S.settings.chooseCtx;
   dlg.showModal();
   Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
 }
@@ -3311,6 +3312,11 @@ $('#chooseGo').onclick = e => {
   const types = [...document.querySelectorAll('#chooseList [data-ct]')].filter(c => c.checked).map(c => c.dataset.ct);
   if (!types.length) { toast('Tick at least one card type.'); return; }
   const decks = {}; document.querySelectorAll('#chooseList [data-deck]').forEach(i => decks[i.dataset.deck] = i.value);
+  // 0.32.2 (his ask): what you pick here becomes the default for every card (same as Settings → Cards)
+  document.querySelectorAll('#chooseList [data-ct]').forEach(c => S.settings['ct_' + c.dataset.ct] = c.checked);
+  for (const [t, d] of Object.entries(decks)) { const base = (Anki.TYPES[t].deck ? `${S.settings.deck}::${Anki.TYPES[t].deck}` : S.settings.deck); S.settings['ctDeck_' + t] = d.trim() && d.trim() !== base ? d.trim() : ''; }
+  S.settings.chooseCtx = $('#chooseCtx').checked;
+  saveSettings();
   $('#dlgChoose').close();
   makeCard(S.chooseTarget, $('#chooseCtx').checked, { types, decks });
 };
