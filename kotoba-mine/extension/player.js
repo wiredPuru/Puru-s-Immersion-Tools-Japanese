@@ -7,24 +7,24 @@ const esc = JP.esc;
 
 const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
-  ctxBefore: 0, ctxAfter: 0, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
+  ctxBefore: 0, ctxAfter: 0, chooseCtx: false, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
-  hotkeys: { card: 'q', cardContext: 'Q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
+  hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
   pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
-  card: 'Make card from hovered word', cardContext: 'Make card with extra context lines',
+  card: 'Make card from hovered word (types + context from the Make card window / Settings → Cards)',
   breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
   playPause: 'Play / pause', back5: 'Back 5 s', fwd5: 'Forward 5 s', offMinus: 'Subtitles earlier', offPlus: 'Subtitles later',
   autoPause: 'Toggle auto-pause', mine: 'Show the Mine list (words to mine)', level: 'Show your level and what to learn next', english: 'English subtitles: show / blur / hide', chooseCard: 'Make card, choosing types and decks', undoCard: 'Undo the last card', markKnown: 'Mark hovered word known (again: unmark)', markIgnore: 'Ignore hovered word (names, filler)', queue: 'Add hovered word to the mining queue', shadow: 'Shadowing mode on / off', help: 'Show this hotkey list', playWord: 'Hear the hovered word on its own'
 };
 const HOTKEY_GROUPS = [
-  ['Cards', ['card', 'cardContext', 'chooseCard', 'queue', 'undoCard']],
+  ['Cards', ['card', 'chooseCard', 'queue', 'undoCard']],
   ['Words', ['playWord', 'markKnown', 'markIgnore', 'breakdown']],
   ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
@@ -43,6 +43,7 @@ const video = $('#video');
 async function loadSettings() {
   const st = await chrome.storage.local.get('settings');
   S.settings = { ...DEFAULTS, ...(st.settings || {}), hotkeys: { ...DEFAULTS.hotkeys, ...((st.settings || {}).hotkeys || {}) } };
+  delete S.settings.hotkeys.cardContext; // 0.32.3: Shift+Q removed (context lines are a saved default now)
   // v0.9.1: arrows move between lines (← →), ↓ replays, ↑ opens the breakdown. Keys you set yourself are kept.
   if (((st.settings || {}).hkv || 1) < 2) {
     const OLD = { breakdown: 'b', prevLine: 'a', nextLine: 'd', replay: 's', back5: 'ArrowLeft', fwd5: 'ArrowRight' };
@@ -1097,7 +1098,6 @@ async function showPopup(h) {
   if (info.ja.length) html += `<div class="pp-sec" id="ppJa"><h4><span>国語辞典</span><button class="btn small ghost" id="ppTranslate" type="button">English</button></h4></div><div id="ppJaEn"></div>`;
   if (info.en.length) html += `<div class="pp-sec" id="ppEn"><h4><span>ENGLISH</span></h4></div>`;
   html += `<div class="pp-actions"><button class="btn small" id="ppCard" type="button">Add card (${keyName(S.settings.hotkeys.card)})</button>
-    <button class="btn small ghost" id="ppCardCtx" type="button">With context (${keyName(S.settings.hotkeys.cardContext)})</button>
     <button class="btn small ghost" id="ppQueue" type="button">Queue (${keyName(S.settings.hotkeys.queue)})</button>
     <button class="btn small ghost" id="ppChoose" type="button">Choose type (${keyName(S.settings.hotkeys.chooseCard)})</button>
     <button class="btn small ghost" id="ppBd" type="button">Break down (${keyName(S.settings.hotkeys.breakdown)})</button>
@@ -1113,10 +1113,9 @@ async function showPopup(h) {
   };
   if (info.ja.length) addEntries($('#ppJa'), info.ja, 3);
   if (info.en.length) addEntries($('#ppEn'), info.en, 3);
-  $('#ppCard').onclick = () => makeCard(h, false);
+  $('#ppCard').onclick = () => makeCard(h, !!S.settings.chooseCtx);
   $('#ppSay') && ($('#ppSay').onclick = () => playWordAudio(info, true));
   // the word is only said when you click 🔊 (or press R)
-  $('#ppCardCtx').onclick = () => makeCard(h, true);
   $('#ppChoose').onclick = () => openCardChooser(h);
   $('#ppQueue').onclick = () => queueAdd(h);
   $('#ppBd').onclick = () => { holdAtLineEnd(h.cue); openBreakdown(h.cue); };
@@ -5097,8 +5096,7 @@ document.addEventListener('keydown', e => {
   else if (is('listenMode')) { const o = ['normal', 'prime', 'primePlus']; setListenMode(o[(o.indexOf(S.settings.listenMode) + 1) % 3], true); }
   else if (is('sceneStart')) sceneMark('a');
   else if (is('sceneEnd')) sceneMark('b');
-  else if (is('cardContext')) makeCard(hoverOrActive(), true);
-  else if (is('card')) makeCard(hoverOrActive(), false);
+  else if (is('card')) makeCard(hoverOrActive(), !!S.settings.chooseCtx); // 0.32.3: Shift+Q gone, context is a saved default
   else if (is('breakdown') || ((k === 'b' || k === 'B') && !Object.values(hk).includes(k))) toggleBreakdown(); // B always works too, unless you gave it to something else
   else if (is('transcript')) toggleTranscript();
   else if (is('mine')) showTab(S.tab === 'mine' ? 'transcript' : 'mine');

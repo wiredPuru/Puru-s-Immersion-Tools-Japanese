@@ -18,7 +18,6 @@ If that route ever fails, Settings → AI → "Anthropic API key" works with a p
 | Key | Action |
 |---|---|
 | Q | Card from the hovered word (sentence only) |
-| Shift+Q | Card with extra context lines (default 1 before, 1 after) |
 | [ / ] | Scene: mark the first line, then the last line (or drag across lines in the transcript) |
 | ↑ or B | Sentence breakdown for the current line. If the video is playing, the line finishes, then it pauses there so the subtitle stays up |
 | T | Show / hide the transcript |
@@ -393,6 +392,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
+
+## 0.32.3 — No more Shift+Q
+
+- Shift+Q (card with extra context lines) and the pop-up's "With context" button are gone. Whether cards get the extra context lines is now a saved default: the checkbox in the Make card window (C) or Settings → Cards ("Include the extra context lines"). Q and "Add card" follow it.
 
 ## 0.32.2 — Make card (C) remembers your card types
 

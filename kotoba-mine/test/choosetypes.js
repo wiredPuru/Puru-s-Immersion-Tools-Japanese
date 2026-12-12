@@ -36,6 +36,14 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.click('#btnSettings');
   await page.waitForTimeout(300);
   check('Settings → Cards shows the same ticks', await v(() => { const b = document.querySelector('#dlgSettings [name=ct_wordListen]'), c = document.querySelector('#dlgSettings [name=ct_cloze]'); return b.checked && !c.checked; }));
+  // 0.32.3: Shift+Q is gone; Q follows the saved context choice
+  check('Settings → Cards has the context checkbox, ticked', await v(() => document.querySelector('#dlgSettings [name=chooseCtx]').checked));
+  check('no Shift+Q hotkey left', await v(() => !('cardContext' in window.__km.settings.hotkeys) && !HOTKEY_LABELS.cardContext && !HOTKEY_GROUPS.some(g => g[1].includes('cardContext'))));
+  await page.keyboard.press('Escape'); await v(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const calls = await v(() => { const got = []; window.makeCard = (t, ctx) => { got.push(ctx); return Promise.resolve({ ok: true }); }; S.hover = null; return got; });
+  await v(() => { const ws = wordsFor(1); window.__km.hover = { cue: 1, idx: 0, w: ws[0] }; window.__got = []; window.makeCard = (t, ctx) => { window.__got.push(ctx); return Promise.resolve({ ok: true }); }; });
+  await page.keyboard.press('q'); await page.waitForTimeout(300);
+  check('Q makes the card with context (saved default)', await v(() => window.__got[0] === true), JSON.stringify(await v(() => window.__got)));
   check('no page errors', !errors.length, errors.join('\n'));
   await ctx.close();
 })();

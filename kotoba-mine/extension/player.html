@@ -251,12 +251,13 @@
       <label>Tags (space separated) <input name="tags"></label>
       <div class="ct-box"><b>Card types</b> <span class="hint">Each mine makes one card of every type you tick. Empty deck = your deck plus a subdeck.</span><div id="cardTypeList"></div></div>
       <div class="row">
-        <label>Lines before (Q) <input name="ctxBefore" type="number" min="0" max="5"></label>
-        <label>Lines after (Q) <input name="ctxAfter" type="number" min="0" max="5"></label>
+        <label>Lines before <input name="ctxBefore" type="number" min="0" max="5"></label>
+        <label>Lines after <input name="ctxAfter" type="number" min="0" max="5"></label>
       </div>
+      <label class="chk"><input type="checkbox" name="chooseCtx"> Include the extra context lines (also in the Make card window)</label>
       <div class="row">
-        <label>Lines before (Shift+Q) <input name="ctxBeforeExt" type="number" min="0" max="5"></label>
-        <label>Lines after (Shift+Q) <input name="ctxAfterExt" type="number" min="0" max="5"></label>
+        <label>Extra lines before <input name="ctxBeforeExt" type="number" min="0" max="5"></label>
+        <label>Extra lines after <input name="ctxAfterExt" type="number" min="0" max="5"></label>
       </div>
       <div class="row">
         <label>Audio padding before (s) <input name="padBefore" type="number" step="0.05" min="0" max="2"></label>
