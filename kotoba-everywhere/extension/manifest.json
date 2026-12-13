@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kotoba Everywhere",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Swaps English words on every page for the Japanese words you know in Kotoba Mine, with furigana, conjugation and a hover dictionary. Includes Katakana Everything.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtwZ4TEr+QUJB8y3YFzpMrcaUirzG9gJBQdvrAtuP9L1aPCP8X8Bg6wv9sMOd9gi4IPwX+mSopq1II5pNmcosCdOXJcYUNGwo/qDsqXhFpvTawgW6GtJ+V0WueLvm5kxIcuGlR/4sjXFPNKQBy9hcb2p9Rw6BpErK6tIxR8Nrk9yEB1ZgMiVTttOgDFtcSu50JbaI7Jist34XaeGyY5HIXPAIdHhc/LVhuZoi+NiTLIoHOpHO4HbuT1eIc38cfcWJYAuAbEEe7lN08kw5vecmxzQFDl+3hW2McShUM/8C33bnHs9DgJxW1mQA1MEZ+rAamtnRwT71O+12GUBAeUudRwIDAQAB",
   "icons": {

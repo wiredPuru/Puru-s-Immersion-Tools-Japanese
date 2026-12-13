@@ -30,7 +30,7 @@ const PAGE = `<!doctype html><html><body style="background:#0f0f0f;color:#f1f1f1
     const r = await page.$eval('#' + id, el => {
       const box = el.getBoundingClientRect();
       const lines = new Set([...el.querySelectorAll('.ke-w, .ke-sp')].map(s => Math.round(s.getBoundingClientRect().top)));
-      return { h: Math.round(box.height), scrollH: el.scrollHeight, clientH: el.clientHeight, tight: el.querySelectorAll('.ke-tight').length, ruby: el.querySelectorAll('ruby').length, words: [...el.querySelectorAll('.ke-w')].map(w => w.dataset.en).join(','), lines: lines.size };
+      return { h: Math.round(box.height), scrollH: el.scrollHeight, clientH: el.clientHeight, tight: el.querySelectorAll('.ke-tight').length, ruby: el.querySelectorAll('ruby, rt').length, words: [...el.querySelectorAll('.ke-w')].map(w => w.dataset.en).join(','), lines: lines.size };
     });
     console.log(id, JSON.stringify(r));
   }

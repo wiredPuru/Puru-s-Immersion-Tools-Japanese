@@ -37,6 +37,25 @@ const EN = (() => {
     serve set shed sheet  shot sign sink skip slip  space spell spring square stable staff stalk stamp   state stick stock  strike suit  tank
     tear term tie tip tire top track  trip trunk turn type   well will wind yard`.split(/\s+/));
 
+  // Common English words whose Japanese match is only a side meaning that rarely fits
+  // ("one single aspect" → 独身 "unmarried", "the rest" → 他, "soon" → もう). For these only a
+  // Japanese word whose MAIN meaning is the English word is used. From an audit of 5,000 known words (1.1.0).
+  const MAIN_ONLY = new Set(`single rest soon quietly deeply lately note view post tip nice cap little ruler hollow fine lost public assume exist
+    unlucky amazing free ready regular proper summary said average words file cost base rank square term firm track bill score issue process
+    project club pop gay sticks singing drive plot script volume novel mean lay trying posing raising guts despise fail defect icon goal
+    tee dong pan bel dummy draft leading crown post stool sake vary swap rear join flood restore retire sweet worth anyway kindly often
+    lower alight suspend confer faculty nut spend overdo issue unsew parsing undo improve holding opening leaving lid cap rank pit pip
+    spoils belay chances fail seduce temper peer erect storage minutes several tone scope humor agency recess decline base range slight
+    close vacuum blank ruler tip trend brother compact patch shoot crack defect ounce nice affair bayonet select expect despise utter
+    source signify current broach limits bound private aged hail knack mature credit later aspect public immense binding taking wild
+    express lift guts stir assume nearest closing settle fine unlucky exist plane serving shyster unhappy entry hill attend educate
+    manage sting labor inquire implore toe digit capital lodge flatter hearing truly block wheel adopt produce agree observe spot
+    true initial volume novel kid dry know grave suggest ace nerves friends salty amazing regular proper sprout sprite singing former
+    lay active trying posing earlier bright eve wholly gist massive dale pop sole yard sticks rare curious drive civil raising eating
+    product object rack greatly secure loud gay sending midway night lacking wealth plot share club breadth upset staple custody free
+    neglect arrive script ready seeing shrub bush chap wedge said average mean pack persons receipt mild lamp glow words noise amber
+    rouge shell mill outer leisure summary file depart strain pretext egg spawn axiom jar invalid cost waste atom tasty showing lap`.split(/\s+/));
+
   const DET = new Set('a an the my your his her its our their this that these those some any no every each many much several few such another other whose what which'.split(' '));
   const SUBJ = new Set('i you we they he she it who people'.split(' '));
   const MODAL = new Set('to will would can could should shall may might must cannot let\'s lets please don\'t doesn\'t didn\'t won\'t can\'t couldn\'t wouldn\'t shouldn\'t'.split(' '));
@@ -95,6 +114,8 @@ const EN = (() => {
     const p = prev[0], p2 = prev[1];
     if (!p) return '';
     if (DET.has(p)) return 'N';
+    // "a balanced approach", "the final exam": determiner + adjective → noun slot
+    if (p2 && DET.has(p2) && /(ed|al|ful|ive|ous|ic|ble|ent|ant|ary|less|ish|est)$/.test(p)) return 'N';
     if (MODAL.has(p) || SUBJ.has(p)) return 'V';
     if (p === 'not' && p2 && (MODAL.has(p2) || p2 === 'do' || p2 === 'does' || p2 === 'did')) return 'V';
     if (PREP.has(p) && p !== 'to') return 'N';
@@ -102,6 +123,6 @@ const EN = (() => {
     return '';
   }
 
-  return { analyze, INFL_CLASS, STOP, AMBIGUOUS, DET, SUBJ, MODAL, BE_PRES, BE_PAST, HAVE, PREP, slot };
+  return { analyze, INFL_CLASS, STOP, AMBIGUOUS, MAIN_ONLY, DET, SUBJ, MODAL, BE_PRES, BE_PAST, HAVE, PREP, slot };
 })();
 if (typeof module !== 'undefined') module.exports = EN;

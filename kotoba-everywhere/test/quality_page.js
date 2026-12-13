@@ -1,10 +1,11 @@
 // Quality pass: ~6,800 common words "known", a realistic English page. Prints the swapped text.
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const fs = require('fs');
-const KM = '/home/user/km', KE = '/home/user/ke/extension', OUT = '/home/user/ke/test/';
+const path = require('path'); const ROOT = path.join(__dirname, '../..');
+const KM = process.env.KM || path.join(ROOT, 'kotoba-mine/extension'), KE = path.join(ROOT, 'kotoba-everywhere/extension'), OUT = __dirname + '/';
 const TEXT = fs.readFileSync(OUT + 'sample.txt', 'utf8').split('\n\n').map(p => `<p>${p}</p>`).join('\n');
 const PAGE = `<!doctype html><html><head><title>Sample</title></head><body style="font:17px/2.1 Georgia, serif;max-width:820px;margin:24px auto">${TEXT}</body></html>`;
-const plain = el => { const c = el.cloneNode(true); for (const r of [...c.querySelectorAll('rt')]) r.textContent = ''; return c.innerText; };
+const plain = el => { const c = el.cloneNode(true); for (const w of [...c.querySelectorAll('.ke-w, .ke-k')]) w.replaceWith(w.dataset.ja || ''); return c.innerText; };
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/keq-' + Date.now(), {
     channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1100, height: 1400 },

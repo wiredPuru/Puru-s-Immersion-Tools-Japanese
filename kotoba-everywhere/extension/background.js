@@ -76,7 +76,12 @@ function entryFor(jm, form, reading) {
   let ids = JA.hasKanji(form) ? jm.byKanji.get(form) : jm.byKana.get(JA.kataToHira(form));
   if (!ids || !ids.length) { ids = jm.byKanji.get(form) || []; }
   if (!ids.length) return -1;
-  if (r) { const m = ids.filter(i => jm.entries[i][1].some(k => JA.kataToHira(k) === r)); if (m.length) ids = m; }
+  if (r) {
+    const m = ids.filter(i => jm.entries[i][1].some(k => JA.kataToHira(k) === r));
+    // 歳 read さい isn't 歳 read とし ("age; years"): a different word, so don't guess its meaning
+    if (!m.length && JA.hasKanji(form)) return -1;
+    if (m.length) ids = m;
+  }
   if (!JA.hasKanji(form)) { // a kana word: prefer entries really written in kana
     const kanaish = ids.filter(i => !jm.entries[i][0].length || jm.entries[i][3][0][1]);
     if (kanaish.length) ids = kanaish;
@@ -129,7 +134,7 @@ async function build(force) {
   building = (async () => {
     const res = await km({ type: 'km-known' });
     const cur = await loadIndex();
-    if (!force && cur && cur.stamp === res.stamp && cur.v === 7) return cur;
+    if (!force && cur && cur.stamp === res.stamp && cur.v === 8) return cur;
     const jm = await loadJM();
     const en = {};
     let mapped = 0;
@@ -159,6 +164,7 @@ async function build(force) {
             if (place > 4) return; // only the main meanings: 1st sense (first 3 glosses) or the 2nd sense's first
             const key = cleanGloss(g, cls, pos);
             if (!key || EN.STOP.has(key)) return;
+            if (place > 0 && EN.MAIN_ONLY.has(key)) return; // side meaning of a word that usually means something else
             // a more common word has this as its MAIN meaning (泣く for "cry"): don't use 叫ぶ's 2nd meaning
             if (place > 0) { const pm = jm.primary.get(key); if (pm && pm[cls] && pm[cls] < (jpdbRank || 60000)) return; }
             const qualified = /\(/.test(g) ? 2 : 0; // "home (of something)", "(one's parents') home"
@@ -182,7 +188,7 @@ async function build(force) {
       for (const list of Object.values(en)) for (const c of list) { const p = pm.get(c[6]); if (p) { c[8] = p[0]; c[9] = p[1]; } }
     }
     for (const k of Object.keys(en)) en[k].sort((a, b) => a[4] - b[4]).splice(6);
-    index = { v: 7, en, stamp: res.stamp, built: Date.now(), count: res.words.filter(w => w[1] !== 'IGNORED').length, mapped, keys: Object.keys(en).length, synced: res.synced };
+    index = { v: 8, en, stamp: res.stamp, built: Date.now(), count: res.words.filter(w => w[1] !== 'IGNORED').length, mapped, keys: Object.keys(en).length, synced: res.synced };
     await chrome.storage.local.set({ index, lastError: null });
     broadcast({ type: 'ke-refresh' });
     return index;
