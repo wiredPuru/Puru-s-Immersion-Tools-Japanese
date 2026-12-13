@@ -7,7 +7,7 @@ const esc = JP.esc;
 
 const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
-  ctxBefore: 0, ctxAfter: 0, chooseCtx: false, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
+  ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
@@ -798,14 +798,24 @@ const cueStartVideo = c => c.start + S.offset;
 // Play one line, then pause on it so the subtitle stays on screen.
 function playLineOnce(i) {
   if (i < 0 || i >= S.cues.length) return;
-  const c = S.cues[i];
   seekCue(i);
-  S.stopAt = { i, t: c.end + S.offset - 0.04 };
+  S.stopAt = stopPoint(i);
+}
+// 0.33.2 (his ask): stopping at a line's end can let the audio run on a little (Settings → Player, "stopPad" ms, default 0)
+// so it doesn't cut off abruptly; never into the next line. The subtitle stays up meanwhile, and after the pause the
+// video steps back onto the line so it's still on screen.
+function stopPoint(i, extra) {
+  const c = S.cues[i], end = c.end + S.offset - 0.04, next = S.cues[i + 1];
+  let t = end + Math.max(0, +S.settings.stopPad || 0) / 1000;
+  if (next) t = Math.min(t, next.start + S.offset - 0.05);
+  return { i, t: Math.max(end, t), back: end, ...(extra || {}) };
 }
 
 // ---------- subtitle + transcript ----------
 function activeCue() {
   const t = subTime();
+  // while a stop lets the audio run past the line's end, its subtitle stays up
+  if (S.stopAt && S.stopAt.back != null && t + S.offset > S.stopAt.back - 0.5 && t + S.offset < S.stopAt.t + 0.5) return S.stopAt.i;
   const i = Subs.activeIndex(S.cues, t);
   if (i < 0) return -1;
   return t <= S.cues[i].end ? i : -1;
@@ -1014,7 +1024,9 @@ function fmt(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `
 function seekCue(i, play = true) {
   if (i < 0 || i >= S.cues.length) return;
   S.stopAt = null;
-  video.currentTime = Math.max(0, cueStartVideo(S.cues[i]) - 0.05);
+  // start padding (his ask, 0.33.2): begin a little before the line; never before the previous line ends
+  const prev = S.cues[i - 1], pad = Math.max(0.05, (+S.settings.startPad || 0) / 1000);
+  video.currentTime = Math.max(0, cueStartVideo(S.cues[i]) - pad, prev ? Math.min(cueStartVideo(S.cues[i]) - 0.05, prev.end + S.offset + 0.02) : 0);
   if (play) video.play().catch(() => {});
 }
 
@@ -1024,7 +1036,7 @@ function checkStopAt() {
   const run = S.stopAt.run;
   if (run) S.runSeekAt = performance.now();
   video.pause();
-  video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.t);
+  video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.back ?? S.stopAt.t);
   if (S.stopAt.user) S.stopDone = S.stopAt.i;
   S.stopAt = null;
   if (run) runLineDone();
@@ -1269,14 +1281,14 @@ function stopModeArm() {
   const i = activeCue(); if (i < 0) return;
   const end = S.cues[i].end + S.offset - 0.04;
   if (S.stopDone === i && video.currentTime >= end - 0.3) return;
-  S.stopAt = { i, t: end, user: true };
+  S.stopAt = stopPoint(i, { user: true });
 }
 function holdAtLineEnd(i) {
   const c = S.cues[i];
   if (!c || video.paused) return;
   const end = c.end + S.offset - 0.04;
   if (video.currentTime >= end) { video.pause(); video.currentTime = Math.max(cueStartVideo(c), end); }
-  else S.stopAt = { i, t: end };
+  else S.stopAt = stopPoint(i);
 }
 $('#btnBreakdown').onclick = toggleBreakdown;
 $('#bdClose').onclick = () => setBd(false);

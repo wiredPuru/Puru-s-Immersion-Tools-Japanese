@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.2 — Line start and end padding
+
+- Settings → Player: "Line start padding (ms)" (a line you play starts this much earlier, never inside the line before) and "Line end padding (ms)" (when a line stops at its end, by S, a line click, Play in a row or a breakdown, the audio runs on this much, never into the next line). Both default 0.
+- During the end padding the subtitle stays up; after the pause the video steps back onto the line so it's still on screen.
+
 ## 0.33.1 — No more cut-off buttons in the side panel
 
 - Side panel tab row never wraps or spills: if the tabs don't fit, the row scrolls sideways (mouse wheel works) and the open tab stays in view. When the panel is narrow the tabs get tighter and Sync shows just ⟳.

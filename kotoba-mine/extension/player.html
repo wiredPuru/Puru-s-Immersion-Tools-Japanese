@@ -348,6 +348,8 @@
       <label>Pop-up dictionary opens after you stay on a word for (s; 0 = right away) <input name="popupDelay" type="number" min="0" max="5" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
       <label class="chk"><input type="checkbox" name="stopDot"> Show a small blinking dot while S (stop at the end of every line) is on</label>
+      <div class="row"><label>Line start padding (ms): start this much earlier when a line plays <input name="startPad" type="number" min="0" max="1500" step="50"></label>
+        <label>Line end padding (ms): when it stops at the end, let it run on this much <input name="stopPad" type="number" min="0" max="1500" step="50"></label></div>
       <label>Play in a row (known / i+1 lines): pause between lines (s) <input name="runGap" type="number" min="0" max="10" step="0.5"></label>
       <label>Play in a row: times to play each line <input name="runRepeat" type="number" min="1" max="5" step="1"></label>
       <label class="chk"><input type="checkbox" name="runLoop"> Play in a row: start over at the end</label>
