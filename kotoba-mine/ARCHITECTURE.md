@@ -24,6 +24,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 
 | Global | File | Job |
 |---|---|---|
+| `EN` | english.js | COPY of kotoba-everywhere/extension/lib/english.js (lemmatizer, STOP words). Used by mixed English (`enMixLine` in player.js, settings `enMix` off/known/learning + `enMixFuri`). |
 | `Forms` | forms.js | `Forms.find(note)` / `Forms.html(note, cls)`: fixed list of grammar forms (regex on the breakdown note → closed <details> with meaning, how it's made, example). Used in the breakdown panel (`bd-form`) and card `breakdownHTML` (`km-form`). |
 | `AI` | ai.js | `AI.ask(prompt, {json})` through the companion tab (default) or API key; prompts incl. `BREAKDOWN_RULES`, `breakdownPrompt`, `cardPrompt`. |
 | `Anki` | anki.js | AnkiConnect: `invoke(action, params)` (60 s limit), `TYPES` (card types → note types + templates), `ensureModel/ensureDeck/addNote/storeMedia/findWord/guiBrowse`. |

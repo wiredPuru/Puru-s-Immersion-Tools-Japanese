@@ -393,6 +393,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.0 — Known Japanese words inside the English subtitles
+
+- Subs ▾ → "Known words in English" (Off / Known / + Learning), also in Settings → Subtitles: the English line shows the Japanese words you know in place of their English ("I will 行く to 学校 tomorrow."). Furigana on those words: on / hover / off. Hover a swapped word to see the English it replaced.
+- Only words that are in the matching Japanese line are used, in the form they were said, and matched through your English dictionary's meanings (needs an English dictionary, e.g. JMdict). Grammar words are never swapped.
+- `js/english.js` is a copy of Kotoba Everywhere's English lemmatizer.
+- Untested: real shows with loose official translations (fewer swaps when the English isn't literal).
+
 ## 0.32.6 — Library and Subs ▾ stay in sync; saved shows fold away
 
 - Picking Japanese or English subtitles in the Library table for the episode that's open applies them right away (same as Subs ▾). Picking subtitles at the top (Subs ▾ / Open subtitles) updates the Library table.

@@ -7,7 +7,7 @@ const esc = JP.esc;
 
 const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
-  ctxBefore: 0, ctxAfter: 0, chooseCtx: false, ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
+  ctxBefore: 0, ctxAfter: 0, chooseCtx: false, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
@@ -72,6 +72,7 @@ function subShadowVars() {
 }
 async function saveSettings() { await chrome.storage.local.set({ settings: S.settings }); applySettings(); }
 function applySettings() {
+  S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
   document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
@@ -155,6 +156,8 @@ function subMenuHTML() {
     <div class="mi"><span>Japanese</span>${seg('subJa', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English</span>${seg('subEn', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']])}</div>
     <div class="mi"><span>English goes</span>${seg('subEnPos', [['below', 'Below'], ['above', 'Above']])}</div>
+    <div class="mi"><span>Known words in English</span>${seg('enMix', [['off', 'Off'], ['known', 'Known'], ['learning', '+ Learning']])}</div>
+    ${S.settings.enMix !== 'off' ? `<div class="mi"><span>Their furigana</span>${seg('enMixFuri', [['on', 'On'], ['hover', 'Hover'], ['off', 'Off']])}</div>` : ''}
     <hr>
     <div class="mi"><span>Furigana</span>${seg('furigana', [['on', 'On'], ['hover', 'Hover'], ['off', 'Off']])}</div>
     <div class="mi"><span>Pitch colours</span>${seg('pitchColors', [['all', 'On'], ['off', 'Off']])}</div>
@@ -424,7 +427,79 @@ function renderEnglish(force) {
   if (i >= 0 && t > S.enCues[i].end) i = -1;
   if (!force && i === S.lastEn) return;
   S.lastEn = i;
+  if (i >= 0 && S.settings.enMix !== 'off') {
+    const h = enMixGet(i);
+    if (h != null) { el.innerHTML = h; return; }
+    enMixLine(i).then(() => { if (S.lastEn === i) renderEnglish(true); }).catch(e => console.warn('enMix', e));
+  }
   el.textContent = i >= 0 ? S.enCues[i].text : '';
+}
+// ---------- mixed English (0.33.0, his ask): English subtitles with the Japanese words you know swapped in ----------
+// Only words that are in the matching Japanese line(s) are used, so a swap follows what was actually said:
+// each known word's English glosses (your English dictionary) are found in the English line (EN lemmatizer, from
+// Kotoba Everywhere) and replaced by the word as it was said (行った for "went"), with furigana on / hover / off.
+const enMix = { cache: new Map(), gloss: new Map(), key: '' };
+function enMixKey() { return [S.settings.enMix, S.settings.enMixFuri, S.enName, S.subName, S.offset, enShift(), S.stVer || 0, S.words.size ? 1 : 0].join('|'); }
+function enMixGet(i) { const k = enMixKey(); if (k !== enMix.key) { enMix.key = k; enMix.cache.clear(); } return enMix.cache.has(i) ? enMix.cache.get(i) : null; }
+function enMixReset() { enMix.key = ''; enMix.cache.clear(); S.lastEn = -2; renderEnglish(true); }
+// grammar words are never swapped; everyday verbs/nouns that Kotoba Everywhere skips (go, want, thing...) are fine here,
+// because the Japanese line tells us the word was really said
+const ENMIX_OK = new Set('want wants wanted need needs needed try tries tried help helps helped seem seems seemed get got gets getting make made makes making go goes went gone going thing things way ways lot lots one two three four five six seven eight nine ten first second last next like'.split(' '));
+const enMixStop = w => EN.STOP.has(w) && !ENMIX_OK.has(w);
+const enMixWant = st => st === 'KNOWN' || (S.settings.enMix === 'learning' && st === 'LEARNING');
+async function enMixGlosses(w) {
+  const k = wordKey(w);
+  if (enMix.gloss.has(k)) return enMix.gloss.get(k);
+  const p = lookupWord(w).then(info => {
+    const out = new Set();
+    for (const r of (info.en || []).slice(0, 3)) for (const line of DictDB.toText(r.g).split('\n'))
+      for (let g of line.split(/[;；,]/)) {
+        g = g.replace(/\(.*?\)|\[.*?\]/g, '').replace(/^\s*\d+[.)]\s*/, '').replace(/^(to|a|an|the)\s+/i, '').trim().toLowerCase();
+        if (g && /^[a-z' -]+$/.test(g) && g.split(/\s+/).length <= 3 && !(g.split(/\s+/).length === 1 && enMixStop(g))) out.add(g);
+      }
+    return [...out].sort((a, b) => b.split(' ').length - a.split(' ').length);
+  }).catch(() => []);
+  enMix.gloss.set(k, p);
+  return p;
+}
+async function enMixLine(i) {
+  const key = enMixKey(), c = S.enCues[i];
+  const a = c.start + enShift() - 0.3, b = c.end + enShift() + 0.3;
+  const words = [];
+  S.cues.forEach((jc, j) => {
+    if (jc.end + S.offset < a || jc.start + S.offset > b || !JP.hasJapanese(jc.text)) return;
+    const ws = wordsFor(j) || [], st = cueStatus(j);
+    ws.forEach((w, k) => { if (isMineable(w) && st && enMixWant(st[k]) && !words.some(x => wordKey(x) === wordKey(w))) words.push(w); });
+  });
+  // English line as tokens: words and the text between them
+  const toks = c.text.split(/([A-Za-z][A-Za-z']*)/);
+  const used = new Map(); // token index → html
+  for (const w of words) {
+    const gl = await enMixGlosses(w);
+    hit: for (const g of gl) {
+      const parts = g.split(/\s+/);
+      for (let t = 1; t < toks.length; t += 2) {
+        if (used.has(t)) continue;
+        // match the gloss word by word (the last word may be inflected: "went" = go, "cats" = cat)
+        let ok = true, end = t;
+        for (let q = 0; q < parts.length; q++) {
+          const ti = t + q * 2; if (ti >= toks.length || used.has(ti) || (q && toks[ti - 1].trim())) { ok = false; break; }
+          const lw = toks[ti].toLowerCase();
+          const same = lw === parts[q] || (q === parts.length - 1 && EN.analyze(lw).some(x => x.lemma === parts[q]));
+          if (!same || (parts.length === 1 && enMixStop(lw))) { ok = false; break; }
+          end = ti;
+        }
+        if (!ok) continue;
+        const furi = S.settings.enMixFuri, ja = furi === 'off' || !JP.hasKanji(w.surface) ? esc(w.surface) : JP.furiganaHTML(w);
+        const orig = toks.slice(t, end + 1).join('');
+        used.set(t, `<span class="en-ja${furi === 'hover' ? ' furi-hover' : ''}" title="${esc(orig)}">${ja}</span>`);
+        for (let ti = t + 2; ti <= end; ti += 2) { used.set(ti, ''); toks[ti - 1] = ''; }
+        break hit;
+      }
+    }
+  }
+  if (key !== enMixKey()) return;
+  enMix.cache.set(i, toks.map((x, t) => used.has(t) ? used.get(t) : esc(x)).join(''));
 }
 // English timing is its own (per video); the top-bar offset only moves the Japanese
 // Match timings: find the shift that lines up the English line starts with the Japanese ones.
@@ -1973,7 +2048,7 @@ function showSyncState() {
   if (typeof checkMigaku === 'function' && typeof STATUS !== 'undefined') checkMigaku();
 }
 function refreshStatus() {
-  for (const ws of S.words.values()) delete ws.st;
+  for (const ws of S.words.values()) delete ws.st; S.stVer = (S.stVer || 0) + 1;
   analyzeEpisode();
   S.lastActive = -2; renderSubtitle(true);
   if (S.cues.length) renderTranscript();
@@ -2915,7 +2990,7 @@ async function markWord(h, status) {
   if (!h || !h.w || !h.w.isContent) { toast('Hover over a word first.'); return; }
   const key = wordKey(h.w);
   const on = await Migaku.setMark(key, status);
-  for (const ws of S.words.values()) delete ws.st;
+  for (const ws of S.words.values()) delete ws.st; S.stVer = (S.stVer || 0) + 1;
   if (!Migaku.has()) toast('Marked. Sync once so Kotoba Mine knows your other words too.', '', 3000);
   refreshStatus(); showSyncState();
   if (S.popupWord && S.popupWord.idx === h.idx && S.popupWord.cue === h.cue) showPopup(h);
@@ -5301,7 +5376,7 @@ $('#setSearch').addEventListener('input', () => {
   $('#dlgSettings').classList.remove('preview');
 });
 // live preview of how subtitles look; Cancel restores
-const PREVIEW = ['subSize', 'subEnSize', 'subBottom', 'subJa', 'subEn', 'subEnPos', 'subShadow', 'subBox', 'pitchColors', 'furigana', 'hideBar', 'bdDisplay'];
+const PREVIEW = ['subSize', 'subEnSize', 'subBottom', 'subJa', 'subEn', 'subEnPos', 'enMix', 'enMixFuri', 'subShadow', 'subBox', 'pitchColors', 'furigana', 'hideBar', 'bdDisplay'];
 function previewSnap() { S.prevSnap = { s: Object.fromEntries(PREVIEW.map(k => [k, S.settings[k]])), off: S.offset, en: enShift() }; }
 form.addEventListener('input', e => {
   const el = e.target; if (!el.name) return;
