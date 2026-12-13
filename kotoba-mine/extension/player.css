@@ -749,3 +749,6 @@ button.xn:hover{color:var(--ink)}
 /* 0.32.5 (his ask): Settings keeps one size and place on every tab (it used to grow/shrink and jump for Subtitles) */
 #dlgSettings{width:min(640px,94vw);height:min(720px,88vh);max-height:none}
 #dlgSettings > form{height:100%;max-height:none}
+
+/* 0.32.6 saved shows: collapsible, searchable, scrolls */
+.fd-shows{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0 0 8px}.fd-shows summary{cursor:pointer;font-weight:600}.fd-shows[open] summary{margin-bottom:6px}#fdShowList{max-height:260px;overflow-y:auto}

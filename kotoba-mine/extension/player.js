@@ -351,7 +351,9 @@ async function subMemGet(v) { return ((await chrome.storage.local.get('subMemory
 // one write at a time: Japanese and English are often saved together and must not overwrite each other
 let subMemQ = Promise.resolve();
 function subMemSet(patch) { const v = S.videoName; if (!v) return Promise.resolve(); return (subMemQ = subMemQ.then(() => subMemSet1(v, patch)).catch(e => console.warn('subMemory', e))); }
+let libRefresh = 0;
 async function subMemSet1(v, patch) {
+  clearTimeout(libRefresh); libRefresh = setTimeout(() => { if (S.tab === 'library' && S.folder) renderLibrary(); }, 300); // 0.32.6: Subs ▾ picks show in the Library table
   const all = (await chrome.storage.local.get('subMemory')).subMemory || {};
   all[v] = { ...(all[v] || {}), ...patch };
   // what you attach now beats an earlier pick in the folder table
@@ -3769,6 +3771,22 @@ function epSub(ep, lang) {
   if (o) return S.folder.subs.find(s => s.path === o.replace(/^f:/, '')) || ep[lang];
   return ep[lang];
 }
+// Load the Japanese or English subtitles the folder table picks for the open episode, without reopening the video
+async function applyEpSubs(ep, lang) {
+  const over = S.folder.over[ep.name] || {}, mem = await subMemGet(ep.name) || {};
+  if (lang === 'ja') {
+    const memJa = mem.jp && !('ja' in over) ? await Library.get(mem.jp) : null, ja = memJa ? null : epSub(ep, 'ja');
+    if (memJa) loadCues(Library.toCues(memJa), memJa.name, true);
+    else if (ja) await openSubs(await Folders.fileOf(ja), false, true);
+    else if (over.ja === '') clearJa();
+    else { clearJa(); S.skipAuto = false; await autoSubs(S.videoFile); } // back to the default: embedded / earlier pick
+  } else {
+    const memEn = !('en' in over) && mem.en !== undefined ? mem.en : null, en = memEn != null ? null : epSub(ep, 'en');
+    if (memEn) { const c = await enGet(memEn); if (c) loadEnglish(c, memEn, true); }
+    else if (en) await openSubs(await Folders.fileOf(en), true);
+    else { S.enCues = null; S.enName = ''; S.lastEn = -2; renderEnglish(true); updateNames(); }
+  }
+}
 async function openEpisode(k) {
   const ep = S.folder && S.folder.eps[k]; if (!ep) return;
   try {
@@ -3818,7 +3836,8 @@ async function renderFolder(box) {
   const saved = canPickDir ? await Folders.loadSaved().catch(() => []) : [];
   if (!box.isConnected) return;
   const isSaved = F && saved.some(x => x.name === F.label);
-  const shows = saved.length ? `<div class="fd-shows"><input id="fdFind" type="search" placeholder="Search your saved shows (${saved.length})" autocomplete="off"><div id="fdShowList"></div></div>` : '';
+  // 0.32.6 (his ask): saved shows fold into one collapsible section with search; the list scrolls, it never grows the page
+  const shows = saved.length ? `<details class="fd-shows" id="fdShows"${S.settings.savedOpen ? ' open' : ''}><summary>Saved shows <span class="hint">(${saved.length})</span></summary><input id="fdFind" type="search" placeholder="Search ${saved.length} saved show${saved.length === 1 ? '' : 's'}" autocomplete="off"><div id="fdShowList"></div></details>` : '';
   const acts = `<div class="mine-acts"><button class="btn small" type="button" id="fdVid">${F ? 'Change video folder' : 'Open video folder'}</button>
     ${F ? '<label class="btn small ghost" title="Pick a folder of subtitle files: each one is matched to its episode (by its number, then by AI). Or drop files / a folder on this list.">Import subtitles<input type="file" id="fdSubIn" webkitdirectory hidden></label>' : ''}
     ${F && F.handle ? `<button class="btn small ghost" type="button" id="fdSave" title="${isSaved ? 'Saved: find it again with the search box. Click to remove it.' : 'Keep this show in your list, with its subtitles, to open it again later'}">${isSaved ? '★ Saved' : '☆ Save show'}</button>` : ''}
@@ -3863,6 +3882,8 @@ async function renderFolder(box) {
       if (v.startsWith('l:')) { delete o[lang]; await subMemPut(ep.name, { [lang === 'ja' ? 'jp' : 'en']: v.slice(2) }); }
       else if (v === '*') delete o[lang]; else o[lang] = v;
       await chrome.storage.local.set({ folderOver: F.over });
+      // 0.32.6 (his ask): the episode that's open switches to the pick right away (same as Subs ▾)
+      if (ep.name === S.videoName) await applyEpSubs(ep, lang).catch(e => toast('Could not load those subtitles: ' + e.message, 'err', 5000));
       renderFolder(box);
     };
     box.querySelector('.fd-table').onclick = e => { const b = e.target.closest('[data-open]'); if (b) openEpisode(+b.closest('tr').dataset.k); };
@@ -3886,9 +3907,12 @@ async function renderFolder(box) {
     const list = box.querySelector('#fdShowList');
     const show = () => {
       const q = find.value.trim().toLowerCase(), hits = saved.filter(x => !q || x.name.toLowerCase().includes(q)).sort((a, b) => (b.opened || 0) - (a.opened || 0));
-      list.innerHTML = (q || !F ? hits : hits.slice(0, 5)).map(x => `<div class="fd-show${F && x.name === F.label ? ' cur' : ''}" data-show="${esc(x.name)}"><b>${esc(x.name)}</b><span class="hint">${x.eps ? x.eps + ' episodes · ' : ''}opened ${new Date(x.opened || x.at).toLocaleDateString()}</span><button class="icon" type="button" data-unsave title="Remove from saved shows">×</button></div>`).join('') || '<p class="hint">No saved show matches.</p>';
+      list.innerHTML = (hits.length ? '' : '<p class="hint">No saved show matches.</p>') + hits.map(x => `<div class="fd-show${F && x.name === F.label ? ' cur' : ''}" data-show="${esc(x.name)}"><b>${esc(x.name)}</b><span class="hint">${x.eps ? x.eps + ' episodes · ' : ''}opened ${new Date(x.opened || x.at).toLocaleDateString()}</span><button class="icon" type="button" data-unsave title="Remove from saved shows">×</button></div>`).join('') || '<p class="hint">No saved show matches.</p>';
     };
     find.oninput = show; show();
+    const det = box.querySelector('#fdShows');
+    det.ontoggle = () => { if (!!S.settings.savedOpen !== det.open) { S.settings.savedOpen = det.open; saveSettings(); } };
+    det.querySelector('summary').addEventListener('click', () => setTimeout(() => { if (det.open) find.focus(); }, 0));
     list.onclick = async e => {
       const row = e.target.closest('[data-show]'); if (!row) return;
       const all = await Folders.loadSaved().catch(() => []), it = all.find(x => x.name === row.dataset.show); if (!it) return;

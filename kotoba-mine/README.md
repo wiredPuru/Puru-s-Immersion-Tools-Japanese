@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.6 — Library and Subs ▾ stay in sync; saved shows fold away
+
+- Picking Japanese or English subtitles in the Library table for the episode that's open applies them right away (same as Subs ▾). Picking subtitles at the top (Subs ▾ / Open subtitles) updates the Library table.
+- Saved shows are one collapsible "Saved shows (N)" section with a search box; the list scrolls instead of growing the page, however many you save. Open/closed is remembered.
+
 ## 0.32.5 — Settings window stays put
 
 - Settings keeps one size and one place on every tab. The Subtitles tab no longer jumps to the corner and shrinks; its backdrop is still light so you can see the subtitles (drag the window aside if needed).

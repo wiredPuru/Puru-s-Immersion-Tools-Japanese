@@ -87,7 +87,8 @@ fs.writeFileSync('/tmp/km_alt.srt', ALT); fs.writeFileSync('/tmp/km_alt2.srt', A
     await v(() => document.querySelector('.fd-table tr[data-k="0"] select[data-lang=ja]').selectedOptions[0].textContent));
   // picking from the table, then attaching by hand: the hand-attached one wins next time
   await page.selectOption('.fd-table tr[data-k="0"] select[data-lang=ja]', { label: 'Show - 02' }); await page.waitForTimeout(500);
-  check('table pick is saved', await v(async () => ((await chrome.storage.local.get('folderOver')).folderOver['Show - 01.webm'] || {}).ja === 'f:Show - 02.ja.srt'));
+  // 0.32.6: the open episode loads the pick at once, which saves it as the episode's attached subtitles
+  check('table pick is saved and loaded now', await v(async () => ((await chrome.storage.local.get('folderOver')).folderOver['Show - 01.webm'] || {}).ja === 'f:Show - 02.ja.srt' || /Show - 02/.test(((await chrome.storage.local.get('subMemory')).subMemory['Show - 01.webm'] || {}).jp || '') && /Show - 02/.test(window.__km.subName)));
   await page.setInputFiles('#pickSubs', '/tmp/km_alt2.srt'); await page.waitForTimeout(500);
   check('attaching by hand clears the table pick', await v(async () => !('ja' in (((await chrome.storage.local.get('folderOver')).folderOver || {})['Show - 01.webm'] || {}))));
   await page.screenshot({ path: out + 'shot_folderlib.png' });
