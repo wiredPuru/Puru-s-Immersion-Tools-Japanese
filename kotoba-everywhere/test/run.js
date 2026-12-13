@@ -1,7 +1,9 @@
 // End-to-end: Kotoba Mine (with the new link) + Kotoba Everywhere in Chromium, on a mock English page.
 const { chromium } = require(process.env.PW || '/opt/node22/lib/node_modules/playwright');
 const fs = require('fs');
-const KM = process.env.KM || '/home/user/km', KE = '/home/user/ke/extension', OUT = '/home/user/ke/test/';
+const path = require('path');
+const ROOT = path.join(__dirname, '../..');
+const KM = process.env.KM || path.join(ROOT, 'kotoba-mine/extension'), KE = path.join(ROOT, 'kotoba-everywhere/extension'), OUT = __dirname + '/';
 const PAGE = `<!doctype html><html><head><title>My Cat Ate The Book</title></head><body style="font:18px/2 Georgia, serif;max-width:760px;margin:30px auto">
 <h1>A day with my cat</h1>
 <p id="p1">Yesterday I ate breakfast and read a book. My cat was sleeping on the chair by the window.</p>
@@ -11,7 +13,7 @@ const PAGE = `<!doctype html><html><head><title>My Cat Ate The Book</title></hea
 <p id="p5">The book was written by a famous teacher. They have eaten the cake. I will buy a new car soon.</p>
 <input id="inp" value="I eat a book"><textarea>my cat</textarea><code>cat dog</code>
 </body></html>`;
-const plain = el => { const c = el.cloneNode(true); for (const r of [...c.querySelectorAll('rt')]) r.textContent = ''; return c.textContent; };
+const plain = el => { const c = el.cloneNode(true); for (const w of [...c.querySelectorAll('.ke-w, .ke-k')]) w.replaceWith(w.dataset.ja || ''); return c.textContent; };
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/ke-' + Date.now(), {
     channel: 'chromium', executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1100, height: 800 },
@@ -31,7 +33,7 @@ const plain = el => { const c = el.cloneNode(true); for (const r of [...c.queryS
   await page0.goto(`chrome-extension://${kmSW.url().split('/')[2]}/player.html`);
   await page0.waitForFunction(() => typeof DictDB !== 'undefined');
   for (const z of ['en', 'ja']) {
-    const b64 = fs.readFileSync(`/mnt/project-files/kotoba-mine/test/${z}.zip`).toString('base64');
+    const b64 = fs.readFileSync(path.join(ROOT, `kotoba-mine/test/${z}.zip`)).toString('base64');
     await page0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
   await page0.close();
@@ -64,14 +66,14 @@ const plain = el => { const c = el.cloneNode(true); for (const r of [...c.queryS
   console.log('after block:', await page.$$eval('.ke-w', e => e.length), await page.textContent('#p1'));
   await keSW.evaluate(() => chrome.storage.sync.set({ disabledSites: [], katakana: true, types: { n: true, v: false, a: true, d: true } }));
   await page.waitForTimeout(1500);
-  console.log('all spans:', await page.$$eval('.ke-w', es => es.map(e => e.textContent + '@' + Math.round(e.getBoundingClientRect().x) + ',' + Math.round(e.getBoundingClientRect().y) + ' in ' + e.parentElement.tagName).join(' ')));
+  console.log('all spans:', await page.$$eval('.ke-w', es => es.map(e => e.dataset.ja + '@' + Math.round(e.getBoundingClientRect().x) + ',' + Math.round(e.getBoundingClientRect().y) + ' in ' + e.parentElement.tagName).join(' ')));
   console.log('kata + no verbs p2:', await page.$eval('#p2', plain));
   await page.screenshot({ path: OUT + 'shot_kata.png' });
   // Kotoba Mine marks 机 as known → pages update by themselves
   await kmSW.evaluate(() => chrome.storage.local.set({ wordMarks: { '机': 'KNOWN' } }));
   await page.waitForTimeout(4500);
   console.log('after marking 机 known p3:', await page.$eval('#p3', plain));
-  await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: fs.readFileSync('/mnt/project-files/kotoba-mine/test/jpod.mp3') }));
+  await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: fs.readFileSync(path.join(ROOT, 'kotoba-mine/test/jpod.mp3')) }));
   const aud = await pop.evaluate(() => new Promise(r => chrome.runtime.sendMessage({ type: 'ke-audio', form: '食べる', reading: 'たべる', accent: 2 }, r)));
   console.log('audio:', JSON.stringify(aud));
   console.log('errors:', errors);

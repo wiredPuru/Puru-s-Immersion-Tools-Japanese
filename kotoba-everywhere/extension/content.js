@@ -107,6 +107,8 @@
     }
     opts.sort((x, y) => x.c[4] - y.c[4] || (x.a.infl === 'base' ? -1 : 1));
     const { a, c } = opts[0];
+    // "it takes time", "it took a while" mean "needs", not 取る
+    if (a.lemma === 'take' && (prev[0] === 'it' || prev[0] === 'that' || prev[0] === 'this')) return null;
     const cls = c[2];
     if (!S.types[cls]) return null;
     // how to conjugate, and which helper words ("was", "didn't") it swallows
@@ -191,17 +193,49 @@
     tightCache.set(el, tight);
     return tight;
   }
+  // The Japanese goes in a closed shadow root: page parsers (Migaku, Yomitan, translators)
+  // walk the page's text and would add their own furigana and underlines on top of ours,
+  // split 見|せる, and pad the words with extra space. They can't see inside it.
+  // The host keeps data-en (English) and data-ja (Japanese) for restoring and tests.
+  let sheet = null;
+  function shadowSheet() {
+    if (sheet) return sheet;
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+      .w { white-space: nowrap; }
+      .u { text-decoration: underline dotted rgba(188, 0, 45, 0.45); text-underline-offset: 3px; }
+      ruby { ruby-position: over; ruby-align: center; }
+      rt { font-size: 0.55em; line-height: 1; opacity: 0.85; user-select: none; text-decoration: none; }
+      .rb { position: relative; display: inline; }
+      .rt { position: absolute; left: 50%; bottom: calc(100% - 0.3em); transform: translateX(-50%); font-size: 0.5em; line-height: 1;
+        white-space: nowrap; opacity: 0.85; pointer-events: none; user-select: none; font-weight: normal; text-decoration: none; }
+      :host-context(.ke-furi-off) rt, :host-context(.ke-furi-off) .rt { display: none; }
+      :host-context(.ke-furi-hover) rt, :host-context(.ke-furi-hover) .rt { visibility: hidden; }
+      :host(:hover) rt, :host(:hover) .rt { visibility: visible !important; }
+    `);
+    return sheet;
+  }
+  const shadows = new WeakMap(); // host -> closed shadow root
+  // parts: [[text, furigana|null]]; tight: furigana floats above instead of ruby (boxes that clip)
+  function renderJa(host, parts, tight) {
+    let root = shadows.get(host);
+    if (!root) { root = host.attachShadow({ mode: 'closed' }); root.adoptedStyleSheets = [shadowSheet()]; shadows.set(host, root); }
+    root.replaceChildren();
+    const w = document.createElement('span'); w.className = 'w';
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    for (const [txt, furi] of parts) {
+      if (!furi) { w.appendChild(mk('span', host.classList.contains('ke-w') ? 'u' : null, txt)); continue; }
+      if (tight) { const rb = mk('span', 'rb u'); rb.append(txt, mk('span', 'rt', furi)); w.appendChild(rb); }
+      else { const r = mk('ruby'); r.append(mk('span', 'u', txt), mk('rt', null, furi)); w.appendChild(r); }
+    }
+    root.appendChild(w);
+    host.dataset.ja = parts.map(p => p[0]).join('');
+  }
+  const partsOf = new WeakMap();
   function makeTight(span) {
     if (span.classList.contains('ke-tight')) return;
     span.classList.add('ke-tight');
-    for (const ruby of [...span.querySelectorAll('ruby')]) {
-      const rt = ruby.querySelector('rt');
-      const rb = document.createElement('span'); rb.className = 'ke-rb';
-      rb.appendChild(document.createTextNode(ruby.firstChild.nodeValue));
-      const ft = document.createElement('span'); ft.className = 'ke-rt'; ft.textContent = rt ? rt.textContent : '';
-      rb.appendChild(ft);
-      ruby.replaceWith(rb);
-    }
+    renderJa(span, partsOf.get(span), true);
   }
   function replaceNode(node) {
     const parent = node.parentElement;
@@ -219,7 +253,7 @@
         start = r.start;
       } else {
         const kana = S.katakana && cache.get(t.k) && cache.get(t.k).kata;
-        if (kana) { el = document.createElement('span'); el.className = 'ke-k'; el.dataset.en = t.w; el.textContent = kana; }
+        if (kana) { el = document.createElement('span'); el.className = 'ke-k'; el.dataset.en = t.w; renderJa(el, [[kana, null]], false); }
       }
       if (!el) continue;
       frag = frag || document.createDocumentFragment();
@@ -238,14 +272,9 @@
     span.className = 'ke-w';
     if (r.c[8]) span.classList.add('ke-pa-' + r.c[8]);
     span.dataset.en = original;
-    for (const [txt, furi] of JA.rubyParts(r.form, r.reading)) {
-      if (furi) {
-        const ruby = document.createElement('ruby');
-        ruby.appendChild(document.createTextNode(txt));
-        const rt = document.createElement('rt'); rt.textContent = furi; ruby.appendChild(rt);
-        span.appendChild(ruby);
-      } else span.appendChild(document.createTextNode(txt));
-    }
+    const parts = JA.rubyParts(r.form, r.reading);
+    partsOf.set(span, parts);
+    renderJa(span, parts, false);
     info.set(span, { en: original, lemma: r.a.lemma, infl: r.a.infl, want: r.want, form: r.form, reading: r.reading,
       dict: r.c[0], dictReading: r.c[1], cls: r.c[2], pos: r.c[3], status: r.c[5], kmForm: r.c[6], entry: r.c[7], pattern: r.c[8], accent: r.c[9] });
     return span;

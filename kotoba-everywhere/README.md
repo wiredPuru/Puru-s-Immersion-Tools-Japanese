@@ -55,3 +55,15 @@ JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pro
 ## 1.0.1
 - Fixed lines being cut off in boxes that clip text (YouTube titles show 2 lines, then cut). Furigana there now floats above
   the word instead of making the line taller, and the box gets a little room on top for the first line's furigana. Test: `test/clamp.js`.
+
+## 1.1.0
+- **No more doubled furigana, split verbs or extra spaces** (seen on YouTube comments). Another extension that reads Japanese
+  on the page (Migaku-style parsers) was finding the swapped words and adding its own furigana, underlines and padding on top,
+  splitting 見|せる, 取|る and 近|づく. The swapped words are now drawn inside a closed shadow root that page parsers can't see.
+  Test: `test/parser.js` (YouTube-style comment + a fake page parser; `shot_parser_before.png` shows the old bug).
+- Long furigana no longer spreads the kanji apart (勉 強する → 勉強する).
+- **Fewer wrong-meaning swaps:** a known word whose reading doesn't match the dictionary entry is skipped
+  (歳 read さい was being treated as とし "age; years", so "2 years ago" became 2 歳 ago). About 250 common English words now only
+  swap to a word whose main meaning they are ("one single aspect" no longer becomes 独身 "unmarried"; "soon" no longer もう).
+  "a balanced approach" is read as a noun (no more 近づく), and "it takes" isn't 取る.
+- Not tested on the real YouTube page with Migaku installed (the cloud can't reach YouTube); the test copies its layout.

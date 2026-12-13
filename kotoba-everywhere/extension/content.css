@@ -1,10 +1,5 @@
 .ke-w, .ke-k { white-space: nowrap; border-radius: 2px; cursor: help; }
-.ke-w { text-decoration: underline dotted rgba(188, 0, 45, 0.45); text-underline-offset: 3px; }
-.ke-w ruby { ruby-position: over; }
-.ke-w rt { font-size: 0.55em; line-height: 1; opacity: 0.85; user-select: none; }
-.ke-furi-off .ke-w rt { display: none; }
-.ke-furi-hover .ke-w rt { visibility: hidden; }
-.ke-furi-hover .ke-w:hover rt { visibility: visible; }
+/* the word itself (furigana, underline) is drawn in a closed shadow root: see renderJa() in content.js */
 .ke-w:hover, .ke-k:hover { background: rgba(188, 0, 45, 0.12); }
 .ke-spaced .ke-sp { padding: 0 0.35em; }
 /* pitch accent colours (Migaku scheme, same as Kotoba Mine) */
@@ -13,11 +8,5 @@
 .ke-pitch .ke-w.ke-pa-nakadaka { color: #e8851a; }
 .ke-pitch .ke-w.ke-pa-odaka { color: #1fa85a; }
 .ke-pitch .ke-w.ke-pa-kifuku { color: #9656e0; }
-/* furigana that floats above the word, for boxes that clip extra height (YouTube titles) */
-.ke-w.ke-tight .ke-rb { position: relative; display: inline; }
-.ke-w.ke-tight .ke-rt { position: absolute; left: 50%; bottom: calc(100% - 0.3em); transform: translateX(-50%); font-size: 0.5em; line-height: 1;
-  white-space: nowrap; opacity: 0.85; pointer-events: none; user-select: none; font-weight: normal; }
-.ke-furi-off .ke-w .ke-rt { display: none; }
-.ke-furi-hover .ke-w .ke-rt { visibility: hidden; }
-.ke-furi-hover .ke-w:hover .ke-rt { visibility: visible; }
+/* boxes that clip text (YouTube titles): room above the first line for floating furigana */
 .ke-tightbox { padding-top: 0.5em !important; max-height: none !important; }
