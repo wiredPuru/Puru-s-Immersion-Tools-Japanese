@@ -5860,25 +5860,39 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 
 // ---------- dialogs move: drag them by their title (double-click the title puts it back) ----------
+// 0.32.5 (his ask): a dialog can be dragged partly off screen, but its title bar (the handle) always stays fully
+// on screen, so it can never get stuck where you can't grab it. Double-click the title to put it back.
+function clampDialog(d) {
+  const handle = d.querySelector('h2.dlg-drag'); if (!handle || !d.open) return;
+  const h = handle.getBoundingClientRect(); if (!h.width) return;
+  let dx = 0, dy = 0;
+  if (h.left < 4) dx = 4 - h.left; else if (h.right > innerWidth - 4) dx = innerWidth - 4 - h.right;
+  if (h.top < 4) dy = 4 - h.top; else if (h.bottom > innerHeight - 4) dy = innerHeight - 4 - h.bottom;
+  if (dx || dy) { const [x, y] = d._pos || [0, 0]; d._pos = [x + dx, y + dy]; d.style.translate = `${d._pos[0]}px ${d._pos[1]}px`; }
+}
 function makeDraggable(d) {
   const handle = d.querySelector('h2'); if (!handle) return;
   handle.classList.add('dlg-drag'); handle.title = handle.title || 'Drag to move';
   handle.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
-    const [x0, y0] = d._pos || [0, 0], sx = e.clientX, sy = e.clientY, r = d.getBoundingClientRect();
+    const [x0, y0] = d._pos || [0, 0], sx = e.clientX, sy = e.clientY, h = handle.getBoundingClientRect();
     handle.setPointerCapture(e.pointerId);
     const move = ev => {
-      const left = Math.max(80 - r.width, Math.min(innerWidth - 80, r.left + ev.clientX - sx));
-      const top = Math.max(0, Math.min(innerHeight - 48, r.top + ev.clientY - sy));
-      d._pos = [x0 + left - r.left, y0 + top - r.top];
+      // keep the whole title bar inside the window
+      const dx = Math.max(4 - h.left, Math.min(innerWidth - 4 - h.right, ev.clientX - sx));
+      const dy = Math.max(4 - h.top, Math.min(innerHeight - 4 - h.bottom, ev.clientY - sy));
+      d._pos = [x0 + dx, y0 + dy];
       d.style.translate = `${d._pos[0]}px ${d._pos[1]}px`;
     };
     const up = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up); };
     handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
   });
   handle.addEventListener('dblclick', () => { d._pos = null; d.style.translate = ''; });
+  // re-check when it opens (the window may have shrunk since) and when the window is resized
+  new MutationObserver(() => { if (d.open) requestAnimationFrame(() => clampDialog(d)); }).observe(d, { attributes: true, attributeFilter: ['open'] });
 }
+addEventListener('resize', () => document.querySelectorAll('dialog[open]').forEach(clampDialog));
 document.querySelectorAll('dialog').forEach(makeDraggable);
 
 // ---------- lists of checkboxes: shift-click ticks (or unticks) everything between ----------

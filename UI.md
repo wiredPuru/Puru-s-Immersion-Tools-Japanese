@@ -34,3 +34,4 @@ Each rule says where it came from, so nobody "fixes" it back.
 - The picked row (blue) is shared by every side tab: picking a line or word in one tab picks it in the others (`S.pick`, `applyPick`).
 - Buttons that sit in a column of rows (e.g. Download / Choose .zip) share one fixed width; icon buttons in a row are the same square size and centered.
 - A mode that changes playback (like S, stop at every line end) shows a small, subtle status dot while it's on, never a text badge, and Settings can hide it. _Why: Anthony, 2026-12-09._
+- Dialogs keep one size and place while you switch tabs inside them (no growing, shrinking or jumping). A dragged dialog's title bar must always stay fully inside the window, so it can always be grabbed again (double-click the title resets it).

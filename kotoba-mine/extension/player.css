@@ -396,8 +396,6 @@ body.bd-modal .bd-head b{font-size:15px}
 .set-tab.on{color:var(--ink);border-bottom-color:var(--accent)}
 #dlgSettings fieldset[hidden],.set-hide{display:none!important}
 #dlgSettings.preview::backdrop{background:rgba(0,0,0,.08)}
-#dlgSettings.preview{margin-right:16px;margin-top:16px;max-height:70vh}
-#dlgSettings.preview > form{max-height:calc(70vh - 2px)} /* the form scrolls inside the smaller preview window (it was cut off) */
 /* status chip */
 #statusChip{background:none;border:1px solid var(--line);color:var(--mute);border-radius:14px;padding:4px 10px;font:12px system-ui;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap}
 #statusChip:hover{color:var(--ink)}
@@ -747,3 +745,7 @@ button.xn:hover{color:var(--ink)}
 /* 0.32.4 queue card settings */
 .q-cardset{margin:6px 0 4px;font-size:13px}.q-cardset summary{cursor:pointer;color:var(--mute)}.q-cardset summary span{color:var(--ink)}.q-cardset [data-qdeck]{font-size:12px}
 .q-cardset input[type=checkbox]{flex-shrink:0}
+
+/* 0.32.5 (his ask): Settings keeps one size and place on every tab (it used to grow/shrink and jump for Subtitles) */
+#dlgSettings{width:min(640px,94vw);height:min(720px,88vh);max-height:none}
+#dlgSettings > form{height:100%;max-height:none}

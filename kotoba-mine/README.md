@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.32.5 — Settings window stays put
+
+- Settings keeps one size and one place on every tab. The Subtitles tab no longer jumps to the corner and shrinks; its backdrop is still light so you can see the subtitles (drag the window aside if needed).
+- Dragging any window: its title bar always stays fully inside the browser window (also after resizing), so it can't get stuck where you can't grab it. Double-click the title to put it back in the middle.
+
 ## 0.32.4 — Queue shows and changes the card types
 
 - Queue tab: "Cards: Word listening · with context lines" shows what "Make all cards" will make. Open it to tick card types, change decks and the extra-context-lines box right there. These are the same saved defaults as the Make card window (C) and Settings → Cards.
