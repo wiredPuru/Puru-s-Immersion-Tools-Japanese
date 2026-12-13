@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.1 — No more cut-off buttons in the side panel
+
+- Side panel tab row never wraps or spills: if the tabs don't fit, the row scrolls sideways (mouse wheel works) and the open tab stays in view. When the panel is narrow the tabs get tighter and Sync shows just ⟳.
+- Transcript filter row (Known lines / Test myself / Search / Play in a row ⋯) moves controls to a second line instead of cutting them off.
+- New check `test/sideoverflow.js`: every tab of the side panel at 300–560 px, the top bar at 820–1200 px windows and every Settings tab — nothing sticks out or is cut off.
+
 ## 0.33.0 — Known Japanese words inside the English subtitles
 
 - Subs ▾ → "Known words in English" (Off / Known / + Learning), also in Settings → Subtitles: the English line shows the Japanese words you know in place of their English ("I will 行く to 学校 tomorrow."). Furigana on those words: on / hover / off. Hover a swapped word to see the English it replaced.

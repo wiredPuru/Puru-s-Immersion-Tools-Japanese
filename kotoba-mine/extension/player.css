@@ -755,3 +755,23 @@ button.xn:hover{color:var(--ink)}
 
 /* 0.33.0 mixed English: known Japanese words inside the English line */
 #subEn .en-ja{color:#ffd58a}#subEn .en-ja rt{font-size:.5em}#subEn .en-ja.furi-hover rt{visibility:hidden}#subEn .en-ja.furi-hover:hover rt{visibility:visible}
+
+/* 0.33.1 (his ask): nothing in the side panel spills or gets cut off, at any width.
+   Tab row: tabs never wrap; when they don't all fit, the row scrolls sideways (wheel / trackpad) and the open tab is kept in view.
+   Narrow panel: Sync becomes just its icon. Filter row: controls move to a second line instead of overflowing. */
+#side{container-type:inline-size;container-name:side}
+#transcriptHead{gap:8px;min-width:0}
+#transcriptHead .tabs{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}
+#transcriptHead .tabs::-webkit-scrollbar{display:none}
+#transcriptHead .tab{white-space:nowrap;flex:0 0 auto}
+#followWrap{flex:0 0 auto}
+#lineFilterWrap{flex-wrap:wrap;row-gap:6px;min-width:0}
+#lineFilterWrap > *{min-width:0}
+#lineFilterWrap label,#runWrap,#runBtn{white-space:nowrap}
+#runWrap{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto}
+#runWrap[hidden]{display:none}
+#side .btn,#side .tab,#side summary,#side .badge{white-space:nowrap}
+@container side (max-width: 420px){
+  #transcriptHead .tab{padding:3px 6px}
+  #syncBtn .sync-word{display:none}
+}

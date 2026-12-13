@@ -2055,9 +2055,11 @@ function refreshStatus() {
   if (S.tab === 'mine') renderMine();
 }
 const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary(), stats: () => renderStats() };
+$('#transcriptHead .tabs').addEventListener('wheel', e => { const t = e.currentTarget; if (t.scrollWidth > t.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 function showTab(tab) {
   S.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const onTab = document.querySelector(`#transcriptHead .tab[data-tab="${tab}"]`); if (onTab) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // tab row may scroll when narrow
   for (const p of Object.keys(PANELS)) $('#' + p).hidden = p !== tab;
   $('#followWrap').hidden = tab !== 'transcript';
   $('#lineFilterWrap').hidden = tab !== 'transcript';
@@ -5724,7 +5726,7 @@ function syncScroll(el, instant) {
 }
 function setSync(on) {
   S.sync = on;
-  const b = $('#syncBtn'); b.classList.toggle('on', on); b.textContent = on ? '⟳ Synced' : '⟳ Sync';
+  const b = $('#syncBtn'); b.classList.toggle('on', on); b.innerHTML = '⟳<span class="sync-word"> ' + (on ? 'Synced' : 'Sync') + '</span>';
   b.title = on ? 'Following the video. Scrolling or clicking a line turns this off.' : 'Click to follow the video again';
   if (on) { const el = $('#transcript .cue.active'); if (el) syncScroll(el); }
 }
