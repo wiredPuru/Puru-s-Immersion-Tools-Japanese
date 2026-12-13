@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.3 — Add card types to cards you already made + queue history
+
+- Settings → Cards → "Add card types to cards you already made…" (also in the Queue tab under "Recently made"): pick a deck (e.g. Kotoba Mine::Word Audio) and how recent, Find cards, tick the types to add (e.g. Sentence cloze) and their decks. Each new card is made from the note already in Anki (same sentence, picture, audio, breakdown; the cloze goes on the word that was highlighted, with its hint). No video needed. Cards that already have that type are skipped, so running it twice is safe.
+- Queue tab → "Recently made": words the queue turned into cards (last 300), "Queue again" one or all (for the episode that's open).
+- Real AnkiConnect untested for this (tested with a fake Anki).
+
 ## 0.33.2 — Line start and end padding
 
 - Settings → Player: "Line start padding (ms)" (a line you play starts this much earlier, never inside the line before) and "Line end padding (ms)" (when a line stops at its end, by S, a line click, Play in a row or a breakdown, the audio runs on this much, never into the next line). Both default 0.

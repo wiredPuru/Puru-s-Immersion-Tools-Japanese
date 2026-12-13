@@ -3322,6 +3322,23 @@ function qCardSetHTML() {
     ${qTypes().map(([id, T]) => `<div class="ct-row"><label class="chk" title="${esc(T.label)}"><input type="checkbox" data-qct="${id}"${S.settings['ct_' + id] ? ' checked' : ''}> ${esc(T.label.replace(/\s*\(.*$/, ''))}</label><input data-qdeck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('')}
     <label class="chk"><input type="checkbox" id="qCtx"${S.settings.chooseCtx ? ' checked' : ''}> Include the extra context lines</label></details>`;
 }
+async function renderQHist() {
+  const box = $('#qHistList'); if (!box) return;
+  const list = (await chrome.storage.local.get('queueHist')).queueHist || [];
+  const here = list.filter(h => h.sub === S.subName && S.cues[h.cue] && S.cues[h.cue].text === h.line);
+  const other = list.length - here.length;
+  box.innerHTML = (here.length ? `<div class="q-hist-acts"><button class="btn small ghost" type="button" data-qh="all">Queue all ${here.length} again</button>` : '<div class="q-hist-acts">') +
+    `<button class="btn small ghost" type="button" data-qh="types">Add card types to cards already in Anki…</button></div>` +
+    here.slice(0, 60).map((h, n) => `<div class="q-hist-row"><b>${esc(h.key)}</b> <span>${esc(h.line.slice(0, 40))}</span> <span class="hint">${new Date(h.at).toLocaleDateString()}</span><button class="btn small ghost" type="button" data-qh="${n}">Queue again</button></div>`).join('') +
+    (other ? `<p class="hint">${other} more from other episodes: open that episode to queue them, or add card types in Anki.</p>` : '') + (list.length ? '' : '<p class="hint">Nothing made from the queue yet.</p>');
+  box.onclick = e => {
+    const b = e.target.closest('[data-qh]'); if (!b) return;
+    if (b.dataset.qh === 'types') { openAddTypes(); return; }
+    const add = b.dataset.qh === 'all' ? here : [here[+b.dataset.qh]];
+    let n = 0; for (const h of add) if (!S.queue.some(q => q.cue === h.cue && q.idx === h.idx)) { S.queue.push({ key: h.key, cue: h.cue, idx: h.idx }); n++; }
+    saveQueue(); renderQueue(); toast(n ? `Queued ${n} again. Pick the card types under "Cards".` : 'Already in the queue.', 'ok', 2500);
+  };
+}
 function renderQueue() {
   const head = $('#queueHead'), box = $('#queueList');
   if (!S.cues.length) { head.innerHTML = '<p class="hint" style="padding:12px">Open subtitles first.</p>'; box.innerHTML = ''; return; }
@@ -3331,6 +3348,7 @@ function renderQueue() {
     ${S.batchRun ? '<button class="btn small ghost" type="button" id="qStop">Stop</button>' : ''}</div>
     <p class="hint">Press ${keyName(S.settings.hotkeys.queue)} on a word while watching, or queue i+1 words from the Mine tab. Pick a different line with "Lines".</p>
     ${qCardSetHTML()}
+    <details class="q-hist" id="qHist"${S.qHistOpen ? ' open' : ''}><summary>Recently made</summary><div id="qHistList" class="hint">…</div></details>
     <div class="hint" id="qMsg">${esc(S.batchMsg || '')}</div>`;
   box.innerHTML = q.map((it, n) => {
     const ws = wordsFor(it.cue) || []; const w = ws[it.idx];
@@ -3352,6 +3370,7 @@ function renderQueue() {
   head.querySelectorAll('[data-qdeck]').forEach(i => i.onchange = () => { const t = i.dataset.qdeck, T = Anki.TYPES[t], base = T.deck ? `${S.settings.deck}::${T.deck}` : S.settings.deck, v = i.value.trim(); S.settings['ctDeck_' + t] = v && v !== base ? v : ''; i.value = defaultDeck(t); saveSettings(); });
   const qc = head.querySelector('#qCtx'); if (qc) qc.onchange = () => { S.settings.chooseCtx = qc.checked; saveSettings(); qCardSetSummary(); };
   const qd = head.querySelector('#qCardSet'); if (qd) qd.ontoggle = () => { S.qSetOpen = qd.open; };
+  const qh = head.querySelector('#qHist'); if (qh) { qh.ontoggle = () => { S.qHistOpen = qh.open; if (qh.open) renderQHist(); }; if (qh.open) renderQHist(); }
   $('#qMake') && ($('#qMake').onclick = () => runQueue());
   $('#qClear') && ($('#qClear').onclick = () => { S.queue = []; saveQueue(); renderQueue(); });
   $('#qStop') && ($('#qStop').onclick = () => { S.batchStop = true; });
@@ -3379,6 +3398,90 @@ $('#queueList').addEventListener('click', async e => {
 function qAltsHTML(it) {
   return linesFor(it.key).map(l => `<div class="gr-exl${l.i === it.cue ? ' on' : ''}" data-pick="${l.i}" data-k="${l.k}"><time>${fmt(S.cues[l.i].start)}</time><span>${esc(S.cues[l.i].text)} ${lineBadges(l)}</span>${l.i === it.cue ? '<span class="badge n q-use-on">card line</span>' : '<button class="btn small ghost" type="button" data-use title="Make the card from this line">Use</button>'}</div>`).join('');
 }
+// ---------- add card types to Kotoba Mine notes already in Anki (0.33.3, his ask) ----------
+// Every Kotoba Mine note type has the same fields, so another type is made from the note's own fields. The cloze is rebuilt
+// from the Sentence field's highlighted target (<span class="km-target">) and the Hint field. Media stay where they are.
+const typeOfModel = m => Object.keys(Anki.TYPES).find(t => Anki.TYPES[t].model === m || Anki.TYPES[t].model + ' (fixed)' === m);
+function clozeFromSentence(html, hint) {
+  const doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html'), t = doc.querySelector('.km-target');
+  if (!t) return null;
+  const inner = t.innerHTML, mark = '\u0001KMCLOZE\u0001';
+  t.replaceWith(doc.createTextNode(mark));
+  const h = hint ? '::' + String(hint).replace(/<[^>]+>/g, '').replace(/[:{}]/g, '') : '';
+  return doc.body.firstChild.innerHTML.replace(mark, '{{c1::' + inner + h + '}}');
+}
+const AT_CAN = {
+  cloze: f => !!f.Sentence || !!f.Text, listenCloze: f => !!f.Audio && (!!f.Sentence || !!f.Text), listen: f => !!f.Audio,
+  word: f => !!f.Word, production: f => !!f.SentenceEN, pitch: f => !!f.PitchPattern && !!f.WordSound, wordListen: f => !!f.Word && !!f.WordSound
+};
+function atQuery() {
+  const deck = $('#atDeck').value.trim(), days = $('#atDays').value;
+  const models = Object.values(Anki.TYPES).filter(T => !T.hidden).map(T => `"note:${T.model}*"`).join(' OR ');
+  return `(${models})` + (deck ? ` "deck:${deck.replace(/"/g, '')}"` : '') + (days ? ` added:${days}` : '');
+}
+async function openAddTypes(deck) {
+  const d = $('#dlgAddTypes');
+  if (deck != null) $('#atDeck').value = deck; else if (!$('#atDeck').value) $('#atDeck').value = defaultDeck('wordListen');
+  S.atNotes = null; $('#atFound').textContent = ''; $('#atMsg').textContent = ''; $('#atGo').disabled = true;
+  $('#atTypes').innerHTML = Object.entries(Anki.TYPES).filter(([, T]) => !T.hidden).map(([id, T]) =>
+    `<div class="ct-row"><label class="chk"><input type="checkbox" data-at="${id}"${id === 'cloze' ? ' checked' : ''}> ${esc(T.label)}</label><input data-atdeck="${id}" list="deckNames" value="${esc(defaultDeck(id))}"></div>`).join('');
+  d.showModal();
+  Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
+}
+$('#atFind').onclick = async () => {
+  $('#atFound').textContent = 'Looking…';
+  try {
+    const ids = await Anki.invoke('findNotes', { query: atQuery() });
+    const info = ids.length ? await Anki.invoke('notesInfo', { notes: ids }) : [];
+    S.atNotes = info.map(n => ({ id: n.noteId, type: typeOfModel(n.modelName), f: Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, v.value])) })).filter(n => n.type);
+    const by = {}; for (const n of S.atNotes) by[n.type] = (by[n.type] || 0) + 1;
+    $('#atFound').textContent = S.atNotes.length ? `${S.atNotes.length} card${S.atNotes.length === 1 ? '' : 's'} (` + Object.entries(by).map(([t, c]) => `${c} ${Anki.TYPES[t].label.split(' (')[0].toLowerCase()}`).join(', ') + ')' : 'No Kotoba Mine cards there.';
+    $('#atGo').disabled = !S.atNotes.length;
+  } catch (e) { $('#atFound').textContent = 'Anki: ' + e.message; }
+};
+$('#atGo').onclick = async () => {
+  const types = [...document.querySelectorAll('#atTypes [data-at]')].filter(c => c.checked).map(c => c.dataset.at);
+  if (!types.length || !S.atNotes) { toast('Tick at least one card type.'); return; }
+  const decks = {}; document.querySelectorAll('#atTypes [data-atdeck]').forEach(i => decks[i.dataset.atdeck] = i.value.trim() || defaultDeck(i.dataset.atdeck));
+  $('#atGo').disabled = true;
+  const notes = S.atNotes, job = Jobs.start('Adding card types in Anki');
+  // one entry per word + line (a word can have several notes already: one per type)
+  const seen = new Map();
+  for (const n of notes) { const k = [n.f.Word, n.f.Source, n.f.Timestamp, n.f.Sentence].join('|'); if (!seen.has(k)) seen.set(k, { f: n.f, has: new Set() }); seen.get(k).has.add(n.type); }
+  let made = 0, had = 0, cant = 0, failed = 0, k = 0;
+  for (const { f, has } of seen.values()) {
+    k++; job.update(`${k} / ${seen.size}`, k / seen.size);
+    for (const t of types) {
+      const T = Anki.TYPES[t];
+      if (has.has(t)) { had++; continue; }
+      if (!AT_CAN[t](f)) { cant++; continue; }
+      try {
+        const q = `("note:${T.model}" OR "note:${T.model} (fixed)") "Word:${String(f.Word || '').replace(/"/g, '')}"` + (f.Timestamp ? ` "Timestamp:${f.Timestamp}"` : '') + (f.Source ? ` "Source:${String(f.Source).replace(/"/g, '').replace(/[*_]/g, '\\$&')}"` : '');
+        if ((await Anki.invoke('findNotes', { query: q })).length) { had++; continue; }
+        const fields = {}; for (const x of Anki.FIELDS) if (f[x] != null) fields[x] = f[x];
+        if (T.cloze) {
+          const hint = f.Hint ? '::' + String(f.Hint).replace(/<[^>]+>/g, '').replace(/[:{}]/g, '') : '';
+          // older cards without a marked word: cloze the word where it appears, else the whole sentence
+          fields.Text = clozeFromSentence(f.Sentence, f.Hint) ||
+            (f.Word && f.Sentence && f.Sentence.includes(f.Word) ? f.Sentence.replace(f.Word, '{{c1::' + f.Word + hint + '}}') : '{{c1::' + (f.Sentence || fields.Text || '…') + '}}');
+        }
+        await Anki.ensureModel(t); await Anki.ensureDeck(decks[t]);
+        await Anki.addNote(decks[t], Anki.fieldsFor(t, fields), ['kotoba-mine', 'km-' + t, 'km-added-later'], t);
+        made++;
+      } catch (e) { failed++; console.warn('add type', t, e); }
+    }
+  }
+  const msg = `Made ${made} new card${made === 1 ? '' : 's'}` + (had ? `, ${had} already there` : '') + (cant ? `, ${cant} skipped (that card had nothing to make it from)` : '') + (failed ? `, ${failed} failed` : '') + '.';
+  $('#atMsg').textContent = msg; job.done(msg, failed ? 'err' : 'ok'); $('#atGo').disabled = false;
+};
+$('#setAddTypes') && ($('#setAddTypes').onclick = () => openAddTypes());
+
+// ---------- queue history: what the queue made lately, to queue again (e.g. with other card types) ----------
+async function qHistAdd(it) {
+  const st = await chrome.storage.local.get('queueHist'), list = st.queueHist || [];
+  list.unshift({ key: it.key, cue: it.cue, idx: it.idx, sub: S.subName, video: S.videoName, line: S.cues[it.cue] ? S.cues[it.cue].text : '', at: Date.now() });
+  await chrome.storage.local.set({ queueHist: list.slice(0, 300) });
+}
 async function runQueue() {
   if (S.batchRun) return;
   S.batchRun = true; S.batchStop = false;
@@ -3390,7 +3493,7 @@ async function runQueue() {
     while (cardBusy) await new Promise(r => setTimeout(r, 200));
     const w = (wordsFor(it.cue) || [])[it.idx];
     const r = w ? await makeCard({ cue: it.cue, idx: it.idx, w }, !!S.settings.chooseCtx, null, { batch: true }) : { err: 'line changed' };
-    if (r && r.ok) { made++; S.queue.splice(S.queue.indexOf(it), 1); }
+    if (r && r.ok) { made++; S.queue.splice(S.queue.indexOf(it), 1); qHistAdd(it); }
     else if (r && r.dup) { dups++; it.state = 'dup'; }
     else { errs++; it.state = 'err'; it.err = r && r.err; }
     await saveQueue();

@@ -775,3 +775,6 @@ button.xn:hover{color:var(--ink)}
   #transcriptHead .tab{padding:3px 6px}
   #syncBtn .sync-word{display:none}
 }
+
+/* 0.33.3 queue history + add card types */
+.q-hist{margin:4px 0;font-size:13px}.q-hist summary{cursor:pointer;color:var(--mute)}.q-hist-acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#qHistList{max-height:240px;overflow-y:auto}.q-hist-row{display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line);min-width:0}.q-hist-row span:not(.hint){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}

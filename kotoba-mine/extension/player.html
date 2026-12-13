@@ -228,6 +228,18 @@
     <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="teachGo" type="button" disabled>Finish</button></div>
   </form>
 </dialog>
+<dialog id="dlgAddTypes">
+  <form method="dialog">
+    <h2>Add card types to cards you made</h2>
+    <p class="hint">Takes Kotoba Mine cards that are already in Anki and makes the other card types from them: same sentence, picture, audio and breakdown. No video needed. Cards that already have a type are skipped.</p>
+    <label>Cards from <input id="atDeck" list="deckNames" placeholder="Deck, e.g. Kotoba Mine::Word Audio"></label>
+    <div class="row"><label>Made in the last <select id="atDays"><option value="">any time</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option></select></label>
+      <button class="btn small ghost" type="button" id="atFind">Find cards</button> <span id="atFound" class="hint"></span></div>
+    <div id="atTypes"></div>
+    <div class="hint" id="atMsg"></div>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="atGo" type="button" disabled>Add card types</button></div>
+  </form>
+</dialog>
 <dialog id="dlgChoose">
   <form method="dialog" class="choose-form">
     <h2>Make card: <span id="chooseWord"></span></h2>
@@ -268,6 +280,7 @@
       <label class="chk"><input type="checkbox" name="colorCards"> Colour every word on the card by pitch accent</label>
       <label class="chk"><input type="checkbox" name="furiganaCards"> Furigana on the card sentence</label>
       <div class="row"><button class="btn small ghost" type="button" id="setCheckMedia" title="Checks that the audio and pictures of your Kotoba Mine cards are in Anki's media folder, so AnkiWeb and your phone can get them">Check card audio + pictures in Anki</button> <span id="setCheckMediaMsg" class="hint"></span></div>
+      <div class="row"><button class="btn small ghost" type="button" id="setAddTypes">Add card types to cards you already made…</button></div>
       <label class="chk"><input type="checkbox" name="autoFixReadings"> Fix a word's reading before the card is made when the dictionary or the AI breakdown reads it differently from the subtitle (台詞 だいし → せりふ). The subtitle line gets the fix too.</label>
       <label class="chk"><input type="checkbox" name="wordAudio"> Add a native recording of the word (JapanesePod101)</label>
       <label>Pitch pattern audio on cards
