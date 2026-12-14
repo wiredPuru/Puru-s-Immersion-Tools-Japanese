@@ -34,10 +34,10 @@ For games and other apps outside the browser. Toolbar popup → **🎮 Game wind
    **invisible layer over each character**: hover a word for the Kotoba Mine dictionary card (click a word to keep it while
    you move to the card's buttons). The card has **＋ Anki** (Kotoba Mine 0.36+), Known and Learning.
 4. **Breakdown** (B) shows T / L / chunks / N for the line, with hoverable words. Older lines are under "Earlier lines".
-5. **⧉ Float over game** (F) moves the box into an always-on-top window. Lay it over the game's text box; the panel below it shows
-   the dictionary and breakdown. Close it to put it back in the tab.
+5. **On a shared Chrome tab** (a YouTube playthrough) the box you drew is copied onto that tab: invisible characters sit over the
+   text in the video, so you hover the game's own text there (see 1.9.0).
 
-Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · A hear the line · R read again · F float · P pause.
+Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · A hear the line · M record / stop (Manual sound) · I hide / show the picture · R read again · P pause.
 
 **1.7.1**: ← / → go back through the last 50 lines (setting "Keep the last N lines"): each comes back with its picture of the
 box, the hover layer, its breakdown and ＋ Anki; new lines keep being read while you look back, → returns to Live.
@@ -67,7 +67,30 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
   when the breakdown's reading check disagrees with the furigana a bar offers **Fix this line / This game / Everywhere**. Fixes are
   saved in Kotoba Mine (its Fix readings), so they apply there too, and "Everywhere" fixes from Kotoba Mine apply here.
 
-Limits: Chrome can't draw on top of other apps, so the floating window shows the box's live picture rather than being see-through;
+**1.8.1** (his asks):
+- The 🃏 Cards menu opens centred under the bar and shrinks with the window (deck boxes wrap under the names), so it's never cut off
+  when the Game window is a narrow strip beside the game.
+- **Hide picture** button (key I, also popup → "Show the picture of the text box"): hides the copy of the text box, since you're
+  already looking at the game. Hover the line text below instead.
+- **Dictionary card opens**: On hover (default) or Only while holding Shift (popup → GAME WINDOW). With Shift, press it over a word
+  or move over words while holding it; clicking a word still opens and pins it.
+
+**1.9.0** (his asks):
+- **Hover the text on the YouTube tab itself.** When the shared surface is a Chrome tab, the box drawn in the Game window is copied
+  onto that tab (`vnlayer.js`): an invisible character is laid over each character in the video, sized to it, so you hover the game's
+  own text there. The dictionary card (with ＋ Anki, Known, Learning) opens just above or below the text box, never over it; B opens
+  the breakdown beside the box (✕ / Esc / B closes it). Clicking a character pins the card and doesn't reach the video player.
+  The characters are plain page text, so Yomitan / Migaku can read them too. The layer follows the video (theater mode, fullscreen,
+  a resized window) and tells the Game window, which reads the new place. The Game window keeps doing the reading, sound and cards.
+  The tab is found by its capture handle (set by `vnlayer.js` on every page); a tab opened before Kotoba Manga loaded is found as
+  the one tab playing sound. Setting: popup → "On a shared tab, hover the text there".
+- **Thin strip** with the line just under the text box (above it if there's no room) on that tab: hover exact words there when a
+  character on the video doesn't line up. Popup → "Thin strip with the line under the text": On / Off.
+- **Sound switch in the bar**: 🔊 Auto (cut every line as in 1.8) · 🎙 Manual (● Rec / ■ Stop, key M: what you record is the audio
+  of the line shown when you started, untrimmed, max 30 s) · 🔇 Off. Also in the popup ("Line audio").
+- **⧉ Float over game removed** (it moved the box into a picture-in-picture window, which wasn't what he wanted).
+
+Limits: Chrome can't draw on top of other apps, so a real game (not a tab) only gets the Game window itself; that needs the Mac app;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
 line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).

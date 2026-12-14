@@ -16,12 +16,12 @@ async function save(patch) {
 
 async function init() {
   S = await send({ type: 'mm-settings' });
-  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality', 'vnLines', 'vnPic', 'vnAudio']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
+  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality', 'vnLines', 'vnPic', 'vnAudio', 'vnHover', 'vnStrip', 'vnRec']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
   for (const id of ['deeplKey', 'kmId', 'bdAnthropicKey', 'bdAnthropicModel', 'bdOpenaiBase', 'bdOpenaiKey', 'bdOpenaiModel']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
   for (const id of ['vnCtxBefore', 'vnCtxAfter']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(0, Math.min(3, +$(id).value || 0)) }); }
   for (const id of ['fontMax', 'maxPages', 'vnSeg', 'vnHistory']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   $('jpOnly').checked = !!S.jpOnly; $('jpOnly').onchange = () => save({ jpOnly: $('jpOnly').checked });
-  for (const id of ['underline', 'vnMarkNew', 'vnAutoBd']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
+  for (const id of ['underline', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
   $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
   if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
   drawKeys();

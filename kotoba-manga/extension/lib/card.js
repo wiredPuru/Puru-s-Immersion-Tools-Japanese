@@ -7,6 +7,7 @@
 //   o.onMarked()  Known / Learning changed
 //   o.placeSlot() card is inside a slot (pop-up / side panel): let the slot place itself
 //   o.anki(word, cur) → Promise<{ok}|{error}>  optional: adds "＋ Anki"
+//   o.avoid() → viewport rect the card must not cover (the game's text box): card goes below or above it
 'use strict';
 const KMCard = {
   create(o) {
@@ -143,7 +144,8 @@ const KMCard = {
       const view = box.ownerDocument.defaultView || window; // the card can live in a floating window
       const r = curEl.getBoundingClientRect(); const bw = box.offsetWidth, bh = box.offsetHeight;
       const left = Math.min(Math.max(6, r.left + r.width / 2 - bw / 2), view.innerWidth - bw - 6);
-      let top = r.bottom + 8; if (top + bh > view.innerHeight - 6 && r.top - bh - 8 > 6) top = r.top - bh - 8;
+      const av = o.avoid && o.avoid(), a = av ? { top: Math.min(r.top, av.top), bottom: Math.max(r.bottom, av.top + av.height) } : r;
+      let top = a.bottom + 8; if (top + bh > view.innerHeight - 6 && a.top - bh - 8 > 6) top = a.top - bh - 8;
       box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
     function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
