@@ -331,6 +331,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return { kmId: id, kmVersion: hello && hello.version, error: err || st.lastError || null, index: idx && { count: idx.count, mapped: idx.mapped, keys: idx.keys, built: idx.built, synced: idx.synced } };
     })());
     case 'ke-open-km': return go(km({ type: 'km-open' }));
+    case 'ke-track': return go(km({ type: 'km-track', add: msg.add }, 5000).catch(() => ({ ok: false }))); // Kotoba Mine 0.38+ immersion tracker
   }
   return false;
 });

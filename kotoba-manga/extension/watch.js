@@ -556,6 +556,7 @@ function setLine(line, f1 = line ? line.f0 : Rec.frame()) {
     W.history.unshift(W.cur);
     while (W.history.length > Math.max(1, +S.vnHistory || 50)) { const old = W.history.pop(); if (old === W.view) W.view = W.history[W.history.length - 1]; if (old.crop) old.crop.close(); }
   }
+  if (line && line.text && (!W.cur || W.cur.text !== line.text)) send({ type: 'mm-track', add: { 'manga.lines': 1 } }); // immersion tracker
   W.cur = line;
   if (following) { W.view = line; pinned = false; renderHits(); renderPanel(); } else pushLine();
   renderHistory(); buttons();

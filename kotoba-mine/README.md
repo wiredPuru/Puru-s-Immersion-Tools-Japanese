@@ -393,6 +393,22 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.38.0 — Immersion tracker
+
+- New **tracker chip** in the top bar (▶ 1h 20m / 2h): today's immersion against your daily goal. Click it for:
+  - **Video counts as Active / Passive**: video time counts as watching (active) or background listening (passive). Immersion playlists (▶ Play here) always count as passive. Also in Settings → Player.
+  - **Freeform stopwatch**: for a podcast, a book or a call. While it runs the video isn't counted twice; a red dot blinks in the chip.
+  - **Log time**: minutes + type (watching, listening, reading, speaking, other) + an optional note.
+  - Today's words read, look-ups, cards and Anki reviews, and **Open tracker ↗**.
+- What it counts: time by mode; **words read** (the Japanese words of each line that plays, once until another line plays); **look-ups** (each word once a day); **cards mined**; shadowing turns. Anki reviews and new cards today (all decks, AnkiConnect) and your known-word count are added every 15 seconds while you use it.
+- Kotoba Everywhere 1.3 sends words shown and hovered on pages. Kotoba Manga 1.10 sends lines read (manga bubbles and game lines), look-ups and game cards.
+- A day ends at 4 AM.
+- **The tracker page is the companion artifact** (its new first tab). It saves your numbers to your Claude account, private to you, so you can open it on your phone. There you can see today's time, a progress bar, your streak and progress toward 1,000 hours, and log time (+15m / +30m / +1h, or a stopwatch that logs itself when you stop it). You can fix or delete entries, see the last 7 days as bars and the last 18 weeks as a calendar (tap a day to open it), all-time totals, and set goals (minutes a day, new cards a day, total hours).
+- Your friends each get their own private tracker on the same page. If a view can't save to the account (signed out or view-only), it keeps the numbers in that browser and says so.
+- Kotoba Mine's own Stats tab stays as it was.
+- Untested for real: the Claude database on claude.ai (tests use a stand-in), AnkiConnect's review count on a real Anki, and friends' view-only access.
+- Tests: `test/tracker.js`, Kotoba Everywhere `test/run.js`, Kotoba Manga `test/watch.js`.
+
 ## 0.37.2 — The companion reconnects by itself
 
 - No more "connected" while it isn't. A stuck companion tab (lost its link to Claude), one Chrome put to sleep, or one quiet for over 30 minutes is reloaded by itself and the request is asked again, so you shouldn't need to refresh it by hand.

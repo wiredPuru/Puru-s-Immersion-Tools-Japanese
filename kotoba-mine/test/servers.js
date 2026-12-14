@@ -12,6 +12,7 @@ http.createServer((req, res) => {
     let result = null;
     const p = j.params || {};
     if (j.action === 'modelNames') result = ['Basic'];
+    else if (j.action === 'getNumCardsReviewedToday') result = 42;
     else if (j.action === 'deckNames') result = ['Default'];
     else if (j.action === 'findNotes' && /"deck:/.test(p.query)) { const d = p.query.match(/"deck:(.*)"$/)[1].replace(/\\(.)/g, '$1'); result = notes.map((n, k) => n.deckName === d || n.deckName.startsWith(d + '::') ? 1235 + k : -1).filter(x => x > 0); }
     else if (j.action === 'notesInfo' && p.notes.every(id => notes[id - 1235])) { result = p.notes.map(id => ({ noteId: id, fields: Object.fromEntries(Object.entries(notes[id - 1235].fields).map(([k, v]) => [k, { value: v }])) })); }
@@ -40,7 +41,22 @@ http.createServer((req, res) => {
 }).listen(8765, '127.0.0.1');
 
 const stub = `<script>
-window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) => {
+// fake artifact database (db + user capabilities) for the tracker, kept in localStorage so it survives reloads
+const FDB = (() => {
+  const load = () => JSON.parse(localStorage.getItem('fake-db') || '{}'), save = o => localStorage.setItem('fake-db', JSON.stringify(o));
+  const subs = new Set(), fire = () => setTimeout(() => subs.forEach(f => f()), 0);
+  const snap = (id, v) => ({ id, exists: v !== undefined, data: () => v, metadata: { fromCache: false, hasPendingWrites: false } });
+  const q = c => { const o = load(), n = c.split('/').length + 1; const docs = Object.keys(o).filter(k => k.startsWith(c + '/') && k.split('/').length === n).sort().map(k => snap(k.split('/').pop(), o[k])); return { docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } }; };
+  const doc = p => ({ id: p.split('/').pop(), path: p, get: async () => snap(p.split('/').pop(), load()[p]),
+    set: async v => { if (window.__dbReadOnly) throw { code: 'invalid_argument', message: 'no write' }; const o = load(); o[p] = JSON.parse(JSON.stringify(v)); save(o); window.__dbWrites = (window.__dbWrites || 0) + 1; fire(); },
+    update: async v => { const o = load(); if (!o[p]) throw { code: 'invalid_argument' }; o[p] = { ...o[p], ...JSON.parse(JSON.stringify(v)) }; save(o); fire(); },
+    delete: async () => { const o = load(); delete o[p]; save(o); fire(); } });
+  const collection = c => ({ path: c, doc: id => doc(c + '/' + id), get: async () => q(c),
+    onSnapshot(next) { const f = () => next(q(c)); subs.add(f); setTimeout(f, 30); return () => subs.delete(f); } });
+  return { doc, collection };
+})();
+const FUSER = { id: async () => 'u-test', isOwner: async () => true, canEdit: async () => true, can: async () => true };
+window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(async (input) => {
   const p = typeof input === 'string' ? input : input[input.length-1].content;
   await new Promise(r => setTimeout(r, 300));
   if (window.__hang || localStorage.getItem('km-test-hang')) await new Promise(() => {});

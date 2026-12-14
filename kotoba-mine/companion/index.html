@@ -44,17 +44,106 @@ ol.log li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding
 ol.log time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .empty{color:var(--mute);font-size:14px}
 @media(max-width:600px){.live{padding:16px}}
+/* ---- tracker (0.38.0) ---- */
+:root{--h0:light-dark(#efe9dc,#2a2a31);--h1:light-dark(#f6e2bd,#4a3512);--h2:light-dark(#efc27a,#7a5418);--h3:light-dark(#dd9a35,#b07a22);--h4:light-dark(#b8741a,#e1a33b);--h5:light-dark(#7a4a0c,#f7cf86)}
+.banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;margin:0 0 14px;border-radius:12px;background:color-mix(in srgb,var(--lamp) 18%,var(--card));border:1px solid color-mix(in srgb,var(--lamp) 45%,var(--line));font-size:14px}
+.banner span{flex:1;min-width:200px}
+.tabs{display:flex;gap:6px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.tabs button{background:none;color:var(--mute);border-radius:0;border-bottom:2px solid transparent;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--lamp)}
+.tabs .dot{width:9px;height:9px;box-shadow:none}
+[hidden]{display:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.dayNav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dayNav h1{margin:0;font-size:clamp(24px,5vw,32px);cursor:pointer;text-align:center}
+.dayNav button{min-width:44px;padding:8px 12px}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:end}
+.big{font:700 clamp(40px,9vw,58px)/1 Inter,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big small{font-size:.38em;font-weight:600;color:var(--mute);letter-spacing:0}
+.bar{height:10px;border-radius:5px;background:var(--h0);overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--lamp);border-radius:5px}
+.bar.ok i{background:var(--ok)}
+.side{display:flex;flex-direction:column;gap:8px;font-size:14px}.side b{font-size:20px;font-variant-numeric:tabular-nums}
+.side .bar{height:6px;margin-top:4px}
+.split{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--mute)}.split b{color:var(--ink);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile b{display:block;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.2}.tile span{font-size:13px;color:var(--mute)}
+.tile em{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.logRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.logRow input,.logRow select,.goals input{font:16px Inter,system-ui;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.logRow .min{width:84px}.logRow .note{flex:1;min-width:140px}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.quick button{flex:1;min-width:70px}
+.timer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.timer .clock{font:600 22px Inter;font-variant-numeric:tabular-nums}
+ul.logs{list-style:none;padding:0;margin:8px 0 0}
+ul.logs li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+ul.logs li .m{font-variant-numeric:tabular-nums;font-weight:600}
+ul.logs button{min-height:36px;padding:6px 10px;font-size:13px}
+ul.logs .meta{color:var(--mute);font-size:12px}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart text{fill:var(--mute);font:12px Inter,system-ui}
+.chart .goal{stroke:var(--mute);stroke-dasharray:4 4;stroke-width:1}
+.chart rect.hit{fill:transparent;cursor:pointer}
+ul.logs input.min{width:76px;font:15px Inter;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px;overflow-x:auto;padding-bottom:4px}
+.heat i{width:100%;min-width:12px;aspect-ratio:1;border-radius:3px;background:var(--h0)}
+.heat i.l1{background:var(--h1)}.heat i.l2{background:var(--h2)}.heat i.l3{background:var(--h3)}.heat i.l4{background:var(--h4)}.heat i.l5{background:var(--h5)}
+.heat i.sel{outline:2px solid var(--ink);outline-offset:1px}
+.legend{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);margin-top:8px;justify-content:flex-end}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.allt{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end}
+.goals label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:7px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px}
+h2.t{font-size:17px;margin:0 0 10px}
+@media(hover:none){#connBanner{display:none!important}}
+@media(max-width:560px){.hero{grid-template-columns:1fr}.card{padding:14px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tabTrack" aria-selected="true">Immersion tracker</button>
+    <button role="tab" id="tabComp" aria-selected="false"><span class="dot" id="dot2"></span>Claude helper</button>
+  </nav>
+
+  <div class="banner" id="connBanner" hidden><span>Press <b>Connect</b> once so Kotoba Mine can ask Claude through this tab.</span><button id="connect">Connect</button></div>
+
+  <section id="viewTrack">
+    <div class="dayNav"><button class="ghost" id="dPrev" aria-label="Day before">‹</button><h1 id="dTitle">Today</h1><button class="ghost" id="dNext" aria-label="Day after">›</button></div>
+    <div class="card hero">
+      <div><div class="big" id="tTime">0m <small>of 2h</small></div><div class="bar" id="tBar"><i></i></div><div class="split" id="tSplit"></div></div>
+      <div class="side"><div><b id="tStreak">0</b> days in a row at goal</div><div><b id="tTotal">0</b> of <span id="tTotalGoal">1,000</span> hours<div class="bar"><i id="tTotalBar"></i></div></div></div>
+    </div>
+    <div class="card">
+      <h2 class="t">Log time</h2>
+      <div class="quick"><button class="ghost" data-q="15">+15m</button><button class="ghost" data-q="30">+30m</button><button class="ghost" data-q="60">+1h</button></div>
+      <div class="logRow"><input class="min" id="lMin" type="number" min="1" max="720" step="5" value="30" inputmode="numeric" aria-label="Minutes">
+        <select id="lType" aria-label="Type"><option value="watching">Watching</option><option value="listening">Listening</option><option value="reading">Reading</option><option value="speaking">Speaking</option><option value="other">Other</option></select>
+        <input class="note" id="lNote" placeholder="Note (optional)" maxlength="80"><button id="lAdd">Log</button></div>
+      <div class="timer"><span class="clock" id="tmClock">0:00:00</span><button class="ghost" id="tmBtn">▶ Start timer</button><span class="note" id="tmNote">A stopwatch for time away from the computer: it logs itself when you stop.</span></div>
+      <ul class="logs" id="logs"></ul>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card"><h2 class="t" id="wTitle">Last 7 days</h2><svg class="chart" id="week" role="img"></svg></div>
+    <div class="card"><h2 class="t">Last 18 weeks</h2><div class="heat" id="heat"></div>
+      <div class="legend">Less <i style="background:var(--h0)"></i><i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i><i style="background:var(--h4)"></i><i style="background:var(--h5)"></i> More</div></div>
+    <div class="card"><h2 class="t">All time</h2><div class="allt" id="allTime"></div></div>
+    <div class="card"><h2 class="t">Goals</h2>
+      <div class="goals"><label>Minutes a day<input id="gMin" type="number" min="5" max="1440" step="5"></label><label>New cards a day<input id="gNew" type="number" min="0" max="500"></label><label>Total hours<input id="gHours" type="number" min="10" max="100000" step="10"></label><button id="gSave">Save goals</button></div>
+      <p class="note" id="storeNote"></p></div>
+  </section>
+
+  <section id="viewComp" hidden>
   <h1>Kotoba Mine companion</h1>
   <p class="sub">Keep this tab open while you watch. The Kotoba Mine extension hands each sentence here, and this page asks Claude on your subscription to break it down.</p>
 
   <div class="lamp">
     <span class="dot" id="dot"></span>
     <div id="status">Starting…</div>
-    <button id="connect">Connect</button>
+    <button id="connect2">Connect</button>
   </div>
 
   <section class="live" aria-live="polite">
@@ -69,7 +158,9 @@ ol.log time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowr
 
   <h2>Recent requests</h2>
   <ol class="log" id="log"><li class="empty">Nothing yet.</li></ol>
+  </section>
 </div>
+<div id="tip" hidden></div>
 
 <script>
 {
@@ -100,7 +191,7 @@ DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
 Apart from the chunks themselves, ONLY output English.`;
   let sample = null, connected = false, busy = 0, lastText = '', lastOkAt = 0;
-  const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); };
+  const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); $('dot2').className = 'dot ' + (cls || ''); $('connBanner').hidden = !sample || (connected && cls !== 'bad') || cls === 'busy'; };
   try { connected = localStorage.getItem('km-connected') === '1'; } catch {}
 
   function log(kind, text) {
@@ -157,6 +248,7 @@ Apart from the chunks themselves, ONLY output English.`;
     if (e.source !== window || !e.data || typeof e.data !== 'object') return;
     const d = e.data;
     if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample, lastOkAt }, '*'); return; }
+    if (d.km === 'track') { window.postMessage(Object.assign({ km: 'tracked', id: d.id }, await Track.fromExtension(d)), '*'); return; }
     if (d.km !== 'req') return;
     const isBreakdown = /TARGET:/.test(d.prompt);
     $('liveLabel').textContent = isBreakdown ? 'Breaking down' : 'Working on';
@@ -176,11 +268,11 @@ Apart from the chunks themselves, ONLY output English.`;
     }
   });
 
-  $('connect').onclick = async () => {
-    $('connect').disabled = true;
+  $('connect').onclick = $('connect2').onclick = async () => {
+    $('connect').disabled = $('connect2').disabled = true;
     try { await ask('Reply with the single word OK.', false); setStatus('Connected. The player can ask Claude through this tab.', 'on'); }
     catch (err) { setStatus((err && err.message) || 'Could not connect.', 'bad'); }
-    $('connect').disabled = false;
+    $('connect').disabled = $('connect2').disabled = false;
   };
 
   $('go').onclick = async () => {
@@ -196,7 +288,7 @@ Apart from the chunks themselves, ONLY output English.`;
   setStatus('Loading…');
   const startUse = () => window.claude.use('sample').then(s => {
     sample = s;
-    if (!s) { setStatus('This view cannot ask Claude. Open the artifact on claude.ai while signed in.', 'bad'); $('connect').disabled = true; return; }
+    if (!s) { setStatus('This view cannot ask Claude. Open the artifact on claude.ai while signed in.', 'bad'); $('connect').disabled = $('connect2').disabled = true; return; }
     setStatus(connected ? 'Connected. The player can ask Claude through this tab.' : 'Press Connect once to let this page ask Claude for you.', connected ? 'on' : '');
   });
   let tries = 0;
@@ -207,6 +299,253 @@ Apart from the chunks themselves, ONLY output English.`;
   };
   wait();
 }
+</script>
+<script>
+// Immersion tracker (Kotoba Mine 0.38.0). Each person's numbers are private to them: data/users/<their id>/
+// holds one document per day ("d2026-12-14": { auto: counts from the extensions, logs: time logged by hand })
+// and "settings" (goals, the phone timer). Without the database (signed out, or a view-only share) it keeps
+// them in this browser instead.
+window.Track = (() => {
+  const $ = s => document.getElementById(s);
+  const DAY_START_H = 4; // a day ends at 4 AM
+  const dayOf = (t = Date.now()) => new Date(t - DAY_START_H * 3600e3).toLocaleDateString('en-CA');
+  const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
+  const TYPES = { watching: 'Watching', listening: 'Listening', reading: 'Reading', speaking: 'Speaking', other: 'Other' };
+  const DEF = { goalMin: 120, goalNew: 20, goalHours: 1000 };
+  let mode = 'loading', col = null, days = {}, settings = {}, view = dayOf(), loadTimer = null, readyRes;
+  const ready = new Promise(r => readyRes = r);
+  const q = {}; // one write at a time per document
+  const fmt = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h` + (m % 60 ? ` ${String(m % 60).padStart(2, '0')}m` : '') : `${m}m`; };
+  const num = n => Math.round(n || 0).toLocaleString();
+  const S = () => ({ ...DEF, ...settings });
+
+  // ---------- store ----------
+  function loadLocal() {
+    mode = 'local';
+    try { const o = JSON.parse(localStorage.getItem('km-track') || '{}'); days = o.days || {}; settings = o.settings || {}; } catch { days = {}; settings = {}; }
+    note(); render(); readyRes();
+  }
+  function saveLocal() { try { localStorage.setItem('km-track', JSON.stringify({ days, settings })); } catch {} }
+  function note(extra) {
+    $('storeNote').textContent = extra || (mode === 'db' ? 'Saved to your Claude account: open this page on your phone to see and log the same numbers. Only you can see them.'
+      : mode === 'local' ? 'Saved in this browser only (this view can’t keep data in your Claude account).' : 'Loading…');
+  }
+  async function start() {
+    let db = null, user = null, uid = null;
+    try { db = window.claude && await window.claude.use('db'); user = window.claude && await window.claude.use('user'); uid = user && await user.id(); } catch {}
+    if (!db || !uid) return loadLocal();
+    col = db.collection('data/users/' + uid);
+    loadTimer = setTimeout(() => note('Can’t reach your saved numbers yet. They’ll show up when the connection comes back.'), 10000);
+    let first = true;
+    col.onSnapshot(snap => {
+      const nd = {}; let ns = {};
+      for (const doc of snap.docs) { const v = doc.data(); if (doc.id === 'settings') ns = v; else if (/^d\d{4}-\d\d-\d\d$/.test(doc.id)) nd[doc.id.slice(1)] = v; }
+      days = nd; settings = ns;
+      if (first || !snap.metadata.fromCache) { mode = 'db'; if (!snap.metadata.fromCache) { clearTimeout(loadTimer); note(); } }
+      if (first) { first = false; readyRes(); }
+      render();
+    }, err => { clearTimeout(loadTimer); if (mode !== 'db') loadLocal(); else note('Lost the link to your saved numbers. Reload the page.'); });
+  }
+  // write one document (its whole new body) after the previous write to it finished
+  function write(id, body) {
+    if (mode !== 'db') { if (id === 'settings') settings = body; else days[id.slice(1)] = body; saveLocal(); render(); return Promise.resolve(); }
+    const run = (q[id] || Promise.resolve()).then(() => col.doc(id).set(body)).catch(e => {
+      if (e && e.code === 'invalid_argument' && mode === 'db') { loadLocal(); return write(id, body); } // view-only: keep it here
+      note('Couldn’t save: ' + ((e && e.message) || 'try again'));
+    });
+    if (id === 'settings') settings = body; else days[id.slice(1)] = body;
+    render();
+    return (q[id] = run);
+  }
+  const dayDoc = d => days[d] || {};
+  function writeDay(d, patch) { return write('d' + d, { ...dayDoc(d), ...patch }); }
+
+  // ---------- numbers ----------
+  const logsOf = d => Array.isArray(dayDoc(d).logs) ? dayDoc(d).logs : [];
+  const autoOf = d => dayDoc(d).auto || {};
+  function split(d) {
+    const km = autoOf(d).km || {}, out = { watching: (km.activeSec || 0) / 60, listening: (km.passiveSec || 0) / 60, freeform: (km.freeSec || 0) / 60, reading: 0, speaking: 0, other: 0 };
+    for (const l of logsOf(d)) out[l.type in out ? l.type : 'other'] += +l.min || 0;
+    return out;
+  }
+  const minOf = d => Object.values(split(d)).reduce((a, b) => a + b, 0);
+  function streak() {
+    const g = S().goalMin; let d = dayOf(), n = 0;
+    if (minOf(d) < g) d = addDays(d, -1);
+    while (minOf(d) >= g && n < 5000) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  const allDays = () => Object.keys(days).sort();
+
+  // ---------- from the extension (Kotoba Mine sends its counts every ~15 s while you use it) ----------
+  async function fromExtension(m) {
+    await Promise.race([ready, new Promise(r => setTimeout(r, 5000))]);
+    if (mode === 'loading') return { ok: false, error: 'tracker not ready' };
+    try {
+      for (const [d, auto] of Object.entries(m.days || {})) {
+        if (!/^\d{4}-\d\d-\d\d$/.test(d) || !auto || typeof auto !== 'object') continue;
+        if (JSON.stringify(autoOf(d)) !== JSON.stringify(auto)) await writeDay(d, { auto });
+      }
+      const byDay = {};
+      for (const l of m.logs || []) if (l && /^\d{4}-\d\d-\d\d$/.test(l.day) && +l.min > 0) (byDay[l.day] = byDay[l.day] || []).push(l);
+      for (const [d, list] of Object.entries(byDay)) {
+        const have = logsOf(d), ids = new Set(have.map(l => l.id));
+        const add = list.filter(l => !ids.has(l.id)).map(l => ({ id: String(l.id), min: Math.min(1440, +l.min), type: TYPES[l.type] ? l.type : 'other', note: String(l.note || '').slice(0, 80), at: +l.at || Date.now(), from: 'Kotoba Mine' }));
+        if (add.length) await writeDay(d, { logs: have.concat(add) });
+      }
+      const t = dayOf();
+      return { ok: true, today: { day: t, logMin: logsOf(t).reduce((a, l) => a + (+l.min || 0), 0), goalMin: S().goalMin } };
+    } catch (e) { return { ok: false, error: (e && e.message) || 'tracker save failed' }; }
+  }
+
+  // ---------- actions ----------
+  const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function logTime(min, type, noteTxt, d = view) {
+    min = Math.round(+min); if (!(min > 0 && min <= 1440)) return;
+    return writeDay(d, { logs: logsOf(d).concat({ id: newId(), min, type, note: noteTxt || '', at: Date.now() }) });
+  }
+  let editing = null; // id of the log whose minutes are being changed
+  function saveEdit(d, id, v) {
+    editing = null; const min = Math.round(+v);
+    if (!(min >= 0)) return render();
+    return writeDay(d, { logs: min ? logsOf(d).map(x => x.id === id ? { ...x, min } : x) : logsOf(d).filter(x => x.id !== id) });
+  }
+  const delLog = (d, id) => writeDay(d, { logs: logsOf(d).filter(x => x.id !== id) });
+  function timerToggle() {
+    const tm = S().timer;
+    if (tm && tm.start) {
+      const min = Math.round((Date.now() - tm.start) / 60000);
+      write('settings', { ...settings, timer: null });
+      if (min >= 1) logTime(min, tm.type || 'other', 'Timer', dayOf());
+    } else write('settings', { ...settings, timer: { start: Date.now(), type: $('lType').value } });
+  }
+
+  // ---------- render ----------
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function niceDay(d) {
+    const t = dayOf(); if (d === t) return 'Today'; if (d === addDays(t, -1)) return 'Yesterday';
+    return new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  let rT = null;
+  function render() { cancelAnimationFrame(rT); rT = requestAnimationFrame(draw); }
+  function draw() {
+    const g = S(), d = view, sp = split(d), min = minOf(d), today = dayOf();
+    $('dTitle').textContent = niceDay(d); $('dNext').disabled = d >= today; $('dTitle').title = d === today ? '' : 'Back to today';
+    $('tTime').textContent = fmt(min) + ' '; $('tTime').append(el('small', '', 'of ' + fmt(g.goalMin)));
+    $('tBar').classList.toggle('ok', min >= g.goalMin); $('tBar').firstElementChild.style.width = Math.min(100, min / g.goalMin * 100) + '%';
+    const sEl = $('tSplit'); sEl.textContent = '';
+    for (const [k, v] of Object.entries(sp)) if (v >= 0.5) { const s = el('span'); s.append(el('b', '', fmt(v)), ' ' + (TYPES[k] || 'Freeform').toLowerCase()); sEl.append(s); }
+    if (!sEl.children.length) sEl.textContent = 'Nothing yet on this day.';
+    $('tStreak').textContent = num(streak());
+    const totalH = allDays().reduce((a, x) => a + minOf(x), 0) / 60;
+    $('tTotal').textContent = totalH.toLocaleString(undefined, { maximumFractionDigits: 1 }); $('tTotalGoal').textContent = num(g.goalHours);
+    $('tTotalBar').style.width = Math.min(100, totalH / g.goalHours * 100) + '%';
+    // tiles
+    const a = autoOf(d), km = a.km || {}, ke = a.ke || {}, mg = a.manga || {}, an = a.anki || {};
+    const weekAgo = allDays().filter(x => x < d && x >= addDays(d, -7) && dayDoc(x).auto && dayDoc(x).auto.migakuKnown)[0];
+    const T = [
+      ['Words read', km.words, 'in lines that played'], ['Looked up', (km.lookups || 0) + (mg.lookups || 0), 'words'], ['Cards mined', (km.cards || 0) + (mg.cards || 0), mg.cards ? `${num(mg.cards)} from games/manga` : ''],
+      ['Anki reviews', an.reviews, 'all decks'], ['New cards', an.newCards, `goal ${num(g.goalNew)}`],
+      ['Words on pages', ke.shown, 'Kotoba Everywhere'], ['Hovered on pages', ke.hovered, 'Kotoba Everywhere'], ['Lines read', mg.lines, 'games and manga'],
+      ['Known words', a.migakuKnown, weekAgo ? `${(a.migakuKnown - autoOf(weekAgo).migakuKnown >= 0 ? '+' : '')}${num(a.migakuKnown - autoOf(weekAgo).migakuKnown)} this week` : 'Migaku']];
+    const tl = $('tiles'); tl.textContent = '';
+    for (const [name, v, sub] of T) { if (v == null && !['Words read', 'Looked up', 'Cards mined'].includes(name)) continue; const t = el('div', 'tile'); t.append(el('b', '', num(v)), el('span', '', name)); if (sub) t.append(el('em', '', sub)); tl.append(t); }
+    // logs of the day
+    const ul = $('logs'); ul.textContent = '';
+    for (const l of logsOf(d).slice().sort((x, y) => (y.at || 0) - (x.at || 0))) {
+      const li = el('li'), txt = el('div');
+      txt.append(el('div', '', (TYPES[l.type] || 'Other') + (l.note ? ' · ' + l.note : '')), el('div', 'meta', (l.at ? new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + (l.from ? ' · ' + l.from : '')));
+      const x = el('button', 'ghost', '\u2715'); x.onclick = () => delLog(d, l.id); x.setAttribute('aria-label', 'Delete');
+      if (editing === l.id) {
+        const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 1440; inp.value = l.min; inp.className = 'min'; inp.setAttribute('aria-label', 'Minutes (0 removes it)');
+        const ok = el('button', '', 'Save'); ok.onclick = () => saveEdit(d, l.id, inp.value);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') { editing = null; render(); } });
+        li.append(txt, inp, ok, x); ul.append(li); setTimeout(() => inp.focus(), 0);
+      } else {
+        const e = el('button', 'ghost', 'Edit'); e.onclick = () => { editing = l.id; render(); };
+        li.append(txt, el('span', 'm', fmt(l.min)), e, x); ul.append(li);
+      }
+    }
+    // timer
+    const tm = g.timer; $('tmBtn').textContent = tm && tm.start ? '■ Stop and log' : '▶ Start timer';
+    $('tmClock').textContent = clock(tm && tm.start ? (Date.now() - tm.start) / 1000 : 0);
+    week(d, g); heat(d, g); allTime(totalH);
+    if (document.activeElement && document.activeElement.closest && !document.activeElement.closest('.goals')) { $('gMin').value = g.goalMin; $('gNew').value = g.goalNew; $('gHours').value = g.goalHours; }
+  }
+  const clock = s => { s = Math.floor(s); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  function week(d, g) {
+    const svg = $('week'), W = Math.max(280, Math.round(svg.clientWidth || svg.parentNode.clientWidth || 640)), H = W < 480 ? 180 : 200, P = { l: 34, r: 8, t: 10, b: 24 };
+    const ds = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6)), vals = ds.map(minOf);
+    const max = Math.max(g.goalMin * 1.15, ...vals, 30), yh = H - P.t - P.b, bw = (W - P.l - P.r) / 7;
+    const y = v => P.t + yh - v / max * yh;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('aria-label', 'Minutes of immersion on each of the last 7 days');
+    let h = '';
+    const step = max > 300 ? 120 : 60;
+    for (let v = step; v < max; v += step) h += `<text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${v / 60}h</text>`;
+    vals.forEach((v, i) => {
+      const x = P.l + i * bw + bw * 0.2, w = bw * 0.6, top = y(v), bh = Math.max(0, P.t + yh - top);
+      if (bh > 0) h += `<path class="b${v >= g.goalMin ? ' ok' : ''}" d="M${x},${P.t + yh}V${top + Math.min(4, bh)}q0,-${Math.min(4, bh)} ${Math.min(4, bh)},-${Math.min(4, bh)}h${w - 2 * Math.min(4, bh)}q${Math.min(4, bh)},0 ${Math.min(4, bh)},${Math.min(4, bh)}V${P.t + yh}Z" fill="${v >= g.goalMin ? 'var(--ok)' : 'var(--lamp)'}"/>`;
+      const lab = new Date(ds[i] + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' });
+      h += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle"${ds[i] === d ? ' style="fill:var(--ink);font-weight:600"' : ''}>${lab}</text>`;
+      h += `<rect class="hit" x="${P.l + i * bw}" y="${P.t}" width="${bw}" height="${yh}" data-tip="${niceDay(ds[i])}: ${fmt(v)}" data-day="${ds[i]}"/>`;
+    });
+    h += `<line class="goal" x1="${P.l}" x2="${W - P.r}" y1="${y(g.goalMin)}" y2="${y(g.goalMin)}"/><text x="${W - P.r}" y="${y(g.goalMin) - 5}" text-anchor="end">goal ${fmt(g.goalMin)}</text>`;
+    h += `<line x1="${P.l}" x2="${W - P.r}" y1="${P.t + yh}" y2="${P.t + yh}" stroke="var(--line)"/>`;
+    svg.innerHTML = h; // only numbers and dates we made go in here
+  }
+  function heat(d, g) {
+    const box = $('heat'); box.textContent = '';
+    const end = dayOf(), endDow = (new Date(end + 'T12:00:00').getDay() + 6) % 7; // Monday first
+    const start = addDays(end, -(17 * 7 + endDow));
+    for (let x = start; x <= end; x = addDays(x, 1)) {
+      const m = minOf(x), lv = !m ? 0 : m < g.goalMin * 0.25 ? 1 : m < g.goalMin * 0.5 ? 2 : m < g.goalMin ? 3 : m < g.goalMin * 2 ? 4 : 5;
+      const c = el('i', (lv ? 'l' + lv : '') + (x === d ? ' sel' : '')); c.dataset.tip = `${niceDay(x)}: ${fmt(m)}`; c.dataset.day = x; box.append(c);
+    }
+    box.scrollLeft = box.scrollWidth;
+  }
+  function allTime(totalH) {
+    const sum = f => allDays().reduce((a, x) => a + (f(autoOf(x)) || 0), 0);
+    const ds = allDays().filter(x => minOf(x) > 0);
+    let best = 0, run = 0, prev = null;
+    for (const x of ds) { if (minOf(x) >= S().goalMin) { run = prev && addDays(prev, 1) === x ? run + 1 : 1; prev = x; best = Math.max(best, run); } }
+    const last = allDays().filter(x => autoOf(x).migakuKnown).pop();
+    const T = [['Hours', totalH.toLocaleString(undefined, { maximumFractionDigits: 1 })], ['Days immersed', num(ds.length)], ['Best streak', num(best) + ' days'],
+      ['Words read', num(sum(a => (a.km || {}).words))], ['Cards mined', num(sum(a => ((a.km || {}).cards || 0) + ((a.manga || {}).cards || 0)))],
+      ['Looked up', num(sum(a => ((a.km || {}).lookups || 0) + ((a.manga || {}).lookups || 0)))], ['Anki reviews', num(sum(a => (a.anki || {}).reviews))]];
+    if (last) T.push(['Known words', num(autoOf(last).migakuKnown)]);
+    const box = $('allTime'); box.textContent = '';
+    for (const [k, v] of T) { const t = el('div', 'tile'); t.append(el('b', '', v), el('span', '', k)); box.append(t); }
+  }
+
+  // ---------- wiring ----------
+  function wire() {
+    const tab = which => { $('viewTrack').hidden = which !== 'track'; $('viewComp').hidden = which === 'track'; $('tabTrack').setAttribute('aria-selected', which === 'track'); $('tabComp').setAttribute('aria-selected', which !== 'track'); };
+    $('tabTrack').onclick = () => tab('track'); $('tabComp').onclick = () => tab('comp');
+    if (location.hash === '#helper') tab('comp');
+    $('dPrev').onclick = () => { view = addDays(view, -1); render(); };
+    $('dNext').onclick = () => { if (view < dayOf()) { view = addDays(view, 1); render(); } };
+    $('dTitle').onclick = () => { view = dayOf(); render(); };
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => logTime(+b.dataset.q, $('lType').value, $('lNote').value.trim()).then(() => { $('lNote').value = ''; }));
+    $('lAdd').onclick = () => logTime($('lMin').value, $('lType').value, $('lNote').value.trim()).then(() => { $('lNote').value = ''; });
+    $('lNote').addEventListener('keydown', e => { if (e.key === 'Enter') $('lAdd').click(); });
+    $('tmBtn').onclick = timerToggle;
+    $('gSave').onclick = () => {
+      const v = (id, lo, hi, def) => { const n = Math.round(+$(id).value); return n >= lo && n <= hi ? n : def; };
+      write('settings', { ...settings, goalMin: v('gMin', 5, 1440, DEF.goalMin), goalNew: v('gNew', 0, 500, DEF.goalNew), goalHours: v('gHours', 10, 100000, DEF.goalHours) });
+      $('gSave').blur();
+    };
+    // tooltips on chart marks (hover, or tap on a phone); tapping a day opens it
+    const tip = $('tip');
+    const show = e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tip.hidden = true; return; } const r = t.getBoundingClientRect(); tip.textContent = t.dataset.tip; tip.style.left = (r.left + r.width / 2) + 'px'; tip.style.top = r.top + 'px'; tip.hidden = false; };
+    for (const id of ['week', 'heat']) { $(id).addEventListener('pointermove', show); $(id).addEventListener('pointerleave', () => tip.hidden = true); $(id).addEventListener('click', e => { const t = e.target.closest('[data-day]'); if (t) { view = t.dataset.day; render(); show(e); } }); }
+    setInterval(() => { if (S().timer && S().timer.start) $('tmClock').textContent = clock((Date.now() - S().timer.start) / 1000); }, 1000);
+    // past 4 AM: today moves on
+    let lastToday = dayOf(); setInterval(() => { const t = dayOf(); if (t !== lastToday) { if (view === lastToday) view = t; lastToday = t; render(); } }, 60000);
+  }
+  wire(); note(); render(); addEventListener('resize', render);
+  let tries = 0; const go = () => (window.claude && window.claude.use) ? start() : (++tries > 40 ? loadLocal() : setTimeout(go, 250)); go();
+  return { fromExtension, dayOf, get mode() { return mode; }, get days() { return days; } };
+})();
 </script>
 </body>
 </html>

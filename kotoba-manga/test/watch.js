@@ -394,6 +394,10 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   ok(await pop.$eval('#vnOutline', e => e.value === 'on'), 'outline setting in the popup');
   ok(await pop.$eval('#vnRec', e => e.value === 'auto') && await pop.$eval('#vnStrip', e => e.value === 'on') && await pop.$eval('#vnOverlay', e => e.checked), 'line audio, strip and shared-tab settings in the popup');
   await pop.screenshot({ path: T + 'shot_watch_settings.png', fullPage: true });
+  // 1.10.0: lines read + look-ups reach Kotoba Mine's immersion tracker (batched every 10 s)
+  let tr = {};
+  for (let i = 0; i < 30 && !(tr.manga && tr.manga.lines); i++) { await sleep(500); tr = await kmSW.evaluate(async () => { await Tracker.flush(); return ((await chrome.storage.local.get('track')).track || {})[Tracker.day()] || {}; }); }
+  ok(tr.manga && tr.manga.lines >= 2, 'game lines read counted in the Kotoba Mine tracker', JSON.stringify(tr.manga));
   ok(!log.length, 'no page errors', log.join(' | '));
   await ctx.close(); hubSrv.close(); ankiSrv.close(); vnSrv.close();
   // one picture of every state, to look at before a PR (UI.md)

@@ -223,6 +223,14 @@ async function openWatch() {
   return { ok: true };
 }
 
+// ---------- immersion tracker (1.10.0): lines read + words looked up go to Kotoba Mine 0.38+ in batches ----------
+const tracked = {}, lookedUp = new Set(); let trackT = null, lookDay = '';
+function track(k, n, word) {
+  if (!['manga.lines', 'manga.lookups'].includes(k) || !(+n > 0)) return;
+  if (word) { const d = new Date(Date.now() - 4 * 3600e3).toDateString(); if (d !== lookDay) { lookDay = d; lookedUp.clear(); } if (lookedUp.has(word)) return; lookedUp.add(word); } // each word once a day
+  tracked[k] = (tracked[k] || 0) + +n;
+  if (!trackT) trackT = setTimeout(() => { trackT = null; const add = { ...tracked }; for (const x in tracked) delete tracked[x]; km({ type: 'km-track', add }, 5000).catch(() => {}); }, 10000);
+}
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.target === 'offscreen') return false;
   if (msg.type === 'mo-progress') { if (ocrTab != null) chrome.tabs.sendMessage(ocrTab, { type: 'mm-progress', ...msg }).catch(() => {}); return false; }
@@ -239,7 +247,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null) })).catch(e => ({ statuses: null, error: e.message })));
-    case 'mm-lookup': return go(km({ type: 'km-lookup', word: msg.word, reading: msg.reading, verbOrAdj: msg.verbOrAdj }));
+    case 'mm-track': { for (const [k, n] of Object.entries(msg.add || {})) track(k, n); reply({ ok: true }); return false; }
+    case 'mm-lookup': track('manga.lookups', 1, msg.word); return go(km({ type: 'km-lookup', word: msg.word, reading: msg.reading, verbOrAdj: msg.verbOrAdj }));
     case 'mm-audio': return go(km({ type: 'km-audio', word: msg.word, reading: msg.reading, accent: msg.accent }).then(async r => { if (r.url) await off({ type: 'mo-play', url: r.url }); return r.url ? { ok: true, source: r.source } : { none: true }; }));
     case 'mm-mark': return go(km({ type: 'km-mark', word: msg.word, status: msg.status }).then(r => { knownP = null; return r; }));
     case 'mm-km-status': return go((async () => {

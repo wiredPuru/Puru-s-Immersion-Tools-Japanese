@@ -12,7 +12,7 @@
     window.addEventListener('message', e => {
       if (e.source !== window || !e.data || typeof e.data !== 'object') return;
       const d = e.data;
-      if ((d.km === 'res' || d.km === 'pong') && pending.has(d.id)) {
+      if ((d.km === 'res' || d.km === 'pong' || d.km === 'tracked') && pending.has(d.id)) {
         const cb = pending.get(d.id); pending.delete(d.id); cb(d);
       }
     });
@@ -28,12 +28,13 @@
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai')) return false;
+    if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai' && msg.type !== 'km-track')) return false;
     if (!isCompanion()) return false; // let the frame that is the companion answer
     if (msg.type === 'km-ping') {
       askPage({ km: 'ping' }, 2000).then(d => sendResponse({ ok: d.km === 'pong', connected: !!d.connected, available: d.available, lastOkAt: d.lastOkAt || 0 }));
       return true;
     }
+    if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 7000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }
     askPage({ km: 'req', id: msg.id, prompt: msg.prompt, json: msg.json }, 175000)
       .then(d => sendResponse({ ok: !!d.ok, text: d.text, value: d.value, error: d.error }));
     return true;

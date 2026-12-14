@@ -276,7 +276,12 @@ const KMExt = (() => {
         const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)));
         return AI.parseBreakdown(text);
       }
-      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; return addCard(msg); }
+      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add('manga.cards', 1); return r; }
+      case 'km-track': { // immersion tracker counts from Kotoba Everywhere / Kotoba Manga
+        if (typeof Tracker === 'undefined') return { ok: false };
+        for (const [k, n] of Object.entries(msg.add || {})) if (Tracker.EXTERNAL.has(k) && Number.isFinite(+n) && +n > 0 && +n < 100000) Tracker.add(k, +n);
+        return { ok: true };
+      }
       case 'km-card-types': return msg.fromManga ? cardTypes() : { error: 'not allowed' };
       case 'km-card-types-set': return msg.fromManga ? setCardTypes(msg.patch) : { error: 'not allowed' };
       case 'km-undo-card': { // delete the notes the last game card made, and forget the word as mined

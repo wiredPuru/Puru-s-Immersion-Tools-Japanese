@@ -83,3 +83,9 @@ JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pro
   are left out. Your own known words still win. The hover card says "New · common noun"; Mark known adds it to Kotoba Mine.
 - "My family lives in…" no longer reads "lives" as the plural of life (命).
 - Test: `test/common.js`.
+
+## 1.3.0
+
+- Immersion tracker: the words swapped on pages ("words on pages") and the ones you hover ("hovered on pages") are counted and sent to Kotoba Mine 0.38+ in small batches (every 10 s, and when you leave the page). They show in the tracker on the Kotoba Mine companion page. Nothing else leaves the browser; older Kotoba Mine versions just ignore it.
+- Test: `test/run.js` (last line).
+

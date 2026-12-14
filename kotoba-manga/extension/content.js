@@ -636,6 +636,7 @@
         s.res = o.error ? { error: 'OCR failed: ' + o.error } : o.text ? { text: o.text } : { error: 'No text found here.' };
       });
       const ok = todo.filter(s => s.res.text);
+      if (ok.length) send({ type: 'mm-track', add: { 'manga.lines': ok.length } }); // immersion tracker (Kotoba Mine 0.38+)
       // 3. words (for the hover dictionary)
       const wr = await send({ type: 'mm-words', texts: ok.map(s => s.res.text) });
       if (!wr.error) ok.forEach((s, i) => { s.res.words = wr.words[i]; }); else console.warn('Kotoba Manga: word split failed', wr.error);

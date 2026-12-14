@@ -793,3 +793,22 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 #subMenu .seg{flex-wrap:wrap}
 #subMenu .seg button{flex:0 0 auto;white-space:nowrap}
 .fit-wrap{white-space:normal!important;height:auto;text-align:center}
+/* immersion tracker chip + panel (0.38.0) */
+.tk-chip{background:none;border:1px solid var(--line);color:var(--mute);border-radius:14px;padding:4px 10px;font:12px system-ui;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap;margin-right:6px}
+.tk-chip:hover{color:var(--ink)}
+.tk-chip b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.tk-chip.met b{color:#5fd38d}
+.tk-rec{width:8px;height:8px;border-radius:50%;background:#ff6b6b;display:inline-block;animation:tkblink 1.4s ease-in-out infinite}
+@keyframes tkblink{50%{opacity:.35}}
+#bar.c2 .tk-goal{display:none}
+#trackPanel{position:fixed;top:52px;right:12px;z-index:70;width:360px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+#trackPanel[hidden]{display:none}
+.tk-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk-head b{font-size:14px}.tk-head span{color:var(--mute);font-variant-numeric:tabular-nums}
+.tk-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.tk-bar i{display:block;height:100%;background:#5fd38d;border-radius:3px}
+.tk-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tk-row .seg{display:flex;gap:4px}
+.tk-log{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tk-log #tkMin{width:66px}.tk-log select{flex:1}.tk-log #tkNote{flex:1;min-width:120px}
+.tk-nums{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mute)}.tk-nums b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tk-st{font-size:12px}

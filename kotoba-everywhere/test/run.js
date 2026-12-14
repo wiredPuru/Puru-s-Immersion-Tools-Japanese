@@ -76,6 +76,10 @@ const plain = el => { const c = el.cloneNode(true); for (const w of [...c.queryS
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: fs.readFileSync(path.join(ROOT, 'kotoba-mine/test/jpod.mp3')) }));
   const aud = await pop.evaluate(() => new Promise(r => chrome.runtime.sendMessage({ type: 'ke-audio', form: '食べる', reading: 'たべる', accent: 2 }, r)));
   console.log('audio:', JSON.stringify(aud));
+  // 1.3.0: words shown / hovered reach Kotoba Mine's immersion tracker (batched; sent when the page is left)
+  await page.evaluate(() => dispatchEvent(new Event('pagehide'))); await page.waitForTimeout(2500);
+  const tr = await kmSW.evaluate(async () => { await Tracker.flush(); return ((await chrome.storage.local.get('track')).track || {})[Tracker.day()] || {}; });
+  console.log((tr.ke && tr.ke.shown > 5 && tr.ke.hovered >= 1 ? 'PASS' : 'FAIL') + ' tracker got words shown/hovered:', JSON.stringify(tr.ke));
   console.log('errors:', errors);
   await ctx.close();
 })().catch(e => { console.error(e); process.exit(1); });

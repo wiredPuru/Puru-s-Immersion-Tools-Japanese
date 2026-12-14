@@ -15,6 +15,18 @@
   const info = new WeakMap(); // span -> word info
   let active = false, observer = null, pending = new Set(), timer = null, originalTitle = null, titleSet = null;
 
+  // ---------- immersion tracker (1.3.0): words shown / hovered go to Kotoba Mine's tracker in batches ----------
+  const tracked = { shown: 0, hovered: 0 }; let trackT = null;
+  function track(k, n) { tracked[k] += n; if (!trackT) trackT = setTimeout(trackFlush, 10000); }
+  function trackFlush() {
+    clearTimeout(trackT); trackT = null;
+    if (!tracked.shown && !tracked.hovered) return;
+    const add = { 'ke.shown': tracked.shown, 'ke.hovered': tracked.hovered }; tracked.shown = tracked.hovered = 0;
+    try { chrome.runtime.sendMessage({ type: 'ke-track', add }, () => void chrome.runtime.lastError); } catch {}
+  }
+  addEventListener('pagehide', trackFlush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) trackFlush(); });
+
   // ---------- settings ----------
   const isOn = s => s.enabled && !(s.disabledSites || []).includes(HOST);
   function applySettings(s) {
@@ -270,6 +282,7 @@
     if (last < text.length) appendGap(frag, text.slice(last));
     const made = [...frag.querySelectorAll('.ke-w')];
     node.replaceWith(frag);
+    if (made.length) track('shown', made.length);
     if (made.length && S.furigana !== 'off' && isTight(parent)) made.forEach(makeTight);
   }
   function knownSpan(original, r) {
@@ -510,6 +523,7 @@
       box.appendChild(acts);
       box.hidden = false; place();
 
+      track('hovered', 1);
       const res = await send({ type: 'ke-card', form: data.kmForm, reading: data.dictReading || data.dict, pos: data.pos, entry: data.entry });
       if (my !== seq) return;
       body.textContent = '';

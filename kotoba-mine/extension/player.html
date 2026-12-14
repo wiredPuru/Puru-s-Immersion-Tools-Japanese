@@ -26,9 +26,11 @@
   <button class="btn ghost" id="btnKeys" title="Hotkeys (?)">⌨ ?</button>
   <button class="btn ghost" id="btnSettings">Settings</button>
   <div id="barMore" hidden><button type="button" class="btn ghost" id="btnMore" title="More">⋯</button><div id="moreMenu" hidden></div></div>
+  <button type="button" id="trackChip" class="tk-chip"></button>
   <button type="button" id="statusChip"></button>
 </header>
 <div id="statusPanel" hidden></div>
+<div id="trackPanel" hidden></div>
 <div id="bdBackdrop"></div>
 
 <main id="main">
@@ -404,6 +406,8 @@
       <label>Play in a row (known / i+1 lines): pause between lines (s) <input name="runGap" type="number" min="0" max="10" step="0.5"></label>
       <label>Play in a row: times to play each line <input name="runRepeat" type="number" min="1" max="5" step="1"></label>
       <label class="chk"><input type="checkbox" name="runLoop"> Play in a row: start over at the end</label>
+      <label>Immersion tracker: video time counts as
+        <select name="trackMode"><option value="active">Active (watching)</option><option value="passive">Passive (background listening)</option></select></label>
       <label>Clicking a line in the transcript
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
       <label>Listening mode (N)
@@ -499,6 +503,7 @@
 <script src="js/grammar.js"></script>
 <script src="js/migaku-write.js"></script>
 <script src="js/library.js"></script>
+<script src="js/tracker.js"></script>
 <script src="js/jobs.js"></script>
 <script src="js/folders.js"></script>
 <script src="js/subsearch.js"></script>

@@ -9,7 +9,7 @@ const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
-  aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
+  aiMode: 'companion', companionUrl: '', trackMode: 'active', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
@@ -1169,6 +1169,7 @@ async function showPopup(h) {
   const info = await lookupWord(h.w);
   if (S.hover !== h) return;
   S.popupWord = { ...h, info };
+  trackLookup(info.word || h.w.base);
   wordStatusLine(h, info).then(x => { const el = $('#ppStatus'); if (el && S.popupWord && S.popupWord.info === info) el.innerHTML = x; });
   freqHTML(info.word, info.reading).then(f => { const el = $('#ppFreq'); if (el && S.popupWord && S.popupWord.info === info) el.innerHTML = f; });
   const pat = info.pitch && info.pitch.pattern;
@@ -2765,7 +2766,7 @@ $('#mgRestore').onclick = async () => {
 $('#dlgMigaku').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 // ---------- stats + progress ----------
-function logStat(k, n) { Library.stat(k, n); if (k === 'cards') cardsSinceSync(n); }
+function logStat(k, n) { Library.stat(k, n); if (k === 'cards') { cardsSinceSync(n); Tracker.add('km.cards', n); } if (k === 'shadow') Tracker.add('km.shadow', n); }
 // every N new cards (Settings → Migaku / Anki, 0 = never): offer a sync
 async function cardsSinceSync(n) {
   const every = +S.settings.syncEvery || 0;
@@ -5609,7 +5610,7 @@ function checkMigaku() {
   setStatus('migaku', age > 3 ? 'warn' : 'ok', `${Migaku.combined().known.toLocaleString()} known${m && m.at ? ', synced ' + new Date(m.at).toLocaleDateString() : ''}${age > 3 ? ' (sync again?)' : ''}`);
 }
 async function checkDicts() { const n = (await DictDB.listDicts().catch(() => [])).length; $('#btnDicts').hidden = n > 0; setStatus('dict', n ? 'ok' : 'bad', n ? `${n} installed` : 'None installed'); }
-function checkAll() { checkAnki(); checkAI(); checkMigaku(); checkDicts(); }
+function checkAll() { checkAnki(); checkAI(); checkMigaku(); checkDicts(); trackPush(); }
 function renderStatusPanel() {
   const row = (k, name, acts) => `<div class="sp-row"><i class="sd ${STATUS[k].s}"></i><div><b>${name}</b><div class="hint">${esc(STATUS[k].t)}</div></div><div class="sp-acts">${acts}</div></div>`;
   $('#statusPanel').innerHTML = row('anki', 'Anki', '<button class="btn small ghost" type="button" data-sp="anki">Check again</button>') +
@@ -5629,6 +5630,106 @@ $('#statusPanel').addEventListener('click', async e => {
   else if (a === 'dicts') { $('#statusPanel').hidden = true; $('#btnDicts').click(); }
 });
 document.addEventListener('mousedown', e => { if (!e.target.closest('#statusPanel,#statusChip')) $('#statusPanel').hidden = true; });
+
+// ---------- immersion tracker (0.38.0): counts for the tracker page in the companion (js/tracker.js) ----------
+// Time: while the video plays it counts as Active, or Passive (Settings → Player "trackMode", and always while an
+// immersion playlist plays). Freeform is a stopwatch for anything else; while it runs the video isn't counted twice.
+S.trk = { acc: { active: 0, passive: 0, free: 0 }, t: 0, line: -1, looked: new Set(), lookDay: '', free: null };
+function trackModeNow() { return S.imm || (S.settings || {}).trackMode === 'passive' ? 'passive' : 'active'; }
+function trackTick() {
+  const T = S.trk, now = Date.now();
+  const dt = T.t ? (now - T.t) / 1000 : 0; T.t = now;
+  if (T.free) T.acc.free += Math.min(dt, 900); // a background tab ticks slowly: count the wall time (not a sleeping laptop)
+  else if (S.videoFile && !video.paused && !video.ended && video.readyState > 2) T.acc[trackModeNow()] += Math.min(dt, 30);
+  trackSave(false);
+  if (!$('#trackPanel').hidden || T.free) renderTrackChip();
+}
+function trackSave(all) {
+  for (const k of ['active', 'passive', 'free']) {
+    const v = S.trk.acc[k]; if (v >= (all ? 1 : 15)) { Tracker.add('km.' + k + 'Sec', Math.round(v)); S.trk.acc[k] -= Math.round(v); }
+  }
+  if (all) Tracker.flush();
+}
+setInterval(trackTick, 2000);
+addEventListener('pagehide', () => trackSave(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) trackSave(true); });
+// words read: the Japanese words of each line that plays (a line counts once until another line plays)
+video.addEventListener('timeupdate', () => {
+  if (video.paused || !S.cues.length || S.trk.free) return;
+  const i = activeCue(); if (i < 0 || i === S.trk.line) return;
+  S.trk.line = i;
+  const n = (wordsFor(i) || []).filter(w => w.isContent).length;
+  if (n) Tracker.add('km.words', n);
+});
+function trackLookup(word) { // each word you look up counts once a day
+  if (!word) return;
+  const d = Tracker.day(); if (S.trk.lookDay !== d) { S.trk.lookDay = d; S.trk.looked.clear(); }
+  if (S.trk.looked.has(word)) return;
+  S.trk.looked.add(word); Tracker.add('km.lookups', 1);
+}
+const TRACK_TYPES = { watching: 'Watching', listening: 'Listening', reading: 'Reading', speaking: 'Speaking', other: 'Other' };
+const fmtMin = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h` + (m % 60 ? ` ${String(m % 60).padStart(2, '0')}m` : '') : `${m}m`; };
+const fmtClock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+async function trackToday() {
+  const st = await chrome.storage.local.get(['track', 'trackLogs', 'trackRemote']);
+  const d = Tracker.day(), t = (st.track || {})[d] || {}, km = t.km || {}, A = S.trk.acc;
+  const sec = (km.activeSec || 0) + (km.passiveSec || 0) + (km.freeSec || 0) + A.active + A.passive + A.free;
+  const rem = st.trackRemote && st.trackRemote.day === d ? st.trackRemote : null;
+  const local = (st.trackLogs || []).filter(l => l.day === d).reduce((a, l) => a + l.min, 0);
+  return { day: d, t, km, min: sec / 60 + local + (rem ? rem.logMin || 0 : 0), goal: (rem && rem.goalMin) || (st.trackRemote && st.trackRemote.goalMin) || 120 };
+}
+async function renderTrackChip() {
+  const x = await trackToday(), ch = $('#trackChip'), F = S.trk.free;
+  const ic = F ? '<i class="tk-rec"></i>' : (trackModeNow() === 'passive' ? '🎧' : '▶');
+  ch.innerHTML = `${ic}<b>${F ? fmtClock((Date.now() - F.start) / 1000) : fmtMin(x.min)}</b><span class="tk-goal"> / ${fmtMin(x.goal)}</span>`;
+  ch.classList.toggle('met', x.min >= x.goal);
+  ch.title = `Immersion today: ${fmtMin(x.min)} of ${fmtMin(x.goal)}${F ? '\nFreeform stopwatch running' : '\nVideo time counts as ' + (trackModeNow() === 'passive' ? 'Passive' : 'Active')}\nClick for the tracker`;
+  if (!$('#trackPanel').hidden) renderTrackPanel(x);
+}
+function renderTrackPanel(x) {
+  const p = $('#trackPanel'), F = S.trk.free, mode = trackModeNow(), km = x.km, num = n => (n || 0).toLocaleString();
+  const keep = p.querySelector('#tkMin') ? { min: $('#tkMin').value, type: $('#tkType').value, note: $('#tkNote').value, focus: document.activeElement && document.activeElement.id } : null;
+  p.innerHTML = `<div class="tk-head"><b>Immersion today</b><span>${fmtMin(x.min)} of ${fmtMin(x.goal)}</span></div>
+    <div class="tk-bar"><i style="width:${Math.min(100, x.min / x.goal * 100)}%"></i></div>
+    <div class="tk-row"><span class="hint">Video counts as</span><div class="seg" role="group">
+      <button type="button" class="btn small ${mode === 'active' ? '' : 'ghost'}" data-tk="active" ${S.imm ? 'disabled' : ''} title="Watching with attention">▶ Active</button>
+      <button type="button" class="btn small ${mode === 'passive' ? '' : 'ghost'}" data-tk="passive" ${S.imm ? 'disabled' : ''} title="Background listening (immersion playlists always count as passive)">🎧 Passive</button></div></div>
+    <div class="tk-row"><span class="hint">Freeform</span>${F ? `<button type="button" class="btn small" data-tk="free">■ Stop ${fmtClock((Date.now() - F.start) / 1000)}</button>` : '<button type="button" class="btn small ghost" data-tk="free" title="A stopwatch for anything else: a podcast, a book, a call">▶ Start stopwatch</button>'}</div>
+    <div class="tk-log"><span class="hint">Log</span><input id="tkMin" type="number" min="1" max="720" step="5" value="30" aria-label="Minutes"><span class="hint">min of</span>
+      <select id="tkType" aria-label="Type">${Object.entries(TRACK_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="tk-log"><input id="tkNote" placeholder="Note (optional)" maxlength="80"><button type="button" class="btn small" data-tk="log">Log</button></div>
+    <div class="tk-nums"><span><b>${num(km.words)}</b> words read</span><span><b>${num(km.lookups)}</b> looked up</span><span><b>${num(km.cards)}</b> cards</span>${x.t.anki ? `<span><b>${num(x.t.anki.reviews)}</b> Anki reviews</span>` : ''}</div>
+    <div class="tk-row"><button type="button" class="btn small ghost" data-tk="open">Open tracker ↗</button><span class="hint tk-st" id="tkSt"></span></div>`;
+  if (keep) { $('#tkMin').value = keep.min; $('#tkType').value = keep.type; $('#tkNote').value = keep.note; if (keep.focus && $('#' + keep.focus)) $('#' + keep.focus).focus(); }
+}
+async function trackFreeToggle() {
+  if (S.trk.free) { trackSave(true); S.trk.free = null; await chrome.storage.local.remove('trackFree'); toast('Freeform time saved', 'ok', 2000); }
+  else { trackSave(true); S.trk.free = { start: Date.now() }; await chrome.storage.local.set({ trackFree: S.trk.free }); }
+  renderTrackChip();
+}
+chrome.storage.local.get('trackFree').then(st => { if (st.trackFree) { S.trk.free = st.trackFree; S.trk.free.start = Date.now(); renderTrackChip(); } }); // after a reload: keep going from now
+function trackPush() { try { chrome.runtime.sendMessage({ type: 'km-track-push' }, r => { void chrome.runtime.lastError; const el = $('#tkSt'); if (el) el.textContent = r && r.ok ? '✓ Sent to the tracker' : r && r.why === 'companion tab not open' ? 'Open the companion to send' : ''; }); } catch {} }
+$('#trackChip').onclick = e => { e.stopPropagation(); const p = $('#trackPanel'); p.hidden = !p.hidden; if (!p.hidden) { trackSave(true); renderTrackChip(); trackPush(); } };
+$('#trackPanel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tk]'); if (!b) return;
+  const a = b.dataset.tk;
+  if (a === 'active' || a === 'passive') { trackSave(true); S.settings.trackMode = a; await saveSettings(); renderTrackChip(); }
+  else if (a === 'free') trackFreeToggle();
+  else if (a === 'log') {
+    const min = Math.round(+$('#tkMin').value); if (!(min > 0 && min <= 720)) { $('#tkMin').focus(); return; }
+    await Tracker.logTime(min, $('#tkType').value, $('#tkNote').value.trim());
+    $('#tkNote').value = ''; toast(`Logged ${fmtMin(min)} of ${TRACK_TYPES[$('#tkType').value].toLowerCase()}`, 'ok', 2500);
+    await renderTrackChip(); trackPush();
+  }
+  else if (a === 'open') {
+    if (!S.settings.companionUrl) { toast('The tracker lives in the Claude companion page: set it up in Settings → AI', 'err', 5000); return; }
+    AI.focusCompanion().catch(err => toast(err.message, 'err', 4000));
+  }
+});
+$('#trackPanel').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.closest('.tk-log')) $('#trackPanel [data-tk=log]').click(); });
+document.addEventListener('mousedown', e => { if (!e.target.closest('#trackPanel,#trackChip')) $('#trackPanel').hidden = true; });
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.track || ch.trackRemote)) renderTrackChip(); });
+renderTrackChip(); setInterval(renderTrackChip, 60000);
 
 // ---------- first-run checklist (on the empty screen until everything is set up) ----------
 async function renderSetup() {

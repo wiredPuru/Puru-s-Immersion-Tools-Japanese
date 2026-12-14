@@ -121,6 +121,10 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
   window, 4K. `test/sheet.js` puts the screenshots on one contact sheet (`sheet_layout.png`, `sheet_watch.png`) to look at
   before a PR.
 
+**1.10.0**: immersion tracker. Lines read (manga bubbles read by OCR, and each new game line), words looked up (each once a day)
+and game cards are sent to Kotoba Mine 0.38+ every 10 seconds; they show in the tracker on the Kotoba Mine companion page.
+Test: `test/watch.js` (tracker line).
+
 Limits: Chrome can't draw on top of other apps, so a real game (not a tab) only gets the Game window itself; that needs the Mac app;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
 line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for

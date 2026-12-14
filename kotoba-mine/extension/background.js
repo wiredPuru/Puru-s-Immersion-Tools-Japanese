@@ -1,5 +1,13 @@
 // Shared helpers for the Kotoba Everywhere link (js/external.js).
-try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/anki.js', 'js/forms.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
+try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/anki.js', 'js/forms.js', 'js/tracker.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
+
+// immersion tracker: send the day's numbers to the companion artifact (js/tracker.js)
+try { Tracker.startBackground(); } catch (e) { console.warn('tracker off', e); }
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== 'km-track-push' || sender.id !== chrome.runtime.id) return false;
+  Tracker.refreshOthers().then(() => Tracker.push(true)).then(reply, e => reply({ ok: false, why: e.message }));
+  return true;
+});
 
 // Opens (or focuses) the player when the toolbar icon is clicked.
 chrome.action.onClicked.addListener(async () => {
