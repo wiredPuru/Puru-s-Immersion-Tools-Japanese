@@ -37,7 +37,7 @@ For games and other apps outside the browser. Toolbar popup → **🎮 Game wind
 5. **⧉ Float over game** (F) moves the box into an always-on-top window. Lay it over the game's text box; the panel below it shows
    the dictionary and breakdown. Close it to put it back in the tab.
 
-Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · A hear the line · R read again · F float · P pause.
+Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · A hear the line · I hide / show the picture · R read again · F float · P pause.
 
 **1.7.1**: ← / → go back through the last 50 lines (setting "Keep the last N lines"): each comes back with its picture of the
 box, the hover layer, its breakdown and ＋ Anki; new lines keep being read while you look back, → returns to Live.
@@ -66,6 +66,14 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
 - **Breakdown like Kotoba Mine**: notes that name a grammar form get a closed ▸ dropdown (meaning / how it's made / example), and
   when the breakdown's reading check disagrees with the furigana a bar offers **Fix this line / This game / Everywhere**. Fixes are
   saved in Kotoba Mine (its Fix readings), so they apply there too, and "Everywhere" fixes from Kotoba Mine apply here.
+
+**1.8.1** (his asks):
+- The 🃏 Cards menu opens centred under the bar and shrinks with the window (deck boxes wrap under the names), so it's never cut off
+  when the Game window is a narrow strip beside the game.
+- **Hide picture** button (key I, also popup → "Show the picture of the text box"): hides the copy of the text box, since you're
+  already looking at the game. Hover the line text below instead; works in the floating window too.
+- **Dictionary card opens**: On hover (default) or Only while holding Shift (popup → GAME WINDOW). With Shift, press it over a word
+  or move over words while holding it; clicking a word still opens and pins it.
 
 Limits: Chrome can't draw on top of other apps, so the floating window shows the box's live picture rather than being see-through;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);

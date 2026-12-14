@@ -42,7 +42,20 @@ function buttons() {
 // ---------------- settings ----------------
 async function loadSettings() { const r = await send({ type: 'mm-settings' }); if (!r.error) S = r; applyMarks(); }
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings) loadSettings().then(() => { if (W.view) renderPanel(); }); });
-function applyMarks() { if (!S) return; $('#hits').classList.toggle('mark', !!S.vnMarkNew); $('#line').classList.toggle('mark', !!S.underline); }
+function applyMarks() {
+  if (!S) return; $('#hits').classList.toggle('mark', !!S.vnMarkNew); $('#line').classList.toggle('mark', !!S.underline);
+  // the picture of the text box can be hidden (you're already looking at the game): hover the line text instead
+  const noPic = S.vnShowPic === false;
+  for (const d of [document, W.pip && W.pip.document]) if (d && d.body) d.body.classList.toggle('nopic', noPic);
+  $('#btnPic').textContent = noPic ? 'Show picture' : 'Hide picture';
+}
+async function togglePic() {
+  if (!S) return;
+  const show = S.vnShowPic === false;
+  S.vnShowPic = show; applyMarks();
+  const { settings = {} } = await chrome.storage.sync.get('settings');
+  await chrome.storage.sync.set({ settings: { ...settings, vnShowPic: show } });
+}
 
 // ---------------- picking the window ----------------
 async function pick() {
@@ -363,13 +376,23 @@ function hot(wi) {
 }
 // Hover shows a word; a click pins it, so moving down to the card's buttons doesn't switch words.
 let pinned = false;
+// Setting vnHover: 'hover' = the card opens on hover; 'shift' = only while Shift is held (press Shift over a word,
+// or move over words with it held). A click always opens and pins.
+let overLast = null;
 function wordHover(e, list, statuses, line, click) {
   const t = e.target.closest && e.target.closest('.w'); if (!t) return;
   const wi = +t.dataset.wi; const w = list[wi]; if (!w || !w.content) return;
   clearTimeout(overT);
+  if (!click) overLast = { t, list, statuses, line };
   if (pinned && !click) return;
   const go = () => { if (line === W.view) hot(t.closest('#hits, #line') ? wi : null); Card.show(t, w, (statuses || [])[wi], false, $('#dict')); Card.line = line; };
-  if (click) { pinned = true; go(); } else overT = setTimeout(go, 120);
+  const shiftOnly = S && S.vnHover === 'shift';
+  if (click) { pinned = true; go(); } else if (shiftOnly) { if (e.shiftKey) go(); } else overT = setTimeout(go, 120);
+}
+// Shift pressed while the mouse is on a word: open it
+function shiftOpen() {
+  const o = overLast; if (!o || !o.t.isConnected || !o.t.matches(':hover')) return;
+  wordHover({ target: o.t, shiftKey: true }, o.list, o.statuses, o.line);
 }
 function unpin() { pinned = false; }
 for (const [sel, L] of [['#hits', () => W.view], ['#line', () => W.view]]) {
@@ -716,7 +739,7 @@ async function float() {
   if (!('documentPictureInPicture' in window)) { status('This browser can\'t open a floating window (needs Chrome / Helium 116 or newer).', true); return; }
   const k = 1 / (devicePixelRatio || 1);
   const width = Math.round(Math.min(1400, Math.max(360, W.box.w * k)));
-  const height = Math.round(width * W.box.h / W.box.w + 240);
+  const height = Math.round((S.vnShowPic === false ? 0 : width * W.box.h / W.box.w) + 240);
   let pip;
   try { pip = await documentPictureInPicture.requestWindow({ width, height }); }
   catch (e) { status('Could not open the floating window: ' + e.message, true); return; }
@@ -725,7 +748,7 @@ async function float() {
   const css = [...document.styleSheets].map(sh => { try { return [...sh.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
   const st = pip.document.createElement('style'); st.textContent = css; pip.document.head.appendChild(st);
   pip.document.title = 'Kotoba Manga · ' + boxKey();
-  pip.document.body.className = 'pip';
+  pip.document.body.className = 'pip' + (S.vnShowPic === false ? ' nopic' : '');
   pip.document.body.appendChild($('#lensWrap'));
   pip.document.addEventListener('keydown', onKey, true);
   pip.addEventListener('pagehide', () => {
@@ -746,15 +769,17 @@ $('#btnRead').onclick = () => { W.seen = []; if (W.cur) { W.cur.text = ''; showL
 $('#btnBd').onclick = () => renderBreakdown();
 $('#btnPrev').onclick = () => step(1);
 $('#btnAudio').onclick = () => playLine(W.view);
+$('#btnPic').onclick = togglePic;
 $('#btnLineCard').onclick = async () => { const b = $('#btnLineCard'); b.disabled = true; await addCard({ kind: 'line' }); b.disabled = false; };
 // 🃏 Cards: which card types / decks you get (saved in Kotoba Mine)
-$('#btnCards').onclick = e => { e.stopPropagation(); const m = $('#cardsMenu'); m.hidden = !m.hidden; if (!m.hidden) KMCardTypes.render($('#cardsList'), send); };
+$('#btnCards').onclick = e => { e.stopPropagation(); const m = $('#cardsMenu'); m.hidden = !m.hidden; if (!m.hidden) { m.style.top = Math.round($('#bar').getBoundingClientRect().bottom + 6) + 'px'; KMCardTypes.render($('#cardsList'), send); } };
 document.addEventListener('mousedown', e => { const m = $('#cardsMenu'); if (!m.hidden && !m.contains(e.target) && e.target !== $('#btnCards')) m.hidden = true; });
 $('#btnNext').onclick = () => step(-1);
 $('#btnFloat').onclick = float;
 $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused: not reading new text' : `Watching ${boxKey()}`); buttons(); };
 $('#btnSet').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1#game') });
 function onKey(e) {
+  if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift') shiftOpen(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase(); let fn = null;
   if (k === 'r' && W.box) fn = () => $('#btnRead').click();
@@ -764,6 +789,7 @@ function onKey(e) {
   else if (k === 'f' && W.box) fn = float;
   else if (k === 'p' && W.box) fn = () => $('#btnPause').click();
   else if (k === 'a' && W.view) fn = () => playLine(W.view);
+  else if (k === 'i') fn = togglePic;
   else if (k === 'escape' && $('#btnBox').dataset.on && W.box) fn = () => drawMode(false);
   else if (k === 'escape' && !$('#cardsMenu').hidden) fn = () => { $('#cardsMenu').hidden = true; };
   else if (k === 'escape' && pinned) fn = unpin;

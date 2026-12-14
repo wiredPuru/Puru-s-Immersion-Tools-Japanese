@@ -85,9 +85,11 @@ body.pip #line { font-size: 18px; }
 .fixbar { background: #2b2410; border: 1px solid #5a4a1c; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
 .fixrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .fixrow button { font-size: 11px; padding: 2px 8px; }
+body.nopic #lens { display: none; }
 .menuWrap { position: relative; }
-.menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; width: min(500px, 92vw); max-height: 70vh; overflow: auto; background: #17181c; border: 1px solid #3a3b44; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.5); padding: 10px 12px; }
+/* centred on the window (never cut off at the side), shrinks with it */
+.menu { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 20; width: min(480px, calc(100vw - 16px)); box-sizing: border-box; max-height: calc(100vh - 120px); overflow: auto; background: #17181c; border: 1px solid #3a3b44; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.5); padding: 10px 12px; }
 .menuHead { font-weight: 600; margin-bottom: 6px; } .menuHead span { color: #8b8d99; font-weight: 400; font-size: 11px; }
-.ct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
-.ct-lab { flex: 1; min-width: 0; } .ct-deck { width: 220px; font: inherit; font-size: 12px; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 3px 6px; }
+.ct-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: 4px 0; }
+.ct-lab { flex: 1 1 150px; min-width: 0; } .ct-deck { flex: 1 1 170px; min-width: 0; max-width: 240px; box-sizing: border-box; font: inherit; font-size: 12px; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 3px 6px; }
 .ct-hint { color: #8b8d99; font-size: 12px; margin-top: 4px; } .ct-err { color: #ff8a8a; }

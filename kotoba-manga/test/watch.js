@@ -223,6 +223,35 @@ function ankiServer() {
   // turn Word recognition back off so later cards stay the same
   await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings; s.ct_word = false; await chrome.storage.local.set({ settings: s }); });
   await page.screenshot({ path: T + 'shot_watch_audio.png' });
+  // narrow window (game on the other side): the Cards menu stays on screen and shrinks
+  await page.setViewportSize({ width: 520, height: 800 }); await sleep(300);
+  await page.click('#btnCards');
+  for (let i = 0; i < 20 && !(await page.$('#cardsList .ct-row')); i++) await sleep(250);
+  const mr = await page.$eval('#cardsMenu', m => { const r = m.getBoundingClientRect(); const d = [...m.querySelectorAll('.ct-deck')].map(x => x.getBoundingClientRect()); return { l: r.left, r: r.right, deckR: Math.max(...d.map(x => x.right)), deckL: Math.min(...d.map(x => x.left)) }; });
+  ok(mr.l >= 0 && mr.r <= 520 && mr.deckR <= mr.r && mr.deckL >= mr.l, 'Cards menu fits a narrow window', JSON.stringify(mr));
+  await page.screenshot({ path: T + 'shot_watch_cards_narrow.png' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 }); await sleep(300);
+  // hide the picture (I / button): the line text below is what you hover then
+  await page.mouse.move(5, 5); await page.keyboard.press('i'); await sleep(600);
+  const hp = await page.evaluate(() => ({ lens: getComputedStyle($('#lens')).display, btn: $('#btnPic').textContent, words: document.querySelectorAll('#line .w').length }));
+  const hs = await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.vnShowPic);
+  ok(hp.lens === 'none' && hp.btn === 'Show picture' && hp.words > 0 && hs === false, 'I hides the picture (saved), line words still hoverable', JSON.stringify(hp));
+  await page.screenshot({ path: T + 'shot_watch_nopic.png' });
+  await page.click('#btnPic'); await sleep(600);
+  ok(await page.evaluate(() => getComputedStyle($('#lens')).display !== 'none' && $('#btnPic').textContent === 'Hide picture'), 'the button shows it again');
+  // "hold Shift" setting: hovering alone does nothing, Shift over the word opens it
+  await mgSW.evaluate(async () => { const { settings = {} } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, vnHover: 'shift' } }); });
+  await sleep(600);
+  await page.evaluate(() => { unpin(); Card.hide(); $('#dict').textContent = ''; });
+  const lw = await (await page.$('#line .w[data-wi]')).boundingBox();
+  await page.mouse.move(5, 5); await page.mouse.move(lw.x + lw.width / 2, lw.y + lw.height / 2, { steps: 3 }); await sleep(700);
+  const noCard = await page.$eval('#dict', e => e.innerText.trim() === '');
+  await page.keyboard.down('Shift'); await sleep(700); await page.keyboard.up('Shift');
+  const shCard = await page.$eval('#dict', e => e.innerText.trim().length > 0);
+  ok(noCard && shCard, 'hold-Shift setting: hover alone does nothing, Shift opens the card', JSON.stringify({ noCard, shCard }));
+  await mgSW.evaluate(async () => { const { settings = {} } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, vnHover: 'hover' } }); });
+  await sleep(600);
   // ← / →: older lines come back with their picture, words and breakdown; ↑ = breakdown
   await page.mouse.move(5, 5);
   await page.keyboard.press('ArrowLeft'); await sleep(300);
@@ -272,6 +301,8 @@ function ankiServer() {
   ok(await pop.$eval('#vnAudio', e => e.value === 'voice') && await pop.$eval('#vnCtxBefore', e => e.value === '1'), 'audio + context settings in the popup');
   for (let i = 0; i < 20 && !(await pop.$('#cardTypes .ct-row')); i++) await sleep(250);
   ok(await pop.$$eval('#cardTypes .ct-row', r => r.length >= 6), 'popup has the Cards section');
+  ok(await pop.$eval('#vnShowPic', e => e.checked), 'picture toggle in the popup too');
+  ok(await pop.$eval('#vnHover', e => e.value === 'hover'), 'hover / hold Shift setting in the popup');
   await pop.screenshot({ path: T + 'shot_watch_settings.png', fullPage: true });
   ok(!log.length, 'no page errors', log.join(' | '));
   await ctx.close(); hubSrv.close(); ankiSrv.close();
