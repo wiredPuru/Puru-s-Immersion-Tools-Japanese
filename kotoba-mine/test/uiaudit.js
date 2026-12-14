@@ -37,6 +37,24 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1024, 600]];
         if (el.dataset.fit) window.__shrunk = (window.__shrunk || 0) + 1;
       }
     }
+    // 0.38.1: nothing may sit on top of anything else: each piece of text (measured line by line) and each control
+    // must not overlap another one (his screenshot: the AI row's text under its Reconnect button)
+    const clipOf = (el, self) => { let c = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 }; for (let a = self ? el : el.parentElement; a && a !== document.body; a = a.parentElement) { const st = getComputedStyle(a); if (st.overflowX !== 'visible' || st.overflowY !== 'visible') { const r = a.getBoundingClientRect(); c = { left: Math.max(c.left, r.left), top: Math.max(c.top, r.top), right: Math.min(c.right, r.right), bottom: Math.min(c.bottom, r.bottom) }; } } return c; };
+    const atoms = [];
+    const add = (el, r, self) => { const c = clipOf(el, self), q = { left: Math.max(r.left, c.left), top: Math.max(r.top, c.top), right: Math.min(r.right, c.right), bottom: Math.min(r.bottom, c.bottom) }; if (q.right - q.left > 1 && q.bottom - q.top > 1) atoms.push({ el, r: q }); };
+    for (const el of R.querySelectorAll('*')) {
+      if (el.matches('option, optgroup, script, style, datalist, svg *, rt, rp') || el.closest('#subLayer, #video, #vctl, #sideGrip, [hidden], details:not([open]) > :not(summary)')) continue;
+      if (!el.getClientRects().length) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0 || cs.position === 'fixed' && el !== R) continue;
+      if (el.matches('button, select, input:not([type=hidden]), textarea, .btn')) { add(el, el.getBoundingClientRect()); continue; }
+      if (el.closest('button, select, .btn, label.btn')) continue;
+      for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) add(el, r, true); }
+    }
+    for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+      const a = atoms[i], b = atoms[j]; if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w > 2 && h > 2) bad.push(name(a.el) + ' overlaps ' + name(b.el));
+    }
     return bad;
   }, root);
   const results = [];
@@ -49,6 +67,13 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1024, 600]];
       await v(t => showTab(t), t); await page.waitForTimeout(t === 'level' || t === 'stats' ? 900 : 250);
       note(`${tag} side/${t}`, await audit('#side'));
     }
+    // top-bar panels: status (Anki / AI / Migaku / Dictionaries) and the immersion tracker
+    await v(() => { STATUS.ai = { s: 'ok', t: 'Companion tab connected' }; S.settings.aiMode = 'companion'; S.settings.companionUrl = 'https://claude.ai/x'; const p = document.getElementById('statusPanel'); p.hidden = false; renderStatusPanel(); });
+    await page.waitForTimeout(150); note(tag + ' status panel', await audit('#statusPanel'));
+    if (W === 1280) await page.locator('#statusPanel').screenshot({ path: out + 'shot_statuspanel.png' });
+    await v(() => { document.getElementById('statusPanel').hidden = true; document.getElementById('trackPanel').hidden = false; renderTrackChip(); });
+    await page.waitForTimeout(300); note(tag + ' tracker panel', await audit('#trackPanel'));
+    await v(() => { document.getElementById('trackPanel').hidden = true; S.settings.aiMode = 'off'; });
     // Subs ▾ menu
     await page.click('#btnSubs').catch(() => {}); await page.waitForTimeout(200);
     note(tag + ' Subs menu', await audit('#subMenu')); await v(() => { document.getElementById('subMenu').hidden = true; });

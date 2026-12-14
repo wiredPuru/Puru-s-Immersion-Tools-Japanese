@@ -394,7 +394,7 @@ body.bd-modal.no-transcript.bd-open #main{grid-template-columns:minmax(0,1fr)}
 body.bd-modal .bd-head b{font-size:15px}
 /* settings tabs + search */
 .set-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}.set-top h2{margin:0}
-#setSearch{flex:1;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg,#111);color:var(--ink)}
+#setSearch{flex:1;margin-right:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg,#111);color:var(--ink)}
 .set-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:10px;position:sticky;top:-18px;background:var(--panel);z-index:2;padding-top:4px}
 .set-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:6px 10px;cursor:pointer;font:inherit}
 .set-tab.on{color:var(--ink);border-bottom-color:var(--accent)}
@@ -406,8 +406,9 @@ body.bd-modal .bd-head b{font-size:15px}
 .sd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#777;margin-left:4px}
 .sd.ok{background:#3ccf7a}.sd.bad{background:#ff5a5a;box-shadow:0 0 6px #ff5a5a}.sd.warn{background:#f0b440}.sd.off{background:#555}.sd.wait{background:#888}
 #statusPanel{position:fixed;top:52px;right:12px;z-index:70;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:8px}
-.sp-row{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line)}.sp-row:last-child{border:0}
-.sp-row .sd{margin:0}.sp-acts{display:flex;gap:4px}
+.sp-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line)}.sp-row:last-child{border:0}
+.sp-row>div:not(.sp-acts){flex:1 1 150px;min-width:0}
+.sp-row .sd{margin:0;flex:none}.sp-acts{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto;justify-content:flex-end}
 /* quieter toasts: bottom-right stack */
 #toasts{left:auto;right:16px;bottom:16px;transform:none;align-items:flex-end}
 .toast{font-size:13px;padding:7px 30px 7px 12px;max-width:420px;position:relative;animation:tin .15s ease-out}

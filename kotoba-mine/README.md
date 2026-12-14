@@ -393,6 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.38.1 — Anki time by deck, goal forecast, iPhone widget, no overlapping UI
+
+- **Nothing overlaps any more.** The status panel's AI row ("Companion tab connected") now puts its buttons on their own line when there's no room, and the Settings search box no longer runs under the ✕. `test/uiaudit.js` now measures every text line and control in every panel and dialog (including the status panel and tracker panel) at 4 screen sizes and fails on any overlap; the tracker test does the same for the tracker page on desktop and phone.
+- **Anki time per deck.** Every few minutes Kotoba Mine reads today's Anki reviews (after 4 AM) and adds up the answer time per deck (each answer capped at 60 s, like Anki). The tracker shows an "Anki by deck" card, slowest decks first: reviews, time, and seconds a card, so you can see clips/production decks cost more than audio word decks. Anki time is shown next to your immersion time; tick "Count Anki time toward the daily goal" in Goals if you want it to count.
+- **Goal forecast.** Under Goals: your pace over the last 14 days (minutes a day, new cards a day, words, days the goal was met) and the date you'd reach 1,000 hours at that pace. "What if": type minutes a day, new cards a day and a date (default a month out) and it shows total hours, new cards, estimated known words and the date for 1,000 h at that rate.
+- **iPhone widget.** The tracker writes a small `summary` (today, goal, streak, week, 18 weeks, Anki) to its database; a scheduled Claude run copies it into the "Immersion today" widget 4 times a day.
+- Not tested for real: AnkiConnect `getReviewsOfCards` on his Anki (mocked), the claude.ai database (faked in tests), the widget on a real iPhone.
+
 ## 0.38.0 — Immersion tracker
 
 - New **tracker chip** in the top bar (▶ 1h 20m / 2h): today's immersion against your daily goal. Click it for:

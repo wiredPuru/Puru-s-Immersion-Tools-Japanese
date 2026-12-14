@@ -5,6 +5,22 @@ const { chromium } = require('./pw');
 const path = require('path');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/', shots = '/tmp/kmtrack/';
 require('fs').mkdirSync(shots, { recursive: true });
+// nothing may sit on top of anything else (text measured line by line, and controls)
+const overlaps = pg => pg.evaluate(() => {
+  const atoms = [], bad = [];
+  const vis = el => { for (let a = el; a; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.display === 'none' || cs.visibility === 'hidden' || a.hidden) return false; } return true; };
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.matches('script, style, option, svg *') || !el.getClientRects().length || !vis(el) || el.id === 'tip') continue;
+    if (el.matches('button, input, select, textarea')) { atoms.push({ el, r: el.getBoundingClientRect() }); continue; }
+    if (el.closest('button, select')) continue;
+    for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) atoms.push({ el, r }); }
+  }
+  for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+    const a = atoms[i], b = atoms[j]; if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) bad.push(`"${a.el.textContent.trim().slice(0, 20)}" × "${b.el.textContent.trim().slice(0, 20)}"`);
+  }
+  return bad.slice(0, 5);
+});
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/km-track-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1300, height: 820 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
@@ -90,6 +106,13 @@ require('fs').mkdirSync(shots, { recursive: true });
   await comp.waitForTimeout(300);
   check('tracker page shows today', /3\dm/.test(await comp.textContent('#tTime')) && /reading/.test(await comp.textContent('#tSplit')), await comp.textContent('#tTime') + ' / ' + await comp.textContent('#tSplit'));
   check('tiles: words read, Anki, pages', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /Words read/.test(t) && /Anki reviews/.test(t) && /42/.test(t) && /Words on pages/.test(t); }));
+  await comp.waitForTimeout(3500);
+  const sm = await comp.evaluate(() => JSON.parse(localStorage.getItem('fake-db'))['data/users/u-test/summary']);
+  check('summary for the iPhone widget', sm && sm.todayMin >= 30 && sm.goalMin === 120 && sm.week.length === 7 && sm.weeks18.length === 126 && sm.reviews === 42, JSON.stringify(sm).slice(0, 200));
+  check('Anki time by deck (slowest first)', /Anki by deck/.test(await comp.textContent('#deckCard')) && await comp.evaluate(() => !document.getElementById('deckCard').hidden && /Ep 01/.test(document.querySelector('#decks li .dn').textContent)), await comp.textContent('#decks'));
+  check('Anki time shown apart from the immersion goal', /in Anki/.test(await comp.textContent('#tSplit')), await comp.textContent('#tSplit'));
+  check('summary has the Anki time', sm.ankiMin >= 0 && Array.isArray(sm.decks) && sm.decks.length === 2, JSON.stringify(sm.decks));
+  let ov = await overlaps(comp); check('desktop tracker: nothing overlaps', !ov.length, ov.join(' · '));
   await comp.screenshot({ path: shots + 'comp_desktop.png', fullPage: true });
 
   // phone: log, edit, delete, timer, goals; add some past days for the charts
@@ -117,6 +140,11 @@ require('fs').mkdirSync(shots, { recursive: true });
   check('heatmap has 18 weeks', await phone.evaluate(() => document.querySelectorAll('#heat i').length) >= 120);
   check('week chart has 7 days', await phone.evaluate(() => document.querySelectorAll('#week rect.hit').length) === 7);
   check('page fits the phone (no sideways scroll)', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  check('forecast: days to 1,000 h at your pace', /1,000 hours/.test(await phone.textContent('#fcPace')) && /days ·/.test(await phone.textContent('#fcPace')), await phone.textContent('#fcPace'));
+  await phone.fill('#wMin', '180'); await phone.waitForTimeout(100);
+  const w1 = await phone.textContent('#fcWhat');
+  check('what-if: totals by the date, and when 1,000 h is reached', /In 30 days/.test(w1) && /Total immersion/.test(w1) && /New cards/.test(w1) && /Known words/.test(w1), w1);
+  ov = await overlaps(phone); check('phone tracker: nothing overlaps', !ov.length, ov.join(' · '));
   await phone.screenshot({ path: shots + 'comp_phone.png', fullPage: true });
   await phone.emulateMedia({ colorScheme: 'light' }); await phone.screenshot({ path: shots + 'comp_phone_light.png', fullPage: true });
   // tap a heat cell → that day opens

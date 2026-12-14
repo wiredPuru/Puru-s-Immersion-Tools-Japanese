@@ -91,8 +91,15 @@ ul.logs input.min{width:76px;font:15px Inter;padding:6px 8px;border-radius:8px;b
 .heat i.l1{background:var(--h1)}.heat i.l2{background:var(--h2)}.heat i.l3{background:var(--h3)}.heat i.l4{background:var(--h4)}.heat i.l5{background:var(--h5)}
 .heat i.sel{outline:2px solid var(--ink);outline-offset:1px}
 .legend{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);margin-top:8px;justify-content:flex-end}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.decks{list-style:none;padding:0;margin:0}
+.decks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.decks li:first-child{border-top:0}
+.decks .dn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.decks .dv{font-variant-numeric:tabular-nums;text-align:right}
+.decks .bar{height:6px;margin-top:4px}.decks .meta{font-size:12px;color:var(--mute);align-self:center}
 .allt{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}.chk input{width:20px;height:20px;accent-color:var(--lamp)}
+.fc{margin-top:14px;display:grid;gap:8px;font-size:15px}.fc div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:8px}.fc b{font-variant-numeric:tabular-nums;text-align:right}.fc .note{border:0;padding:0;display:block}
 .goals label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute)}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:7px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-8px}
@@ -127,12 +134,18 @@ h2.t{font-size:17px;margin:0 0 10px}
       <ul class="logs" id="logs"></ul>
     </div>
     <div class="tiles" id="tiles"></div>
+    <div class="card" id="deckCard" hidden><h2 class="t">Anki by deck</h2><ul class="decks" id="decks"></ul></div>
     <div class="card"><h2 class="t" id="wTitle">Last 7 days</h2><svg class="chart" id="week" role="img"></svg></div>
     <div class="card"><h2 class="t">Last 18 weeks</h2><div class="heat" id="heat"></div>
       <div class="legend">Less <i style="background:var(--h0)"></i><i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i><i style="background:var(--h4)"></i><i style="background:var(--h5)"></i> More</div></div>
     <div class="card"><h2 class="t">All time</h2><div class="allt" id="allTime"></div></div>
     <div class="card"><h2 class="t">Goals</h2>
       <div class="goals"><label>Minutes a day<input id="gMin" type="number" min="5" max="1440" step="5"></label><label>New cards a day<input id="gNew" type="number" min="0" max="500"></label><label>Total hours<input id="gHours" type="number" min="10" max="100000" step="10"></label><button id="gSave">Save goals</button></div>
+      <label class="chk"><input type="checkbox" id="gAnki"> Count Anki time toward the daily goal</label>
+      <div class="fc" id="fcPace"></div>
+      <h2 class="t" style="margin-top:18px">What if</h2>
+      <div class="goals"><label>Minutes a day<input id="wMin" type="number" min="0" max="1440" step="5"></label><label>New cards a day<input id="wNew" type="number" min="0" max="500"></label><label>Until<input id="wDate" type="date"></label></div>
+      <div class="fc" id="fcWhat"></div>
       <p class="note" id="storeNote"></p></div>
   </section>
 
@@ -339,10 +352,10 @@ window.Track = (() => {
     let first = true;
     col.onSnapshot(snap => {
       const nd = {}; let ns = {};
-      for (const doc of snap.docs) { const v = doc.data(); if (doc.id === 'settings') ns = v; else if (/^d\d{4}-\d\d-\d\d$/.test(doc.id)) nd[doc.id.slice(1)] = v; }
+      for (const doc of snap.docs) { const v = doc.data(); if (doc.id === 'settings') ns = v; else if (doc.id === 'summary') sum = v; else if (/^d\d{4}-\d\d-\d\d$/.test(doc.id)) nd[doc.id.slice(1)] = v; }
       days = nd; settings = ns;
       if (first || !snap.metadata.fromCache) { mode = 'db'; if (!snap.metadata.fromCache) { clearTimeout(loadTimer); note(); } }
-      if (first) { first = false; readyRes(); }
+      if (first) { first = false; readyRes(); setTimeout(() => summarize(), 4000); } // a new day since the last summary
       render();
     }, err => { clearTimeout(loadTimer); if (mode !== 'db') loadLocal(); else note('Lost the link to your saved numbers. Reload the page.'); });
   }
@@ -353,9 +366,27 @@ window.Track = (() => {
       if (e && e.code === 'invalid_argument' && mode === 'db') { loadLocal(); return write(id, body); } // view-only: keep it here
       note('Couldn’t save: ' + ((e && e.message) || 'try again'));
     });
-    if (id === 'settings') settings = body; else days[id.slice(1)] = body;
+    if (id === 'settings') settings = body; else if (id !== 'summary') days[id.slice(1)] = body;
+    if (id !== 'summary') { clearTimeout(sumT); sumT = setTimeout(summarize, 3000); }
     render();
     return (q[id] = run);
+  }
+  // "summary": today's numbers in one small document, for the iPhone widget (a scheduled Claude run copies it there)
+  let sum = null, sumT = null;
+  function summarize() {
+    if (mode !== 'db') return;
+    const g = S(), t = dayOf(), a = autoOf(t), km = a.km || {}, mg = a.manga || {}, an = a.anki || {};
+    let prev = 0; for (let d = addDays(t, -1); minOf(d) >= g.goalMin && prev < 5000; d = addDays(d, -1)) prev++;
+    const known = allDays().filter(x => autoOf(x).migakuKnown).pop();
+    const o = { day: t, todayMin: Math.round(minOf(t)), goalMin: g.goalMin, streakBefore: prev,
+      totalHours: Math.round(allDays().reduce((x, d) => x + minOf(d), 0) / 6) / 10, goalHours: g.goalHours,
+      words: km.words || 0, cards: (km.cards || 0) + (mg.cards || 0), lookups: (km.lookups || 0) + (mg.lookups || 0), reviews: an.reviews || 0, newCards: an.newCards || 0, goalNew: g.goalNew, ankiMin: Math.round(ankiMin(t)), ankiInGoal: !!g.ankiInGoal,
+      decks: Object.entries(an.decks || {}).sort((x, y) => y[1].sec - x[1].sec).slice(0, 6).map(([name, o]) => ({ name: name.split('::').pop().slice(0, 40), n: o.n, min: Math.round(o.sec / 60) })),
+      known: known ? autoOf(known).migakuKnown : 0,
+      week: Array.from({ length: 7 }, (_, i) => Math.round(minOf(addDays(t, i - 6)))),
+      weeks18: Array.from({ length: 126 }, (_, i) => Math.round(minOf(addDays(t, i - 125)))) };
+    if (sum && JSON.stringify(sum) === JSON.stringify(o)) return;
+    sum = o; write('summary', o);
   }
   const dayDoc = d => days[d] || {};
   function writeDay(d, patch) { return write('d' + d, { ...dayDoc(d), ...patch }); }
@@ -366,8 +397,10 @@ window.Track = (() => {
   function split(d) {
     const km = autoOf(d).km || {}, out = { watching: (km.activeSec || 0) / 60, listening: (km.passiveSec || 0) / 60, freeform: (km.freeSec || 0) / 60, reading: 0, speaking: 0, other: 0 };
     for (const l of logsOf(d)) out[l.type in out ? l.type : 'other'] += +l.min || 0;
+    if (S().ankiInGoal) out.anki = ankiMin(d);
     return out;
   }
+  const ankiMin = d => ((autoOf(d).anki || {}).sec || 0) / 60;
   const minOf = d => Object.values(split(d)).reduce((a, b) => a + b, 0);
   function streak() {
     const g = S().goalMin; let d = dayOf(), n = 0;
@@ -434,8 +467,9 @@ window.Track = (() => {
     $('tTime').textContent = fmt(min) + ' '; $('tTime').append(el('small', '', 'of ' + fmt(g.goalMin)));
     $('tBar').classList.toggle('ok', min >= g.goalMin); $('tBar').firstElementChild.style.width = Math.min(100, min / g.goalMin * 100) + '%';
     const sEl = $('tSplit'); sEl.textContent = '';
-    for (const [k, v] of Object.entries(sp)) if (v >= 0.5) { const s = el('span'); s.append(el('b', '', fmt(v)), ' ' + (TYPES[k] || 'Freeform').toLowerCase()); sEl.append(s); }
+    for (const [k, v] of Object.entries(sp)) if (v >= 0.5) { const s = el('span'); s.append(el('b', '', fmt(v)), ' ' + (k === 'anki' ? 'Anki' : (TYPES[k] || 'Freeform').toLowerCase())); sEl.append(s); }
     if (!sEl.children.length) sEl.textContent = 'Nothing yet on this day.';
+    if (!g.ankiInGoal && ankiMin(d) >= 0.5) { const s = el('span'); s.append('+ ', el('b', '', fmt(ankiMin(d))), ' in Anki'); sEl.append(s); }
     $('tStreak').textContent = num(streak());
     const totalH = allDays().reduce((a, x) => a + minOf(x), 0) / 60;
     $('tTotal').textContent = totalH.toLocaleString(undefined, { maximumFractionDigits: 1 }); $('tTotalGoal').textContent = num(g.goalHours);
@@ -445,11 +479,20 @@ window.Track = (() => {
     const weekAgo = allDays().filter(x => x < d && x >= addDays(d, -7) && dayDoc(x).auto && dayDoc(x).auto.migakuKnown)[0];
     const T = [
       ['Words read', km.words, 'in lines that played'], ['Looked up', (km.lookups || 0) + (mg.lookups || 0), 'words'], ['Cards mined', (km.cards || 0) + (mg.cards || 0), mg.cards ? `${num(mg.cards)} from games/manga` : ''],
-      ['Anki reviews', an.reviews, 'all decks'], ['New cards', an.newCards, `goal ${num(g.goalNew)}`],
+      ['Anki reviews', an.reviews, an.sec ? fmt(an.sec / 60) + ' in Anki' : 'all decks'], ['New cards', an.newCards, `goal ${num(g.goalNew)}`],
       ['Words on pages', ke.shown, 'Kotoba Everywhere'], ['Hovered on pages', ke.hovered, 'Kotoba Everywhere'], ['Lines read', mg.lines, 'games and manga'],
       ['Known words', a.migakuKnown, weekAgo ? `${(a.migakuKnown - autoOf(weekAgo).migakuKnown >= 0 ? '+' : '')}${num(a.migakuKnown - autoOf(weekAgo).migakuKnown)} this week` : 'Migaku']];
     const tl = $('tiles'); tl.textContent = '';
     for (const [name, v, sub] of T) { if (v == null && !['Words read', 'Looked up', 'Cards mined'].includes(name)) continue; const t = el('div', 'tile'); t.append(el('b', '', num(v)), el('span', '', name)); if (sub) t.append(el('em', '', sub)); tl.append(t); }
+    // Anki by deck: reviews and time (Anki's own timing), slowest first
+    const decks = Object.entries(an.decks || {}).sort((x, y) => y[1].sec - x[1].sec), dk = $('decks'), top = decks.length ? decks[0][1].sec : 0;
+    $('deckCard').hidden = !decks.length; dk.textContent = '';
+    for (const [name, o] of decks.slice(0, 12)) {
+      const li = el('li'), nm = el('div', 'dn', name.split('::').slice(-2).join(' \u203a ')), bar = el('div', 'bar'), fill = el('i');
+      nm.title = name; fill.style.width = (top ? o.sec / top * 100 : 0) + '%'; bar.append(fill);
+      const per = o.n ? Math.round(o.sec / o.n) : 0;
+      li.append(nm, el('span', 'dv', `${num(o.n)} ${o.n === 1 ? 'review' : 'reviews'} \u00b7 ${o.sec < 60 ? o.sec + 's' : fmt(o.sec / 60)}`), bar, el('span', 'meta', `${per} s a card`)); dk.append(li);
+    }
     // logs of the day
     const ul = $('logs'); ul.textContent = '';
     for (const l of logsOf(d).slice().sort((x, y) => (y.at || 0) - (x.at || 0))) {
@@ -469,8 +512,9 @@ window.Track = (() => {
     // timer
     const tm = g.timer; $('tmBtn').textContent = tm && tm.start ? '■ Stop and log' : '▶ Start timer';
     $('tmClock').textContent = clock(tm && tm.start ? (Date.now() - tm.start) / 1000 : 0);
-    week(d, g); heat(d, g); allTime(totalH);
+    week(d, g); heat(d, g); allTime(totalH); forecast(g, totalH);
     if (document.activeElement && document.activeElement.closest && !document.activeElement.closest('.goals')) { $('gMin').value = g.goalMin; $('gNew').value = g.goalNew; $('gHours').value = g.goalHours; }
+    $('gAnki').checked = !!g.ankiInGoal;
   }
   const clock = s => { s = Math.floor(s); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   function week(d, g) {
@@ -503,6 +547,51 @@ window.Track = (() => {
     }
     box.scrollLeft = box.scrollWidth;
   }
+  // ---------- forecast: your pace (last 14 days) and a what-if calculator ----------
+  function pace() {
+    const t = dayOf(), ds = allDays().filter(x => x < t && minOf(x) > 0), first = ds[0];
+    if (!first) return null;
+    const n = Math.max(1, Math.min(14, Math.round((Date.parse(t) - Date.parse(first)) / 864e5)));
+    const span = Array.from({ length: n }, (_, i) => addDays(t, -1 - i));
+    const sum = f => span.reduce((a, x) => a + (f(x) || 0), 0);
+    const kn = allDays().filter(x => autoOf(x).migakuKnown), k0 = kn.filter(x => x >= addDays(t, -31))[0], k1 = kn[kn.length - 1];
+    const newIn = (a, b) => allDays().filter(x => x >= a && x <= b).reduce((s, x) => s + ((autoOf(x).anki || {}).newCards || 0), 0);
+    const knownDays = k0 && k1 && k1 > k0 ? Math.round((Date.parse(k1) - Date.parse(k0)) / 864e5) : 0;
+    const knownPerDay = knownDays ? (autoOf(k1).migakuKnown - autoOf(k0).migakuKnown) / knownDays : null;
+    const cardsSpan = knownDays ? newIn(k0, addDays(k1, -1)) : 0;
+    return { n, min: sum(minOf) / n, newCards: sum(x => (autoOf(x).anki || {}).newCards) / n, words: sum(x => (autoOf(x).km || {}).words) / n,
+      met: span.filter(x => minOf(x) >= S().goalMin).length, known: k1 ? autoOf(k1).migakuKnown : null, knownPerDay, knownPerCard: cardsSpan > 0 && knownPerDay != null ? (knownPerDay * knownDays) / cardsSpan : null };
+  }
+  const sayDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  function rows(box, list) { box.textContent = ''; for (const [k, v] of list) { if (k === 'note') { box.append(el('p', 'note', v)); continue; } const r = el('div'); r.append(el('span', '', k), el('b', '', v)); box.append(r); } }
+  let whatInit = false;
+  function forecast(g, totalH) {
+    const p = pace(), t = dayOf(), left = Math.max(0, g.goalHours - totalH);
+    if (!whatInit && document.activeElement && !document.activeElement.closest('.goals')) {
+      $('wMin').value = p ? Math.round(p.min / 5) * 5 || g.goalMin : g.goalMin; $('wNew').value = p ? Math.round(p.newCards) || g.goalNew : g.goalNew;
+      $('wDate').value = addDays(t, 30); whatInit = !!p;
+    }
+    if (!p) rows($('fcPace'), [['note', 'Your pace shows here after your first full day.']]);
+    else {
+      const days = p.min > 0 ? Math.ceil(left * 60 / p.min) : null;
+      rows($('fcPace'), [['note', `At your pace (last ${p.n === 1 ? 'day' : p.n + ' days'}):`],
+        ['Immersion a day', fmt(p.min)], ['Met your daily goal', `${p.met} of ${p.n} days`],
+        [num(g.goalHours) + ' hours', left <= 0 ? 'Reached!' : days ? `${num(days)} days · ${sayDate(addDays(t, days))}` : 'No time logged yet'],
+        ['New cards a day', `${p.newCards.toFixed(1)} (goal ${g.goalNew})`], ['Words read a day', num(p.words)]]
+        .concat(p.knownPerDay != null ? [['Known words', `${num(p.known)} · ${p.knownPerDay >= 0 ? '+' : ''}${p.knownPerDay.toFixed(1)} a day`]] : []));
+    }
+    const wm = Math.max(0, +$('wMin').value || 0), wn = Math.max(0, +$('wNew').value || 0), until = $('wDate').value;
+    const n = until ? Math.round((Date.parse(until) - Date.parse(t)) / 864e5) : 0;
+    if (!(n > 0)) { rows($('fcWhat'), [['note', 'Pick a date after today.']]); return; }
+    const hrs = totalH + wm * n / 60, perCard = p && p.knownPerCard != null ? p.knownPerCard : 1;
+    const reach = wm > 0 ? Math.ceil(left * 60 / wm) : null;
+    rows($('fcWhat'), [['note', `In ${num(n)} days (${sayDate(until)}), at ${fmt(wm)} and ${wn} new cards a day:`],
+      ['Total immersion', `${hrs.toLocaleString(undefined, { maximumFractionDigits: 0 })} h (+${num(wm * n / 60)} h)`],
+      ['New cards', '+' + num(wn * n)],
+      ['Known words', p && p.known != null ? `about ${num(p.known + wn * n * perCard)}` : `about +${num(wn * n * perCard)}`],
+      [num(g.goalHours) + ' hours', left <= 0 ? 'Reached!' : reach ? `${num(reach)} days · ${sayDate(addDays(t, reach))}` : 'Never at 0 a day'],
+      ['note', p && p.knownPerCard != null ? `Known words grow by your own rate: about ${p.knownPerCard.toFixed(2)} per new card lately.` : 'Known words assume each new card becomes one known word.']]);
+  }
   function allTime(totalH) {
     const sum = f => allDays().reduce((a, x) => a + (f(autoOf(x)) || 0), 0);
     const ds = allDays().filter(x => minOf(x) > 0);
@@ -529,6 +618,8 @@ window.Track = (() => {
     $('lAdd').onclick = () => logTime($('lMin').value, $('lType').value, $('lNote').value.trim()).then(() => { $('lNote').value = ''; });
     $('lNote').addEventListener('keydown', e => { if (e.key === 'Enter') $('lAdd').click(); });
     $('tmBtn').onclick = timerToggle;
+    for (const id of ['wMin', 'wNew', 'wDate']) $(id).addEventListener('input', () => forecast(S(), allDays().reduce((a, x) => a + minOf(x), 0) / 60));
+    $('gAnki').onchange = () => write('settings', { ...settings, ankiInGoal: $('gAnki').checked });
     $('gSave').onclick = () => {
       const v = (id, lo, hi, def) => { const n = Math.round(+$(id).value); return n >= lo && n <= hi ? n : def; };
       write('settings', { ...settings, goalMin: v('gMin', 5, 1440, DEF.goalMin), goalNew: v('gNew', 0, 500, DEF.goalNew), goalHours: v('gHours', 10, 100000, DEF.goalHours) });
