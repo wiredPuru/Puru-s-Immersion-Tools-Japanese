@@ -1254,7 +1254,12 @@ function aiError(e, box) {
     const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = 'Open companion tab';
     b.onclick = () => AI.focusCompanion().catch(err => toast(err.message, 'err'));
     box.appendChild(b);
+  } else if (e.needsReconnect) {
+    const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = 'Reconnect';
+    b.onclick = () => { b.disabled = true; AI.reconnect().then(st => { toast(st.connected ? 'Companion reconnected. Try again.' : 'Press Connect in the companion tab once.', st.connected ? 'ok' : 'err', 3000); checkAI(); }).catch(err => toast(err.message, 'err')).finally(() => { b.disabled = false; }); };
+    box.appendChild(b);
   }
+  checkAI();
 }
 
 // ---------- breakdown ----------
@@ -5593,7 +5598,9 @@ async function checkAI() {
   if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
   if (s.aiMode === 'apikey') return setStatus('ai', s.apiKey ? 'ok' : 'bad', s.apiKey ? 'Using your API key' : 'No API key set');
   if (!s.companionUrl) return setStatus('ai', 'bad', 'No companion link set');
-  try { const r = await AI.ensureCompanion(false); if (r.connected && !s.aiConnectedOnce) { s.aiConnectedOnce = true; saveSettings(); } setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
+  const h = AI.status();
+  if (h.failing) return setStatus('ai', 'bad', 'Companion stopped answering (' + (h.err || 'no reply').slice(0, 80) + '). Press Reconnect.');
+  try { const r = await AI.ensureCompanion(false, 6000); if (r.connected && !s.aiConnectedOnce) { s.aiConnectedOnce = true; saveSettings(); } setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
   catch (e) { setStatus('ai', 'warn', 'Companion tab not open yet (opens by itself when needed)'); }
 }
 function checkMigaku() {
@@ -5606,7 +5613,7 @@ function checkAll() { checkAnki(); checkAI(); checkMigaku(); checkDicts(); }
 function renderStatusPanel() {
   const row = (k, name, acts) => `<div class="sp-row"><i class="sd ${STATUS[k].s}"></i><div><b>${name}</b><div class="hint">${esc(STATUS[k].t)}</div></div><div class="sp-acts">${acts}</div></div>`;
   $('#statusPanel').innerHTML = row('anki', 'Anki', '<button class="btn small ghost" type="button" data-sp="anki">Check again</button>') +
-    row('ai', 'AI', `${S.settings.aiMode === 'companion' && S.settings.companionUrl ? '<button class="btn small ghost" type="button" data-sp="aiopen">Open companion</button>' : ''}<button class="btn small ghost" type="button" data-sp="aiset">Settings</button>`) +
+    row('ai', 'AI', `${S.settings.aiMode === 'companion' && S.settings.companionUrl ? '<button class="btn small ghost" type="button" data-sp="aire">Reconnect</button><button class="btn small ghost" type="button" data-sp="aiopen">Open companion</button>' : ''}<button class="btn small ghost" type="button" data-sp="aiset">Settings</button>`) +
     row('migaku', 'Migaku', '<button class="btn small ghost" type="button" data-sp="sync">Sync now</button>') +
     row('dict', 'Dictionaries', '<button class="btn small ghost" type="button" data-sp="dicts">Manage</button>');
 }
@@ -5616,6 +5623,7 @@ $('#statusPanel').addEventListener('click', async e => {
   const a = b.dataset.sp;
   if (a === 'anki') checkAnki();
   else if (a === 'aiopen') AI.focusCompanion().then(checkAI).catch(err => setStatus('ai', 'bad', err.message));
+  else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? 'Companion reconnected' : 'Companion reloaded: press Connect in it once', st.connected ? 'ok' : 'err', 3000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
   else if (a === 'aiset') { $('#statusPanel').hidden = true; $('#btnSettings').click(); setTab('AI'); }
   else if (a === 'sync') { $('#statusPanel').hidden = true; $('#btnSync').click(); }
   else if (a === 'dicts') { $('#statusPanel').hidden = true; $('#btnDicts').click(); }
@@ -5755,7 +5763,7 @@ $('#pickDict').onchange = async e => {
     if (S.cues.length) { analyzeEpisode(); renderTranscript(); renderSubtitle(true); }
   } catch (e) { boot.textContent = 'Tokenizer failed to load: ' + e.message; }
   requestAnimationFrame(loop);
-  checkAll(); setInterval(() => { checkAnki(); checkMigaku(); }, 60000);
+  checkAll(); setInterval(() => { checkAnki(); checkMigaku(); checkAI(); }, 60000);
   window.__km = S; // for debugging / tests
 })();
 $('#btnKeys').onclick = () => openKeys();

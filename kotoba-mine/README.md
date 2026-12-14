@@ -393,6 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.37.2 — The companion reconnects by itself
+
+- No more "connected" while it isn't. A stuck companion tab (lost its link to Claude), one Chrome put to sleep, or one quiet for over 30 minutes is reloaded by itself and the request is asked again, so you shouldn't need to refresh it by hand.
+- The companion tab is kept awake (Chrome's memory saver can't unload it).
+- If it still doesn't answer after that, the AI status dot turns red ("Companion stopped answering") and both the status panel and the error show a **Reconnect** button. AI status is also checked every minute.
+- The companion artifact now reports when it last got an answer (already published; reload its tab once).
+- Test: `test/aiheal.js`.
+
 ## 0.37.1 — API model is a list
 
 - Settings › AI › **API model** is now a dropdown of the models your API key can use (asked from Anthropic's model list when you open Settings or change the key, cached a day; only the last 6 characters of the key are kept with the cache). Without a key it lists Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5. Your saved model stays selected even if it isn't in the list, and "Other (type a model id)…" takes any id.

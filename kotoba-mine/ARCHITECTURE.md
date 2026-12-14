@@ -77,6 +77,8 @@ Also `apiModels` {at, key: last 6 chars, ids} (Settings › AI model list from G
 - **Sync**: `#btnSync` → Migaku read (study.migaku.com tab) + Anki known (`ivl≥21`) → `showSyncState`.
 - **Settings dialog**: `SET_ORDER` tabs; closing saves via the form; `PREVIEW` keys apply live.
 
+Companion health (0.37.2): `AI.status()` {lastOk,lastErr,failing}; `ensureCompanion` sets autoDiscardable false, reloads a discarded tab / 3 missed pings / pong.lastOkAt older than 30 min; `askCompanion` reloads + retries once on timeout (settings.aiTimeoutMs, default 120 s) unless the error came from Claude; `AI.reconnect()`; checkAI red when failing (status panel Reconnect). Test aiheal.js (stub hangs on window.__hang / localStorage km-test-hang).
+
 ## Testing
 
 - `node test/run-tests.js` runs every test, each with a fresh mock AnkiConnect (:8765) + stub companion (:8766) from `test/servers.js`, and prints one line per test plus a summary. `node test/run-tests.js clips stats` runs only those; `--failed` re-runs the last failures; `--list` lists them. Results: `test/out_last_run.json`.

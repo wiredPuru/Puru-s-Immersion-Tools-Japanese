@@ -99,7 +99,7 @@ DO NOT OUTPUT readings, brackets, or romaji/furigana/pronunciations of any kind.
 DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
 Apart from the chunks themselves, ONLY output English.`;
-  let sample = null, connected = false, busy = 0, lastText = '';
+  let sample = null, connected = false, busy = 0, lastText = '', lastOkAt = 0;
   const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); };
   try { connected = localStorage.getItem('km-connected') === '1'; } catch {}
 
@@ -126,7 +126,7 @@ Apart from the chunks themselves, ONLY output English.`;
     try {
       const full = json ? prompt + '\n\nReply with only the JSON object.' : prompt;
       const r = await sample(full, { modelTier: 'default' });
-      connected = true; try { localStorage.setItem('km-connected', '1'); } catch {}
+      connected = true; lastOkAt = Date.now(); try { localStorage.setItem('km-connected', '1'); } catch {}
       return json ? parseJSON(r.text) : r.text;
     } finally {
       busy--; if (!busy) setStatus('Connected. The player can ask Claude through this tab.', 'on');
@@ -156,7 +156,7 @@ Apart from the chunks themselves, ONLY output English.`;
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || typeof e.data !== 'object') return;
     const d = e.data;
-    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample }, '*'); return; }
+    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample, lastOkAt }, '*'); return; }
     if (d.km !== 'req') return;
     const isBreakdown = /TARGET:/.test(d.prompt);
     $('liveLabel').textContent = isBreakdown ? 'Breaking down' : 'Working on';

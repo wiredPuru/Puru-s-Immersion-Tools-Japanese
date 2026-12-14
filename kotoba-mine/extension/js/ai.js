@@ -33,25 +33,54 @@ const AI = (() => {
     });
   }
 
+  // How the companion has really been doing (0.37.2): a ping only says the page is there, so failed or
+  // stuck requests count too. lastOk / lastErr are times; the status is "not answering" while lastErr > lastOk.
+  const health = { lastOk: 0, lastErr: 0, err: '', reloads: 0 };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const STALE_MS = 30 * 60000;
+  async function reloadCompanion(tab) {
+    health.reloads++;
+    await chrome.tabs.reload(tab.id).catch(() => {});
+    await sleep(1500);
+  }
   // Returns {tab, connected} or throws with a friendly message.
-  async function ensureCompanion(openIfMissing = true) {
+  // A tab Chrome put to sleep (memory saver) or a page that stopped answering is reloaded once by itself.
+  async function ensureCompanion(openIfMissing = true, wait = 25000) {
     let tab = await findCompanionTab();
     if (!tab) {
       if (!openIfMissing) throw new Error('Companion tab is not open.');
       if (!companionPattern()) throw new Error('Set the companion artifact link in Settings first.');
       tab = await chrome.tabs.create({ url: settings.companionUrl.trim(), pinned: true, active: false });
     }
+    chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {}); // keep Chrome from putting it to sleep
+    let reloaded = false;
+    if (tab.discarded || tab.status === 'unloaded') { await reloadCompanion(tab); reloaded = true; }
     const t0 = Date.now();
-    let lastErr = null;
-    while (Date.now() - t0 < 25000) {
+    let lastErr = null, misses = 0;
+    while (Date.now() - t0 < wait) {
       try {
         const r = await sendToTab(tab.id, { type: 'km-ping' }, 2500);
-        if (r && r.ok) return { tab, connected: !!r.connected, available: r.available !== false };
+        if (r && r.ok) {
+          // the companion says when it last got an answer from Claude: after a long quiet spell its link to Claude
+          // often goes stale, so a fresh page is loaded before asking (a few seconds instead of a hang)
+          if (openIfMissing && !reloaded && r.lastOkAt && Date.now() - r.lastOkAt > STALE_MS) { await reloadCompanion(tab); reloaded = true; continue; }
+          return { tab, connected: !!r.connected, available: r.available !== false, reloaded };
+        }
       } catch (e) { lastErr = e; }
-      await new Promise(r => setTimeout(r, 800));
+      if (++misses === 3 && !reloaded && openIfMissing) { await reloadCompanion(tab); reloaded = true; }
+      await sleep(800);
     }
     throw new Error('The companion tab did not answer. Open it, make sure you are signed in to Claude, and reload the tab. (' + (lastErr && lastErr.message) + ')');
   }
+  // Reload the companion tab and wait until it answers again.
+  async function reconnect() {
+    const tab = await findCompanionTab();
+    if (tab) await reloadCompanion(tab);
+    const st = await ensureCompanion(true);
+    if (st.connected) { health.lastErr = 0; health.err = ''; }
+    return st;
+  }
+  function status() { return { ...health, failing: health.lastErr > health.lastOk }; }
 
   async function focusCompanion() {
     const { tab } = await ensureCompanion(true);
@@ -66,10 +95,30 @@ const AI = (() => {
       e.needsConnect = true;
       throw e;
     }
-    const id = Math.random().toString(36).slice(2);
-    const r = await sendToTab(st.tab.id, { type: 'km-ai', id, prompt, json: !!json }, 180000);
-    if (!r.ok) throw new Error(r.error || 'The companion could not get an answer.');
-    return json ? r.value : r.text;
+    const once = async tab => {
+      const id = Math.random().toString(36).slice(2);
+      const r = await sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json }, settings.aiTimeoutMs || 120000);
+      if (!r.ok) { const e = new Error(r.error || 'The companion could not get an answer.'); e.fromClaude = /rate limit|declined|not_granted|Press Connect/i.test(r.error || ''); throw e; }
+      return json ? r.value : r.text;
+    };
+    try {
+      const out = await once(st.tab);
+      health.lastOk = Date.now(); return out;
+    } catch (e) {
+      if (e.fromClaude) { health.lastErr = Date.now(); health.err = e.message; throw e; }
+      // the page went quiet (sleep, lost its connection to Claude, stuck): reload it and try once more
+      try {
+        await reloadCompanion(st.tab);
+        const again = await ensureCompanion(true);
+        if (!again.connected) { const n = new Error('Open the Claude companion tab once and press "Connect" so it may ask Claude for you.'); n.needsConnect = true; throw n; }
+        const out = await once(again.tab);
+        health.lastOk = Date.now(); return out;
+      } catch (e2) {
+        health.lastErr = Date.now(); health.err = e2.message || e.message;
+        if (!e2.needsConnect) e2.needsReconnect = true;
+        throw e2;
+      }
+    }
   }
 
   async function askApi(prompt, json) {
@@ -191,5 +240,5 @@ Return a JSON object:
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, ensureCompanion, focusCompanion, breakdownPrompt, parseBreakdown, cardPrompt, translateDefPrompt };
+  return { configure, ask, ensureCompanion, focusCompanion, reconnect, status, breakdownPrompt, parseBreakdown, cardPrompt, translateDefPrompt };
 })();

@@ -31,7 +31,7 @@
     if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai')) return false;
     if (!isCompanion()) return false; // let the frame that is the companion answer
     if (msg.type === 'km-ping') {
-      askPage({ km: 'ping' }, 2000).then(d => sendResponse({ ok: d.km === 'pong', connected: !!d.connected, available: d.available }));
+      askPage({ km: 'ping' }, 2000).then(d => sendResponse({ ok: d.km === 'pong', connected: !!d.connected, available: d.available, lastOkAt: d.lastOkAt || 0 }));
       return true;
     }
     askPage({ km: 'req', id: msg.id, prompt: msg.prompt, json: msg.json }, 175000)

@@ -43,6 +43,7 @@ const stub = `<script>
 window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) => {
   const p = typeof input === 'string' ? input : input[input.length-1].content;
   await new Promise(r => setTimeout(r, 300));
+  if (window.__hang || localStorage.getItem('km-test-hang')) await new Promise(() => {});
   if (/TARGET: 唯/.test(p)) return { text: ['T: Yui is the type who never reads the manual.', 'L: Yui, even buying a game, manual not-read type', '#1 唯は', '#2 as for Yui', '#3', '#1 ゲーム買っても', '#2 even when she buys a game', '#3', '#1 説明書読まない', '#2 does not read the manual', '#3', '#1 タイプなんだよ', '#2 is that type, you see', '#3', 'N: Teasing.', 'R: 唯=ゆい(name), 説明書=せつめいしょ'].join('\\n') };
   if (/List every person/.test(p)) return { text: '唯|ゆい|Yui (Hirasawa Yui)\\n澪|みお|Mio (Akiyama Mio)\\n東京|とうきょう|Tokyo' };
   if (/TARGET:/.test(p)) return { text: ['T: The jaw features are perfect, but this face is a bit creepy.', 'L: lower-jaw features TOPIC perfect but, this face TOPIC a little creepy', '#1 下顎の', '#2 of the lower jaw', '#3 Noun meaning lower jaw, followed by の which links it to the next noun.', '', '#1 特徴は', '#2 the features (as the topic)', '#3 Noun for characteristics, marked as the topic by は.', '', '#1 完璧だけど', '#2 are flawless, but', '#3 だ plus けど for contrast', '#1 気持ち悪いね', '#2 creepy, right', '#3', 'N: Casual, half-joking disgust.'].join(String.fromCharCode(10)) };
