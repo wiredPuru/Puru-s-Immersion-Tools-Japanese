@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.38.2 — What-if splits known (mature) and still-learning words
+
+- The tracker now also saves how many words are still learning (Anki interval under 21 days / Learning in Migaku), next to known words.
+- "At your pace" shows Known (mature) words and Still learning. "What if" starts from those counts and shows, for your date: Known (mature) words, Still learning, and All words met. A word takes about a month of reviews (30 days) to reach Anki's 21-day "mature", so today's learning words mature over the next month and the last month's new words are still learning on that date. New words per new card are measured from your own history (one word can have several cards), else 1 per card. Assumes you keep passing cards.
+
 ## 0.38.1 — Anki time by deck, goal forecast, iPhone widget, no overlapping UI
 
 - **Nothing overlaps any more.** The status panel's AI row ("Companion tab connected") now puts its buttons on their own line when there's no room, and the Settings search box no longer runs under the ✕. `test/uiaudit.js` now measures every text line and control in every panel and dialog (including the status panel and tracker panel) at 4 screen sizes and fails on any overlap; the tracker test does the same for the tracker page on desktop and phone.

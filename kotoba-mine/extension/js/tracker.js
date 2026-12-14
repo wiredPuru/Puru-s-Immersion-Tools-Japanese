@@ -1,5 +1,5 @@
 // Immersion tracker (0.38.0): daily counts from Kotoba Mine, Kotoba Everywhere, Kotoba Manga and Anki,
-// kept in chrome.storage.local `track` { 'YYYY-MM-DD': { km: {...}, ke: {...}, manga: {...}, anki: {...}, migakuKnown } }.
+// kept in chrome.storage.local `track` { 'YYYY-MM-DD': { km: {...}, ke: {...}, manga: {...}, anki: {...}, migakuKnown, migakuLearning } }.
 // A day ends at 4 AM (like Anki). The background sends the last days to the companion artifact,
 // which saves them in its database so the tracker page works on your phone too.
 // Loaded by the player page and by the background (importScripts).
@@ -93,7 +93,7 @@ const Tracker = (() => {
       }
     } catch {} // Anki closed: keep what we had
     try {
-      if (typeof Migaku !== 'undefined') { await Migaku.load(); if (Migaku.has()) await set('migakuKnown', Migaku.combined().known); }
+      if (typeof Migaku !== 'undefined') { await Migaku.load(); if (Migaku.has()) { const c = Migaku.combined(); await set('migakuKnown', c.known); await set('migakuLearning', c.learning); } }
     } catch {}
   }
   async function push(force) {

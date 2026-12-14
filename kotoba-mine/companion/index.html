@@ -558,9 +558,21 @@ window.Track = (() => {
     const newIn = (a, b) => allDays().filter(x => x >= a && x <= b).reduce((s, x) => s + ((autoOf(x).anki || {}).newCards || 0), 0);
     const knownDays = k0 && k1 && k1 > k0 ? Math.round((Date.parse(k1) - Date.parse(k0)) / 864e5) : 0;
     const knownPerDay = knownDays ? (autoOf(k1).migakuKnown - autoOf(k0).migakuKnown) / knownDays : null;
-    const cardsSpan = knownDays ? newIn(k0, addDays(k1, -1)) : 0;
+    // words per new card: growth of all words met (known + learning) per new Anki card (one word can have several cards)
+    const ln = kn.filter(x => autoOf(x).migakuLearning != null), l0 = ln.filter(x => x >= addDays(t, -31))[0], l1 = ln[ln.length - 1];
+    const met = x => autoOf(x).migakuKnown + autoOf(x).migakuLearning, cardsL = l0 && l1 > l0 ? newIn(l0, addDays(l1, -1)) : 0;
+    const wpc = cardsL >= 20 ? Math.min(1.5, Math.max(0.2, (met(l1) - met(l0)) / cardsL)) : null;
     return { n, min: sum(minOf) / n, newCards: sum(x => (autoOf(x).anki || {}).newCards) / n, words: sum(x => (autoOf(x).km || {}).words) / n,
-      met: span.filter(x => minOf(x) >= S().goalMin).length, known: k1 ? autoOf(k1).migakuKnown : null, knownPerDay, knownPerCard: cardsSpan > 0 && knownPerDay != null ? (knownPerDay * knownDays) / cardsSpan : null };
+      met: span.filter(x => minOf(x) >= S().goalMin).length, known: k1 ? autoOf(k1).migakuKnown : null, knownPerDay,
+      learning: k1 && autoOf(k1).migakuLearning != null ? autoOf(k1).migakuLearning : null, wordsPerCard: wpc };
+  }
+  // A word counts as known (mature) once its Anki interval reaches 21 days (or Migaku says Known): about a month of reviews.
+  const MATURE_LAG = 30;
+  function wordsBy(n, known, learning, newWordsADay) {
+    const f = Math.min(1, n / MATURE_LAG);
+    const matured = learning * f + newWordsADay * Math.max(0, n - MATURE_LAG);
+    const stillLearning = learning * (1 - f) + newWordsADay * Math.min(n, MATURE_LAG);
+    return { known: known + matured, learning: stillLearning, gained: matured };
   }
   const sayDate = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   function rows(box, list) { box.textContent = ''; for (const [k, v] of list) { if (k === 'note') { box.append(el('p', 'note', v)); continue; } const r = el('div'); r.append(el('span', '', k), el('b', '', v)); box.append(r); } }
@@ -578,19 +590,26 @@ window.Track = (() => {
         ['Immersion a day', fmt(p.min)], ['Met your daily goal', `${p.met} of ${p.n} days`],
         [num(g.goalHours) + ' hours', left <= 0 ? 'Reached!' : days ? `${num(days)} days · ${sayDate(addDays(t, days))}` : 'No time logged yet'],
         ['New cards a day', `${p.newCards.toFixed(1)} (goal ${g.goalNew})`], ['Words read a day', num(p.words)]]
-        .concat(p.knownPerDay != null ? [['Known words', `${num(p.known)} · ${p.knownPerDay >= 0 ? '+' : ''}${p.knownPerDay.toFixed(1)} a day`]] : []));
+        .concat(p.known != null ? [['Known (mature) words', `${num(p.known)}${p.knownPerDay != null ? ` · ${p.knownPerDay >= 0 ? '+' : ''}${p.knownPerDay.toFixed(1)} a day` : ''}`]] : [])
+        .concat(p.learning != null ? [['Still learning', num(p.learning)]] : []));
     }
     const wm = Math.max(0, +$('wMin').value || 0), wn = Math.max(0, +$('wNew').value || 0), until = $('wDate').value;
     const n = until ? Math.round((Date.parse(until) - Date.parse(t)) / 864e5) : 0;
     if (!(n > 0)) { rows($('fcWhat'), [['note', 'Pick a date after today.']]); return; }
-    const hrs = totalH + wm * n / 60, perCard = p && p.knownPerCard != null ? p.knownPerCard : 1;
+    const hrs = totalH + wm * n / 60, wpc = p && p.wordsPerCard != null ? p.wordsPerCard : 1;
     const reach = wm > 0 ? Math.ceil(left * 60 / wm) : null;
+    const K = p && p.known != null ? p.known : 0, L = p && p.learning != null ? p.learning : 0, w = wordsBy(n, K, L, wn * wpc);
+    const plus = v => ` (+${num(Math.round(v))})`;
     rows($('fcWhat'), [['note', `In ${num(n)} days (${sayDate(until)}), at ${fmt(wm)} and ${wn} new cards a day:`],
       ['Total immersion', `${hrs.toLocaleString(undefined, { maximumFractionDigits: 0 })} h (+${num(wm * n / 60)} h)`],
       ['New cards', '+' + num(wn * n)],
-      ['Known words', p && p.known != null ? `about ${num(p.known + wn * n * perCard)}` : `about +${num(wn * n * perCard)}`],
+      ['Known (mature) words', `about ${num(Math.round(w.known))}${plus(w.gained)}`],
+      ['Still learning', `about ${num(Math.round(w.learning))}`],
+      ['All words met', `about ${num(Math.round(w.known + w.learning))}${plus(w.known + w.learning - K - L)}`],
       [num(g.goalHours) + ' hours', left <= 0 ? 'Reached!' : reach ? `${num(reach)} days · ${sayDate(addDays(t, reach))}` : 'Never at 0 a day'],
-      ['note', p && p.knownPerCard != null ? `Known words grow by your own rate: about ${p.knownPerCard.toFixed(2)} per new card lately.` : 'Known words assume each new card becomes one known word.']]);
+      ['note', 'Known = Anki interval 21+ days (or Known in Migaku). A new word takes about a month of reviews to get there, so words from your last month still count as learning. Assumes you keep passing them; forgotten cards make it slower. ' +
+        (p && p.wordsPerCard != null ? `New words: about ${p.wordsPerCard.toFixed(2)} per new card, from your own cards lately.` : 'New words: one per new card until there is enough history to measure it.') +
+        (p && p.known != null ? '' : ' Starts from 0 until Migaku/Anki known words have been read.')]]);
   }
   function allTime(totalH) {
     const sum = f => allDays().reduce((a, x) => a + (f(autoOf(x)) || 0), 0);

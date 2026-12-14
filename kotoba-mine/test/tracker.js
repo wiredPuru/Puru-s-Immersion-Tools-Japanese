@@ -117,7 +117,7 @@ const overlaps = pg => pg.evaluate(() => {
 
   // phone: log, edit, delete, timer, goals; add some past days for the charts
   await comp.evaluate(() => { const o = JSON.parse(localStorage.getItem('fake-db')); const day = n => { const x = new Date(Date.now() - 4 * 3600e3); x.setDate(x.getDate() - n); return x.toLocaleDateString('en-CA'); };
-    for (let n = 1; n < 60; n++) if (n % 5) o['data/users/u-test/d' + day(n)] = { auto: { km: { activeSec: (n * 997 % 7000), passiveSec: (n * 613 % 3000), words: n * 37 % 900 }, migakuKnown: 2400 - n * 3 }, logs: n % 3 ? [] : [{ id: 'x' + n, min: 25, type: 'listening', at: 1 }] };
+    for (let n = 1; n < 60; n++) if (n % 5) o['data/users/u-test/d' + day(n)] = { auto: { km: { activeSec: (n * 997 % 7000), passiveSec: (n * 613 % 3000), words: n * 37 % 900 }, migakuKnown: 2400 - n * 3, migakuLearning: 600 - n * 2, anki: { newCards: 10 } }, logs: n % 3 ? [] : [{ id: 'x' + n, min: 25, type: 'listening', at: 1 }] };
     localStorage.setItem('fake-db', JSON.stringify(o)); });
   const phone = await ctx.newPage(); const perr = []; phone.on('pageerror', e => perr.push(e.message));
   await phone.setViewportSize({ width: 390, height: 844 });
@@ -143,7 +143,16 @@ const overlaps = pg => pg.evaluate(() => {
   check('forecast: days to 1,000 h at your pace', /1,000 hours/.test(await phone.textContent('#fcPace')) && /days ·/.test(await phone.textContent('#fcPace')), await phone.textContent('#fcPace'));
   await phone.fill('#wMin', '180'); await phone.waitForTimeout(100);
   const w1 = await phone.textContent('#fcWhat');
-  check('what-if: totals by the date, and when 1,000 h is reached', /In 30 days/.test(w1) && /Total immersion/.test(w1) && /New cards/.test(w1) && /Known words/.test(w1), w1);
+  check('what-if: totals by the date, and when 1,000 h is reached', /In 30 days/.test(w1) && /Total immersion/.test(w1) && /New cards/.test(w1) && /Known \(mature\) words/.test(w1), w1);
+  const kNum = re => +((w1.match(re) || [])[1] || '0').replace(/,/g, '');
+  const kAt = kNum(/Known \(mature\) wordsabout ([\d,]+)/), lAt = kNum(/Still learningabout ([\d,]+)/), allAt = kNum(/All words metabout ([\d,]+)/);
+  // in 30 days today's 598 learning words have matured (2,397 + 598), and the next 30 days of new words are still learning
+  check('what-if: mature vs still learning, from the current counts', kAt === 2995 && lAt > 0 && allAt === kAt + lAt && /Still learning/.test(await phone.textContent('#fcPace')), `${kAt} / ${lAt} / ${allAt}`);
+  await phone.fill('#wDate', await phone.evaluate(() => { const x = new Date(Date.now() - 4 * 3600e3); x.setDate(x.getDate() + 10); return x.toLocaleDateString('en-CA'); })); await phone.waitForTimeout(100);
+  const w2 = await phone.textContent('#fcWhat');
+  check('what-if: after 10 days most learning words are still learning', +((w2.match(/Known \(mature\) wordsabout ([\d,]+)/) || [])[1] || '0').replace(/,/g, '') < 2700, w2);
+  await phone.fill('#wDate', await phone.evaluate(() => { const x = new Date(Date.now() - 4 * 3600e3); x.setDate(x.getDate() + 30); return x.toLocaleDateString('en-CA'); })); await phone.waitForTimeout(100);
+  await phone.locator('#fcWhat').evaluate(e => e.closest('section,.card') && e.closest('section,.card').scrollIntoView()); await phone.locator('#fcWhat').screenshot({ path: shots + 'comp_whatif.png' });
   ov = await overlaps(phone); check('phone tracker: nothing overlaps', !ov.length, ov.join(' · '));
   await phone.screenshot({ path: shots + 'comp_phone.png', fullPage: true });
   await phone.emulateMedia({ colorScheme: 'light' }); await phone.screenshot({ path: shots + 'comp_phone_light.png', fullPage: true });
