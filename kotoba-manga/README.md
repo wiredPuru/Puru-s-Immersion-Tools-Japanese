@@ -111,6 +111,16 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
   one after as context (also across lines). Card pop-ups and ＋ Anki make cards from that sentence, with its neighbours as
   context; "＋ Line" is now "＋ Sentence".
 
+**1.9.3** (found by looking at screenshots, the new UI check Anthony asked for):
+- With a tall box the breakdown on the page was squeezed into a thin scrolling strip under the box; it now opens beside the row
+  you're reading (over the rest of the box) at full height, on a solid background.
+- The "keep this furigana fix?" bar listed the same word twice when it appeared twice; it is listed once, and a fix you saved
+  never asks again.
+- Tests: `test/layout.js` checks the page layer (card next to the word, never over it, fully on screen, nothing spilling, breakdown
+  readable) in 8 real-world layouts: 1080p, tall box, split view, split view + tall box, letterboxed video, strip on, small
+  window, 4K. `test/sheet.js` puts the screenshots on one contact sheet (`sheet_layout.png`, `sheet_watch.png`) to look at
+  before a PR.
+
 Limits: Chrome can't draw on top of other apps, so a real game (not a tab) only gets the Game window itself; that needs the Mac app;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
 line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for

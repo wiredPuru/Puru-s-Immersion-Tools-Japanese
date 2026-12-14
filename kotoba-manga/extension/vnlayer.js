@@ -33,7 +33,7 @@
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = chrome.runtime.getURL('card.css'); root.appendChild(css);
   const st = document.createElement('style');
   st.textContent = `
-    .bd { position: fixed; box-sizing: border-box; pointer-events: auto; background: rgba(23,24,28,.97); color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 10px;
+    .bd { position: fixed; box-sizing: border-box; pointer-events: auto; background: #17181c; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 10px;
       box-shadow: 0 10px 30px rgba(0,0,0,.5); padding: 8px 30px 8px 12px; font: 13px/1.45 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; overflow: auto; }
     .bd[hidden] { display: none; }
     .bd .x { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; }
@@ -199,9 +199,20 @@
     const r = boxRect(); if (!r) return;
     const w = Math.min(Math.max(r.width, 360), innerWidth - 12);
     bd.style.width = w + 'px'; bd.style.left = Math.min(Math.max(6, r.left + r.width / 2 - w / 2), innerWidth - w - 6) + 'px';
-    const above = r.top - 8, below = innerHeight - (r.top + r.height) - 8;
-    if (above >= below) { bd.style.maxHeight = Math.max(80, above - 6) + 'px'; bd.style.top = ''; bd.style.bottom = (innerHeight - r.top + 8) + 'px'; }
-    else { bd.style.maxHeight = Math.max(80, below - 6) + 'px'; bd.style.bottom = ''; bd.style.top = (r.top + r.height + 8) + 'px'; }
+    // beside the box; when there's no room for it there (a tall box), beside the row being read, over the rest of the box
+    bd.style.maxHeight = 'none'; bd.style.top = '0px'; bd.style.bottom = '';
+    const need = Math.min(bd.scrollHeight + 2, 260);
+    let top = r.top, bottom = r.top + r.height;
+    if (Math.max(top, innerHeight - bottom) - 8 < need) { const q = readRow(); if (q) { top = q.top; bottom = q.top + q.height; } }
+    const above = top - 8, below = innerHeight - bottom - 8;
+    if (above >= below) { bd.style.maxHeight = Math.max(80, above - 6) + 'px'; bd.style.top = ''; bd.style.bottom = (innerHeight - top + 8) + 'px'; }
+    else { bd.style.maxHeight = Math.max(80, below - 6) + 'px'; bd.style.bottom = ''; bd.style.top = (bottom + 8) + 'px'; }
+  }
+  // the row the breakdown is about: the hovered one, else the first row of the focused word, else the first row
+  function readRow() {
+    if (curRow) return curRow();
+    const s = (focusWi != null && box.querySelector(`span[data-wi="${focusWi}"]`)) || box.firstElementChild;
+    return s ? rowOf(s) : null;
   }
   function closeBd() { bd.hidden = true; bdOpen = false; }
   async function showBd() {
