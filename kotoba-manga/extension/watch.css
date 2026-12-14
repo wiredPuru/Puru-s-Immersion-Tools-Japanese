@@ -61,13 +61,6 @@ body.reading #pickView { position: absolute; width: 1px; height: 1px; overflow: 
 #hist { margin: 4px 0; padding-left: 22px; font-size: 15px; }
 #hist li { cursor: pointer; padding: 2px 0; } #hist li:hover { color: #fff; }
 
-/* floating window (always on top): the text box fills the width, the panel scrolls below it */
-body.pip { display: block; overflow: hidden; }
-body.pip #lensWrap { height: 100vh; gap: 0; max-width: none; }
-body.pip #lens { align-self: stretch; flex: none; }
-body.pip #lensCv { width: 100%; max-width: none; border-radius: 0; }
-body.pip #panel { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
-body.pip #line { font-size: 18px; }
 
 .nav { display: inline-flex; align-items: center; gap: 4px; }
 .nav button { width: 30px; padding: 4px 0; text-align: center; }
@@ -93,3 +86,7 @@ body.nopic #lens { display: none; }
 .ct-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin: 4px 0; }
 .ct-lab { flex: 1 1 150px; min-width: 0; } .ct-deck { flex: 1 1 170px; min-width: 0; max-width: 240px; box-sizing: border-box; font: inherit; font-size: 12px; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 3px 6px; }
 .ct-hint { color: #8b8d99; font-size: 12px; margin-top: 4px; } .ct-err { color: #ff8a8a; }
+.recWrap { display: inline-flex; gap: 4px; align-items: center; }
+#recMode { font: inherit; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 7px; padding: 4px 6px; }
+#recMode:disabled { opacity: .45; }
+#btnRec.rec { background: #bc002d; border-color: #bc002d; color: #fff; }

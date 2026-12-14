@@ -1,7 +1,8 @@
 // Kotoba Manga · Game window: share a game window (e.g. a visual novel), drag a box over its text,
 // and every time the text in the box changes it is read with manga-ocr. The box is shown live with an
 // invisible layer over each character: hover a word for the Kotoba Mine dictionary, breakdown and Anki.
-// "Float over game" moves the box into an always-on-top window you can lay over the game itself.
+// Sharing a Chrome tab (a YouTube playthrough): the same invisible characters are also laid over the text in that
+// tab (vnlayer.js), so you hover the game's own text there.
 'use strict';
 const $ = s => document.querySelector(s);
 const send = msg => new Promise(res => chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: chrome.runtime.lastError.message } : (r || {}))));
@@ -16,7 +17,7 @@ const W = {
   prevThumb: null, stable: 0, seen: [], changedAt: 0,
   cur: null,           // the newest line: {text, words, statuses, chars:[{x0,x1,y0,y1}], crop: ImageBitmap of the box, win: JPEG Blob of the window, bd}
   view: null,          // the line shown (cur = live, or an older one picked with ← / →)
-  history: [], pip: null, forceAnki: new Set(),
+  history: [], forceAnki: new Set(),
 };
 const video = $('#screen');
 
@@ -28,7 +29,7 @@ function buttons() {
   $('#btnPick').classList.toggle('main', !live);
   $('#btnBox').disabled = !live;
   $('#btnBox').classList.toggle('main', live && !W.box);
-  for (const id of ['#btnRead', '#btnPause', '#btnFloat']) $(id).disabled = !boxed;
+  for (const id of ['#btnRead', '#btnPause']) $(id).disabled = !boxed;
   $('#btnBd').disabled = !(W.view && W.view.text);
   const list = lines(), i = Math.max(0, list.indexOf(W.view));
   $('#btnPrev').disabled = i >= list.length - 1; $('#btnNext').disabled = i <= 0;
@@ -36,17 +37,17 @@ function buttons() {
   $('#pos').title = `${list.length} line${list.length === 1 ? '' : 's'} kept`;
   $('#btnPause').textContent = W.paused ? '▶ Resume' : 'Pause';
   $('#btnPause').classList.toggle('on', W.paused);
-  $('#btnFloat').classList.toggle('on', !!W.pip);
+  renderRecBtn();
 }
 
 // ---------------- settings ----------------
-async function loadSettings() { const r = await send({ type: 'mm-settings' }); if (!r.error) S = r; applyMarks(); }
+async function loadSettings() { const r = await send({ type: 'mm-settings' }); if (!r.error) S = r; applyMarks(); renderRecBtn(); }
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings) loadSettings().then(() => { if (W.view) renderPanel(); }); });
 function applyMarks() {
   if (!S) return; $('#hits').classList.toggle('mark', !!S.vnMarkNew); $('#line').classList.toggle('mark', !!S.underline);
   // the picture of the text box can be hidden (you're already looking at the game): hover the line text instead
   const noPic = S.vnShowPic === false;
-  for (const d of [document, W.pip && W.pip.document]) if (d && d.body) d.body.classList.toggle('nopic', noPic);
+  document.body.classList.toggle('nopic', noPic);
   $('#btnPic').textContent = noPic ? 'Show picture' : 'Hide picture';
 }
 async function togglePic() {
@@ -68,6 +69,7 @@ async function pick() {
     const lab = W.track.label || '';
     W.title = /^(window|screen|web-contents-media-stream):/i.test(lab) || (lab.length > 30 && !/\s/.test(lab)) ? '' : lab;
     loadFixes(); // reading fixes for this game (by window name)
+    findTab();
     W.track.addEventListener('ended', () => { stop(); status('Window sharing stopped.'); });
     video.srcObject = stream; await video.play().catch(() => {});
     readFrames(W.track);
@@ -77,7 +79,7 @@ async function pick() {
     await waitSize();
     const k = boxKey();
     if (saved[k]) { const b = saved[k]; W.box = { x: b.x * video.videoWidth, y: b.y * video.videoHeight, w: b.w * video.videoWidth, h: b.h * video.videoHeight }; startReading(); status(`Watching ${boxKey()} (same box as last time)`); }
-    else { drawMode(true); status(surface === 'monitor' ? 'Tip: share just the game window, so this page and the floating window are not in the picture.' : 'Drag a box over the game\'s text.'); }
+    else { drawMode(true); status(surface === 'monitor' ? 'Tip: share just the game window, so this page is not in the picture.' : 'Drag a box over the game\'s text.'); }
     buttons();
   } catch (e) {
     if (e && e.name === 'NotAllowedError') status('Window sharing was cancelled.');
@@ -87,6 +89,7 @@ async function pick() {
 function boxKey() { return String(W.title || 'the game').replace(/\s+[-–—|]\s+[^-–—|]*$/, '').slice(0, 80) || 'Game'; }
 async function waitSize() { for (let i = 0; i < 50 && !video.videoWidth; i++) await sleep(100); }
 function stop() {
+  tabOff();
   if (W.stream) W.stream.getTracks().forEach(t => t.stop());
   if (W.frame) { W.frame.close(); W.frame = null; }
   W.stream = W.track = null; video.srcObject = null; stopAudio();
@@ -157,7 +160,63 @@ function startReading() {
   W.cur = null; W.seen = []; W.prevThumb = null; W.stable = 0;
   const cv = $('#lensCv'); cv.width = Math.round(W.box.w); cv.height = Math.round(W.box.h);
   $('#hits').textContent = '';
-  buttons();
+  buttons(); tabBox();
+}
+
+// ---------------- text layer on the shared tab (vnlayer.js) ----------------
+// When the shared surface is a Chrome tab, the same invisible characters go over the text in that tab.
+// The tab is found by its capture handle (set by vnlayer.js), else as the one tab playing sound.
+const OV = { tab: null, finding: null };
+const toTab = msg => OV.tab == null ? Promise.resolve(null) : chrome.tabs.sendMessage(OV.tab, msg).catch(() => null);
+function findTab() { return (OV.finding = findTab1().finally(() => { OV.finding = null; })); }
+async function findTab1() {
+  OV.tab = null;
+  const track = W.track; if (!track || (S && S.vnOverlay === false)) return;
+  const surface = (track.getSettings && track.getSettings().displaySurface) || '';
+  if (surface && surface !== 'browser') return;
+  let handle = ''; try { const h = track.getCaptureHandle && track.getCaptureHandle(); handle = (h && h.handle) || ''; } catch {}
+  const me = await chrome.tabs.getCurrent().then(t => t && t.id, () => null);
+  const tabs = (await chrome.tabs.query({})).filter(t => t.id !== me && /^https?:/.test(t.url || ''));
+  const hello = id => chrome.tabs.sendMessage(id, { type: 'vnl-hello', handle }).then(r => !!(r && r.ok), () => false);
+  if (/^kmg-/.test(handle)) for (const t of tabs) if (await hello(t.id)) { OV.tab = t.id; break; }
+  if (OV.tab == null) { // no handle (tab opened before Kotoba Manga loaded): the one tab playing sound, script injected if needed
+    const aud = tabs.filter(t => t.audible);
+    if (aud.length === 1) {
+      const id = aud[0].id, ask = () => chrome.tabs.sendMessage(id, { type: 'vnl-hello' }).then(r => !!(r && r.ok), () => false);
+      if (!(await ask())) {
+        try {
+          const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
+          await chrome.scripting.executeScript({ target: { tabId: id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'vnlayer.js'].filter(Boolean) });
+        } catch {}
+      }
+      if (await ask()) OV.tab = id;
+    }
+  }
+  if (OV.tab != null && W.track === track) { tabBox(); pushLine(); }
+}
+function tabBox() {
+  if (OV.tab == null || !W.box) return;
+  const [vw, vh] = srcSize(); if (!vw) return;
+  toTab({ type: 'vnl-box', box: [W.box.x / vw, W.box.y / vh, W.box.w / vw, W.box.h / vh] }).then(r => { if (r && r.ok) status(`Watching ${boxKey()} · hover the text on the page too`); });
+}
+function tabOff() { if (OV.tab != null) toTab({ type: 'vnl-off' }); OV.tab = null; }
+// the live line's characters as fractions of the box, with its words + statuses
+function pushLine() {
+  if (OV.tab == null) return;
+  const L = W.cur;
+  if (!L || !L.text || !L.chars) { toTab({ type: 'vnl-line', line: null }); return; }
+  const words = (L.words || [{ surface: L.text, content: false }]).map(w => ({ surface: w.surface, reading: w.reading, base: w.base, baseReading: w.baseReading, pos: w.pos, content: w.content, furi: w.furi }));
+  const chars = []; let p = 0;
+  words.forEach((w, wi) => { for (let k = 0; k < w.surface.length; k++, p++) { const ch = L.chars[p]; if (ch) chars.push({ t: w.surface[k], wi, x: ch.x0 / L.w, y: ch.y0 / L.h, w: (ch.x1 - ch.x0) / L.w, h: (ch.y1 - ch.y0) / L.h }); } });
+  toTab({ type: 'vnl-line', line: { text: L.text, words, statuses: L.statuses || [], chars } });
+}
+// the tab moved the box (fullscreen, theater mode, resized window): read the new place
+function tabGeom(box) {
+  const [vw, vh] = srcSize(); if (!vw || !W.box) return;
+  const nb = { x: box[0] * vw, y: box[1] * vh, w: box[2] * vw, h: box[3] * vh };
+  if (Math.abs(nb.x - W.box.x) + Math.abs(nb.y - W.box.y) + Math.abs(nb.w - W.box.w) + Math.abs(nb.h - W.box.h) < 2) return;
+  W.box = nb; W.seen = []; W.prevThumb = null; W.stable = 0;
+  const cv = $('#lensCv'); cv.width = Math.round(nb.w); cv.height = Math.round(nb.h);
 }
 // A worker ticks for us: timers in a background tab are slowed to once a second (or a minute),
 // a worker's are not.
@@ -346,12 +405,13 @@ function setLine(line, f1 = line ? line.f0 : Rec.frame()) {
     while (W.history.length > Math.max(1, +S.vnHistory || 50)) { const old = W.history.pop(); if (old === W.view) W.view = W.history[W.history.length - 1]; if (old.crop) old.crop.close(); }
   }
   W.cur = line;
-  if (following) { W.view = line; pinned = false; renderHits(); renderPanel(); }
+  if (following) { W.view = line; pinned = false; renderHits(); renderPanel(); } else pushLine();
   renderHistory(); buttons();
 }
 
 // ---------------- the invisible layer over the box ----------------
 function renderHits() {
+  pushLine();
   const box = $('#hits'); box.textContent = '';
   const L = W.view; if (!L) return;
   const words = L.words || [{ surface: L.text, content: false }];
@@ -644,7 +704,7 @@ async function startAudio(stream) {
   if (ctx.state !== 'running') await ctx.resume().catch(() => {});
   return true;
 }
-function stopAudio() { if (Rec.ctx) Rec.ctx.close().catch(() => {}); Rec.ctx = null; Rec.ring = null; }
+function stopAudio() { if (W.rec) { W.rec = null; clearInterval(recTimer); } if (Rec.ctx) Rec.ctx.close().catch(() => {}); Rec.ctx = null; Rec.ring = null; renderRecBtn(); }
 const PRE = 1.0, LEAD = 0.35, PAD = 0.25, MAXLEN = 15, MAXRAW = 20;
 // raw sound of a line (with 1 s before it, for the music level), kept as 16-bit so 50 lines stay small
 function rawAudio(L) {
@@ -681,7 +741,13 @@ function voice(raw) {
   return { voiced: true, cut: [a, Math.min(b, a + MAXLEN * sr)], whole };
 }
 // what goes on the card, as [Int16Array, sampleRate] or null
+// Sound switch in the bar (vnRec): auto = cut every line as above; manual = only what you record with
+// ● Rec / ■ Stop (M), kept untrimmed on the line shown when you started; off = no line audio.
+const recMode = () => (S && S.vnRec) || 'auto';
 function lineSound(L) {
+  if (!L) return null;
+  if (recMode() === 'off') return null;
+  if (recMode() === 'manual') return L.manual ? [L.manual.pcm, L.manual.sr] : null;
   const mode = (S && S.vnAudio) || 'voice'; if (mode === 'off') return null;
   const raw = rawAudio(L); if (!raw) return null;
   const v = voice(raw); if (!v) return null;
@@ -712,10 +778,41 @@ function renderAudioBtn() {
   const b = $('#btnAudio'), L = W.view;
   if (!b) return;
   const snd = L && Rec.ctx ? lineSound(L) : null;
-  b.hidden = !L || !Rec.ctx || (S && S.vnAudio === 'off');
+  b.hidden = !L || !Rec.ctx || recMode() === 'off' || (recMode() === 'auto' && S && S.vnAudio === 'off');
   b.disabled = !snd;
-  b.textContent = snd ? `▶ ${(snd[0].length / snd[1]).toFixed(1)} s` : 'no voice';
-  b.title = snd ? 'Hear this line (A). This audio goes on the card.' : 'No voice found in this line, so its card gets no audio';
+  b.textContent = snd ? `▶ ${(snd[0].length / snd[1]).toFixed(1)} s` : recMode() === 'manual' ? 'not recorded' : 'no voice';
+  b.title = snd ? 'Hear this line (A). This audio goes on the card.' : recMode() === 'manual' ? 'Press ● Rec (M) while the line plays, then ■ Stop' : 'No voice found in this line, so its card gets no audio';
+}
+const REC_MAX = 30; // s
+function recToggle() {
+  if (!Rec.ctx || recMode() !== 'manual') return;
+  if (!W.rec) { W.rec = { f0: Rec.frame(), line: W.view || W.cur }; recTimer = setInterval(() => { renderRecBtn(); if (Rec.frame() - W.rec.f0 > REC_MAX * Rec.sr) recToggle(); }, 200); }
+  else {
+    const { f0, line } = W.rec; W.rec = null; clearInterval(recTimer);
+    const f = Rec.clip(f0, Rec.frame());
+    if (f && line) {
+      const i16 = new Int16Array(f.length); for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
+      line.manual = { pcm: i16, sr: Rec.sr };
+      status(`Recorded ${(f.length / Rec.sr).toFixed(1)} s for this line`);
+    }
+    renderAudioBtn();
+  }
+  renderRecBtn();
+}
+let recTimer = null;
+function renderRecBtn() {
+  const sel = $('#recMode'), b = $('#btnRec'); if (!sel || !b) return;
+  sel.value = recMode(); sel.disabled = !Rec.ctx;
+  sel.title = Rec.ctx ? 'Line audio: Auto (cut each line), Manual (● Rec / ■ Stop), Off' : 'No sound shared. Share a Chrome tab with "Also share tab audio" on.';
+  b.hidden = recMode() !== 'manual' || !Rec.ctx;
+  b.classList.toggle('rec', !!W.rec);
+  b.textContent = W.rec ? `■ Stop ${((Rec.frame() - W.rec.f0) / Rec.sr).toFixed(1)} s` : '● Rec';
+}
+async function setRecMode(v) {
+  if (W.rec) recToggle();
+  S.vnRec = v; renderRecBtn(); renderAudioBtn();
+  const { settings = {} } = await chrome.storage.sync.get('settings');
+  await chrome.storage.sync.set({ settings: { ...settings, vnRec: v } });
 }
 
 // ---------------- older lines: ← / → ----------------
@@ -733,35 +830,6 @@ function step(d) { // d = +1 older, -1 newer
   showLine(list[Math.min(list.length - 1, Math.max(0, i + d))]);
 }
 
-// ---------------- floating window (always on top) ----------------
-async function float() {
-  if (W.pip) { W.pip.close(); return; }
-  if (!('documentPictureInPicture' in window)) { status('This browser can\'t open a floating window (needs Chrome / Helium 116 or newer).', true); return; }
-  const k = 1 / (devicePixelRatio || 1);
-  const width = Math.round(Math.min(1400, Math.max(360, W.box.w * k)));
-  const height = Math.round((S.vnShowPic === false ? 0 : width * W.box.h / W.box.w) + 240);
-  let pip;
-  try { pip = await documentPictureInPicture.requestWindow({ width, height }); }
-  catch (e) { status('Could not open the floating window: ' + e.message, true); return; }
-  W.pip = pip;
-  // the floating window is a blank page: copy this page's styles into it as text
-  const css = [...document.styleSheets].map(sh => { try { return [...sh.cssRules].map(r => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
-  const st = pip.document.createElement('style'); st.textContent = css; pip.document.head.appendChild(st);
-  pip.document.title = 'Kotoba Manga · ' + boxKey();
-  pip.document.body.className = 'pip' + (S.vnShowPic === false ? ' nopic' : '');
-  pip.document.body.appendChild($('#lensWrap'));
-  pip.document.addEventListener('keydown', onKey, true);
-  pip.addEventListener('pagehide', () => {
-    W.pip = null;
-    document.querySelector('#readView').appendChild(pip.document.querySelector('#lensWrap'));
-    buttons();
-  });
-  buttons();
-}
-// $() must find nodes that moved into the floating window too
-const _q = document.querySelector.bind(document);
-document.querySelector = s => _q(s) || (W.pip ? W.pip.document.querySelector(s) : null);
-
 // ---------------- buttons + keys ----------------
 $('#btnPick').onclick = pick;
 $('#btnBox').onclick = () => drawMode(!$('#btnBox').dataset.on);
@@ -770,12 +838,13 @@ $('#btnBd').onclick = () => renderBreakdown();
 $('#btnPrev').onclick = () => step(1);
 $('#btnAudio').onclick = () => playLine(W.view);
 $('#btnPic').onclick = togglePic;
+$('#btnRec').onclick = recToggle;
+$('#recMode').onchange = e => setRecMode(e.target.value);
 $('#btnLineCard').onclick = async () => { const b = $('#btnLineCard'); b.disabled = true; await addCard({ kind: 'line' }); b.disabled = false; };
 // 🃏 Cards: which card types / decks you get (saved in Kotoba Mine)
 $('#btnCards').onclick = e => { e.stopPropagation(); const m = $('#cardsMenu'); m.hidden = !m.hidden; if (!m.hidden) { m.style.top = Math.round($('#bar').getBoundingClientRect().bottom + 6) + 'px'; KMCardTypes.render($('#cardsList'), send); } };
 document.addEventListener('mousedown', e => { const m = $('#cardsMenu'); if (!m.hidden && !m.contains(e.target) && e.target !== $('#btnCards')) m.hidden = true; });
 $('#btnNext').onclick = () => step(-1);
-$('#btnFloat').onclick = float;
 $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused: not reading new text' : `Watching ${boxKey()}`); buttons(); };
 $('#btnSet').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1#game') });
 function onKey(e) {
@@ -786,7 +855,7 @@ function onKey(e) {
   else if ((k === 'b' || k === 'arrowup') && W.view) fn = () => renderBreakdown();
   else if (k === 'arrowleft' && W.cur) fn = () => step(1);
   else if (k === 'arrowright' && W.cur) fn = () => step(-1);
-  else if (k === 'f' && W.box) fn = float;
+  else if (k === 'm' && Rec.ctx) fn = recToggle;
   else if (k === 'p' && W.box) fn = () => $('#btnPause').click();
   else if (k === 'a' && W.view) fn = () => playLine(W.view);
   else if (k === 'i') fn = togglePic;
@@ -796,7 +865,19 @@ function onKey(e) {
   if (fn) { e.preventDefault(); fn(); }
 }
 document.addEventListener('keydown', onKey, true);
-chrome.runtime.onMessage.addListener(msg => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg && /^vnl-/.test(msg.type)) {
+    if (!sender.tab || sender.tab.id !== OV.tab) return false;
+    if (msg.type === 'vnl-geom') tabGeom(msg.box);
+    else if (msg.type === 'vnl-anki') { if (!W.cur) { reply({ error: 'No line.' }); return false; } addCard({ kind: 'word', w: msg.w, cur: msg.cur }, W.cur).then(reply); return true; }
+    else if (msg.type === 'vnl-bd') {
+      const L = W.cur; if (!L || !L.text) { reply({ error: 'No line.' }); return false; }
+      (L.bd ? Promise.resolve() : renderBreakdown(L)).then(() => reply(L.bd ? { bd: L.bd } : { error: 'The breakdown failed (see the Game window).' }));
+      return true;
+    }
+    else if (msg.type === 'vnl-refresh' && W.cur && W.cur.words) { const L = W.cur; statusesFor(L.words).then(st => { L.statuses = st; renderHits(); if (W.view === L) renderPanel(); }); }
+    return false;
+  }
   if (msg && msg.type === 'mm-progress') {
     if (msg.stage === 'download') status(`Downloading manga-ocr (once): ${Math.round(msg.got / 1e6)} / ${Math.round((msg.total || 0) / 1e6)} MB`);
     else if (msg.stage === 'init') status('Starting manga-ocr…');
