@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.35.1 — Names, sound effects and cries don't count
+
+- **Skip names & sounds** (transcript filter row and Settings › Migaku / Anki, on by default): once per episode the AI looks at the episode's new words and picks out names, sound effects (ドン, ガタッ) and cries / fillers (ええっ, うわあ). They aren't underlined and don't count for i+1, Known lines, Mine or Level. Kept per show; Settings › "Skipped in this show" lists them (× to count one again, "Ask AI again").
+- Names (found by AI, or any word you fix as a name in the breakdown / Fix readings) are marked **Ignored** and queued for Migaku. A word fixed as a name never counts as new.
+- Test: `test/noise.js`.
+
 ## 0.35.0 — ▶ Play your lines back to back here (no file needed)
 
 - The immersion window (Queue › **▶ Listen…**, Queue › Recently made, Library › My clips, Settings › Clips) now has **Lines: Cards I made / My queue (this episode)** and two buttons: **▶ Play here** and **Make script (MP4 / MP3)**.

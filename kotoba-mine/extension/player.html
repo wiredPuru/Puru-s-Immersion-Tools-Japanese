@@ -75,6 +75,7 @@
       <span id="followWrap"><button type="button" id="syncBtn" class="on" title="Sync: keep the line being played near the top of the transcript, with the line before it above. Scrolling or clicking a line turns it off.">⟳<span class="sync-word"> Synced</span></button><input type="checkbox" id="followToggle" checked hidden></span>
     </div>
     <div id="lineFilterWrap"><select id="lineFilter" title="Show all lines, only lines where you know every word (to test your reading), or i+1 lines"><option value="all">All lines</option><option value="known">Known lines</option><option value="i1">i+1 lines</option></select>
+      <label class="chk" title="Names, sound effects and cries (found by AI) are not underlined and don't count for i+1"><input type="checkbox" id="skipNoiseTx"> Skip names &amp; sounds</label>
       <label class="chk" id="lineTestWrap" hidden title="Test yourself: furigana hidden until you hover, and Check shows the English"><input type="checkbox" id="lineTest"> Test myself</label>
       <input id="txSearch" type="search" placeholder="Search lines" autocomplete="off" title="Search the transcript: Japanese, kana reading or English. Enter plays the first match, Esc clears.">
       <span id="runWrap" hidden><button type="button" id="runBtn" class="btn ghost small" title="Play the lines in this list one after another">▶ Play in a row</button><details id="runOpts"><summary title="Play-in-a-row options">⋯</summary><div class="run-menu">
@@ -432,6 +433,8 @@
       <label>Sentence length for recommendations
         <select name="mineLength"><option value="auto">Auto, from your known word count</option><option value="short">Short (about 10 characters)</option><option value="medium">Medium (about 18)</option><option value="long">Long (about 28)</option></select></label>
       <label class="chk"><input type="checkbox" name="mineLearning"> Count learning words as understood when picking i+1 lines</label>
+      <label class="chk"><input type="checkbox" name="skipNoise"> Skip names, sound effects and cries: AI finds them once per episode; they aren't underlined, don't count for i+1, and names are marked Ignored</label>
+      <details id="noiseBox"><summary>Skipped in this show</summary><div id="noiseList" class="hint"></div></details>
     </fieldset>
     <fieldset><legend>Dictionaries</legend>
       <p class="hint">Pop-up dictionaries and frequency lists: install, remove, reorder, turn on or off.</p>

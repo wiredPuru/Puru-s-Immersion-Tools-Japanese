@@ -52,6 +52,7 @@ window.claude = { use: async n => n === 'sample' ? Object.assign(async (input) =
   if (/Match Japanese subtitle files/.test(p)) { const v = (p.match(/^(\\d+)\\. .*Special.*\\.webm$/m) || [])[1], f = (p.split('Subtitle files:')[1].match(/^(\\d+)\\. .*Special.*$/m) || [])[1]; return { text: JSON.stringify({ pairs: v && f ? [{ video: +v, subtitle: +f }] : [] }) }; }
   if (/short, common title/.test(p)) { const t = {}; (p.match(/^\\d+\\. .+$/gm) || []).forEach(l => { const k = l.split('.')[0]; t[k] = /imouto/i.test(l) ? 'OreImo' : 'Clips Show'; }); return { text: JSON.stringify({ titles: t }) }; }
   if (/tell who is speaking/.test(p)) { const ids = (p.match(/^\\d+\\. [^　\\n]+/gm) || []).filter(l => /\\. (京介|桐乃|母|店員)$/.test(l)).map(l => +l.split('.')[0]); return { text: JSON.stringify({ speakers: ids }) }; }
+  if (/NOT vocabulary a learner/.test(p)) return { text: (p.match(/^\\S+(?= ←)/gm) || []).filter(w => /^(ケンタ|ガタン|ガタンッ|うわあ)$/.test(w)).map(w => w + ' | ' + (w === 'ケンタ' ? 'name' : w === 'うわあ' ? 'cry' : 'sound')).join('\\n') || 'NONE' };
   if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
   return { text: 'English translation of the definition.' };
 }, {}) : null };

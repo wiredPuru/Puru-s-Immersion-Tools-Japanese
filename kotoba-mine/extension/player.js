@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -72,6 +72,7 @@ function subShadowVars() {
 }
 async function saveSettings() { await chrome.storage.local.set({ settings: S.settings }); applySettings(); }
 function applySettings() {
+  if ($('#skipNoiseTx')) $('#skipNoiseTx').checked = !!S.settings.skipNoise;
   S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
@@ -1908,6 +1909,8 @@ async function addExample(target, info, query) {
 // Content words worth tracking: no names, numbers, pronouns or grammar nouns.
 function isMineable(w) {
   if (!w.isContent) return false;
+  if (w.fix && w.fix.kind === 'name') return false; // names you fixed never count as new / i+1 (0.35.1)
+  if (S.settings.skipNoise && S.noise && S.noise.skip[wordKey(w)]) return false; // names / sound effects / cries the AI found
   const t = w.tokens[0];
   if (t.pos === '名詞' && /^(固有名詞|数|代名詞|非自立|接尾)$/.test(t.pos_detail_1)) return false;
   if (/^(感動詞|フィラー|接頭詞)$/.test(t.pos)) return false;
@@ -1998,6 +2001,7 @@ function analyzeEpisode() {
   S.mine = { list, i1, known, learning, total, want, knownLines, spoken, lines };
   S.mineRanks = null;
   updateCompChip();
+  if (S.settings.skipNoise) noiseAuto();
   return S.mine;
 }
 $('#btnSync').onclick = async () => {
@@ -3601,7 +3605,23 @@ function showKey(name = S.videoName || S.subName) {
     .replace(/#\d+.*$/, '').replace(/\s\d{1,4}\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase() || 'unknown';
 }
 async function loadFixes() { S.fixes = (await chrome.storage.local.get('wordFixes')).wordFixes || { global: {}, shows: {} }; S.fixes.lines = S.fixes.lines || {}; S.fixList = null; }
-async function saveFixes() { await chrome.storage.local.set({ wordFixes: S.fixes }); S.fixList = null; S.words.clear(); renderSubtitle(true); renderTranscript(); if (S.bdCue >= 0 && !$('#breakdown').hidden) openBreakdown(S.bdCue); }
+// every word fixed as a name is marked Ignored (once; unmark it yourself and it stays unmarked) and queued for Migaku
+async function ignoreNames(extra = []) {
+  const F = S.fixes || {}, names = new Set();
+  const take = o => Object.entries(o || {}).forEach(([surf, f]) => { if (f && f.kind === 'name') names.add(f.base || surf); });
+  take(F.global); Object.values(F.shows || {}).forEach(take); Object.values(F.lines || {}).forEach(take); extra.forEach(n => names.add(n));
+  const st = await chrome.storage.local.get(['wordMarks', 'namesIgnored']), marks = st.wordMarks || {}, done = new Set(st.namesIgnored || []);
+  const fresh = [...names].filter(n => !done.has(n));
+  if (!fresh.length) return 0;
+  for (const n of fresh) { if (!marks[n]) marks[n] = 'IGNORED'; done.add(n); }
+  await chrome.storage.local.set({ wordMarks: marks, namesIgnored: [...done] });
+  for (const n of fresh) if (marks[n] === 'IGNORED') await MigakuWrite.queue(n, 'IGNORED');
+  await Migaku.load().catch(() => {});
+  for (const ws of S.words.values()) delete ws.st; S.stVer = (S.stVer || 0) + 1;
+  if (S.cues.length) analyzeEpisode();
+  return fresh.length;
+}
+async function saveFixes() { await chrome.storage.local.set({ wordFixes: S.fixes }); await ignoreNames().catch(e => console.warn('ignore names', e)); S.fixList = null; S.words.clear(); renderSubtitle(true); renderTranscript(); if (S.bdCue >= 0 && !$('#breakdown').hidden) openBreakdown(S.bdCue); }
 // fixes for one line only (S.fixes.lines[line text]) come first, then this show's, then everywhere
 function fixList(line) {
   const own = line && S.fixes && S.fixes.lines && S.fixes.lines[line];
@@ -6501,3 +6521,64 @@ async function playImmList(id) {
   const o = { ...immOpts(), ...x.o };
   await immPlay(immSegs(x.lines, o), o, x.name);
 }
+
+
+// ---------- 0.35.1 skip names, sound effects and cries (AI, once per episode, kept per show) ----------
+// storage noiseWords[showKey] = { skip: { word: 'name'|'sound'|'cry' }, asked: [words already asked] }
+async function noiseLoad() {
+  const sk = showKey(), all = (await chrome.storage.local.get('noiseWords')).noiseWords || {};
+  S.noise = all[sk] || { skip: {}, asked: [] }; S.noise.key = sk;
+}
+async function noiseSave() {
+  const all = (await chrome.storage.local.get('noiseWords')).noiseWords || {};
+  all[S.noise.key] = { skip: S.noise.skip, asked: S.noise.asked.slice(-5000) };
+  await chrome.storage.local.set({ noiseWords: all });
+}
+function noiseRefresh() {
+  for (const ws of S.words.values()) delete ws.st; S.stVer = (S.stVer || 0) + 1;
+  S.noiseBusy = true; try { analyzeEpisode(); } finally { S.noiseBusy = false; }
+  renderSubtitle(true); renderTranscript(); if (S.tab === 'mine' || S.tab === 'level') showTab(S.tab);
+}
+async function noiseAuto(force) {
+  if (S.noiseBusy || S.noiseRun || !S.cues.length || S.settings.aiMode === 'off') return;
+  if (!force && S.noiseFail && Date.now() - S.noiseFail < 300000) return;
+  if (!S.noise || S.noise.key !== showKey()) { await noiseLoad(); if (Object.keys(S.noise.skip).length) noiseRefresh(); }
+  // the new words of this episode that haven't been asked about yet, each with a line it's in
+  const asked = new Set(S.noise.asked), ask = new Map();
+  S.cues.forEach((c, i) => {
+    const ws = wordsFor(i) || [], st = cueStatus(i) || [];
+    ws.forEach((w, k) => { const key = wordKey(w); if ((st[k] === 'NEW' || st[k] === 'UNKNOWN') && !asked.has(key) && !ask.has(key)) ask.set(key, c.text.replace(/\n/g, ' ')); });
+  });
+  if (!ask.size && !force) return;
+  S.noiseRun = true;
+  try {
+    const list = [...ask].slice(0, 400);
+    const reply = await AI.ask(`Words from one episode of a Japanese show's subtitles (file: "${S.videoName || S.subName}"), each with a line it appears in:\n` +
+      list.map(([w, l]) => `${w} ← ${l}`).join('\n') +
+      `\n\nWhich of these are NOT vocabulary a learner needs to count as unknown words? Pick only:\n- name: a person, character, pet, place, school, shop or group name (also a nickname or a name split oddly by the parser)\n- sound: a sound effect or onomatopoeia used as a noise (ドン, ガタッ, ピンポーン), not mimetic words used as normal adverbs or verbs (ゆっくり, ドキドキする stay)\n- cry: an interjection, scream, laugh, filler or stretched cry (ええっ, うわあ, ふふ, あー)\nReply one per line as: word | name|sound|cry. Copy the word exactly. Reply NONE if there are none.`);
+    const kinds = { name: 'name', sound: 'sound', cry: 'cry' }, got = [];
+    for (const line of String(reply).split('\n')) {
+      const m = line.replace(/^[\s\-*•\d.)]+/, '').split('|').map(x => x.trim());
+      if (m.length >= 2 && ask.has(m[0]) && kinds[m[1].toLowerCase()]) { S.noise.skip[m[0]] = kinds[m[1].toLowerCase()]; got.push(m[0]); }
+    }
+    S.noise.asked.push(...list.map(([w]) => w));
+    await noiseSave();
+    const names = got.filter(w => S.noise.skip[w] === 'name');
+    if (names.length) await ignoreNames(names).catch(() => {});
+    if (got.length) { toast(`Skipping ${got.length} name${got.length === 1 ? '' : 's'} / sound${got.length === 1 ? '' : 's'} in this show (Settings › Migaku / Anki).`, 'ok', 3500); noiseRefresh(); }
+  } catch (e) { console.warn('noise AI', e); S.noiseFail = Date.now(); }
+  finally { S.noiseRun = false; }
+}
+function renderNoiseList() {
+  const box = $('#noiseList'); if (!box) return;
+  const sk = S.noise && S.noise.skip || {}, ents = Object.entries(sk);
+  box.innerHTML = (ents.length ? ents.map(([w, k]) => `<span class="badge">${esc(w)} <small>${k}</small> <button type="button" class="icon" data-unnoise="${esc(w)}" title="Count it again">×</button></span>`).join(' ') : 'Nothing skipped yet.') +
+    ` <button type="button" class="btn small ghost" id="noiseAgain">Ask AI again</button>`;
+}
+$('#noiseBox').addEventListener('toggle', async () => { if ($('#noiseBox').open) { if (S.cues.length && (!S.noise || S.noise.key !== showKey())) await noiseLoad(); renderNoiseList(); } });
+$('#noiseList').addEventListener('click', async e => {
+  const x = e.target.closest('[data-unnoise]');
+  if (x && S.noise) { delete S.noise.skip[x.dataset.unnoise]; await noiseSave(); renderNoiseList(); noiseRefresh(); return; }
+  if (e.target.id === 'noiseAgain' && S.noise) { S.noise.asked = []; await noiseSave(); $('#noiseList').textContent = 'Asking…'; await noiseAuto(true); renderNoiseList(); }
+});
+$('#skipNoiseTx').onchange = e => { S.settings.skipNoise = e.target.checked; saveSettings(); noiseRefresh(); if (e.target.checked) noiseAuto(); };
