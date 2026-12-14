@@ -4857,6 +4857,14 @@ async function openClips(focus) {
   Anki.invoke('deckNames').then(names => { $('#deckNames').innerHTML = names.map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   if (!$('#dlgClips').open) $('#dlgClips').showModal();
 }
+// 0.33.6: whatever he changes in the clips window is the default next time (not Name / Replace, those are per run)
+const CLIP_KEEP = { clipN: ['clipLines', x => Math.max(2, +x.value || 10)], clipCards: ['clipCards'], clipBd: ['clipBreakdown'], clipWords: ['clipWords'], clipWordType: ['clipWordType'],
+  clipAudio: ['clipAudio'], clipVideo: ['clipVideo'], clipBurn: ['clipBurn'], clipSize: ['clipSize'], clipSoft: ['clipSoft'], clipSrt: ['clipSrt'],
+  clipHow: ['clipFiles'], clipDeckRoot: ['clipDeck', x => { const v = x.value.trim(); return v === `${S.settings.deck}::Clips` ? '' : v; }] };
+for (const [id, [key, get]] of Object.entries(CLIP_KEEP)) $('#' + id).addEventListener('change', e => {
+  const x = e.target; S.settings[key] = get ? get(x) : x.type === 'checkbox' ? x.checked : x.value;
+  chrome.storage.local.set({ settings: S.settings });
+});
 function renderClipFolder() {
   $('#clipFolder').textContent = S.clipOut ? S.clipOut.name + ' / ' + safeName($('#clipName').value.trim() || clipEpName()) : 'Downloads';
   $('#clipUnpick').hidden = !S.clipOut;

@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.6 — Clips window remembers your choices
+
+- Whatever you change in Episode → clips (lines per clip, cards, breakdown, word cards, audio, video, hard-coded subs, size, subtitle tracks, .srt, ffmpeg/browser, decks) is the default the next time it opens. Name and "Replace files" stay per run.
+- "Subtitles in the picture" is now called "Hard-coded subs". Test: `test/clipdefaults.js`.
+
 ## 0.33.5 — English subtitle track in clip videos
 
 - With "Subtitle tracks you can turn on and off" ticked and English subtitles loaded, each clip video (ffmpeg) now has TWO subtitle tracks: Japanese (on by default) and English. In MPV press `j` to cycle them, or pick in the menu.
