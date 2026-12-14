@@ -31,6 +31,9 @@ Each rule says where it came from, so nobody "fixes" it back.
 
 ## Before saying it's done
 - Add or update a Playwright test in `<extension>/test/` and run it. Note in the extension's README what changed and what couldn't be tested.
+- **Look at it.** A test that checks numbers only proves the rule you wrote, not that it looks right (a card pushed to the bottom of the screen passed "doesn't cover the box"). For every UI change: screenshot each changed state, including the awkward cases (tall box, narrow window, split view, letterboxed video, 4K), put them on one contact sheet (`kotoba-manga/test/sheet.js`), open the sheet and look before opening a PR; fix what looks off.
+- Layout rules are tests too: a pop-up opens next to what you pointed at, never covers it, stays fully on screen, and nothing spills out of it or needs scrolling when there's room. Kotoba Manga checks these in `test/layout.js` (contact sheet `sheet_layout.png`); add a case for every layout Anthony reports a problem in.
+  _Why: Anthony, 2026-12-14._
 - The picked row (blue) is shared by every side tab: picking a line or word in one tab picks it in the others (`S.pick`, `applyPick`).
 - Buttons that sit in a column of rows (e.g. Download / Choose .zip) share one fixed width; icon buttons in a row are the same square size and centered.
 - A mode that changes playback (like S, stop at every line end) shows a small, subtle status dot while it's on, never a text badge, and Settings can hide it. _Why: Anthony, 2026-12-09._

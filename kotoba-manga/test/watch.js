@@ -396,6 +396,9 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   await pop.screenshot({ path: T + 'shot_watch_settings.png', fullPage: true });
   ok(!log.length, 'no page errors', log.join(' | '));
   await ctx.close(); hubSrv.close(); ankiSrv.close(); vnSrv.close();
+  // one picture of every state, to look at before a PR (UI.md)
+  const shots = ['read', 'card', 'bd', 'cards', 'cards_narrow', 'nopic', 'audio', 'back'].map(n => T + 'shot_watch_' + n + '.png').concat([T + 'shot_vn_card.png', T + 'shot_vn_bd.png']);
+  console.log('contact sheet:', await require('./sheet').sheet(T + 'sheet_watch.png', shots, { title: 'Kotoba Manga · Game window and page layer' }));
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

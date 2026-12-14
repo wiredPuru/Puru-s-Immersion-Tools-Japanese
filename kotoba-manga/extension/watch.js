@@ -444,7 +444,7 @@ function autoFix(L) {
   if (!L.words) return;
   const wrong = mismatches(L); if (!wrong.length) return;
   if (!L.words0) L.words0 = L.words;
-  L.words = applyList(L.words0, wrong.map(r => ({ surface: r.surface, reading: r.reading, kind: r.name ? 'name' : 'word', auto: true })));
+  L.words = applyList(L.words0, wrong.map(r => ({ surface: r.surface, reading: r.reading, kind: r.name ? 'name' : 'word', auto: true, was: r.have })));
 }
 async function readNow(t, f0 = Rec.frame()) {
   if (W.busy) { W.again = true; return; }
@@ -721,20 +721,26 @@ function applyList(words, list) {
 }
 // The breakdown's R: line says a kanji word is read differently than the tokenizer guessed: offer the fix
 function mismatches(L) {
-  const out = [], words = L.words0 || L.words || [], text = words.map(w => w.surface).join('');
+  // against the words as shown: a fix you saved is left alone; one made from the breakdown (auto) is listed
+  // again with the reading it had before, so the bar can ask whether to keep it
+  const out = [], seen = new Set(), words = L.words || [], text = words.map(w => w.surface).join('');
   for (const r of lineReadings(L)) {
+    const hk = JA.kataToHira(r.reading); if (seen.has(r.surface + '=' + hk)) continue;
     const at = text.indexOf(r.surface); if (at < 0) continue;
-    let pos = 0, have = '';
-    for (const w of words) { const a = pos, b = pos + w.surface.length; pos = b; if (b <= at || a >= at + r.surface.length) continue; if (w.fix) { have = null; break; } have += w.reading || ''; }
+    let pos = 0, have = '', auto = false;
+    for (const w of words) {
+      const a = pos, b = pos + w.surface.length; pos = b; if (b <= at || a >= at + r.surface.length) continue;
+      if (w.fix && !w.fix.auto) { have = null; break; }
+      if (w.fix) { auto = true; have += w.fix.was || ''; } else have += w.reading || '';
+    }
     if (have === null) continue;
-    const hk = JA.kataToHira(r.reading);
-    if (!have.startsWith(hk) && have !== hk) out.push({ ...r, reading: hk, have });
+    if (auto || (!have.startsWith(hk) && have !== hk)) { seen.add(r.surface + '=' + hk); out.push({ ...r, reading: hk, have, auto }); }
   }
   return out;
 }
 function fixBar(L, box) {
   const wrong = mismatches(L); if (!wrong.length) return;
-  const bar = el('div', 'fixbar'); bar.appendChild(el('b', null, L.words0 ? 'Furigana fixed here from the breakdown · keep it?' : 'The text reads this differently'));
+  const bar = el('div', 'fixbar'); bar.appendChild(el('b', null, wrong.some(r => r.auto) ? 'Furigana fixed here from the breakdown · keep it?' : 'The text reads this differently'));
   wrong.forEach(r => {
     const row = el('div', 'fixrow');
     row.appendChild(el('span', null, `${r.surface} is read ${r.reading}${r.name ? ' (a name)' : ''}, the furigana showed ${r.have || '?'}`));
