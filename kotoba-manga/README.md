@@ -37,7 +37,11 @@ For games and other apps outside the browser. Toolbar popup → **🎮 Game wind
 5. **⧉ Float over game** (F) moves the box into an always-on-top window. Lay it over the game's text box; the panel below it shows
    the dictionary and breakdown. Close it to put it back in the tab.
 
-Keys on that page: R read again · B breakdown · F float · P pause. Settings (popup → GAME WINDOW): how lines are found, piece size,
+Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · R read again · F float · P pause.
+
+**1.7.1**: ← / → go back through the last 50 lines (setting "Keep the last N lines"): each comes back with its picture of the
+box, the hover layer, its breakdown and ＋ Anki; new lines keep being read while you look back, → returns to Live.
+Cards made here now get furigana and pitch colours like Kotoba Mine's own cards (needs Kotoba Mine 0.36.1). Settings (popup → GAME WINDOW): how lines are found, piece size,
 underline new words on the game, breakdown every line, card picture (whole window / text box / none).
 
 How: `getDisplayMedia` shares the window; frames are read from the stream (`MediaStreamTrackProcessor`) and a worker clock
@@ -64,4 +68,4 @@ Not tested against a real game yet: tests use a canvas "game" (`test/watch.js`).
 `extension/` (manifest, background.js, offscreen.js/html, content.js, overlay.css, card.css from Kotoba Everywhere, popup, lib/, dict/),
 `watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by content.js and watch.js),
 `test/run.js` (Playwright end-to-end with a tiny fake model; real model checked only for file names and inputs),
-`test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 27 checks), `test/env.js` (paths, fake model server).
+`test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 34 checks), `test/env.js` (paths, fake model server).

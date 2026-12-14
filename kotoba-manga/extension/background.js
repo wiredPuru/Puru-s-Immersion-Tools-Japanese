@@ -11,7 +11,7 @@ const DEFAULTS = {
   order: 'rtl', maxPages: 50,
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
-  vnSeg: 10, vnLines: 'auto', vnMarkNew: false, vnPic: 'window', vnAutoBd: false,
+  vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnMarkNew: false, vnPic: 'window', vnAutoBd: false,
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -73,6 +73,15 @@ async function knownMap() {
 }
 chrome.runtime.onMessageExternal.addListener((msg, sender) => {
   if (msg && msg.type === 'km-changed' && sender.id === kmIdCache) { knownP = null; broadcast({ type: 'mm-known-changed' }); }
+});
+// Kotoba Mine asks us to split Japanese for card furigana (its service worker has no tokenizer)
+chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== 'mm-furi') return false;
+  findKM().then(id => {
+    if (sender.id !== id) return reply({ error: 'not allowed' });
+    return off({ type: 'mo-words', texts: (msg.texts || []).slice(0, 200).map(t => String(t).slice(0, 2000)) }).then(reply);
+  }).catch(e => reply({ error: e.message }));
+  return true;
 });
 async function broadcast(msg) {
   for (const t of await chrome.tabs.query({})) chrome.tabs.sendMessage(t.id, msg).catch(() => {});

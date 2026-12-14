@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.36.1 — Game cards get furigana and pitch colours
+
+- Cards from Kotoba Manga's Game window now look like your other cards: furigana on the sentence, the breakdown, the 国語辞典 meaning and the note, and pitch colours on the sentence's words (Settings › Cards: furigana on cards / colour cards still apply).
+- How: this service worker has no tokenizer, so it asks Kotoba Manga (`mm-furi`) to split the Japanese; Kotoba Manga also sends the line's words. Without Kotoba Manga 1.7.1 the text stays plain.
+- Test: `kotoba-manga/test/watch.js`.
+
 ## 0.36.0 — Cards from games (Kotoba Manga › Game window)
 
 - Kotoba Manga's new **Game window** (visual novels) can now press **＋ Anki** on a word: Kotoba Mine makes the card with your dictionaries, pitch, word audio, frequency, your card types and decks, plus a picture of the game and the line's breakdown if you opened it. Tagged `km-game`; source = the window's name.

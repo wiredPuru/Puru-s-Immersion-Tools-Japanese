@@ -65,7 +65,8 @@ const KMExt = (() => {
   }
 
   // Kotoba Manga's game-window reader: make Kotoba Mine cards for a word in a line read from the screen.
-  // msg: { word, reading, surface, pos, text (line with {{c1::…}} around the word, furigana as <ruby>), plain,
+  // msg: { word, reading, surface, pos, words (the line, tokenized by Kotoba Manga) + target (indices to cloze),
+  //        text (fallback: line with {{c1::…}}, furigana as <ruby>), plain,
   //        hint, meaning, translation, breakdown {literal, chunks, nuance}, picture (data:image/jpeg), source, force }
   // No sentence audio (the game's sound isn't captured), so only card types that work without it are made.
   async function addCard(msg) {
@@ -83,6 +84,15 @@ const KMExt = (() => {
     const rows = await DictDB.lookup([word, msg.reading].filter(Boolean)).catch(() => []);
     const ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
     const esc = JP.esc;
+    // Furigana like Kotoba Mine's own cards. This service worker has no tokenizer, so Kotoba Manga
+    // (which has kuromoji) splits the Japanese parts for us; without it the text stays plain.
+    const furiOn = s.furiganaCards !== false;
+    const jpRuns = new Set();
+    const RUN = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆ヶー]+)/;
+    const collect = str => String(str || '').split(RUN).forEach((part, k) => { if (k % 2 && JP.hasKanji(part)) jpRuns.add(part); });
+    const ruby = w => (w.furi && w.furi.length ? w.furi : [[w.surface, w.reading]]).map(([t, r]) => JP.rubyFor(t, r)).join('');
+    let runHTML = new Map();
+    const furiText = str => String(str || '').split(RUN).map((part, k) => k % 2 && runHTML.has(part) ? runHTML.get(part) : esc(part)).join('');
     const glossHTML = r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>');
     const firstEn = () => {
       if (!en.length) return '';
@@ -119,11 +129,35 @@ const KMExt = (() => {
       }
     }
     const bd = msg.breakdown;
+    const jaText = r => DictDB.toText(r.g);
+    if (furiOn) {
+      [msg.meaning, bd && bd.nuance, ...ja.map(jaText)].forEach(collect);
+      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); });
+      if (jpRuns.size) {
+        const list = [...jpRuns];
+        const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list }).catch(() => null);
+        if (r && r.words) list.forEach((t, i) => { if (r.words[i]) runHTML.set(t, r.words[i].map(ruby).join('')); });
+      }
+    }
+    // the line: furigana + pitch colours on content words, like cardLineHTML in the player
+    if (Array.isArray(msg.words) && msg.words.length) {
+      const tset = new Set(msg.target || []);
+      let html = '';
+      msg.words.forEach((w, k) => {
+        const p = w.content ? JP.pitchFor(w.base || w.surface, w.baseReading || w.reading, w.pos) : null;
+        const txt = furiOn ? ruby(w) : esc(w.surface);
+        const span = s.colorCards !== false && p && p.pattern ? `<span class="pa-${p.pattern}">${txt}</span>` : txt;
+        const inT = tset.has(k), open = inT && !tset.has(k - 1), close = inT && !tset.has(k + 1);
+        html += (open ? '{{c1::' : '') + span + (close ? '}}' : '');
+      });
+      text = html.includes('{{c1::') ? html : `${html} ({{c1::${esc(word)}}})`;
+      if (hint) text = text.replace(/\{\{c1::([\s\S]*?)\}\}/g, (_, t) => `{{c1::${t}::${hint.replace(/[:{}]/g, '')}}}`);
+    }
     let bdHTML = '';
     if (bd) {
       if (bd.literal) bdHTML += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
-      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${c.chunk && c.chunk.includes(msg.surface || word) ? ' class="km-bd-target"' : ''}><b>${esc(c.chunk)}</b> <span class="km-bd-m">${esc(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${esc(c.explanation)}</div>` : ''}</li>`).join('') + '</ol>';
-      if (bd.nuance) bdHTML += `<div class="km-bd-nu">${esc(bd.nuance)}</div>`;
+      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${c.chunk && c.chunk.includes(msg.surface || word) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}</li>`).join('') + '</ol>';
+      if (bd.nuance) bdHTML += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
     }
     const freq = await DictDB.freqOf(word, reading).catch(() => []);
     const fields = {
@@ -132,8 +166,8 @@ const KMExt = (() => {
       Word: esc(word), Reading: esc(reading),
       PitchPattern: p ? `${JP.PATTERN_LABEL[p.pattern]} [${p.accent}]` : '',
       PitchGraph: p ? `<span class="pa-${p.pattern}">${JP.pitchGraphHTML(p.reading, p.accent)}</span>` : esc(word),
-      MeaningJA: ja.map(glossHTML).join('<hr>'), MeaningEN: en.map(glossHTML).join('<hr>'),
-      SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: esc(msg.meaning || ''),
+      MeaningJA: ja.map(r => furiText(jaText(r)).replace(/\n/g, '<br>')).join('<hr>'), MeaningEN: en.map(glossHTML).join('<hr>'),
+      SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: furiText(msg.meaning || ''),
       WordAudio: wordAudioHTML, PitchAudio: '', Breakdown: bdHTML, Picture: picture, Audio: '',
       Source: esc(msg.source || 'Game'), Timestamp: esc(new Date().toLocaleString()),
     };

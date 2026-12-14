@@ -128,6 +128,15 @@ function ankiServer() {
   for (let i = 0; i < 30; i++) { await sleep(300); if (/Senpai/.test(await page.$eval('#bd', e => e.innerText))) break; }
   ok(/Senpai, what are you doing/.test(await page.$eval('#bd', e => e.innerText)), 'breakdown shows');
   await page.screenshot({ path: T + 'shot_watch_bd.png' });
+  // add anyway, now with the breakdown: furigana + pitch colours like Kotoba Mine's own cards
+  await page.click('#dict .btn.anki');
+  for (let i = 0; i < 40 && anki.notes.length < 2; i++) await sleep(250);
+  const n2 = anki.notes[1];
+  ok(!!n2, 'add anyway makes a second note');
+  if (n2) {
+    ok(/<ruby>先輩<rt>せんぱい<\/rt><\/ruby>/.test(n2.fields.Text) && /class="pa-/.test(n2.fields.Text), 'sentence has furigana and pitch colours', n2.fields.Text.slice(0, 120));
+    ok(/<ruby>/.test(n2.fields.Breakdown) && /km-bd/.test(n2.fields.Breakdown), 'breakdown on the card has furigana', n2.fields.Breakdown.slice(0, 120));
+  }
 
   // the game moves on: new text is read on its own, the old line goes to Earlier lines
   await page.evaluate(() => { __game.lines = ['ここは暗い。']; });
@@ -137,6 +146,24 @@ function ankiServer() {
   ok(hist === 1, 'new text is read when the box changes', 'history ' + hist);
   ok(tops2.length === 1, 'one line now', tops2.join(' '));
   ok(await page.$eval('#bd', e => e.innerText.trim() === ''), 'breakdown cleared for the new line');
+  // ← / →: older lines come back with their picture, words and breakdown; ↑ = breakdown
+  await page.mouse.move(5, 5);
+  await page.keyboard.press('ArrowLeft'); await sleep(300);
+  const back = await page.evaluate(() => ({ pos: document.querySelector('#pos').textContent, line: document.querySelector('#line').textContent, bd: document.querySelector('#bd').innerText, hits: document.querySelectorAll('#hits span').length,
+    px: (() => { const g = document.querySelector('#lensCv').getContext('2d'); const d = g.getImageData(0, 0, 1100, 180).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200) n++; return n; })() }));
+  ok(back.pos === '1 back' && /Senpai/.test(back.bd) && back.hits > 9, '← shows the previous line with its breakdown and hover layer', JSON.stringify({ pos: back.pos, hits: back.hits }));
+  await page.screenshot({ path: T + 'shot_watch_back.png' });
+  // (the fake OCR model reads every picture the same, so hand the page a new line directly)
+  await page.evaluate(() => { W.paused = true; setLine({ text: '新しい行です', chars: [], w: 10, h: 10, words: null }); });
+  const kept = await page.evaluate(() => ({ pos: document.querySelector('#pos').textContent, view: W.view.text }));
+  ok(kept.pos === '2 back' && kept.view !== '新しい行です', 'a new line while looking back keeps your place', JSON.stringify(kept));
+  await page.evaluate(() => { W.paused = false; });
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(300);
+  ok(await page.$eval('#pos', e => e.textContent) === 'Live', '→ goes back to the live line');
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < 20; i++) { await sleep(300); if (/Senpai/.test(await page.$eval('#bd', e => e.innerText))) break; }
+  ok(/Senpai/.test(await page.$eval('#bd', e => e.innerText)), '↑ opens the breakdown');
+  await page.keyboard.press('ArrowRight');
   // empty box clears the text
   await page.evaluate(() => { __game.lines = []; });
   let cleared = false;
