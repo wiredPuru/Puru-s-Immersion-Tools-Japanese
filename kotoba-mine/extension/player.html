@@ -155,7 +155,7 @@
   <label class="chk"><input type="checkbox" id="clipVideo"> <span>Video<span id="clipVideoNote">, recorded in real time (<span id="clipVideoTime">0 min</span>; keep this tab open)</span></span></label>
   <div class="pack-sub clip-vopts" id="clipVOpts"><label>Subtitles in the picture <select id="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>
     <label>Size <select id="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
-    <label class="chk"><input type="checkbox" id="clipSoft"> Japanese subtitle track you can turn on and off</label></div>
+    <label class="chk"><input type="checkbox" id="clipSoft"> Subtitle tracks you can turn on and off (Japanese, + English if loaded)</label></div>
   <label class="chk"><input type="checkbox" id="clipSrt"> Japanese subtitles (.srt) next to each clip</label>
   <label class="chk"><input type="checkbox" id="clipReplace"> Replace files that already exist (cards already in Anki are always skipped)</label>
   <div class="clip-where"><span>Make the files</span> <select id="clipHow"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></div>
@@ -306,7 +306,7 @@
       <label class="chk"><input type="checkbox" name="clipVideo"> Save each clip's video (recorded in real time)</label>
       <label>Subtitles in the clip video <select name="clipBurn"><option value="none">None</option><option value="ja">Japanese</option><option value="furi">Japanese with furigana</option><option value="jaEn">Japanese + English</option><option value="furiEn">Japanese with furigana + English</option><option value="en">English</option></select></label>
       <label>Clip video size (ffmpeg) <select name="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
-      <label class="chk"><input type="checkbox" name="clipSoft"> Japanese subtitle track you can turn on and off (ffmpeg)</label>
+      <label class="chk"><input type="checkbox" name="clipSoft"> Subtitle tracks you can turn on and off: Japanese, + English if loaded (ffmpeg)</label>
       <label class="chk"><input type="checkbox" name="clipSrt"> Japanese .srt next to each clip</label>
       <label>Make the files <select name="clipFiles"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></label>
       <button type="button" class="btn small ghost" id="setOpenClips">Cut this episode into clips…</button>

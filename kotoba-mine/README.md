@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.5 — English subtitle track in clip videos
+
+- With "Subtitle tracks you can turn on and off" ticked and English subtitles loaded, each clip video (ffmpeg) now has TWO subtitle tracks: Japanese (on by default) and English. In MPV press `j` to cycle them, or pick in the menu.
+- "Subtitle files" also saves a `.en.srt` beside the `.ja.srt` when English is loaded (both the ffmpeg and in-browser ways).
+- No English loaded = Japanese track only, as before. Test: `test/clipentrack.js` (runs the real ffmpeg script when ffmpeg is installed).
+
 ## 0.33.4 — Nothing spills out, at 720p, 1080p and 4K
 
 - A button that sits alone in a settings row now uses the whole row (the "Show the Get set up checklist" button no longer spills out).

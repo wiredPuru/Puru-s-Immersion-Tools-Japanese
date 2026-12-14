@@ -5082,6 +5082,9 @@ function clipFfmpeg(list, name, want) {
     const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBaseFor(name, c), tmp = `km_clip${pad2(c.no)}`;
     const needSrt = want.srt || (want.video && (want.soft || want.burn !== 'none'));
     if (needSrt) L.push(`cat > ${tmp}.ja.srt <<'KM_SUB_END'`, sceneSrt(c, false).trim(), 'KM_SUB_END');
+    const enSrt = S.enCues ? sceneSrt(c, true).trim() : ''; // English track beside the Japanese one (0.33.5)
+    if (enSrt && needSrt) L.push(`cat > ${tmp}.en.srt <<'KM_SUB_END'`, enSrt, 'KM_SUB_END');
+    if (enSrt && want.srt) L.push(`cp ${tmp}.en.srt ${shq(base + '.en.srt')}`);
     if (want.video && want.burn !== 'none') L.push(`cat > ${tmp}.ass <<'KM_SUB_END'`, clipAss(c, want.burn, W, H).trim(), 'KM_SUB_END');
     const skip = f => want.replace ? '' : `if [ -s ${shq(f)} ]; then echo ${shq(f + ' is already there, kept')}; else `, fi = want.replace ? '' : '; fi';
     if (want.audio) L.push(`${skip(base + '.mp3')}echo ${shq(clipLabel(c) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}${fi}`);
@@ -5089,7 +5092,7 @@ function clipFfmpeg(list, name, want) {
       const vf = [];
       if (+want.size && +want.size < H) vf.push(`scale=-2:${+want.size}`);
       if (want.burn !== 'none') vf.push(`ass=${tmp}.ass`);
-      const vcmd = (vf, soft) => `${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? '-map 1:0 -c:s mov_text -metadata:s:s:0 language=jpn ' : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')} 2>&1 | { grep -v 'Application provided duration' || true; }`;
+      const vcmd = (vf, soft) => `${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" ${soft ? `-i ${tmp}.ja.srt ${enSrt ? `-i ${tmp}.en.srt ` : ''}` : ''}-map 0:v:0 -map 0:a:${a} ${soft ? `-map 1:0 ${enSrt ? '-map 2:0 ' : ''}-c:s mov_text -metadata:s:s:0 language=jpn -metadata:s:s:0 title=Japanese -metadata:s:s:0 handler_name=Japanese -disposition:s:0 default ${enSrt ? '-metadata:s:s:1 language=eng -metadata:s:s:1 title=English -metadata:s:s:1 handler_name=English -disposition:s:1 0 ' : ''}` : ''}${vf.length ? `-vf "${vf.join(',')}" ` : ''}-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart ${shq(base + '.mp4')} 2>&1 | { grep -v 'Application provided duration' || true; }`;
       const run = want.burn === 'none' ? vcmd(vf, want.soft)
         : `if [ $HAS_ASS = 1 ]; then ${vcmd(vf, want.soft)}; else ${vcmd(vf.filter(x => !/^ass=/.test(x)), true)}; fi`; // no libass: subtitle track instead
       L.push(`${skip(base + '.mp4')}echo ${shq(clipLabel(c) + ' video')}; ${run}${fi}`);
@@ -5271,6 +5274,7 @@ async function makeClips() {
       const saved = f => { if (!record.files.includes(f)) record.files.push(f); stats.files++; };
       if (doAudio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); saved(base + '.mp3'); }
       if (doSrt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); saved(base + '.ja.srt'); }
+      if (doSrt && S.enCues) { const en = sceneSrt(c, true); if (en.trim()) { await clipWrite(run, base + '.en.srt', new Blob([en], { type: 'text/plain' })); saved(base + '.en.srt'); } }
       if (doVideo) {
         msg(`${tag}: recording the video in real time…`, fr(0.75));
         const r = await recordScene(c, { burn: want.burn }, m => msg(`${tag}: ${m}`, fr(0.75)));
