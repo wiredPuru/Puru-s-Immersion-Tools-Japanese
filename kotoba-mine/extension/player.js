@@ -6111,6 +6111,30 @@ function makeDraggable(d) {
 addEventListener('resize', () => document.querySelectorAll('dialog[open]').forEach(clampDialog));
 document.querySelectorAll('dialog').forEach(makeDraggable);
 
+// ---------- text that doesn't fit its button / tab: shrink it until it does (0.33.4, his ask) ----------
+// Runs when something opens, a tab or window size changes, or new UI is drawn. Only touches font-size (style), which
+// the observer doesn't watch, so it can't loop. Never below 9 px; past that the text may wrap instead.
+const FIT_SEL = 'button, .btn, .tab, .set-tab, summary, .badge, legend';
+function fitText(root = document) {
+  for (const el of root.querySelectorAll(FIT_SEL)) {
+    if (!el.getClientRects().length || el.closest('#subLayer, #vctl')) continue;
+    if (el.dataset.fit) { el.style.fontSize = ''; el.classList.remove('fit-wrap'); delete el.dataset.fit; }
+    if (el.scrollWidth <= el.clientWidth + 1) continue;
+    let size = parseFloat(getComputedStyle(el).fontSize) || 13;
+    while (el.scrollWidth > el.clientWidth + 1 && size > 9) { size -= 0.5; el.style.fontSize = size + 'px'; }
+    el.dataset.fit = '1';
+    if (el.scrollWidth > el.clientWidth + 1) el.classList.add('fit-wrap');
+  }
+}
+let fitT = 0;
+const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(() => requestAnimationFrame(() => fitText()), 120); };
+new MutationObserver(ms => {
+  if (ms.every(m => m.target.closest && m.target.closest('#subLayer, #transcript, #video, #vctl, #jobs, #toasts'))) return; // subtitles/transcript change all the time
+  fitSoon();
+}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden'] });
+addEventListener('resize', fitSoon);
+fitSoon();
+
 // ---------- lists of checkboxes: shift-click ticks (or unticks) everything between ----------
 let shiftDown = false;
 document.addEventListener('pointerdown', e => { shiftDown = e.shiftKey; }, true);

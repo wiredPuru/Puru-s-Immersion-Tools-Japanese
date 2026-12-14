@@ -778,3 +778,14 @@ button.xn:hover{color:var(--ink)}
 
 /* 0.33.3 queue history + add card types */
 .q-hist{margin:4px 0;font-size:13px}.q-hist summary{cursor:pointer;color:var(--mute)}.q-hist-acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#qHistList{max-height:240px;overflow-y:auto}.q-hist-row{display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--line);min-width:0}.q-hist-row span:not(.hint){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+
+/* 0.33.4 (his ask): nothing overflows at 720p / 1080p / 4K. A lone item in a two-column row takes the whole row;
+   Subs ▾ rows let their controls drop under the label instead of squeezing them. Text that still doesn't fit is
+   shrunk by fitText() in player.js, and only wraps when even the smallest size doesn't fit. */
+.row > :only-child{grid-column:1 / -1}
+@container (max-width: 520px){ .row{grid-template-columns:1fr} }
+dialog form, #settingsForm fieldset{container-type:inline-size}
+#subMenu .mi{flex-wrap:wrap;row-gap:4px}
+#subMenu .seg{flex-wrap:wrap}
+#subMenu .seg button{flex:0 0 auto;white-space:nowrap}
+.fit-wrap{white-space:normal!important;height:auto;text-align:center}

@@ -393,6 +393,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.4 — Nothing spills out, at 720p, 1080p and 4K
+
+- A button that sits alone in a settings row now uses the whole row (the "Show the Get set up checklist" button no longer spills out).
+- Settings rows go to one column when the window is narrow; Subs ▾ menu rows and their option buttons wrap instead of getting cut off.
+- Any button, tab, heading or badge whose words don't fit shrinks its text (down to 9 px), and only wraps to a second line if it still doesn't fit. This re-checks when a window opens, a panel shows or the window is resized.
+- New test `test/uiaudit.js` opens every side tab, every Settings tab, the Subs ▾ menu and the main dialogs at 1280×720, 1920×1080, 3840×2160 and 1024×600 and fails on anything cut off or sticking out.
+
 ## 0.33.3 — Add card types to cards you already made + queue history
 
 - Settings → Cards → "Add card types to cards you already made…" (also in the Queue tab under "Recently made"): pick a deck (e.g. Kotoba Mine::Word Audio) and how recent, Find cards, tick the types to add (e.g. Sentence cloze) and their decks. Each new card is made from the note already in Anki (same sentence, picture, audio, breakdown; the cloze goes on the word that was highlighted, with its hint). No video needed. Cards that already have that type are skipped, so running it twice is safe.
