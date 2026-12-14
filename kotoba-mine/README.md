@@ -393,6 +393,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.36.0 — Cards from games (Kotoba Manga › Game window)
+
+- Kotoba Manga's new **Game window** (visual novels) can now press **＋ Anki** on a word: Kotoba Mine makes the card with your dictionaries, pitch, word audio, frequency, your card types and decks, plus a picture of the game and the line's breakdown if you opened it. Tagged `km-game`; source = the window's name.
+- No sentence audio (the game's sound isn't recorded), so Listening types are skipped for these; Pitch patterns audio is left out too. The duplicate check works the same (press again to add anyway).
+- New request `km-add-card` in js/external.js (Kotoba Manga only); background.js now also loads js/anki.js.
+- Test: `kotoba-manga/test/watch.js` (mock AnkiConnect).
+
 ## 0.35.1 — Names, sound effects and cries don't count
 
 - **Skip names & sounds** (transcript filter row and Settings › Migaku / Anki, on by default): once per episode the AI looks at the episode's new words and picks out names, sound effects (ドン, ガタッ) and cries / fillers (ええっ, うわあ). They aren't underlined and don't count for i+1, Known lines, Mine or Level. Kept per show; Settings › "Skipped in this show" lists them (× to count one again, "Ask AI again").

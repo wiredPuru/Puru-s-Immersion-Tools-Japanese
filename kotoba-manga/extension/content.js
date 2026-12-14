@@ -822,153 +822,36 @@
   }
 
   // ---------------- hover dictionary (Kotoba Mine) ----------------
-  let overT = null, outTimer = null;
+  let overT = null;
   function onWordOver(e) {
     const w = e.target.closest && e.target.closest('.w'); if (!w) return;
     if (w.closest('.modal')) {
       const it = modal.words[+w.dataset.k]; if (!it) return;
-      clearTimeout(outTimer); clearTimeout(overT);
+      Card.cancelHide(); clearTimeout(overT);
       overT = setTimeout(() => Card.show(w, it[0], it[1], false, modal.dict), 140);
       return;
     }
     const ov = w.closest('.ov'); const s = ov && state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
     if (ov.classList.contains('ov') && modalWhat() !== 'off') return; // the pop-up shows it instead
-    clearTimeout(outTimer); clearTimeout(overT);
+    Card.cancelHide(); clearTimeout(overT);
     overT = setTimeout(() => showCardFor(s, +w.dataset.i, w, false), 140);
   }
   function onWordOut(e) {
     clearTimeout(overT);
-    if (!Card.sticky && !Card.inModal) { clearTimeout(outTimer); outTimer = setTimeout(() => Card.hide(), 350); }
+    if (!Card.sticky && !Card.inModal) Card.hideLater();
   }
   function showCardFor(s, i, w, sticky) {
     const word = s.res.words && s.res.words[i]; if (!word || !word.content) return;
     Card.show(w, word, (s.res.statuses || [])[i], sticky, w.closest('.modal') ? modal.dict : null);
   }
 
-  const Card = (() => {
-    let box = null, cur = null, curEl = null, seq = 0, sticky = false, hovered = false, inModal = false;
-    const PAT = { heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka', odaka: '尾高 odaka', kifuku: '起伏 kifuku' };
-    function ensure() {
-      if (box) return;
-      box = el('div', 'card'); box.hidden = true; box.style.pointerEvents = 'auto';
-      layer.appendChild(box);
-      box.addEventListener('mouseenter', () => { hovered = true; clearTimeout(outTimer); clearTimeout(modal.t); });
-      box.addEventListener('mouseleave', () => { hovered = false; if (!sticky && !inModal) { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), 350); } if (modal.el && !modal.over) laterCloseModal(); });
-    }
-    function rubyEl(form, reading) {
-      const s = el('span', 'hw');
-      for (const [txt, furi] of JA.rubyParts(form, reading)) {
-        if (furi) { const r = el('ruby'); r.appendChild(document.createTextNode(txt)); r.appendChild(el('rt', null, furi)); s.appendChild(r); }
-        else s.appendChild(document.createTextNode(txt));
-      }
-      return s;
-    }
-    function pitchGraph(reading, accent) {
-      const ms = JA.morae(reading); const g = el('span', 'pg');
-      ms.forEach((mo, i) => {
-        const n = i + 1;
-        let high = accent === 0 ? n !== 1 : accent === 1 ? n === 1 : n !== 1 && n <= accent;
-        if (ms.length === 1 && accent === 0) high = false;
-        g.appendChild(el('span', 'pg-m ' + (high ? 'pg-h' : 'pg-l') + (accent > 0 && n === accent ? ' pg-d' : ''), mo));
-      });
-      if (accent > 0 && accent >= ms.length) g.appendChild(el('span', 'pg-m pg-l pg-tail', '​'));
-      return g;
-    }
-    const ALLOWED = new Set(['span', 'div', 'ol', 'ul', 'li', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'ruby', 'rt', 'rp', 'br', 'details', 'summary', 'b', 'i', 'sup', 'sub']);
-    function sc(node) {
-      if (node == null) return document.createTextNode('');
-      if (typeof node === 'string') return document.createTextNode(node);
-      if (Array.isArray(node)) { const f = document.createDocumentFragment(); node.forEach(n => f.appendChild(sc(n))); return f; }
-      if (typeof node !== 'object') return document.createTextNode(String(node));
-      if (node.type === 'structured-content') return sc(node.content);
-      if (node.type === 'text') return document.createTextNode(node.text || '');
-      if (node.type === 'image' || node.tag === 'img') return document.createTextNode('');
-      const e = document.createElement(ALLOWED.has(node.tag) ? node.tag : 'span');
-      if (node.style && typeof node.style === 'object') { if (node.style.fontWeight === 'bold') e.style.fontWeight = 'bold'; if (node.style.fontStyle === 'italic') e.style.fontStyle = 'italic'; }
-      if (node.content != null) e.appendChild(sc(node.content));
-      return e;
-    }
-    function gloss(g) {
-      const wrap = el('div', 'gloss'); const list = Array.isArray(g) ? g : [g];
-      if (list.every(x => typeof x === 'string')) { const ul = el('ul'); list.forEach(x => ul.appendChild(el('li', null, x))); wrap.appendChild(ul); }
-      else list.forEach(x => { const d = el('div'); d.appendChild(sc(x)); wrap.appendChild(d); });
-      return wrap;
-    }
-    function section(title, rows) {
-      const sec = el('div', 'sec'); sec.appendChild(el('h4', null, title));
-      for (const r of rows) {
-        const d = el('div', 'entry'); const h = el('div', 'ehead');
-        h.appendChild(el('span', 'ehw', r.e)); if (r.r && r.r !== r.e) h.appendChild(document.createTextNode('【' + r.r + '】'));
-        h.appendChild(el('span', 'src', r.d)); d.appendChild(h); d.appendChild(gloss(r.g)); sec.appendChild(d);
-      }
-      return sec;
-    }
-    const statusText = st => st === 'KNOWN' ? 'Known' : st === 'LEARNING' ? 'Learning' : st === 'IGNORED' ? 'Ignored' : 'New';
-
-    async function show(wEl, w, status, isSticky, slot) {
-      ensure();
-      if (curEl === wEl && !box.hidden) { if (isSticky) { sticky = !sticky || isSticky; } return; }
-      inModal = !!slot;
-      if (slot) { if (box.parentNode !== slot) slot.appendChild(box); } else if (box.parentNode !== layer) layer.appendChild(box);
-      curEl = wEl; sticky = !!isSticky;
-      const dict = w.base || w.surface;
-      const reading = w.baseReading || (w.base === w.surface ? w.reading : '');
-      cur = { word: dict, reading, verbOrAdj: w.pos === '動詞' || w.pos === '形容詞' };
-      const my = ++seq;
-      box.textContent = ''; box.className = 'card' + (inModal ? ' inmodal' : '');
-      const head = el('div', 'head');
-      const hw = rubyEl(dict, reading); head.appendChild(hw);
-      const pgWrap = el('span', 'read'); head.appendChild(pgWrap);
-      const pat = el('span', 'pat'); head.appendChild(pat);
-      const say = el('button', 'say', '🔊'); say.title = 'Hear the word'; say.onclick = () => sayWord(); head.appendChild(say);
-      box.appendChild(head);
-      if (w.surface !== dict) box.appendChild(el('div', 'sub', 'as written: ' + w.surface));
-      const meta = el('div', 'meta'); box.appendChild(meta);
-      const stat = el('span', 'badge st-' + String(status || 'new').toLowerCase(), statusText(status)); meta.appendChild(stat);
-      const freq = el('span', 'freq'); meta.appendChild(freq);
-      const body = el('div', 'body', 'Loading from Kotoba Mine…'); box.appendChild(body);
-      const acts = el('div', 'acts');
-      const mk = (label, st) => { const b = el('button', 'btn' + (st === 'LEARNING' ? ' ghost' : ''), label); b.onclick = async () => { b.disabled = true; const r = await send({ type: 'mm-mark', word: dict, status: st }); b.disabled = false; b.textContent = r.error ? r.error : (r.on ? '✓ ' : '') + label; if (!r.error) refreshStatuses(); }; return b; };
-      acts.append(mk('Known', 'KNOWN'), mk('Learning', 'LEARNING'));
-      box.appendChild(acts);
-      box.hidden = false; place();
-      const k = await send({ type: 'mm-lookup', word: dict, reading, verbOrAdj: cur.verbOrAdj });
-      if (my !== seq) return;
-      body.textContent = '';
-      if (k.error) { body.appendChild(el('div', 'hint', k.error)); place(); return; }
-      const p = k.pitch;
-      if (p) {
-        pgWrap.appendChild(pitchGraph(p.reading, p.accent));
-        const name = JA.patternName ? (JA.patternName(p.accent, JA.morae(p.reading).length, cur.verbOrAdj) || p.pattern) : p.pattern;
-        pgWrap.className = 'read pa-' + name; pat.className = 'pat pa-' + name; pat.textContent = (PAT[name] || name || '') + ' [' + p.accent + ']';
-        hw.className = 'hw pa-' + name; cur.accent = p.accent; if (!cur.reading) cur.reading = p.reading;
-      } else if (reading) pgWrap.textContent = reading;
-      stat.textContent = statusText(k.status || status) + (k.anki ? ` · Anki ${k.anki.ivl}d` : '') + (k.mark ? ' · marked' : '');
-      stat.className = 'badge st-' + String(k.status || status || 'new').toLowerCase();
-      if (k.freq && k.freq.length) freq.textContent = k.freq.slice(0, 2).map(f => `${String(f.dict).replace(/\s*\(.*\)/, '')} #${f.rank}`).join(' · ');
-      if (k.en && k.en.length) body.appendChild(section('ENGLISH', k.en));
-      if (k.ja && k.ja.length) { const sct = section('国語辞典', k.ja); sct.classList.add('ja'); body.appendChild(sct); }
-      if (!(k.en && k.en.length) && !(k.ja && k.ja.length)) body.appendChild(el('div', 'hint', k.dictCount ? 'Not in your Kotoba Mine dictionaries.' : 'No dictionaries in Kotoba Mine yet (open Kotoba Mine → Dictionaries).'));
-      place();
-    }
-    async function sayWord() {
-      if (!cur) return;
-      const b = box.querySelector('.say'); if (b) b.classList.add('busy');
-      const r = await send({ type: 'mm-audio', word: cur.word, reading: cur.reading, accent: cur.accent });
-      if (b) { b.classList.remove('busy'); if (r.none || r.error) { b.textContent = '🔇'; b.title = r.error || 'No recording for this word'; } }
-    }
-    function place() {
-      if (!box || box.hidden || !curEl) return;
-      if (!curEl.isConnected) { hide(); return; }
-      if (inModal) { box.style.left = box.style.top = ''; placeModal(); return; }
-      const r = curEl.getBoundingClientRect(); const bw = box.offsetWidth, bh = box.offsetHeight;
-      const left = Math.min(Math.max(6, r.left + r.width / 2 - bw / 2), innerWidth - bw - 6);
-      let top = r.bottom + 8; if (top + bh > innerHeight - 6 && r.top - bh - 8 > 6) top = r.top - bh - 8;
-      box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
-    }
-    function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
-    return { show, hide, place, get inModal() { return inModal && !!box && !box.hidden; }, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
-  })();
+  const Card = KMCard.create({
+    layer, send,
+    onEnter: () => { clearTimeout(modal.t); },
+    onLeave: () => { if (modal.el && !modal.over) laterCloseModal(); },
+    onMarked: () => refreshStatuses(),
+    placeSlot: () => placeModal(),
+  });
   document.addEventListener('mousedown', e => {
     if (e.composedPath().includes(host)) return;
     if (Card.open) Card.hide();

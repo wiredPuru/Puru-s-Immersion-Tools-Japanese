@@ -1,14 +1,9 @@
 // End-to-end: Kotoba Mine + Kotoba Manga in Chromium on a fake manga reader (inner scroll box).
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
-const fs = require('fs');
-const KM = '/root/kmx', KMG = process.env.KMG || '/root/japanese-tools/kotoba-manga/extension', T = '/root/kmgtest/', FAKE = '/root/build/fake/';
-const KMG_ID = 'eihbpodnkeancllbedoncgcjlmdckkop';
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fs = require('fs'), path = require('path');
+const { KM, KMG, T, FAKE, KMG_ID, REPO, hub, launch, sleep } = require('./env');
 (async () => {
-  const ctx = await chromium.launchPersistentContext('/tmp/kmg-' + Date.now(), {
-    executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', headless: true, viewport: { width: 1100, height: 800 },
-    args: [`--disable-extensions-except=${KM},${KMG}`, `--load-extension=${KM},${KMG}`],
-  });
+  const hubSrv = await hub();
+  const ctx = await launch([KM, KMG]);
   const log = [];
   let hf = 0, gt = 0, anth = 0;
   await ctx.route('https://huggingface.co/**', r => {
@@ -48,7 +43,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page0.goto(`chrome-extension://${kmSW.url().split('/')[2]}/player.html`);
   await page0.waitForFunction(() => typeof DictDB !== 'undefined');
   for (const z of ['en', 'ja']) {
-    const b64 = fs.readFileSync(`/mnt/project-files/kotoba-mine/test/${z}.zip`).toString('base64');
+    const b64 = fs.readFileSync(path.join(REPO, `kotoba-mine/test/${z}.zip`)).toString('base64');
     await page0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
   // keep the player open: its settings save would otherwise overwrite ours later
@@ -163,5 +158,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('openai:', JSON.stringify(bd2).slice(0, 300));
   await pop.reload(); await pop.waitForTimeout(1500); await pop.screenshot({ path: T + 'shot_popup.png', fullPage: true });
   console.log('errors:', log.length ? log.join('\n') : 'none');
-  await ctx.close();
+  await ctx.close(); hubSrv.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

@@ -64,6 +64,97 @@ const KMExt = (() => {
     return { url: 'data:' + (r.blob.type || 'audio/mpeg') + ';base64,' + btoa(bin), source: r.source };
   }
 
+  // Kotoba Manga's game-window reader: make Kotoba Mine cards for a word in a line read from the screen.
+  // msg: { word, reading, surface, pos, text (line with {{c1::…}} around the word, furigana as <ruby>), plain,
+  //        hint, meaning, translation, breakdown {literal, chunks, nuance}, picture (data:image/jpeg), source, force }
+  // No sentence audio (the game's sound isn't captured), so only card types that work without it are made.
+  async function addCard(msg) {
+    const s = { ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine', clozeHint: 'english', wordAudio: true, dupCheck: true,
+      ct_cloze: true, ct_listenCloze: true, wordFrontSentence: 'blur', ...((await chrome.storage.local.get('settings')).settings || {}) };
+    Anki.setUrl(s.ankiUrl);
+    if (Anki.setWordFront) Anki.setWordFront(s.wordFrontSentence);
+    const word = String(msg.word || '').trim();
+    if (!word) return { error: 'No word.' };
+    if (!msg.force && s.dupCheck !== false) {
+      const r = await Anki.findWord(word).catch(() => null);
+      if (r && r.mine) return { dup: r.mine };
+    }
+    await pitch(); await Migaku.load();
+    const rows = await DictDB.lookup([word, msg.reading].filter(Boolean)).catch(() => []);
+    const ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
+    const esc = JP.esc;
+    const glossHTML = r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>');
+    const firstEn = () => {
+      if (!en.length) return '';
+      const txt = DictDB.toText(en[0].g).split('\n').map(x => x.trim()).filter(Boolean);
+      let f = txt.find(x => /[a-z]/i.test(x) && !/^[\[(（]/.test(x)) || txt[0] || '';
+      f = f.replace(/^\d+[.)]\s*/, '').split(/[;；]/)[0].replace(/\(.*?\)/g, '').trim();
+      return f.split(/\s+/).slice(0, 4).join(' ');
+    };
+    const meaning = String(msg.meaning || firstEn() || '').split(/\s+/).slice(0, 6).join(' ');
+    const hint = s.clozeHint === 'english' ? meaning : s.clozeHint === 'reading' ? (msg.reading || '') : '';
+    let text = String(msg.text || '');
+    if (!/\{\{c1::/.test(text)) text = `{{c1::${text || esc(word)}}}`;
+    if (hint) text = text.replace(/\{\{c1::([\s\S]*?)\}\}/g, (_, t) => `{{c1::${t}::${hint.replace(/[:{}]/g, '')}}}`);
+    const unCloze = front => text.replace(/\{\{c1::([\s\S]*?)(?:::([^}]*))?\}\}/g, (_, t) => `<span class="km-target">${front ? t.replace(/<rt>[\s\S]*?<\/rt>/g, '') : t}</span>`);
+    const p = JP.pitchFor(word, msg.reading, msg.pos);
+    const reading = (p && p.reading) || msg.reading || '';
+    const base = `kotobamine_${Date.now()}`;
+    let picture = '';
+    if (msg.picture && /^data:image\//.test(msg.picture)) {
+      const ext = /^data:image\/png/.test(msg.picture) ? 'png' : 'jpg';
+      await Anki.storeMedia(`${base}.${ext}`, msg.picture.split(',')[1]);
+      picture = `<img src="${base}.${ext}">`;
+    }
+    let wordSound = '', wordAudioHTML = '';
+    if (s.wordAudio) {
+      const vv = (s.pitchAudio || 'voicevox') === 'voicevox' ? (s.voicevoxUrl || 'http://127.0.0.1:50021') : null;
+      const r = await WordAudio.get(word, reading, p ? p.accent : null, { voicevoxUrl: vv, speaker: +(s.voicevoxSpeaker || 2) }).catch(() => null);
+      if (r && r.blob) {
+        const b = new Uint8Array(await r.blob.arrayBuffer()); let bin = '';
+        for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+        await Anki.storeMedia(`${base}_word.mp3`, btoa(bin));
+        wordSound = `[sound:${base}_word.mp3]`;
+        wordAudioHTML = `<span class="km-pa"><audio src="${base}_word.mp3" preload="none"></audio><button class="km-btn" onclick="var a=this.previousElementSibling;a.currentTime=0;a.play();return false;">▶ ${esc(word)}（${esc(reading)}）</button></span>`;
+      }
+    }
+    const bd = msg.breakdown;
+    let bdHTML = '';
+    if (bd) {
+      if (bd.literal) bdHTML += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
+      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${c.chunk && c.chunk.includes(msg.surface || word) ? ' class="km-bd-target"' : ''}><b>${esc(c.chunk)}</b> <span class="km-bd-m">${esc(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${esc(c.explanation)}</div>` : ''}</li>`).join('') + '</ol>';
+      if (bd.nuance) bdHTML += `<div class="km-bd-nu">${esc(bd.nuance)}</div>`;
+    }
+    const freq = await DictDB.freqOf(word, reading).catch(() => []);
+    const fields = {
+      Text: text, Sentence: unCloze(false), SentenceFront: unCloze(true), Hint: esc(hint), WordMeaning: esc(meaning), WordSound: wordSound,
+      Frequency: freq.filter(f => f.rank != null).map(f => `${String(f.dict).replace(/[_\s]?v?\d.*$/i, '')} ${f.mode === 'occurrence-based' ? '' : '#'}${Math.round(f.rank).toLocaleString()}`).join(' · '),
+      Word: esc(word), Reading: esc(reading),
+      PitchPattern: p ? `${JP.PATTERN_LABEL[p.pattern]} [${p.accent}]` : '',
+      PitchGraph: p ? `<span class="pa-${p.pattern}">${JP.pitchGraphHTML(p.reading, p.accent)}</span>` : esc(word),
+      MeaningJA: ja.map(glossHTML).join('<hr>'), MeaningEN: en.map(glossHTML).join('<hr>'),
+      SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: esc(msg.meaning || ''),
+      WordAudio: wordAudioHTML, PitchAudio: '', Breakdown: bdHTML, Picture: picture, Audio: '',
+      Source: esc(msg.source || 'Game'), Timestamp: esc(new Date().toLocaleString()),
+    };
+    const can = { cloze: () => true, word: () => true, production: () => !!fields.SentenceEN, pitch: () => !!fields.PitchPattern && !!wordSound, wordListen: () => !!wordSound };
+    let types = Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden && s['ct_' + t] && can[t] && can[t]());
+    if (!types.length) types = ['cloze'];
+    const tags = [...String(s.tags || '').split(/\s+/).filter(Boolean), 'km-game'];
+    const made = [], failed = [];
+    for (const t of types) {
+      const T = Anki.TYPES[t];
+      const deck = (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
+      try {
+        await Anki.ensureModel(t); await Anki.ensureDeck(deck);
+        made.push(await Anki.addNote(deck, Anki.fieldsFor(t, fields), [...tags, 'km-' + t], t));
+      } catch (e) { failed.push(T.label.split(' (')[0] + ': ' + Anki.explainError(e.message)); }
+    }
+    if (!made.length) return { error: failed.join(' · ') || 'No card made.' };
+    await Migaku.markMined(word).catch(() => {});
+    return { ok: true, made: made.length, ids: made, failed };
+  }
+
   async function handle(msg) {
     switch (msg && msg.type) {
       case 'km-hello': return { ok: true, version: chrome.runtime.getManifest().version };
@@ -86,6 +177,7 @@ const KMExt = (() => {
         const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)));
         return AI.parseBreakdown(text);
       }
+      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; return addCard(msg); }
       case 'km-open': { const url = chrome.runtime.getURL('player.html'); const [t] = await chrome.tabs.query({ url }); if (t) await chrome.tabs.update(t.id, { active: true }); else await chrome.tabs.create({ url }); return { ok: true }; }
       default: return { error: 'unknown request' };
     }
