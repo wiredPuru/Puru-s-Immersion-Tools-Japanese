@@ -14,6 +14,8 @@
   <button id="btnBd" disabled title="Breakdown of this line (↑ or B)">Breakdown</button>
   <button id="btnFloat" disabled title="Always-on-top window to put over the game (F)">⧉ Float over game</button>
   <button id="btnPause" disabled title="Stop watching for new text (P)">Pause</button>
+  <span class="menuWrap"><button id="btnCards" title="Which cards ＋ Anki makes, and their decks">🃏 Cards</button>
+    <div id="cardsMenu" class="menu" hidden><div class="menuHead">Cards made on each add <span>(same as Kotoba Mine)</span></div><div id="cardsList"></div></div></span>
   <button id="btnSet" title="Settings">⚙</button>
   <span id="status" role="status"></span>
 </header>
@@ -26,7 +28,8 @@
     <div id="lensWrap">
       <div id="lens"><canvas id="lensCv"></canvas><div id="hits" lang="ja"></div></div>
       <div id="panel">
-        <div id="line" lang="ja"></div>
+        <div id="lineRow"><button id="btnAudio" hidden></button><div id="line" lang="ja"></div><button id="btnLineCard" hidden title="Card for the whole line">＋ Line</button></div>
+        <div id="ankiBar" hidden></div>
         <div id="bd"></div>
         <div id="dict"></div>
         <details id="histBox" hidden><summary>Earlier lines</summary><ol id="hist" lang="ja"></ol></details>
@@ -36,5 +39,7 @@
 </main>
 <script src="lib/japanese.js"></script>
 <script src="lib/card.js"></script>
+<script src="lib/forms.js"></script>
+<script src="lib/cardtypes.js"></script>
 <script src="watch.js"></script>
 </body></html>

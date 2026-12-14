@@ -10,7 +10,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 | `extension/player.html` | The whole app page: top bar, video stage, side tabs, every `<dialog>`, the Settings form (fields are `name=` the setting key). |
 | `extension/player.js` | All app logic (~5,900 lines, plain script, everything global). Sections start with `// ---------- name ----------`; `grep -n "^// ----------" player.js` gives the table of contents. |
 | `extension/player.css` | All styles. |
-| `extension/background.js` | Service worker: toolbar button, omnibox `jimaku`, Migaku capture (webRequest), and `importScripts` of the js/ modules for the Kotoba Everywhere / Manga link (incl. anki.js for `km-add-card`). Keep `js/external.js` imported. |
+| `extension/background.js` | Service worker: toolbar button, omnibox `jimaku`, Migaku capture (webRequest), and `importScripts` of the js/ modules for the Kotoba Everywhere / Manga link (incl. anki.js + forms.js for `km-add-card`). Keep `js/external.js` imported. |
 | `extension/bridge.js` | Content script on every page, active only on the Claude companion artifact (`<meta name="kotoba-mine-companion">`); relays AI requests via `postMessage`. |
 | `extension/migaku-sync.js`, `migaku-hook.js` | Content scripts on study.migaku.com: read Migaku's IndexedDB word list; capture its writes. |
 | `extension/data/config.json` | `defaultCompanion`: the shared companion artifact link every new install uses. |
@@ -41,7 +41,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 | `Grammar` | grammar.js | Grammar points N5–N1 (regex). |
 | `Jobs` | jobs.js | Background job cards (`Jobs.start(title)` → `update/done`). |
 | `Pitch` | pitch.js | Pitch tracking (feature turned off: `PITCH_TRAINING=false`). |
-| (external) | external.js | `onMessageExternal` API for Kotoba Everywhere / Kotoba Manga (fixed extension IDs). `km-add-card` (Manga's Game window) builds a card in the service worker: no DOM there, so glossaries go through `DictDB.toText`, not `toHTML`. |
+| (external) | external.js | `onMessageExternal` API for Kotoba Everywhere / Kotoba Manga (fixed extension IDs). `km-add-card` (Manga's Game window; kinds word / chunk / line, optional WAV `audio` → MP3 via `Clipper.encodeMp3`, `before`/`after` context) builds a card in the service worker: no DOM there, so glossaries go through `DictDB.toText`, not `toHTML`. Also `km-card-types(-set)` (ct_* / ctDeck_* settings), `km-undo-card`, `km-open-note`, `km-fixes` / `km-fix-save` (wordFixes; games use show key `game: <name>`); settings/wordFixes writes go through one queue (`oneAtATime`). |
 
 ## State
 
@@ -51,7 +51,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 
 ## Saved data
 
-`chrome.storage.local` keys: `settings`, `subMemory` (per video name: `{jp, en}` subtitles you attached; write only through `subMemSet`/`subMemPut`, which queue writes), `folderOver` (table picks), `folderImports`, `epComp` (comprehension per episode), `en:<name>` + `enList` (English subtitles), `wordFixes` (reading fixes: global + per show), `wordMarks`, `migakuWords`, `ankiWords`, `migakuPending`, `mineQueue`, `minedWords`, `grammarKnown`, `stats`, `cardsSinceSync`, `speakerAI` (AI speaker names per show), `showTitles` (AI short titles per show), `audioPicks`, `offsets`, `enOffsets`, `videoDirs`, `jimakuKey`, `jimakuCatalog/Queries/Counts`, `bdCache`, `pitchQuiz`.
+`chrome.storage.local` keys: `settings`, `subMemory` (per video name: `{jp, en}` subtitles you attached; write only through `subMemSet`/`subMemPut`, which queue writes), `folderOver` (table picks), `folderImports`, `epComp` (comprehension per episode), `en:<name>` + `enList` (English subtitles), `wordFixes` (reading fixes: global + per show + per line; Kotoba Manga games under `game: <name>`), `wordMarks`, `migakuWords`, `ankiWords`, `migakuPending`, `mineQueue`, `minedWords`, `grammarKnown`, `stats`, `cardsSinceSync`, `speakerAI` (AI speaker names per show), `showTitles` (AI short titles per show), `audioPicks`, `offsets`, `enOffsets`, `videoDirs`, `jimakuKey`, `jimakuCatalog/Queries/Counts`, `bdCache`, `pitchQuiz`.
 
 IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders` (folder handles, saved shows, clip output folder `clipOut`, My clips folder `clipLib` via `Folders.saveKey/loadKey`), `kotoba-migaku-backup`.
 

@@ -11,7 +11,7 @@ const DEFAULTS = {
   order: 'rtl', maxPages: 50,
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
-  vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnMarkNew: false, vnPic: 'window', vnAutoBd: false,
+  vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnPic: 'window', vnAutoBd: false,
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -250,6 +250,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-open-km': return go(km({ type: 'km-open' }));
     case 'mm-anki': return go(km({ type: 'km-add-card', ...msg.card }, 180000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
     case 'mm-open-watch': return go(openWatch());
+    case 'mm-km': { // Game window ↔ Kotoba Mine: card types, undo, open in Anki, reading fixes
+      const ok = ['km-card-types', 'km-card-types-set', 'km-undo-card', 'km-open-note', 'km-fixes', 'km-fix-save'];
+      if (!msg.req || !ok.includes(msg.req.type)) return go(Promise.reject(new Error('not allowed')));
+      return go(km(msg.req, 60000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.37 or newer.' : e.message); }));
+    }
     case 'mm-popup-cmd': return go(popupCmd(msg.cmd));
     default: return false;
   }
