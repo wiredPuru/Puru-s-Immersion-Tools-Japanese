@@ -72,3 +72,22 @@ body.pip #line { font-size: 18px; }
 .nav { display: inline-flex; align-items: center; gap: 4px; }
 .nav button { width: 30px; padding: 4px 0; text-align: center; }
 #pos { min-width: 52px; text-align: center; color: #a9abb6; font-size: 12px; }
+#lineRow { display: flex; align-items: center; gap: 8px; }
+#btnAudio { flex: none; font-size: 12px; padding: 3px 8px; }
+#btnAudio:disabled { opacity: .5; }
+#btnLineCard { flex: none; margin-left: auto; font-size: 12px; padding: 3px 8px; }
+#ankiBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0; padding: 6px 10px; border-radius: 8px; background: #1d3b2a; color: #c8f2d6; font-size: 12px; }
+#ankiBar[hidden] { display: none; }
+#ankiBar.err { background: #3a1018; color: #ffb3c0; }
+#ankiBar button { font-size: 12px; padding: 2px 8px; }
+#bd td.a { width: 28px; } #bd .mk { padding: 1px 7px; font-size: 13px; }
+.bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
+.fixbar { background: #2b2410; border: 1px solid #5a4a1c; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
+.fixrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.fixrow button { font-size: 11px; padding: 2px 8px; }
+.menuWrap { position: relative; }
+.menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; width: min(500px, 92vw); max-height: 70vh; overflow: auto; background: #17181c; border: 1px solid #3a3b44; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.5); padding: 10px 12px; }
+.menuHead { font-weight: 600; margin-bottom: 6px; } .menuHead span { color: #8b8d99; font-weight: 400; font-size: 11px; }
+.ct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.ct-lab { flex: 1; min-width: 0; } .ct-deck { width: 220px; font: inherit; font-size: 12px; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 3px 6px; }
+.ct-hint { color: #8b8d99; font-size: 12px; margin-top: 4px; } .ct-err { color: #ff8a8a; }

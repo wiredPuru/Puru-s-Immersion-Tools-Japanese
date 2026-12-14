@@ -37,7 +37,7 @@ For games and other apps outside the browser. Toolbar popup → **🎮 Game wind
 5. **⧉ Float over game** (F) moves the box into an always-on-top window. Lay it over the game's text box; the panel below it shows
    the dictionary and breakdown. Close it to put it back in the tab.
 
-Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · R read again · F float · P pause.
+Keys on that page: ← / → older / newer line (◀ ▶ in the bar too) · ↑ or B breakdown · A hear the line · R read again · F float · P pause.
 
 **1.7.1**: ← / → go back through the last 50 lines (setting "Keep the last N lines"): each comes back with its picture of the
 box, the hover layer, its breakdown and ＋ Anki; new lines keep being read while you look back, → returns to Live.
@@ -51,10 +51,27 @@ is compared every 250 ms: a big change = still typing; still for 0.5 s and unlik
 about 10 characters at gaps between characters (manga-ocr squeezes every picture to 224×224, so long lines read badly whole),
 light-on-dark pieces are inverted, and the characters read are spread evenly across their piece.
 
+**1.8.0** (needs Kotoba Mine 0.37):
+- **Line audio.** When you share a Chrome tab (a YouTube playthrough) and leave "Also share tab audio" on, the tab's sound is kept
+  for the last 90 s. Each line's sound runs from when the text box started changing for it until it changed for the next line.
+  Inside that, the voice is found as loudness in the speech band (300–3400 Hz) above the music level just before the line, then
+  trimmed with a little padding (max 15 s). **▶ 2.0 s** next to the line plays it (key A); "no voice" means none was found, and
+  that line's cards get no audio and no Listening cards. Setting "Line audio on cards": Voice only (trimmed) / Whole stretch / Off.
+  Chrome on a Mac usually can't share a *window's* sound (a real game), so for now this is for tabs.
+- **🃏 Cards** menu in the bar (and a CARDS section in the popup): which card types each add makes and their decks. It's the same
+  setting as Kotoba Mine › Settings › Cards, changed in either place. 🎧 types are only made when the line has voice.
+- **After a card**: a bar says what was made (and what was skipped), with **Undo** (deletes those notes) and **Open in Anki**.
+- **More card kinds**: ＋ on each breakdown chunk (the chunk is clozed, its meaning is the hint) and **＋ Line** (the whole line).
+- **Context lines** on cards: "Lines before / after on cards" (default 1 before, 0 after), from the Game window's earlier lines.
+- **Breakdown like Kotoba Mine**: notes that name a grammar form get a closed ▸ dropdown (meaning / how it's made / example), and
+  when the breakdown's reading check disagrees with the furigana a bar offers **Fix this line / This game / Everywhere**. Fixes are
+  saved in Kotoba Mine (its Fix readings), so they apply there too, and "Everywhere" fixes from Kotoba Mine apply here.
+
 Limits: Chrome can't draw on top of other apps, so the floating window shows the box's live picture rather than being see-through;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
-no sentence audio on cards (the game's sound isn't captured); stylised fonts may misread (manga-ocr is trained on manga).
-Not tested against a real game yet: tests use a canvas "game" (`test/watch.js`).
+line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for
+voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
+Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
 ## How it works
 - **OCR**: `onnx-community/manga-ocr-base-ONNX` (8-bit encoder + decoder) run with onnxruntime-web (WASM, multi-threaded) in an

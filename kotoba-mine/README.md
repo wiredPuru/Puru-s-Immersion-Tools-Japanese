@@ -393,6 +393,18 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.37.0 — Game cards: line audio, chunk and line cards, context, Undo
+
+- Kotoba Manga 1.8's Game window can send the line's **voice** (cut from a shared Chrome tab): it goes in the Audio field as MP3, so
+  **Listening cloze** and **Listening** cards are made for those lines too. Lines without voice skip them, as before.
+- `km-add-card` takes `kind`: word (as before), chunk (a breakdown chunk clozed, its meaning as the hint) or line (the whole line
+  clozed; no word / word-audio cards). `before` / `after` context lines go into the sentence (`km-ctx`, like the player's context).
+  The card's breakdown gets the grammar form dropdowns (js/forms.js, now also loaded by the service worker).
+- New Kotoba Manga-only requests: `km-card-types` / `km-card-types-set` (the same ct_* / ctDeck_* settings as Settings › Cards),
+  `km-undo-card` (deleteNotes + forget the word as mined), `km-open-note`, `km-fixes` / `km-fix-save` (Fix readings; a game's
+  fixes are kept under the show key `game: <window name>`). Settings and fix writes are queued so quick changes don't undo each other.
+- Test: `kotoba-manga/test/watch.js`.
+
 ## 0.36.1 — Game cards get furigana and pitch colours
 
 - Cards from Kotoba Manga's Game window now look like your other cards: furigana on the sentence, the breakdown, the 国語辞典 meaning and the note, and pitch colours on the sentence's words (Settings › Cards: furigana on cards / colour cards still apply).

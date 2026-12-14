@@ -47,12 +47,14 @@ function applyMarks() { if (!S) return; $('#hits').classList.toggle('mark', !!S.
 // ---------------- picking the window ----------------
 async function pick() {
   try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 8, max: 10 }, cursor: 'never' }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 8, max: 10 }, cursor: 'never' }, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
     stop();
     W.stream = stream; W.track = stream.getVideoTracks()[0];
+    const withSound = await startAudio(stream).catch(e => { console.warn('Kotoba Manga: no line audio', e); return false; });
     // Chrome names the track after the window on some systems, and with an id ("window:123:0") on others
     const lab = W.track.label || '';
     W.title = /^(window|screen|web-contents-media-stream):/i.test(lab) || (lab.length > 30 && !/\s/.test(lab)) ? '' : lab;
+    loadFixes(); // reading fixes for this game (by window name)
     W.track.addEventListener('ended', () => { stop(); status('Window sharing stopped.'); });
     video.srcObject = stream; await video.play().catch(() => {});
     readFrames(W.track);
@@ -74,7 +76,7 @@ async function waitSize() { for (let i = 0; i < 50 && !video.videoWidth; i++) aw
 function stop() {
   if (W.stream) W.stream.getTracks().forEach(t => t.stop());
   if (W.frame) { W.frame.close(); W.frame = null; }
-  W.stream = W.track = null; video.srcObject = null;
+  W.stream = W.track = null; video.srcObject = null; stopAudio();
   $('#screenWrap').classList.remove('live'); $('#empty').hidden = false;
   document.body.classList.remove('reading'); $('#readView').hidden = true;
   buttons();
@@ -170,15 +172,16 @@ function tick() {
   if (!W.box || !source()) return;
   // the box, live
   if (live()) { const cv = $('#lensCv'); try { cv.getContext('2d').drawImage(source(), W.box.x, W.box.y, W.box.w, W.box.h, 0, 0, cv.width, cv.height); } catch {} }
+  if (tickN % 8 === 0 && W.view && W.view === W.cur && Rec.ctx) renderAudioBtn(); // the live line's audio grows
   if (W.paused || tickN % 2) return;
   const t = thumb(); if (!t) return;
   const moved = diff(t, W.prevThumb);
   W.prevThumb = t;
   // still typing out (a new character is ~1% of a text box; a blinking ▼ is less than half that)
-  if (moved > 0.005) { W.stable = 0; W.changedAt = Date.now(); if (W.cur && !W.seen.some(x => diff(t, x) < 0.003)) $('#hits').classList.add('busy'); return; }
+  if (moved > 0.005) { if (W.stable >= 2 || W.moveFrame == null) W.moveFrame = Rec.frame(); W.stable = 0; W.changedAt = Date.now(); if (W.cur && !W.seen.some(x => diff(t, x) < 0.003)) $('#hits').classList.add('busy'); return; }
   W.stable++;
   // still for ~0.5 s and unlike every picture that gave the current text (a blinking ▼ has several)
-  if (W.stable >= 2 && !W.seen.some(x => diff(t, x) < 0.003)) { W.seen.push(t); if (W.seen.length > 8) W.seen.shift(); readNow(t); }
+  if (W.stable >= 2 && !W.seen.some(x => diff(t, x) < 0.003)) { W.seen.push(t); if (W.seen.length > 8) W.seen.shift(); readNow(t, W.moveFrame); }
   else if (W.stable >= 2 && !W.busy) $('#hits').classList.remove('busy');
 }
 
@@ -251,7 +254,7 @@ function meanLum(img, x0, y0, x1, y1) {
 }
 
 // ---------------- reading ----------------
-async function readNow(t) {
+async function readNow(t, f0 = Rec.frame()) {
   if (W.busy) { W.again = true; return; }
   const src = source(); if (!src || !W.box) return;
   W.busy = true; W.reads = (W.reads || 0) + 1; $('#hits').classList.add('busy');
@@ -268,7 +271,7 @@ async function readNow(t) {
     const lines = found.lines;
     if (!lines.length) {
       // nothing like lines of text: an empty box clears the text; a busy one (or line finding off) is read whole
-      if (found.ink < 0.004) { if (W.cur) setLine(null); status(`Watching ${boxKey()}`); return; }
+      if (found.ink < 0.004) { if (W.cur) setLine(null, f0); status(`Watching ${boxKey()}`); return; }
       lines.push({ y0: 0, y1: c.height, x0: 0, x1: c.width, segs: [[0, c.width]], whole: true });
     }
     const images = [], where = [];
@@ -298,9 +301,9 @@ async function readNow(t) {
     if (W.cur && W.cur.text === text) { status(`Watching ${boxKey()}`); return; }
     W.seen = t ? [t] : [];
     // keep what an older line needs: the box picture (shown again with ← / →) and a small JPEG of the window (card picture)
-    const line = { text, chars, box, w: c.width, h: c.height, at: Date.now(), crop: await createImageBitmap(c), win: await jpeg(snap, 0, 0, snap.width, snap.height) };
+    const line = { text, chars, f0, box, w: c.width, h: c.height, at: Date.now(), crop: await createImageBitmap(c), win: await jpeg(snap, 0, 0, snap.width, snap.height) };
     const wr = await send({ type: 'mm-words', texts: [text] });
-    if (!wr.error) line.words = wr.words[0];
+    if (!wr.error) line.words = applyFixes(wr.words[0], text);
     line.statuses = line.words ? await statusesFor(line.words) : null;
     setLine(line);
     status(`Watching ${boxKey()}`);
@@ -322,8 +325,9 @@ async function statusesFor(words) {
   if (r.statuses) r.statuses.forEach((st, k) => { out[idx[k]] = st || 'NEW'; });
   return out;
 }
-function setLine(line) {
+function setLine(line, f1 = line ? line.f0 : Rec.frame()) {
   const following = live();
+  if (W.cur && W.cur.f1 == null && (!line || line.text !== W.cur.text)) { W.cur.f1 = f1; keepAudio(W.cur); } // its audio ends where the next line starts
   if (W.cur && W.cur.text && (!line || line.text !== W.cur.text)) {
     W.history.unshift(W.cur);
     while (W.history.length > Math.max(1, +S.vnHistory || 50)) { const old = W.history.pop(); if (old === W.view) W.view = W.history[W.history.length - 1]; if (old.crop) old.crop.close(); }
@@ -395,7 +399,9 @@ function wordsNode(words, statuses, mode) {
 }
 function renderPanel() {
   const L = W.view, line = $('#line');
-  line.textContent = ''; $('#bd').textContent = '';
+  line.textContent = ''; $('#bd').textContent = ''; $('#ankiBar').hidden = true;
+  renderAudioBtn();
+  $('#btnLineCard').hidden = !L || !L.text;
   if (!L) { Card.hide(); $('#dict').textContent = ''; return; }
   if (L.words) line.appendChild(wordsNode(L.words, L.statuses, S.modalFuri || 'on')); else line.textContent = L.text;
   if (L.bd) drawBreakdown(L);
@@ -422,11 +428,20 @@ async function renderBreakdown(L = W.view) {
 async function drawBreakdown(L) {
   const box = $('#bd'), d = L.bd; box.textContent = '';
   const row = (lab, val) => { if (!val) return; const r = el('div', 'row'); r.appendChild(el('span', 'lab', lab)); r.appendChild(document.createTextNode(val)); box.appendChild(r); };
+  fixBar(L, box);
   row('T', d.translation); row('L', d.literal);
   const cells = [];
   if (d.chunks && d.chunks.length) {
     const t = el('table');
-    for (const c of d.chunks) { const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]); tr.append(cc, el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); }
+    for (const c of d.chunks) {
+      const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]);
+      const note = el('td', 'n', c.explanation || '');
+      if (c.explanation && typeof Forms !== 'undefined') note.insertAdjacentHTML('beforeend', Forms.html(c.explanation, 'bd-form'));
+      const add = el('button', 'mk', '＋'); add.title = 'Card for this chunk (its meaning goes in the brackets)';
+      add.onclick = async () => { add.disabled = true; add.textContent = '…'; const r = await addCard({ kind: 'chunk', chunk: c }, L); add.disabled = false; add.textContent = r.error ? '!' : '✓'; add.title = r.error || 'Card added'; };
+      const ac = el('td', 'a'); ac.appendChild(add);
+      tr.append(cc, el('td', null, c.meaning), note, ac); t.appendChild(tr);
+    }
     box.appendChild(t);
   }
   row('N', d.nuance);
@@ -435,12 +450,69 @@ async function drawBreakdown(L) {
   const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });
   if (wr.error || W.view !== L) return;
   for (let i = 0; i < cells.length; i++) {
-    const words = wr.words[i], st = await statusesFor(words);
+    const words = applyFixes(wr.words[i], L.text), st = await statusesFor(words);
     const n = wordsNode(words, st, S.modalFuri || 'on');
     n.addEventListener('mouseover', e => wordHover(e, words, st, L));
     n.addEventListener('click', e => wordHover(e, words, st, L, true));
     cells[i][0].textContent = ''; cells[i][0].appendChild(n);
   }
+}
+
+// ---------------- reading fixes (shared with Kotoba Mine's Fix readings) ----------------
+// Kotoba Mine keeps them per line, per show (here: per game) and everywhere; Kotoba Manga applies the same ones.
+let FIX = { global: {}, show: {}, lines: {} };
+const gameKey = () => 'game: ' + boxKey().toLowerCase();
+async function loadFixes() { const r = await send({ type: 'mm-km', req: { type: 'km-fixes', show: gameKey() } }); if (!r.error) FIX = r; }
+function applyFixes(words, line) {
+  if (!words) return words;
+  const own = (line && FIX.lines[line]) || {};
+  const all = { ...FIX.global, ...FIX.show, ...own };
+  const list = Object.entries(all).map(([surface, f]) => ({ surface, ...f })).sort((a, b) => b.surface.length - a.surface.length);
+  if (!list.length) return words;
+  const out = [];
+  for (let k = 0; k < words.length; k++) {
+    let hit = null, end = k;
+    for (const f of list) { let acc = '', m = k; while (m < words.length && acc.length < f.surface.length) acc += words[m++].surface; if (acc === f.surface) { hit = f; end = m - 1; break; } }
+    if (!hit) { out.push(words[k]); continue; }
+    out.push({ surface: hit.surface, reading: hit.reading, base: hit.base || hit.surface, baseReading: hit.base ? hit.baseReading || '' : hit.reading, pos: hit.pos || '名詞', content: true, furi: [[hit.surface, hit.reading]], fix: hit });
+    k = end;
+  }
+  return out;
+}
+// The breakdown's R: line says a kanji word is read differently than the tokenizer guessed: offer the fix
+function mismatches(L) {
+  const out = [], words = L.words || [], text = words.map(w => w.surface).join('');
+  for (const r of (L.bd && L.bd.readings) || []) {
+    const at = text.indexOf(r.surface); if (at < 0) continue;
+    let pos = 0, have = '';
+    for (const w of words) { const a = pos, b = pos + w.surface.length; pos = b; if (b <= at || a >= at + r.surface.length) continue; if (w.fix) { have = null; break; } have += w.reading || ''; }
+    if (have === null) continue;
+    const hk = JA.kataToHira(r.reading);
+    if (!have.startsWith(hk) && have !== hk) out.push({ ...r, reading: hk, have });
+  }
+  return out;
+}
+function fixBar(L, box) {
+  const wrong = mismatches(L); if (!wrong.length) return;
+  const bar = el('div', 'fixbar'); bar.appendChild(el('b', null, 'The text reads this differently'));
+  wrong.forEach(r => {
+    const row = el('div', 'fixrow');
+    row.appendChild(el('span', null, `${r.surface} is read ${r.reading}${r.name ? ' (a name)' : ''}, the furigana showed ${r.have || '?'}`));
+    for (const [sc, lab] of [['line', 'Fix this line'], ['show', 'This game'], ['global', 'Everywhere']]) {
+      const b = el('button', sc === 'line' ? 'main' : '', lab);
+      b.onclick = async () => {
+        const res = await send({ type: 'mm-km', req: { type: 'km-fix-save', surface: r.surface, scope: sc, show: gameKey(), line: L.text, fix: { reading: r.reading, kind: r.name ? 'name' : 'word', meaning: r.meaning || '' } } });
+        if (res.error) { status(res.error, true); return; }
+        await loadFixes();
+        for (const X of [W.cur, ...W.history]) if (X && X.words) { X.words = applyFixes(X.words, X.text); }
+        L.statuses = await statusesFor(L.words); renderHits(); renderPanel();
+        status(`Fixed: ${r.surface} → ${r.reading} (${sc === 'global' ? 'everywhere' : sc === 'line' ? 'this line' : 'this game'})`);
+      };
+      row.appendChild(b);
+    }
+    bar.appendChild(row);
+  });
+  box.appendChild(bar);
 }
 
 // ---------------- dictionary card + Anki ----------------
@@ -450,29 +522,60 @@ const Card = KMCard.create({
   placeSlot: () => {},
   anki: (w, cur) => addToAnki(w, cur),
 });
-async function addToAnki(w, cur) {
-  const L = Card.line || W.view;
-  if (!L) return { error: 'No line.' };
+function addToAnki(w, cur) { return addCard({ kind: 'word', w, cur }, Card.line || W.view); }
+// Kinds: word (from the dictionary card), chunk (breakdown row ＋), line (＋ Line: the whole line clozed)
+async function addCard(t, L = W.view) {
+  if (!L || !L.text) return { error: 'No line.' };
   const words = L.words || [];
-  const target = new Set(words.map((x, i) => x.content && (x.base || x.surface) === (w.base || w.surface) ? i : -1).filter(i => i >= 0));
-  let text = '';
-  words.forEach((x, i) => {
-    const span = el('span'); if (x.furi) furiSpan(span, x); else span.textContent = x.surface;
-    const inT = target.has(i), open = inT && !target.has(i - 1), close = inT && !target.has(i + 1);
-    text += (open ? '{{c1::' : '') + span.innerHTML + (close ? '}}' : '');
-  });
-  if (!target.size) text = `${text} ({{c1::${cur.word.replace(/[<>&]/g, '')}}})`;
-  const chunk = L.bd && (L.bd.chunks || []).find(c => c.chunk && c.chunk.includes(w.surface));
-  const key = cur.word + '|' + L.text, force = W.forceAnki.has(key);
+  let target = new Set(), card = { kind: t.kind };
+  if (t.kind === 'word') {
+    target = new Set(words.map((x, i) => x.content && (x.base || x.surface) === (t.w.base || t.w.surface) ? i : -1).filter(i => i >= 0));
+    const chunk = L.bd && (L.bd.chunks || []).find(c => c.chunk && c.chunk.includes(t.w.surface));
+    Object.assign(card, { word: t.cur.word, reading: t.cur.reading, surface: t.w.surface, pos: t.w.pos, meaning: chunk ? chunk.meaning : '' });
+  } else if (t.kind === 'chunk') {
+    const text = words.map(w => w.surface).join(''), clean = x => x.replace(/[\s、。！？!?,.…「」『』]/g, '');
+    let at = text.indexOf(t.chunk.chunk), len = t.chunk.chunk.length;
+    if (at < 0) { const c = clean(t.chunk.chunk); at = text.indexOf(c); len = c.length; }
+    let p = 0; if (at >= 0) words.forEach((w, k) => { const a = p, b = p + w.surface.length; p = b; if (a < at + len && b > at) target.add(k); });
+    // punctuation at the chunk's ends stays outside the cloze
+    const PUN = /^[\s、。！？!?,.…「」『』]+$/, ks = [...target].sort((a, b) => a - b);
+    while (ks.length > 1 && PUN.test(words[ks[0]].surface)) ks.shift();
+    while (ks.length > 1 && PUN.test(words[ks[ks.length - 1]].surface)) ks.pop();
+    target = new Set(ks);
+    const tw = ks.map(k => words[k]), content = tw.filter(w => w.content);
+    const cw = t.chunk.chunk.replace(/^[\s、。！？!?,.…「」『』]+|[\s、。！？!?,.…「」『』]+$/g, '') || t.chunk.chunk;
+    Object.assign(card, { word: cw, reading: tw.map(w => w.reading || '').join(''), surface: cw, meaning: t.chunk.meaning || '' });
+    if (content.length === 1 && tw.length === 1) Object.assign(card, { base: content[0].base, reading: content[0].baseReading || content[0].reading, pos: content[0].pos }); // one word: pitch + word audio too
+  }
+  const list = lines(), i = list.indexOf(L);
+  const ws = X => (X.words || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: !!x.fix }));
+  const nb = Math.max(0, +S.vnCtxBefore || 0), na = Math.max(0, +S.vnCtxAfter || 0);
+  const before = i < 0 ? [] : list.slice(i + 1, i + 1 + nb).reverse().map(ws);
+  const after = i <= 0 ? [] : list.slice(Math.max(0, i - na), i).reverse().map(ws).reverse();
+  const key = t.kind + '|' + (card.word || '') + '|' + L.text, force = W.forceAnki.has(key);
   const r = await send({ type: 'mm-anki', card: {
-    word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, text, plain: L.text,
-    words: words.map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi })), target: [...target],
-    meaning: chunk ? chunk.meaning : '', translation: (L.bd && L.bd.translation) || '', breakdown: L.bd || null,
-    picture: await picture(L), source: W.title ? boxKey() : 'Game', force } });
+    ...card, words: ws(L), target: [...target], before, after, plain: L.text,
+    translation: (L.bd && L.bd.translation) || '', breakdown: L.bd || null,
+    audio: await audioURL(L), picture: await picture(L), source: W.title ? boxKey() : 'Game', force } });
   if (r.dup) { W.forceAnki.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
   W.forceAnki.delete(key);
-  if (!r.error) { L.statuses = await statusesFor(words); if (L === W.view) renderHits(); }
+  if (r.error) { ankiBar(null, r.error); return r; }
+  ankiBar(r, null, card.word || 'whole line');
+  L.statuses = await statusesFor(words); if (L === W.view) renderHits();
   return r;
+}
+// after a card: what was made, Undo, Open in Anki (like Kotoba Mine's toast)
+function ankiBar(r, err, what) {
+  const bar = $('#ankiBar'); bar.textContent = ''; bar.hidden = false; bar.className = err ? 'err' : '';
+  if (err) { bar.appendChild(el('span', null, 'Card failed: ' + err)); return; }
+  bar.appendChild(el('span', null, `✓ ${r.made > 1 ? r.made + ' cards' : 'Card'}: ${what}` + (r.types && r.types.length ? ' · ' + r.types.join(', ') : '') + (r.skipped && r.skipped.length ? ` (skipped ${r.skipped.join(', ')}${r.audio ? '' : ': no voice'})` : '')));
+  const undo = el('button', null, 'Undo'); undo.onclick = async () => {
+    undo.disabled = true; const u = await send({ type: 'mm-km', req: { type: 'km-undo-card', ids: r.ids, mined: r.mined } });
+    bar.textContent = u.error ? 'Undo failed: ' + u.error : `Removed ${r.ids.length} card${r.ids.length > 1 ? 's' : ''} for ${what}.`;
+    if (!u.error && W.view && W.view.words) { W.view.statuses = await statusesFor(W.view.words); renderHits(); }
+  };
+  const open = el('button', null, 'Open in Anki'); open.onclick = () => send({ type: 'mm-km', req: { type: 'km-open-note', id: r.ids[0] } });
+  bar.append(undo, open);
 }
 async function jpeg(src, sx, sy, sw, sh) {
   const k = Math.min(1, 1280 / sw);
@@ -485,6 +588,111 @@ async function picture(L) {
   const blob = what === 'box' ? (L.crop && await jpeg(L.crop, 0, 0, L.crop.width, L.crop.height)) : L.win;
   if (!blob) return '';
   return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+}
+
+// ---------------- line audio (shared Chrome tab) ----------------
+// The tab's sound is kept in a 90 s ring. A line runs from when the text box started changing for it to
+// when it changed for the next line; inside that, loudness in the speech band (300–3400 Hz) above the
+// music level just before the line = the voice. Settings: voice only (trimmed) / whole stretch / off.
+const Rec = {
+  ctx: null, sr: 24000, ring: null, size: 0, end: 0,
+  frame() { return this.ctx ? Math.round(this.ctx.currentTime * this.sr) : null; },
+  clip(f0, f1) {
+    if (!this.ring) return null;
+    f0 = Math.max(f0, this.end - this.size + 1, 0); f1 = Math.min(f1, this.end);
+    if (f1 - f0 < this.sr * 0.1) return null;
+    const out = new Float32Array(f1 - f0);
+    for (let i = 0; i < out.length; i++) out[i] = this.ring[(f0 + i) % this.size];
+    return out;
+  },
+};
+async function startAudio(stream) {
+  stopAudio();
+  const tr = stream.getAudioTracks()[0]; if (!tr) return false;
+  let ctx; try { ctx = new AudioContext({ sampleRate: 24000 }); } catch { ctx = new AudioContext(); }
+  await ctx.audioWorklet.addModule('recorder-worklet.js');
+  const src = ctx.createMediaStreamSource(new MediaStream([tr]));
+  const node = new AudioWorkletNode(ctx, 'km-rec');
+  const mute = ctx.createGain(); mute.gain.value = 0; // keeps the recorder running; the tab still plays on its own
+  src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  Object.assign(Rec, { ctx, sr: ctx.sampleRate, size: ctx.sampleRate * 90, end: 0 });
+  Rec.ring = new Float32Array(Rec.size);
+  node.port.onmessage = e => { const { frame, data } = e.data; for (let i = 0; i < data.length; i++) Rec.ring[(frame + i) % Rec.size] = data[i]; Rec.end = Math.max(Rec.end, frame + data.length); };
+  if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+  return true;
+}
+function stopAudio() { if (Rec.ctx) Rec.ctx.close().catch(() => {}); Rec.ctx = null; Rec.ring = null; }
+const PRE = 1.0, LEAD = 0.35, PAD = 0.25, MAXLEN = 15, MAXRAW = 20;
+// raw sound of a line (with 1 s before it, for the music level), kept as 16-bit so 50 lines stay small
+function rawAudio(L) {
+  if (L.raw) return L.raw;
+  if (L.f0 == null || !Rec.ring) return null;
+  const sr = Rec.sr, f1 = Math.min(L.f1 != null ? L.f1 : Rec.frame(), L.f0 + MAXRAW * sr);
+  const f = Rec.clip(L.f0 - PRE * sr, f1); if (!f) return null;
+  const pre = Math.min(PRE * sr, Math.max(0, f.length - (f1 - L.f0)));
+  const i16 = new Int16Array(f.length); for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 32767;
+  return { pcm: i16, sr, pre };
+}
+function keepAudio(L) { const r = rawAudio(L); if (r) L.raw = r; }
+function voice(raw) {
+  const { pcm, sr, pre } = raw, FR = Math.round(sr * 0.02), n = Math.floor(pcm.length / FR);
+  if (n < 5) return null;
+  const dt = 1 / sr, hpA = (1 / (2 * Math.PI * 300)) / ((1 / (2 * Math.PI * 300)) + dt), lpB = dt / ((1 / (2 * Math.PI * 3400)) + dt);
+  let px = 0, hp = 0, lp = 0; const db = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let e = 0;
+    for (let i = k * FR; i < (k + 1) * FR; i++) { const x = pcm[i] / 32768; hp = hpA * (hp + x - px); px = x; lp += lpB * (hp - lp); e += lp * lp; }
+    db[k] = 10 * Math.log10(e / FR + 1e-10);
+  }
+  const preF = Math.floor(pre / FR), from = Math.max(0, preF - Math.round(LEAD / 0.02));
+  const base = preF > 3 ? Array.from(db.subarray(0, preF)).sort((a, b) => a - b)[preF >> 1] : -70;
+  const thr = Math.max(base + 8, -50);
+  let first = -1, last = -1, count = 0;
+  for (let k = from; k < n; k++) if (db[k] > thr) { count++; if (first < 0) first = k; last = k; }
+  const padF = Math.round(PAD / 0.02);
+  // whole stretch: from just before the line to the last sound that isn't near-silence (video paused etc.)
+  let end = n - 1; while (end > from && db[end] < -55) end--;
+  const whole = [from * FR, Math.min((end + padF + 1) * FR, from * FR + MAXLEN * sr)];
+  if (count < 10) return { voiced: false, whole };
+  const a = Math.max(0, first - padF) * FR, b = Math.min(n, last + padF + 1) * FR;
+  return { voiced: true, cut: [a, Math.min(b, a + MAXLEN * sr)], whole };
+}
+// what goes on the card, as [Int16Array, sampleRate] or null
+function lineSound(L) {
+  const mode = (S && S.vnAudio) || 'voice'; if (mode === 'off') return null;
+  const raw = rawAudio(L); if (!raw) return null;
+  const v = voice(raw); if (!v) return null;
+  const r = mode === 'all' ? v.whole : v.voiced ? v.cut : null;
+  return r && r[1] - r[0] > raw.sr * 0.2 ? [raw.pcm.subarray(r[0], r[1]), raw.sr] : null;
+}
+function wavBlob([pcm, sr]) {
+  const b = new ArrayBuffer(44 + pcm.length * 2), d = new DataView(b);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); d.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE'); str(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, 'data'); d.setUint32(40, pcm.length * 2, true);
+  new Int16Array(b, 44).set(pcm);
+  return new Blob([b], { type: 'audio/wav' });
+}
+async function audioURL(L) {
+  const snd = lineSound(L); if (!snd) return '';
+  return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(wavBlob(snd)); });
+}
+let playing = null;
+function playLine(L) {
+  const snd = lineSound(L); if (!snd || !Rec.ctx) return;
+  if (playing) { try { playing.stop(); } catch {} }
+  const [pcm, sr] = snd, buf = Rec.ctx.createBuffer(1, pcm.length, sr), ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const src = Rec.ctx.createBufferSource(); src.buffer = buf; src.connect(Rec.ctx.destination); src.start(); playing = src;
+}
+function renderAudioBtn() {
+  const b = $('#btnAudio'), L = W.view;
+  if (!b) return;
+  const snd = L && Rec.ctx ? lineSound(L) : null;
+  b.hidden = !L || !Rec.ctx || (S && S.vnAudio === 'off');
+  b.disabled = !snd;
+  b.textContent = snd ? `▶ ${(snd[0].length / snd[1]).toFixed(1)} s` : 'no voice';
+  b.title = snd ? 'Hear this line (A). This audio goes on the card.' : 'No voice found in this line, so its card gets no audio';
 }
 
 // ---------------- older lines: ← / → ----------------
@@ -537,6 +745,11 @@ $('#btnBox').onclick = () => drawMode(!$('#btnBox').dataset.on);
 $('#btnRead').onclick = () => { W.seen = []; if (W.cur) { W.cur.text = ''; showLine(W.cur); } readNow(); };
 $('#btnBd').onclick = () => renderBreakdown();
 $('#btnPrev').onclick = () => step(1);
+$('#btnAudio').onclick = () => playLine(W.view);
+$('#btnLineCard').onclick = async () => { const b = $('#btnLineCard'); b.disabled = true; await addCard({ kind: 'line' }); b.disabled = false; };
+// 🃏 Cards: which card types / decks you get (saved in Kotoba Mine)
+$('#btnCards').onclick = e => { e.stopPropagation(); const m = $('#cardsMenu'); m.hidden = !m.hidden; if (!m.hidden) KMCardTypes.render($('#cardsList'), send); };
+document.addEventListener('mousedown', e => { const m = $('#cardsMenu'); if (!m.hidden && !m.contains(e.target) && e.target !== $('#btnCards')) m.hidden = true; });
 $('#btnNext').onclick = () => step(-1);
 $('#btnFloat').onclick = float;
 $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused: not reading new text' : `Watching ${boxKey()}`); buttons(); };
@@ -550,7 +763,9 @@ function onKey(e) {
   else if (k === 'arrowright' && W.cur) fn = () => step(-1);
   else if (k === 'f' && W.box) fn = float;
   else if (k === 'p' && W.box) fn = () => $('#btnPause').click();
+  else if (k === 'a' && W.view) fn = () => playLine(W.view);
   else if (k === 'escape' && $('#btnBox').dataset.on && W.box) fn = () => drawMode(false);
+  else if (k === 'escape' && !$('#cardsMenu').hidden) fn = () => { $('#cardsMenu').hidden = true; };
   else if (k === 'escape' && pinned) fn = unpin;
   if (fn) { e.preventDefault(); fn(); }
 }
@@ -563,4 +778,4 @@ chrome.runtime.onMessage.addListener(msg => {
 });
 window.addEventListener('resize', () => { if ($('#screenWrap').classList.contains('drawing')) showSel(); });
 
-loadSettings().then(buttons);
+loadSettings().then(buttons); loadFixes();

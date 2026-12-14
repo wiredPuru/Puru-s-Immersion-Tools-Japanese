@@ -8,7 +8,7 @@ let fails = 0;
 const ok = (cond, name, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); if (!cond) fails++; };
 
 // mock AnkiConnect
-const anki = { notes: [], media: [], actions: [] };
+const anki = { notes: [], media: [], actions: [], deleted: [], browsed: [] };
 function ankiServer() {
   return new Promise(r => {
     const srv = http.createServer((req, res) => {
@@ -17,8 +17,10 @@ function ankiServer() {
         if (req.method !== 'POST') { res.end('{}'); return; }
         const j = JSON.parse(b), p = j.params || {}; anki.actions.push(j.action);
         let result = null;
-        if (j.action === 'modelNames') result = []; else if (j.action === 'deckNames') result = [];
-        else if (j.action === 'findNotes') result = anki.notes.filter(n => (p.query || '').includes('Word:' + n.fields.Word)).map((n, i) => 100 + i);
+        if (j.action === 'modelNames') result = []; else if (j.action === 'deckNames') result = ['Default', 'Kotoba Mine'];
+        else if (j.action === 'findNotes') { const m = /Word:([^"\s)]+)/.exec(p.query || ''); result = anki.notes.map((n, i) => !n.deleted && m && n.fields.Word === m[1] ? 1001 + i : -1).filter(i => i > 0); }
+        else if (j.action === 'deleteNotes') { anki.deleted.push(...p.notes); p.notes.forEach(id => { if (anki.notes[id - 1001]) anki.notes[id - 1001].deleted = true; }); }
+        else if (j.action === 'guiBrowse') anki.browsed.push(p.query);
         else if (j.action === 'storeMediaFile') { anki.media.push([p.filename, p.data.length]); result = p.filename; }
         else if (j.action === 'addNote') { anki.notes.push(p.note); result = 1000 + anki.notes.length; }
         res.end(JSON.stringify({ result, error: null }));
@@ -29,9 +31,10 @@ function ankiServer() {
 
 (async () => {
   const hubSrv = await hub(), ankiSrv = await ankiServer();
-  const ctx = await launch([KM, KMG], { viewport: { width: 1280, height: 900 } });
+  const ctx = await launch([KM, KMG], { viewport: { width: 1280, height: 900 }, args: ['--autoplay-policy=no-user-gesture-required'] });
+  let bdR = 'none'; // the breakdown's R: line (reading check)
   await ctx.route('https://api.anthropic.com/**', r => r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question\nN: Friendly tone.\nR: none' }], stop_reason: 'end_turn' }) }));
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.\nR: ' + bdR }], stop_reason: 'end_turn' }) }));
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -73,7 +76,12 @@ function ankiServer() {
       if (this.blink && Date.now() % 600 < 300) { g.fillStyle = '#ffd479'; g.font = '26px sans-serif'; g.fillText('▼', 1150, 650); }
     } };
     __game.draw(); setInterval(() => __game.draw(), 100);
-    const stream = c.captureStream(10);
+    // its sound: quiet music-like noise all the time, a "voice" (speech-band tone) when __voice(sec) is called
+    const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+    const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const noise = ac.createBufferSource(); noise.buffer = nb; noise.loop = true; const ng = ac.createGain(); ng.gain.value = 0.02; noise.connect(ng); ng.connect(dest); noise.start();
+    window.__voice = sec => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 220; g.gain.value = 0.25; o.connect(g); g.connect(dest); o.start(); o.stop(ac.currentTime + sec); };
+    const stream = new MediaStream([...c.captureStream(10).getVideoTracks(), ...dest.stream.getAudioTracks()]);
     navigator.mediaDevices.getDisplayMedia = async () => stream;
   });
   await page.click('#btnPick'); await sleep(800);
@@ -114,6 +122,9 @@ function ankiServer() {
   await sleep(500);
   const n = anki.notes[0];
   ok(!!n, 'Add to Anki made a note', n ? n.modelName + ' → ' + n.deckName : anki.actions.join(','));
+  ok(anki.notes.length === 1 && !n.fields.Audio, 'line without voice: no audio, no listening card', anki.notes.map(x => x.modelName).join(','));
+  ok(/no voice/.test(await page.$eval('#ankiBar', e => e.textContent)), 'card bar says listening was skipped', await page.$eval('#ankiBar', e => e.textContent));
+  ok(await page.$eval('#btnAudio', b => !b.hidden && b.disabled && /no voice/.test(b.textContent)), 'audio button: no voice');
   if (n) {
     ok(/\{\{c1::/.test(n.fields.Text), 'note has the cloze', n.fields.Text.slice(0, 80));
     ok(/<img src="kotobamine_/.test(n.fields.Picture) && anki.media.some(m => /\.jpg$/.test(m[0])), 'picture of the game is on the card');
@@ -127,6 +138,7 @@ function ankiServer() {
   await page.mouse.move(5, 5); await page.keyboard.press('b');
   for (let i = 0; i < 30; i++) { await sleep(300); if (/Senpai/.test(await page.$eval('#bd', e => e.innerText))) break; }
   ok(/Senpai, what are you doing/.test(await page.$eval('#bd', e => e.innerText)), 'breakdown shows');
+  ok(await page.$$eval('#bd details.bd-form', d => d.length === 1 && /Te-form/.test(d[0].textContent) && !d[0].open), 'grammar form dropdown (closed) under the note');
   await page.screenshot({ path: T + 'shot_watch_bd.png' });
   // add anyway, now with the breakdown: furigana + pitch colours like Kotoba Mine's own cards
   await page.click('#dict .btn.anki');
@@ -136,16 +148,81 @@ function ankiServer() {
   if (n2) {
     ok(/<ruby>先輩<rt>せんぱい<\/rt><\/ruby>/.test(n2.fields.Text) && /class="pa-/.test(n2.fields.Text), 'sentence has furigana and pitch colours', n2.fields.Text.slice(0, 120));
     ok(/<ruby>/.test(n2.fields.Breakdown) && /km-bd/.test(n2.fields.Breakdown), 'breakdown on the card has furigana', n2.fields.Breakdown.slice(0, 120));
+    ok(/class="km-form"/.test(n2.fields.Breakdown), 'card breakdown has the grammar form dropdown');
   }
 
   // the game moves on: new text is read on its own, the old line goes to Earlier lines
-  await page.evaluate(() => { __game.lines = ['ここは暗い。']; });
+  await page.evaluate(() => { __game.lines = ['ここは暗い。']; setTimeout(() => __voice(1.5), 400); });
   let hist = 0, tops2 = [];
   for (let i = 0; i < 40; i++) { await sleep(500); hist = await page.$$eval('#hist li', l => l.length); if (hist) break; }
   tops2 = await page.$$eval('#hits span', s => [...new Set(s.map(x => x.style.top))]);
   ok(hist === 1, 'new text is read when the box changes', 'history ' + hist);
   ok(tops2.length === 1, 'one line now', tops2.join(' '));
   ok(await page.$eval('#bd', e => e.innerText.trim() === ''), 'breakdown cleared for the new line');
+
+  // ---- line audio: the voice of this line, cut from the shared tab's sound ----
+  await sleep(2500);
+  const snd = await page.evaluate(() => ({ btn: $('#btnAudio').textContent, dis: $('#btnAudio').disabled, prev: !!lineSound(W.history[0]),
+    all: (() => { S.vnAudio = 'all'; const x = lineSound(W.history[0]); S.vnAudio = 'voice'; return x ? x[0].length / x[1] : 0; })() }));
+  const secs = parseFloat((snd.btn.match(/([\d.]+) s/) || [])[1]);
+  ok(!snd.dis && secs > 1.6 && secs < 2.6, 'voiced line found, trimmed to the voice', snd.btn);
+  ok(!snd.prev, 'the line before (no voice) stays without audio');
+  ok(snd.all > 0.5, '"whole stretch" setting keeps that line\'s sound anyway', snd.all.toFixed(1) + ' s');
+  // ＋ Line: whole line clozed, with the voice → Listening cloze too, and the line before as context
+  let nn = anki.notes.length;
+  await page.click('#btnLineCard');
+  for (let i = 0; i < 40 && anki.notes.length < nn + 2; i++) await sleep(250);
+  await sleep(300);
+  const made = anki.notes.slice(nn);
+  ok(made.length === 2 && made.some(x => /Listening Cloze/.test(x.modelName)), '＋ Line makes sentence + listening cloze cards', made.map(x => x.modelName).join(', '));
+  const lc = made[0];
+  if (lc) {
+    ok(/^\[sound:kotobamine_\d+\.mp3\]$/.test(lc.fields.Audio) && anki.media.some(m => /\d\.mp3$/.test(m[0])), 'card has the line audio as MP3', lc.fields.Audio);
+    ok(/class="km-ctx"/.test(lc.fields.Text) && /<br>\{\{c1::/.test(lc.fields.Text) && /\}\}$/.test(lc.fields.Text), 'line before is on the card, whole line clozed', lc.fields.Text.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '').slice(0, 80));
+  }
+  ok(/2 cards: whole line/.test(await page.$eval('#ankiBar', e => e.textContent)), 'card bar says what was made', await page.$eval('#ankiBar', e => e.textContent));
+  // Undo + Open in Anki
+  await page.click('#ankiBar button:text("Open in Anki")'); await sleep(500);
+  ok(anki.browsed.some(q => /^nid:\d+$/.test(q)), 'Open in Anki shows the note', anki.browsed.join());
+  await page.click('#ankiBar button:text("Undo")'); await sleep(800);
+  ok(anki.deleted.length === 2 && /Removed 2 cards/.test(await page.$eval('#ankiBar', e => e.textContent)), 'Undo deletes the cards it made', anki.deleted.join());
+  // breakdown of this line says 先輩 is read differently → fix bar; Fix this line saves it in Kotoba Mine
+  bdR = '先輩=せんばい';
+  await page.mouse.move(5, 5); await page.keyboard.press('b');
+  for (let i = 0; i < 30; i++) { await sleep(300); if (await page.$('#bd .fixbar')) break; }
+  ok(!!await page.$('#bd .fixbar'), 'reading mismatch shows the fix bar', await page.$eval('#bd', e => e.innerText.slice(0, 80)));
+  if (await page.$('#bd .fixbar')) {
+    await page.click('#bd .fixbar button.main'); await sleep(1000);
+    const fx = await kmSW.evaluate(async () => (await chrome.storage.local.get('wordFixes')).wordFixes);
+    const lineText = await page.evaluate(() => W.cur.text);
+    ok(fx && fx.lines && fx.lines[lineText] && fx.lines[lineText]['先輩'].reading === 'せんばい', 'fix saved to Kotoba Mine for this line');
+    ok(/<rt>せんばい<\/rt>/.test(await page.$eval('#line', e => e.innerHTML)) && !await page.$('#bd .fixbar'), 'furigana now shows the fixed reading');
+  }
+  bdR = 'none';
+  // chunk ＋ (second chunk: 何してるの？) → card with the chunk clozed and its meaning as the hint
+  nn = anki.notes.length;
+  const plus = await page.$$('#bd .mk');
+  ok(plus.length === 2, 'each breakdown chunk has a ＋');
+  if (plus[1]) await plus[1].click();
+  for (let i = 0; i < 40 && anki.notes.length < nn + 1; i++) await sleep(250);
+  await sleep(1500);
+  const ch = anki.notes[nn];
+  ok(ch && ch.fields.Word === '何してるの' && /\{\{c1::何[^？]*::what are you doing\?\}\}？/.test(ch.fields.Text.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '')), 'chunk card clozes the chunk with its meaning', ch ? ch.fields.Word + ' | ' + ch.fields.Text.replace(/<[^>]+>/g, '').slice(-60) : '');
+  // 🃏 Cards menu: same types/decks as Kotoba Mine
+  await page.click('#btnCards');
+  for (let i = 0; i < 20 && !(await page.$('#cardsList .ct-row')); i++) await sleep(250);
+  const rows = await page.$$eval('#cardsList .ct-row', r => r.map(x => x.textContent.trim()));
+  ok(rows.length >= 6 && rows.some(t => /Word recognition/.test(t)), 'Cards menu lists the card types', rows.length + ' types');
+  await page.screenshot({ path: T + 'shot_watch_cards.png' });
+  await page.$$eval('#cardsList .ct-row', r => { const row = r.find(x => /Word recognition/.test(x.textContent)); row.querySelector('input[type=checkbox]').click(); const d = row.querySelector('.ct-deck'); d.value = 'Games::Words'; d.dispatchEvent(new Event('change')); });
+  await sleep(600);
+  const kst = await kmSW.evaluate(async () => (await chrome.storage.local.get('settings')).settings);
+  ok(kst.ct_word === true && kst.ctDeck_word === 'Games::Words', 'changing a type there saves it in Kotoba Mine', JSON.stringify({ w: kst.ct_word, d: kst.ctDeck_word }));
+  await page.keyboard.press('Escape'); await sleep(200);
+  ok(await page.$eval('#cardsMenu', m => m.hidden), 'Esc closes the Cards menu');
+  // turn Word recognition back off so later cards stay the same
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings; s.ct_word = false; await chrome.storage.local.set({ settings: s }); });
+  await page.screenshot({ path: T + 'shot_watch_audio.png' });
   // ← / →: older lines come back with their picture, words and breakdown; ↑ = breakdown
   await page.mouse.move(5, 5);
   await page.keyboard.press('ArrowLeft'); await sleep(300);
@@ -192,6 +269,9 @@ function ankiServer() {
   // settings section
   await pop.goto(`chrome-extension://${KMG_ID}/popup.html?full=1#game`); await sleep(800);
   ok(await pop.$eval('#vnSeg', e => e.value === '10'), 'Game window settings in the popup');
+  ok(await pop.$eval('#vnAudio', e => e.value === 'voice') && await pop.$eval('#vnCtxBefore', e => e.value === '1'), 'audio + context settings in the popup');
+  for (let i = 0; i < 20 && !(await pop.$('#cardTypes .ct-row')); i++) await sleep(250);
+  ok(await pop.$$eval('#cardTypes .ct-row', r => r.length >= 6), 'popup has the Cards section');
   await pop.screenshot({ path: T + 'shot_watch_settings.png', fullPage: true });
   ok(!log.length, 'no page errors', log.join(' | '));
   await ctx.close(); hubSrv.close(); ankiSrv.close();
