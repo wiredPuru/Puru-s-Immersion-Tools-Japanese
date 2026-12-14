@@ -11,6 +11,7 @@ const DEFAULTS = {
   order: 'rtl', maxPages: 50,
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
+  vnSeg: 10, vnLines: 'auto', vnMarkNew: false, vnPic: 'window', vnAutoBd: false,
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -191,8 +192,8 @@ async function popupCmd(cmd) {
   const ping = () => chrome.tabs.sendMessage(t.id, { type: 'mm-ping' }).then(r => !!(r && r.ok), () => false);
   if (!(await ping())) {
     try {
-      const [{ result: hasLib } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => typeof JA !== 'undefined' });
-      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: hasLib ? ['content.js'] : ['lib/japanese.js', 'content.js'] });
+      const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'content.js'].filter(Boolean) });
     } catch (e) {
       throw new Error("Kotoba Manga can't run on this page (browser pages, the extension store and some PDF viewers are off limits).");
     }
@@ -201,6 +202,15 @@ async function popupCmd(cmd) {
     if (!ok) throw new Error('The page did not answer. Refresh it and try again.');
   }
   await chrome.tabs.sendMessage(t.id, msg).catch(() => {});
+  return { ok: true };
+}
+
+// Game window page (visual novels): one tab, reused
+async function openWatch() {
+  const url = chrome.runtime.getURL('watch.html');
+  const [t] = await chrome.tabs.query({ url });
+  if (t) { await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }).catch(() => {}); }
+  else await chrome.tabs.create({ url });
   return { ok: true };
 }
 
@@ -229,6 +239,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return { id, version: hello && hello.version, error: err };
     })());
     case 'mm-open-km': return go(km({ type: 'km-open' }));
+    case 'mm-anki': return go(km({ type: 'km-add-card', ...msg.card }, 180000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
+    case 'mm-open-watch': return go(openWatch());
     case 'mm-popup-cmd': return go(popupCmd(msg.cmd));
     default: return false;
   }

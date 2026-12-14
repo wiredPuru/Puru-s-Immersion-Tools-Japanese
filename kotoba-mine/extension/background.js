@@ -1,5 +1,5 @@
 // Shared helpers for the Kotoba Everywhere link (js/external.js).
-try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
+try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/anki.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
 
 // Opens (or focuses) the player when the toolbar icon is clicked.
 chrome.action.onClicked.addListener(async () => {

@@ -23,6 +23,7 @@
   .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; grid-column: 1 / -1; }
   .shapes button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: 12px; }
   .cmdErr { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #3a1018; color: #ffb3c0; font-size: 12px; }
+  .acts .wide { grid-column: 1 / -1; }
   .hint { color: #8b8d99; font-size: 11px; margin: 4px 0 0; }
 </style></head>
 <body>
@@ -33,6 +34,7 @@
   <button class="main" data-cmd="run">Read &amp; translate<kbd id="kRun"></kbd></button>
   <button data-cmd="hide">Hide / show overlays<kbd id="kHide"></kbd></button>
   <button data-cmd="clear">Clear this page</button>
+  <button id="openWatch" class="wide">🎮 Game window (visual novels)</button>
 </div>
 <div class="cmdErr" id="cmdErr" hidden></div>
 <div class="status" id="status"><div>Checking…</div></div>
@@ -82,6 +84,15 @@
   <label class="row">Underline new / learning words <input type="checkbox" id="underline"></label>
   <label class="row">Largest text size (px) <input type="number" id="fontMax" min="10" max="60"></label>
   <label class="row">Reading order <select id="order"><option value="rtl">Manga (right → left)</option><option value="ltr">Left → right</option></select></label>
+</fieldset>
+
+<fieldset id="game"><legend>GAME WINDOW</legend>
+  <label class="row">Find lines of text <select id="vnLines"><option value="auto">Auto (each line on its own)</option><option value="one">All as one line</option><option value="off">Off: read the whole box at once</option></select></label>
+  <label class="row">Read lines in pieces of about <span><input type="number" id="vnSeg" min="3" max="40"> characters</span></label>
+  <label class="row">Underline new words on the game <input type="checkbox" id="vnMarkNew"></label>
+  <label class="row">Breakdown every new line <input type="checkbox" id="vnAutoBd"></label>
+  <label class="row">Card picture <select id="vnPic"><option value="window">Whole game window</option><option value="box">Just the text box</option><option value="none">None</option></select></label>
+  <p class="hint">Keys on the Game window page: R read again · B breakdown · F float over the game · P pause.</p>
 </fieldset>
 
 <fieldset><legend>HOTKEYS</legend>

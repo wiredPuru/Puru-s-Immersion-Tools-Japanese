@@ -16,11 +16,13 @@ async function save(patch) {
 
 async function init() {
   S = await send({ type: 'mm-settings' });
-  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
+  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality', 'vnLines', 'vnPic']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
   for (const id of ['deeplKey', 'kmId', 'bdAnthropicKey', 'bdAnthropicModel', 'bdOpenaiBase', 'bdOpenaiKey', 'bdOpenaiModel']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
-  for (const id of ['fontMax', 'maxPages']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
+  for (const id of ['fontMax', 'maxPages', 'vnSeg']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   $('jpOnly').checked = !!S.jpOnly; $('jpOnly').onchange = () => save({ jpOnly: $('jpOnly').checked });
-  $('underline').checked = !!S.underline; $('underline').onchange = () => save({ underline: $('underline').checked });
+  for (const id of ['underline', 'vnMarkNew', 'vnAutoBd']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
+  $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
+  if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
   drawKeys();
   const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });
   $('bdBy').addEventListener('change', bdShow); $('bdFallback').addEventListener('change', bdShow); bdShow();

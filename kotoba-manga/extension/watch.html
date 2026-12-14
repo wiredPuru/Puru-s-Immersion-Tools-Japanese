@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Kotoba Manga · Game window</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="card.css">
+<link rel="stylesheet" href="watch.css">
+</head>
+<body>
+<header id="bar">
+  <img src="icons/icon32.png" alt=""><b>Game window</b>
+  <button id="btnPick" class="main">Pick window</button>
+  <button id="btnBox" disabled>Draw box</button>
+  <button id="btnRead" disabled title="Read the box again (R)">↻ Read</button>
+  <button id="btnBd" disabled title="Breakdown of this line (B)">Breakdown</button>
+  <button id="btnFloat" disabled title="Always-on-top window to put over the game (F)">⧉ Float over game</button>
+  <button id="btnPause" disabled title="Stop watching for new text (P)">Pause</button>
+  <button id="btnSet" title="Settings">⚙</button>
+  <span id="status" role="status"></span>
+</header>
+<main>
+  <section id="pickView">
+    <div id="screenWrap"><video id="screen" muted playsinline></video><div id="drawLayer"><div id="sel" hidden></div></div></div>
+    <p id="empty" class="empty">Pick the game window, then drag a box over its text.</p>
+  </section>
+  <section id="readView" hidden>
+    <div id="lensWrap">
+      <div id="lens"><canvas id="lensCv"></canvas><div id="hits" lang="ja"></div></div>
+      <div id="panel">
+        <div id="line" lang="ja"></div>
+        <div id="bd"></div>
+        <div id="dict"></div>
+        <details id="histBox" hidden><summary>Earlier lines</summary><ol id="hist" lang="ja"></ol></details>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="lib/japanese.js"></script>
+<script src="lib/card.js"></script>
+<script src="watch.js"></script>
+</body></html>
