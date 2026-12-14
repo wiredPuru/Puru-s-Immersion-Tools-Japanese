@@ -393,6 +393,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.37.1 — API model is a list
+
+- Settings › AI › **API model** is now a dropdown of the models your API key can use (asked from Anthropic's model list when you open Settings or change the key, cached a day; only the last 6 characters of the key are kept with the cache). Without a key it lists Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5. Your saved model stays selected even if it isn't in the list, and "Other (type a model id)…" takes any id.
+- Test: `test/apimodels.js`.
 ## 0.37.0 — Game cards: line audio, chunk and line cards, context, Undo
 
 - Kotoba Manga 1.8's Game window can send the line's **voice** (cut from a shared Chrome tab): it goes in the Audio field as MP3, so

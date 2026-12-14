@@ -57,7 +57,7 @@ IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders
 
 `showKey(name)` turns a file name into a per-show key (used by wordFixes, speakerAI, showTitles).
 
-Also `noiseWords[showKey]` {skip:{word:name|sound|cry}, asked} (AI, `noiseAuto` from analyzeEpisode when settings.skipNoise; `isMineable` skips them and name fixes), `namesIgnored` (names already marked IGNORED by `ignoreNames`, so an unmark sticks), `minedLines` (every card's line: video, dir, audio track, times incl. offset, ja/en, prev/next; logged by `mineLog` in makeCard, not for clip cards) and `immersionMade` (immersion videos made).
+Also `apiModels` {at, key: last 6 chars, ids} (Settings › AI model list from GET /v1/models, `loadApiModels`/`fillModelSelect`), `noiseWords[showKey]` {skip:{word:name|sound|cry}, asked} (AI, `noiseAuto` from analyzeEpisode when settings.skipNoise; `isMineable` skips them and name fixes), `namesIgnored` (names already marked IGNORED by `ignoreNames`, so an unmark sticks), `minedLines` (every card's line: video, dir, audio track, times incl. offset, ja/en, prev/next; logged by `mineLog` in makeCard, not for clip cards) and `immersionMade` (immersion videos made).
 
 ## Main flows
 

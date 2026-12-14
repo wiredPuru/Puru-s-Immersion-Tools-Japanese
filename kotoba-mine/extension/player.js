@@ -5430,6 +5430,7 @@ $('#cardTypeList').innerHTML = Object.entries(Anki.TYPES).filter(([, T]) => !T.h
   `<div class="ct-row"><label class="chk"><input type="checkbox" name="ct_${id}"> ${esc(T.label)}</label>
    <input name="ctDeck_${id}" placeholder="${esc(T.deck ? 'Deck::' + T.deck : 'Deck')}" title="Deck for this type. Empty = your deck${T.deck ? '::' + esc(T.deck) : ''}"></div>`).join('');
 $('#btnSettings').onclick = () => {
+  fillModelSelect(); loadApiModels();
   for (const el of form.elements) {
     if (!el.name || !(el.name in S.settings)) continue;
     if (el.type === 'checkbox') el.checked = !!S.settings[el.name]; else el.value = S.settings[el.name];
@@ -5484,6 +5485,7 @@ $('#dlgSettings').addEventListener('close', () => {
     if (!el.name || !(el.name in DEFAULTS)) continue;
     S.settings[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value.trim();
   }
+  if (!S.settings.apiModel || S.settings.apiModel === '__other') S.settings.apiModel = DEFAULTS.apiModel;
   form.querySelectorAll('[data-hk]').forEach(inp => S.settings.hotkeys[inp.dataset.hk] = inp.dataset.key);
   const jo = +form.elements._jpOff.value || 0, eo = +form.elements._enOff.value || 0;
   if (Math.abs(jo - S.offset) > 0.001) nudge(jo - S.offset);
@@ -6582,3 +6584,46 @@ $('#noiseList').addEventListener('click', async e => {
   if (e.target.id === 'noiseAgain' && S.noise) { S.noise.asked = []; await noiseSave(); $('#noiseList').textContent = 'Asking…'; await noiseAuto(true); renderNoiseList(); }
 });
 $('#skipNoiseTx').onchange = e => { S.settings.skipNoise = e.target.checked; saveSettings(); noiseRefresh(); if (e.target.checked) noiseAuto(); };
+
+
+// ---------- 0.35.2 API model: a list of the models your key can use (Anthropic GET /v1/models), cached; "Other…" takes any id ----------
+const MODEL_FALLBACK = [{ id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' }, { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' }];
+let apiModelList = null;
+function fillModelSelect(models) {
+  const sel = $('#apiModelSel'); if (!sel) return;
+  models = models || apiModelList || MODEL_FALLBACK;
+  const keep = sel.value || S.settings.apiModel, cur = S.settings.apiModel;
+  const list = [...models];
+  for (const id of [cur, keep]) if (id && id !== '__other' && !list.some(m => m.id === id)) list.push({ id, name: id + ' (your choice)' });
+  sel.innerHTML = list.map(m => `<option value="${esc(m.id)}">${esc(m.name && m.name !== m.id ? `${m.name} · ${m.id}` : m.id)}</option>`).join('') + '<option value="__other">Other (type a model id)…</option>';
+  sel.value = keep && keep !== '__other' ? keep : cur;
+  $('#apiModelOtherBox').hidden = true;
+}
+async function loadApiModels(force) {
+  const st = await chrome.storage.local.get('apiModels'), c = st.apiModels;
+  if (c && c.ids && c.ids.length) { apiModelList = c.ids; fillModelSelect(); }
+  const key = ((form.elements.apiKey && form.elements.apiKey.value) || S.settings.apiKey || '').trim();
+  if (!key || (!force && c && c.key === key.slice(-6) && Date.now() - c.at < 864e5)) return;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(j.data)) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
+    const ids = j.data.filter(m => /^claude/.test(m.id)).map(m => ({ id: m.id, name: m.display_name || m.id }));
+    if (!ids.length) return;
+    apiModelList = ids; fillModelSelect();
+    await chrome.storage.local.set({ apiModels: { at: Date.now(), key: key.slice(-6), ids } });
+  } catch (e) { console.warn('models list', e); }
+}
+$('#apiModelSel').addEventListener('change', e => {
+  const other = e.target.value === '__other';
+  $('#apiModelOtherBox').hidden = !other;
+  if (other) { $('#apiModelOther').value = ''; $('#apiModelOther').focus(); }
+});
+$('#apiModelOther').addEventListener('change', e => {
+  const id = e.target.value.trim(); if (!id) return;
+  const sel = $('#apiModelSel');
+  if (![...sel.options].some(o => o.value === id)) sel.add(new Option(id, id), sel.options[sel.options.length - 1]);
+  sel.value = id; $('#apiModelOtherBox').hidden = true;
+  sel.dispatchEvent(new Event('input', { bubbles: true }));
+});
+form.elements.apiKey && form.elements.apiKey.addEventListener('change', () => loadApiModels(true));

@@ -385,7 +385,8 @@
       <label>Companion artifact link <input name="companionUrl" placeholder="https://claude.ai/artifact/..."></label>
       <label>API key <input name="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <div class="row">
-        <label>API model <input name="apiModel"></label>
+        <label>API model <select name="apiModel" id="apiModelSel"></select></label>
+        <label id="apiModelOtherBox" hidden>Model id <input id="apiModelOther" placeholder="claude-…" autocomplete="off"></label>
         <label>Effort <select name="apiEffort"><option>low</option><option>medium</option><option>high</option></select></label>
       </div>
       <label class="chk"><input type="checkbox" name="autoBreakdownAI"> Ask AI automatically when the breakdown panel opens</label>
