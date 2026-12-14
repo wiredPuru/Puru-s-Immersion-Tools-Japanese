@@ -16,7 +16,7 @@ async function save(patch) {
 
 async function init() {
   S = await send({ type: 'mm-settings' });
-  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality', 'vnLines', 'vnPic', 'vnAudio', 'vnHover', 'vnStrip', 'vnRec']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
+  for (const id of ['mode', 'translator', 'modal', 'modalFuri', 'bdBy', 'bdFallback', 'show', 'theme', 'furigana', 'order', 'quality', 'vnLines', 'vnPic', 'vnAudio', 'vnHover', 'vnStrip', 'vnRec', 'vnOutline']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: $(id).value }).then(status); }
   for (const id of ['deeplKey', 'kmId', 'bdAnthropicKey', 'bdAnthropicModel', 'bdOpenaiBase', 'bdOpenaiKey', 'bdOpenaiModel']) { $(id).value = S[id] || ''; $(id).onchange = () => save({ [id]: $(id).value.trim() }).then(status); }
   for (const id of ['vnCtxBefore', 'vnCtxAfter']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(0, Math.min(3, +$(id).value || 0)) }); }
   for (const id of ['fontMax', 'maxPages', 'vnSeg', 'vnHistory']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
