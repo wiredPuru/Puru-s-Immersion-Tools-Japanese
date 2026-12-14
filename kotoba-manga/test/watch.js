@@ -53,8 +53,9 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   const hubSrv = await hub(), ankiSrv = await ankiServer(), vnSrv = await vnServer();
   const ctx = await launch([KM, KMG], { viewport: { width: 1280, height: 900 }, args: ['--autoplay-policy=no-user-gesture-required'] });
   let bdR = 'none'; // the breakdown's R: line (reading check)
-  await ctx.route('https://api.anthropic.com/**', r => r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.\nR: ' + bdR }], stop_reason: 'end_turn' }) }));
+  const bdAsked = []; // what each breakdown request asked about
+  await ctx.route('https://api.anthropic.com/**', r => { try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.\nR: ' + bdR }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -70,7 +71,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
     await p0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
   await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, settings: { ...s, aiMode: 'apikey', apiKey: 'test-key', wordAudio: false } }); });
-  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', bdBy: 'kmai', bdFallback: 'none' } }));
+  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', bdBy: 'kmai', bdFallback: 'none', vnStrip: 'on', vnAutoBd: false } }));
 
   // the "YouTube" tab with the playthrough
   const vp = await ctx.newPage();
@@ -111,7 +112,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   const at = (x, y) => [vr.x + x * vr.k, vr.y + y * vr.k];
   await page.mouse.move(...at(90, 505)); await page.mouse.down(); await page.mouse.move(...at(1190, 685), { steps: 8 }); await page.mouse.up();
   let hits = [];
-  for (let i = 0; i < 60; i++) { await sleep(500); hits = await page.$$eval('#hits span', s => s.map(x => ({ t: x.textContent, top: x.style.top, left: x.style.left, cls: x.className }))); if (hits.length) break; }
+  for (let i = 0; i < 60; i++) { await sleep(500); hits = await page.$$eval('#hits span', s => s.map(x => ({ t: x.textContent, top: x.style.top, left: x.style.left, cls: x.className }))); if (hits.length && !/Reading/.test(await page.$eval('#status', e => e.textContent))) break; }
   ok(hits.length > 0, 'text read and the invisible layer is placed', hits.length + ' characters');
   const tops = [...new Set(hits.map(h => h.top))];
   ok(tops.length === 2, 'two lines of text found', tops.join(' '));
@@ -230,7 +231,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
     ok(/^\[sound:kotobamine_\d+\.mp3\]$/.test(lc.fields.Audio) && anki.media.some(m => /\d\.mp3$/.test(m[0])), 'card has the line audio as MP3', lc.fields.Audio);
     ok(/class="km-ctx"/.test(lc.fields.Text) && /<br>\{\{c1::/.test(lc.fields.Text) && /\}\}$/.test(lc.fields.Text), 'line before is on the card, whole line clozed', lc.fields.Text.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '').slice(0, 80));
   }
-  ok(/2 cards: whole line/.test(await page.$eval('#ankiBar', e => e.textContent)), 'card bar says what was made', await page.$eval('#ankiBar', e => e.textContent));
+  ok(/2 cards: whole sentence/.test(await page.$eval('#ankiBar', e => e.textContent)), 'card bar says what was made', await page.$eval('#ankiBar', e => e.textContent));
   // Undo + Open in Anki
   await page.click('#ankiBar button:text("Open in Anki")'); await sleep(500);
   ok(anki.browsed.some(q => /^nid:\d+$/.test(q)), 'Open in Anki shows the note', anki.browsed.join());
@@ -238,8 +239,11 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   ok(anki.deleted.length === 2 && /Removed 2 cards/.test(await page.$eval('#ankiBar', e => e.textContent)), 'Undo deletes the cards it made', anki.deleted.join());
   // breakdown of this line says 先輩 is read differently → fix bar; Fix this line saves it in Kotoba Mine
   bdR = '先輩=せんばい';
+  await page.evaluate(() => BDC.clear()); // breakdowns are kept per sentence; ask again
   await page.mouse.move(5, 5); await page.keyboard.press('b');
   for (let i = 0; i < 30; i++) { await sleep(300); if (await page.$('#bd .fixbar')) break; }
+  { const q = (bdAsked[bdAsked.length - 1] || '').replace(/\\n/g, '\n'), tgt = (q.match(/TARGET: ([^"\n]*)/) || [])[1];
+    ok(tgt === '先輩、何してるの？' && /Previous lines: 先輩、何してるの？/.test(q), 'breakdown is for the one sentence, the one before as context', tgt); }
   ok(!!await page.$('#bd .fixbar'), 'reading mismatch shows the fix bar', await page.$eval('#bd', e => e.innerText.slice(0, 80)));
   if (await page.$('#bd .fixbar')) {
     await page.click('#bd .fixbar button.main'); await sleep(1000);
