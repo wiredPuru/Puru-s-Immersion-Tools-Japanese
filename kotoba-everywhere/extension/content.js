@@ -8,7 +8,7 @@
   const HOST = location.hostname;
   const WORD_RE = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION', 'CODE', 'PRE', 'KBD', 'SAMP', 'VAR', 'SVG', 'MATH', 'CANVAS', 'IFRAME', 'TEMPLATE', 'RUBY', 'RT']);
-  const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false },
+  const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false, COMMON: false }, commonTop: 2000,
     furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [] };
   let S = DEFAULTS;
   const cache = new Map(); // lowercase word -> { known: [...analyses] | null, kata: string | null }
@@ -18,14 +18,14 @@
   // ---------- settings ----------
   const isOn = s => s.enabled && !(s.disabledSites || []).includes(HOST);
   function applySettings(s) {
-    const was = JSON.stringify([S.types, S.statuses, S.katakana, S.guessAmbiguous, S.excludedEn, S.excludedJa]);
+    const was = JSON.stringify([S.types, S.statuses, S.commonTop, S.katakana, S.guessAmbiguous, S.excludedEn, S.excludedJa]);
     S = { ...DEFAULTS, ...s, types: { ...DEFAULTS.types, ...s.types }, statuses: { ...DEFAULTS.statuses, ...s.statuses } };
     const root = document.documentElement;
     root.classList.toggle('ke-spaced', !!S.wideSpaces);
     root.classList.toggle('ke-furi-hover', S.furigana === 'hover');
     root.classList.toggle('ke-furi-off', S.furigana === 'off');
     root.classList.toggle('ke-pitch', !!S.pitchColors);
-    const changed = was !== JSON.stringify([S.types, S.statuses, S.katakana, S.guessAmbiguous, S.excludedEn, S.excludedJa]);
+    const changed = was !== JSON.stringify([S.types, S.statuses, S.commonTop, S.katakana, S.guessAmbiguous, S.excludedEn, S.excludedJa]);
     if (changed) cache.clear();
     if (!isOn(S)) stop();
     else if (active && changed) refresh();
@@ -87,6 +87,8 @@
         if (slot === 'A' && cls === 'v' && !['ing', 'pp', 'past'].includes(a.infl)) continue;
         if (slot === 'A' && cls === 'n') continue;
         if (a.infl === 's3' && slot !== 'V' && (prevIsVerb || slot === 'N')) continue;
+        // "my family lives in", "she works at": an -s word followed by in/at/the… is a verb, not a plural (命)
+        if (a.infl === 'pl' && slot !== 'N' && prev[0] && !prevIsVerb && nextTok && (EN.PREP.has(nextTok) || EN.DET.has(nextTok) || nextTok === 'to' || nextTok === 'here' || nextTok === 'there')) continue;
         opts.push({ a, c });
       }
     }
@@ -464,7 +466,7 @@
       }
       return sec;
     }
-    function statusText(st) { return st === 'KNOWN' ? 'Known' : st === 'LEARNING' ? 'Learning' : st === 'IGNORED' ? 'Ignored' : 'New'; }
+    function statusText(st) { return st === 'KNOWN' ? 'Known' : st === 'LEARNING' ? 'Learning' : st === 'IGNORED' ? 'Ignored' : st === 'COMMON' ? 'New · common noun' : 'New'; }
 
     async function show(w, data) {
       ensure();

@@ -8,7 +8,7 @@ importScripts('lib/english.js', 'lib/japanese.js');
 
 const DEFAULTS = {
   enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true },
-  statuses: { KNOWN: true, LEARNING: false }, furigana: 'on', pitchColors: false,
+  statuses: { KNOWN: true, LEARNING: false, COMMON: false }, commonTop: 2000, furigana: 'on', pitchColors: false,
   katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [], kmId: '',
 };
 const getSettings = async () => { const s = await chrome.storage.sync.get(DEFAULTS); s.types = { ...DEFAULTS.types, ...s.types }; s.statuses = { ...DEFAULTS.statuses, ...s.statuses }; return s; };
@@ -225,10 +225,49 @@ function kataLookup(dict, w) {
   return null;
 }
 
+// ---------------- common nouns (exposure) ----------------
+// "Common nouns" in the popup: the most common Japanese nouns, known or not, for constant exposure.
+// Only plain one-meaning ones: the English word is the noun's FIRST meaning, and no more common word
+// has that as its main meaning (so "house" → 家, never 宅). Same skip lists as your own words.
+// one-kanji words with many uses (者 "person", 方 "direction", 彼 "boyfriend", 中 "medium") read wrong in English text
+const COMMON_SKIP = new Set('一 君 中 者 方 用 別 元 彼 彼女 点 眼 外 時 自ら 気 後ろ 部分 女 男 人 力 所 物 事 上 下 前 後 内 間 様 先 分 子 他 的 化 性 際 側 大体 男子 新 系 型 例 万 全て 総て'.split(' '));
+const commonCache = new Map(); // top → { en: {word: [cand]} }
+async function commonIndex(top) {
+  if (commonCache.has(top)) return commonCache.get(top);
+  const jm = await loadJM();
+  const en = {};
+  jm.entries.forEach(([kanji, kana, rank, senses, jr], ei) => {
+    if (!jr || jr > top || !senses.length) return;
+    const [posStr, uk, glosses] = senses[0];
+    const codes = posStr.split(' ');
+    if (!codes.includes('n') || codes.some(c => /^(v|adj|adv|pn|prt|conj|int|exp|suf|pref|ctr|num)/.test(c) && c !== 'vs')) return;
+    if (/\(/.test(glosses[0])) return; // "home (of something)": not plain
+    const key = cleanGloss(glosses[0], 'n', 'n');
+    if (!key || key.length < 3 || EN.STOP.has(key) || EN.AMBIGUOUS.has(key) || EN.MAIN_ONLY.has(key) || /^[A-Z]/.test(glosses[0])) return;
+    const pm = jm.primary.get(key);
+    if (!pm || pm.n !== jr) return; // a more common word owns this meaning
+    // also a common verb or adjective in English ("work", "use", "answer", "best"): the page often means that
+    if ((pm.v && pm.v < top * 3) || (pm.a && pm.a < top * 3) || (pm.d && pm.d < top * 3)) return;
+    if (kanji.some(k => COMMON_SKIP.has(k))) return;
+    // "left" (leave), "biggest" (big): the English word is mostly a form of another word
+    if (EN.analyze(key).some(a => a.lemma !== key && ['past', 'pp', 'est', 'er', 'ing'].includes(a.infl) && a.lemma.length > 2 && (jm.primary.get(a.lemma) || {}).v | (jm.primary.get(a.lemma) || {}).a)) return;
+    const rd = JA.kataToHira(kana[0] || '');
+    const disp = kanji.length && !uk ? kanji[0] : (kana[0] || kanji[0]);
+    if (!disp || (en[key] && en[key].length)) return;
+    const score = 1 + Math.max(0, Math.min(6, Math.log2(jr / 500))); // just behind your own words
+    en[key] = [[disp, JA.hasKanji(disp) ? rd : '', 'n', 'n', score, 'COMMON', disp, ei, null, null, 0, 0]];
+  });
+  const out = { en, count: Object.keys(en).length };
+  commonCache.set(top, out);
+  return out;
+}
+
 // ---------------- answering pages ----------------
 async function lookupWords(words, s) {
   const out = { known: {}, kata: {} };
-  const idx = await loadIndex();
+  const idx0 = await loadIndex();
+  const common = s.statuses.COMMON && s.types.n ? await commonIndex(s.commonTop || 2000) : null;
+  const idx = idx0 || (common ? { en: {} } : null);
   if (idx) {
     const exEn = new Set(s.excludedEn), exJa = new Set(s.excludedJa);
     for (const w of words) {
@@ -237,6 +276,11 @@ async function lookupWords(words, s) {
       for (const a of EN.analyze(w)) {
         if (exEn.has(a.lemma)) continue;
         let list = (idx.en[a.lemma] || []).filter(c => s.statuses[c[5]] && !exJa.has(c[6]) && EN.INFL_CLASS[a.infl].includes(c[2]));
+        // a common noun you haven't marked (a word you know or are learning shows as itself)
+        if (common && common.en[a.lemma] && EN.INFL_CLASS[a.infl].includes('n')) {
+          const mine = new Set((idx.en[a.lemma] || []).map(c => c[6]));
+          for (const c of common.en[a.lemma]) if (!mine.has(c[6]) && !exJa.has(c[6])) list.push(c);
+        }
         // "trying" as an adjective (切ない) only when that's the word's main meaning
         if (a.infl === 'base' && /(ing|ed)$/.test(w)) list = list.filter(c => c[11] === 0);
         // an inflected reading ("people" → person) ranks a bit below a direct one
@@ -278,6 +322,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'ke-card': return go(cardInfo(msg));
     case 'ke-audio': return go(km({ type: 'km-audio', word: msg.form, reading: msg.reading, accent: msg.accent }).then(async r => { if (r.url) await playAudio(r.url); return r.url ? { ok: true, source: r.source } : { none: true }; }));
     case 'ke-mark': return go(km({ type: 'km-mark', word: msg.form, status: msg.status }).then(async r => { build(true).catch(() => {}); return r; }));
+    case 'ke-common': return go(commonIndex(msg.top || 2000).then(c => ({ count: c.count })));
     case 'ke-build': return go(build(!!msg.force).then(i => ({ ok: true, count: i.count, mapped: i.mapped, keys: i.keys })));
     case 'ke-status': return go((async () => {
       const id = await findKM(); let hello = null, err = null;
@@ -294,7 +339,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender) => {
   if (msg && msg.type === 'km-changed' && sender.id === kmIdCache) build(false).catch(() => {});
 });
 chrome.storage.onChanged.addListener((ch, area) => {
-  if (area === 'sync' && ('statuses' in ch || 'excludedEn' in ch || 'excludedJa' in ch)) broadcast({ type: 'ke-refresh' });
+  if (area === 'sync' && ('statuses' in ch || 'commonTop' in ch || 'excludedEn' in ch || 'excludedJa' in ch)) broadcast({ type: 'ke-refresh' });
   if (area === 'sync' && 'kmId' in ch) { kmIdCache = null; build(true).catch(() => {}); }
 });
 chrome.runtime.onInstalled.addListener(() => { chrome.alarms.create('ke-sync', { periodInMinutes: 30 }); build(false).catch(() => {}); });
