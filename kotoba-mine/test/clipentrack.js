@@ -30,23 +30,28 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   };
   await setup();
   await make();
-  const build = en => v(en => { const a = S.clipCmdArgs; const keep = S.enCues; if (!en) S.enCues = null;
-    const want = { ...a.want, video: true, soft: true, srt: true, burn: 'none', audio: false };
-    try { return clipFfmpeg(a.list.slice(0, 1), a.name, want); } finally { S.enCues = keep; } }, en);
+  const build = (en, extra = {}) => v(([en, extra]) => { const a = S.clipCmdArgs; const keep = S.enCues; if (!en) S.enCues = null;
+    const want = { ...a.want, video: true, soft: true, srt: true, burn: 'none', audio: false, srtEn: true, ...extra };
+    try { return clipFfmpeg(a.list.slice(0, 1), a.name, want); } finally { S.enCues = keep; } }, [en, extra]);
   const cmd = await build(true);
   check('English srt written next to the Japanese one', /km_clip01\.en\.srt <<'KM_SUB_END'\n1\n[^\n]+\nEnglish line 1/.test(cmd));
   check('video gets both tracks, Japanese default', /-map 1:0 -map 2:0 .*language=jpn.*title=Japanese.*-disposition:s:0 default.*language=eng.*title=English/.test(cmd));
   check('.en.srt file saved with the clip', /cp km_clip01\.en\.srt '[^']+\.en\.srt'/.test(cmd));
+  const cmdEn = await build(true, { video: false, soft: false, srt: false });
+  check('English .srt alone (no video, no Japanese .srt)', /cp km_clip01\.en\.srt '[^']+\.en\.srt'/.test(cmdEn) && !/mv km_clip01\.ja\.srt/.test(cmdEn));
+  const cmdNoEn = await build(true, { srtEn: false });
+  check('English .srt box off: no .en.srt file, track still there', !/cp km_clip01\.en\.srt/.test(cmdNoEn) && /-map 2:0/.test(cmdNoEn));
   // no English loaded → Japanese only, as before
   const cmd2 = await build(false);
-  check('without English: Japanese track only', !/en\.srt/.test(cmd2) && /-map 1:0 -c:s mov_text/.test(cmd2));
+  check('without English: Japanese track only', !/cat > km_clip01\.en\.srt|-i km_clip01\.en\.srt/.test(cmd2) && /-map 1:0 -c:s mov_text/.test(cmd2));
 
   if (cp.spawnSync('which', ['ffprobe']).status === 0) {
     const dir = '/tmp/km-entrack-run-' + Date.now(); fs.mkdirSync(dir); fs.copyFileSync(out + 'clips.webm', dir + '/clips.webm');
     const r = cp.spawnSync('bash', ['-c', cmd.replace(/^.*Video folder.*$/m, '')], { cwd: dir, env: { ...process.env, HOME: dir }, encoding: 'utf8', timeout: 120000 });
     const mp4 = cp.execSync(`find ${dir} -name '*.mp4'`).toString().trim().split('\n')[0];
     const probe = mp4 ? cp.spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type:stream_tags=language,handler_name', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }).stdout : '';
-    check('real ffmpeg run: mp4 has a Japanese and an English subtitle track', /subtitle,jpn,Japanese/.test(probe) && /subtitle,eng,English/.test(probe), (probe || r.stderr.slice(-400) || r.stdout.slice(-400)).replace(/\n/g, ' '));
+    const enFile = cp.execSync(`find ${dir} -name '*.en.srt' -not -name 'km_*'`).toString().trim();
+    check('real ffmpeg run: mp4 has a Japanese and an English subtitle track + .en.srt file', /subtitle,jpn,Japanese/.test(probe) && /subtitle,eng,English/.test(probe) && !!enFile && /English line/.test(require('fs').readFileSync(enFile.split('\n')[0], 'utf8')), (probe || r.stderr.slice(-400) || r.stdout.slice(-400)).replace(/\n/g, ' '));
   }
   check('no page errors', !errors.length, errors.join('\n').slice(0, 400));
   await ctx.close();

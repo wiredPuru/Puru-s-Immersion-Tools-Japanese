@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.33.7 — English .srt next to each clip
+
+- New checkbox in Episode → clips (and Settings → Clips): "English subtitles (.srt) next to each clip", on by default, greyed out until English subtitles are loaded. It works on its own, without the Japanese .srt or video.
+- The temporary English subtitle file is now cleaned up after the script runs. Test: `test/clipentrack.js` (real ffmpeg run checks the .en.srt file).
+
 ## 0.33.6 — Clips window remembers your choices
 
 - Whatever you change in Episode → clips (lines per clip, cards, breakdown, word cards, audio, video, hard-coded subs, size, subtitle tracks, .srt, ffmpeg/browser, decks) is the default the next time it opens. Name and "Replace files" stay per run.

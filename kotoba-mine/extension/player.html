@@ -157,6 +157,7 @@
     <label>Size <select id="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
     <label class="chk"><input type="checkbox" id="clipSoft"> Subtitle tracks you can turn on and off (Japanese, + English if loaded)</label></div>
   <label class="chk"><input type="checkbox" id="clipSrt"> Japanese subtitles (.srt) next to each clip</label>
+  <label class="chk"><input type="checkbox" id="clipSrtEn"> English subtitles (.srt) next to each clip<span class="hint" id="clipSrtEnNote"> (load English subtitles first)</span></label>
   <label class="chk"><input type="checkbox" id="clipReplace"> Replace files that already exist (cards already in Anki are always skipped)</label>
   <div class="clip-where"><span>Make the files</span> <select id="clipHow"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></div>
   <div class="clip-where" id="clipPathRow"><span>Video folder</span> <input id="clipPath" placeholder="Optional: the script finds the video by itself"></div>
@@ -308,6 +309,7 @@
       <label>Clip video size (ffmpeg) <select name="clipSize"><option value="0">Original</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
       <label class="chk"><input type="checkbox" name="clipSoft"> Subtitle tracks you can turn on and off: Japanese, + English if loaded (ffmpeg)</label>
       <label class="chk"><input type="checkbox" name="clipSrt"> Japanese .srt next to each clip</label>
+      <label class="chk"><input type="checkbox" name="clipSrtEn"> English .srt next to each clip (when English is loaded)</label>
       <label>Make the files <select name="clipFiles"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></label>
       <button type="button" class="btn small ghost" id="setOpenClips">Cut this episode into clips…</button>
     </fieldset>

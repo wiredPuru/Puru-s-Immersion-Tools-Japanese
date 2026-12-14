@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -4848,6 +4848,7 @@ async function openClips(focus) {
   S.videoDirs = (await chrome.storage.local.get('videoDirs')).videoDirs || {};
   $('#clipPath').value = S.videoDirs[S.videoName] || '';
   $('#clipSrt').checked = s.clipSrt;
+  $('#clipSrtEn').checked = s.clipSrtEn !== false; $('#clipSrtEn').disabled = !S.enCues; $('#clipSrtEnNote').hidden = !!S.enCues;
   $('#clipHow').value = s.clipFiles === 'browser' ? 'browser' : 'ffmpeg';
   $('#clipCmdBox').hidden = true;
   $('#clipMsg').textContent = '';
@@ -4859,7 +4860,7 @@ async function openClips(focus) {
 }
 // 0.33.6: whatever he changes in the clips window is the default next time (not Name / Replace, those are per run)
 const CLIP_KEEP = { clipN: ['clipLines', x => Math.max(2, +x.value || 10)], clipCards: ['clipCards'], clipBd: ['clipBreakdown'], clipWords: ['clipWords'], clipWordType: ['clipWordType'],
-  clipAudio: ['clipAudio'], clipVideo: ['clipVideo'], clipBurn: ['clipBurn'], clipSize: ['clipSize'], clipSoft: ['clipSoft'], clipSrt: ['clipSrt'],
+  clipAudio: ['clipAudio'], clipVideo: ['clipVideo'], clipBurn: ['clipBurn'], clipSize: ['clipSize'], clipSoft: ['clipSoft'], clipSrt: ['clipSrt'], clipSrtEn: ['clipSrtEn'],
   clipHow: ['clipFiles'], clipDeckRoot: ['clipDeck', x => { const v = x.value.trim(); return v === `${S.settings.deck}::Clips` ? '' : v; }] };
 for (const [id, [key, get]] of Object.entries(CLIP_KEEP)) $('#' + id).addEventListener('change', e => {
   const x = e.target; S.settings[key] = get ? get(x) : x.type === 'checkbox' ? x.checked : x.value;
@@ -5088,11 +5089,10 @@ function clipFfmpeg(list, name, want) {
   const hb = burnHas(want.burn);
   for (const c of list) {
     const t0 = sceneT0(c).toFixed(2), t1 = sceneT1(c).toFixed(2), base = clipBaseFor(name, c), tmp = `km_clip${pad2(c.no)}`;
-    const needSrt = want.srt || (want.video && (want.soft || want.burn !== 'none'));
+    const needSrt = want.srt || want.srtEn || (want.video && (want.soft || want.burn !== 'none'));
     if (needSrt) L.push(`cat > ${tmp}.ja.srt <<'KM_SUB_END'`, sceneSrt(c, false).trim(), 'KM_SUB_END');
     const enSrt = S.enCues ? sceneSrt(c, true).trim() : ''; // English track beside the Japanese one (0.33.5)
     if (enSrt && needSrt) L.push(`cat > ${tmp}.en.srt <<'KM_SUB_END'`, enSrt, 'KM_SUB_END');
-    if (enSrt && want.srt) L.push(`cp ${tmp}.en.srt ${shq(base + '.en.srt')}`);
     if (want.video && want.burn !== 'none') L.push(`cat > ${tmp}.ass <<'KM_SUB_END'`, clipAss(c, want.burn, W, H).trim(), 'KM_SUB_END');
     const skip = f => want.replace ? '' : `if [ -s ${shq(f)} ]; then echo ${shq(f + ' is already there, kept')}; else `, fi = want.replace ? '' : '; fi';
     if (want.audio) L.push(`${skip(base + '.mp3')}echo ${shq(clipLabel(c) + ' audio')}; ${FF} -ss ${t0} -to ${t1} -i "../$VIDEO" -map 0:a:${a} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}${fi}`);
@@ -5105,8 +5105,9 @@ function clipFfmpeg(list, name, want) {
         : `if [ $HAS_ASS = 1 ]; then ${vcmd(vf, want.soft)}; else ${vcmd(vf.filter(x => !/^ass=/.test(x)), true)}; fi`; // no libass: subtitle track instead
       L.push(`${skip(base + '.mp4')}echo ${shq(clipLabel(c) + ' video')}; ${run}${fi}`);
     }
+    if (enSrt && want.srtEn) L.push(want.replace ? `cp ${tmp}.en.srt ${shq(base + '.en.srt')}` : `[ -e ${shq(base + '.en.srt')} ] || cp ${tmp}.en.srt ${shq(base + '.en.srt')}`);
     if (want.srt) L.push(want.replace ? `mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}` : `[ -e ${shq(base + '.ja.srt')} ] || mv ${tmp}.ja.srt ${shq(base + '.ja.srt')}`);
-    L.push(`rm -f ${tmp}.ja.srt ${tmp}.ass`);
+    L.push(`rm -f ${tmp}.ja.srt ${tmp}.en.srt ${tmp}.ass`);
   }
   L.push(`echo ${shq(`Done: ${list.length} clip${list.length === 1 ? '' : 's'}`)} "in $PWD"`, 'if [ "$(uname)" = Darwin ]; then open .; fi', ')');
   return L.join('\n') + '\n';
@@ -5154,26 +5155,26 @@ async function makeClips() {
   const s = S.settings, list = clipPicked();
   const want = { cards: $('#clipCards').checked, bd: $('#clipCards').checked && $('#clipBd').checked && s.aiMode !== 'off', audio: $('#clipAudio').checked,
     words: $('#clipWords').checked, wordType: $('#clipWordType').value || 'word',
-    video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked, replace: $('#clipReplace').checked };
+    video: $('#clipVideo').checked, burn: S.enCues ? $('#clipBurn').value : $('#clipBurn').value.replace(/En$/, '').replace(/^en$/, 'none'), size: $('#clipSize').value, soft: $('#clipSoft').checked, srt: $('#clipSrt').checked, srtEn: !!S.enCues && $('#clipSrtEn').checked, replace: $('#clipReplace').checked };
   const msg = (m, frac) => { $('#clipMsg').textContent = m; if (S.clipRun && S.clipRun.job) S.clipRun.job.update(m, frac); };
   if (!list.length) { msg('Pick at least one clip.'); return; }
-  if (!want.cards && !want.words && !want.audio && !want.video && !want.srt) { msg('Pick something to make: cards, audio or video.'); return; }
+  if (!want.cards && !want.words && !want.audio && !want.video && !want.srt && !want.srtEn) { msg('Pick something to make: cards, audio or video.'); return; }
   if (want.words && !S.mine) { analyzeEpisode(); if (!S.mine) { msg('Sync Migaku (or Anki) first, so I know which words are new.'); return; } }
   const name = $('#clipName').value.trim() || clipEpName(), n = +$('#clipN').value || s.clipLines;
   const root = $('#clipDeckRoot').value.trim() || `${s.deck}::Clips`;
   const viaFF = $('#clipHow').value === 'ffmpeg';
-  if (viaFF && (want.audio || want.video || want.srt)) {
+  if (viaFF && (want.audio || want.video || want.srt || want.srtEn)) {
     S.clipCmdArgs = { list, name, want: { ...want } };
     const cmd = clipFfmpeg(list, name, want);
     navigator.clipboard.writeText(cmd).catch(() => {});
     showClipCmd(cmd, name);
     if (!want.cards && !want.words) { msg(`ffmpeg commands for ${list.length} clip${list.length === 1 ? '' : 's'} copied. Paste them into Terminal (or Save as .sh).`); return; }
-    want.audio = want.video = want.srt = false; // the script makes the files; here we only make cards
+    want.audio = want.video = want.srt = want.srtEn = false; // the script makes the files; here we only make cards
     want.ff = true;
   }
   const run = S.clipRun = { stop: false, dir: null, aiDead: '' };
   // the folder first, while the click still counts as your permission
-  if (S.clipOut && (want.audio || want.video || want.srt)) {
+  if (S.clipOut && (want.audio || want.video || want.srt || want.srtEn)) {
     try {
       let p = await S.clipOut.queryPermission({ mode: 'readwrite' });
       if (p !== 'granted') p = await S.clipOut.requestPermission({ mode: 'readwrite' });
@@ -5208,9 +5209,9 @@ async function makeClips() {
       const todoLines = c.lines.filter(i => { const t = plainLine(cardLineHTML(i, null, '')); if (have.get(t) > 0) { have.set(t, have.get(t) - 1); return false; } return true; });
       stats.dupCards += c.lines.length - (want.cards ? todoLines.length : c.lines.length);
       const fileThere = async f => !want.replace && (run.dir ? await clipExists(run, f) : prevFiles.has(f));
-      const doAudio = want.audio && !(await fileThere(base + '.mp3')), doSrt = want.srt && !(await fileThere(base + '.ja.srt'));
+      const doAudio = want.audio && !(await fileThere(base + '.mp3')), doSrt = want.srt && !(await fileThere(base + '.ja.srt')), doSrtEn = want.srtEn && !(await fileThere(base + '.en.srt'));
       const doVideo = want.video && !(await fileThere(base + '.mp4')) && !(await fileThere(base + '.webm'));
-      stats.dupFiles += (want.audio && !doAudio) + (want.srt && !doSrt) + (want.video && !doVideo);
+      stats.dupFiles += (want.audio && !doAudio) + (want.srt && !doSrt) + (want.srtEn && !doSrtEn) + (want.video && !doVideo);
       const doCards = want.cards && todoLines.length > 0;
       // the clip's new words, each as a word card in "<clip deck> · Words" (first, so the clip's own i+1 card doesn't count as a duplicate)
       if (want.words) {
@@ -5282,7 +5283,7 @@ async function makeClips() {
       const saved = f => { if (!record.files.includes(f)) record.files.push(f); stats.files++; };
       if (doAudio) { msg(`${tag}: saving audio…`); await clipWrite(run, base + '.mp3', clipMp3); saved(base + '.mp3'); }
       if (doSrt) { await clipWrite(run, base + '.ja.srt', new Blob([sceneSrt(c, false)], { type: 'text/plain' })); saved(base + '.ja.srt'); }
-      if (doSrt && S.enCues) { const en = sceneSrt(c, true); if (en.trim()) { await clipWrite(run, base + '.en.srt', new Blob([en], { type: 'text/plain' })); saved(base + '.en.srt'); } }
+      if (doSrtEn) { const en = sceneSrt(c, true); if (en.trim()) { await clipWrite(run, base + '.en.srt', new Blob([en], { type: 'text/plain' })); saved(base + '.en.srt'); } }
       if (doVideo) {
         msg(`${tag}: recording the video in real time…`, fr(0.75));
         const r = await recordScene(c, { burn: want.burn }, m => msg(`${tag}: ${m}`, fr(0.75)));
