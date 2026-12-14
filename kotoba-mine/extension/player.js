@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: false, immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -1277,7 +1277,7 @@ function stopAtLineEnd() {
 function showStopDot() { $('#stopDot').hidden = !S.stopMode || S.settings.stopDot === false; }
 // called from loop(): arm the line that's playing, unless it's the one we just stopped on (play = go on from there)
 function stopModeArm() {
-  if (!S.stopMode || video.paused || S.stopAt || S.run || S.shadow) return;
+  if (!S.stopMode || video.paused || S.stopAt || S.run || S.imm || S.shadow) return;
   const i = activeCue(); if (i < 0) return;
   const end = S.cues[i].end + S.offset - 0.04;
   if (S.stopDone === i && video.currentTime >= end - 0.3) return;
@@ -3348,7 +3348,7 @@ function renderQueue() {
   if (!S.cues.length) { head.innerHTML = '<p class="hint" style="padding:12px">Open subtitles first.</p>'; box.innerHTML = ''; return; }
   const q = S.queue || [];
   head.innerHTML = `<div class="q-head"><b>${q.length} word${q.length === 1 ? '' : 's'} queued</b>
-    ${q.length ? `<button class="btn small" type="button" id="qMake" ${S.batchRun ? 'disabled' : ''}>Make all cards</button><button class="btn small ghost" type="button" id="qClear">Clear</button>` : ''}
+    ${q.length ? `<button class="btn small" type="button" id="qMake" ${S.batchRun ? 'disabled' : ''}>Make all cards</button><button class="btn small ghost" type="button" id="qClear">Clear</button><button class="btn small ghost" type="button" id="qImm" title="Hear the queued lines back to back, with the lines around them">▶ Listen…</button>` : ''}
     ${S.batchRun ? '<button class="btn small ghost" type="button" id="qStop">Stop</button>' : ''}</div>
     <p class="hint">Press ${keyName(S.settings.hotkeys.queue)} on a word while watching, or queue i+1 words from the Mine tab. Pick a different line with "Lines".</p>
     ${qCardSetHTML()}
@@ -3377,6 +3377,7 @@ function renderQueue() {
   const qh = head.querySelector('#qHist'); if (qh) { qh.ontoggle = () => { S.qHistOpen = qh.open; if (qh.open) renderQHist(); }; if (qh.open) renderQHist(); }
   $('#qMake') && ($('#qMake').onclick = () => runQueue());
   $('#qClear') && ($('#qClear').onclick = () => { S.queue = []; saveQueue(); renderQueue(); });
+  $('#qImm') && ($('#qImm').onclick = () => openImm('queue'));
   $('#qStop') && ($('#qStop').onclick = () => { S.batchStop = true; });
 }
 $('#queueList').addEventListener('click', async e => {
@@ -3791,7 +3792,7 @@ function setListenMode(m, announce) {
 }
 function primeTick() {
   const mode = S.settings.listenMode;
-  if (mode === 'normal' || video.paused || S.recording || S.shadowBusy || !S.cues.length || S.prime || video.seeking) return;
+  if (mode === 'normal' || S.imm || video.paused || S.recording || S.shadowBusy || !S.cues.length || S.prime || video.seeking) return;
   const t = subTime();
   const i = Subs.activeIndex(S.cues, t + 0.12);
   if (i < 0 || i === S.primeDone) return;
@@ -6207,18 +6208,19 @@ async function immLines(days) {
   const from = days > 0 ? new Date(new Date().toDateString()).getTime() - (days - 1) * 864e5 : 0;
   return out.filter(m => m.at >= from && m.line).sort((a, b) => a.at - b.at);
 }
-const IM_KEEP = { imRange: 'immRange', imRepeat: 'immRepeat', imGap: 'immGap', imPad: 'immPad', imContext: 'immContext', imShuffle: 'immShuffle', imMp4: 'immMp4', imMp3: 'immMp3', imSize: 'immSize', imOut: 'immOut' };
-async function openImm() {
+const IM_KEEP = { imSrc: 'immSrc', imRange: 'immRange', imRepeat: 'immRepeat', imGap: 'immGap', imPad: 'immPad', imContext: 'immContext', imShuffle: 'immShuffle', imMp4: 'immMp4', imMp3: 'immMp3', imSize: 'immSize', imOut: 'immOut' };
+async function openImm(src) {
   const s = S.settings;
   for (const [id, key] of Object.entries(IM_KEEP)) { const x = $('#' + id); if (x.type === 'checkbox') x.checked = !!s[key]; else x.value = s[key]; }
   $('#imName').value = 'Immersion ' + new Date().toLocaleDateString('en-CA');
+  if (typeof src === 'string') { $('#imSrc').value = src; }
   $('#imCmdBox').hidden = true; $('#imMsg').textContent = '';
   await immCount();
   if (!$('#dlgImm').open) $('#dlgImm').showModal();
 }
 function immOpts() {
   const n = (id, lo, hi, d) => { const v = +$('#' + id).value; return Number.isFinite(v) && $('#' + id).value !== '' ? Math.max(lo, Math.min(hi, v)) : d; };
-  return { days: +$('#imRange').value, repeat: Math.round(n('imRepeat', 1, 5, 2)), gap: n('imGap', 0, 10, 1), pad: n('imPad', 0, 3, 0.5),
+  return { src: $('#imSrc').value, days: +$('#imRange').value, repeat: Math.round(n('imRepeat', 1, 5, 2)), gap: n('imGap', 0, 10, 1), pad: n('imPad', 0, 3, 0.5),
     out: $('#imOut').value.trim() || '~/Movies/Kotoba Mine/Immersion', context: $('#imContext').checked, shuffle: $('#imShuffle').checked, mp4: $('#imMp4').checked, mp3: $('#imMp3').checked, size: +$('#imSize').value || 720 };
 }
 // the save folder as a shell word: ~ and $HOME expand, everything else is taken literally
@@ -6236,11 +6238,17 @@ function immSegs(lines, o) {
     return { m, t0, t1, dur: t1 - t0, cues };
   });
 }
+async function immSource(o) {
+  if (o.src !== 'queue') return immLines(o.days);
+  const st = await chrome.storage.local.get('videoDirs'), dir = (st.videoDirs || {})[S.videoName] || '';
+  return (S.queue || []).filter(q => S.cues[q.cue]).map((q, n) => mineSegOf(q.cue, q.key, dir, Date.now() + n));
+}
 async function immCount() {
-  const o = immOpts(), lines = await immLines(o.days), segs = immSegs(lines, o);
+  const o = immOpts(), lines = await immSource(o), segs = immSegs(lines, o);
+  $('#imRangeBox').hidden = o.src === 'queue';
   const secs = segs.reduce((t, g) => t + (g.dur + o.gap) * o.repeat, 0), eps = new Set(lines.map(m => m.video)).size;
   $('#imCount').textContent = lines.length ? `${lines.length} line${lines.length === 1 ? '' : 's'} from ${eps} episode${eps === 1 ? '' : 's'} · about ${Math.max(1, Math.round(secs / 60))} min`
-    : 'No mined lines in this range yet. Every card you make from now on is added here.';
+    : o.src === 'queue' ? 'Your queue is empty (open the episode the queue belongs to).' : 'No cards made in this range yet. Every card you make from now on is added here (or pick “My queue”).';
   return { o, lines, segs };
 }
 const srtOf = cues => cues.map((c, k) => `${k + 1}\n${srtTime(c.a)} --> ${srtTime(c.b)}\n${c.text}\n`).join('\n');
@@ -6294,7 +6302,7 @@ $('#dlgImm').addEventListener('change', e => {
 });
 $('#imGo').onclick = async () => {
   const { o, lines, segs } = await immCount(), name = $('#imName').value.trim() || 'Immersion ' + new Date().toLocaleDateString('en-CA');
-  if (!lines.length) { $('#imMsg').textContent = 'No mined lines in this range.'; return; }
+  if (!lines.length) { $('#imMsg').textContent = 'No lines to use.'; return; }
   if (!o.mp4 && !o.mp3) { $('#imMsg').textContent = 'Tick Video or Audio.'; return; }
   if (o.shuffle) for (let i = segs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [segs[i], segs[j]] = [segs[j], segs[i]]; }
   const cmd = immFfmpeg(segs, o, name);
@@ -6350,12 +6358,12 @@ async function renderMyClips(box, ask) {
   const eps = (await Library.all()).filter(e => e.clips && e.clips.made && Object.keys(e.clips.made).length);
   const roots = await clipRoots(ask), lib = roots.find(r => r.label === 'clips folder');
   const locked = roots.filter(r => !r.ok);
-  box.innerHTML = `<div class="mine-acts"><button class="btn small" type="button" id="mcImm">Immersion video from mined lines…</button>
+  box.innerHTML = `<div class="mine-acts"><button class="btn small" type="button" id="mcImm">Immersion (lines back to back)…</button>
       <button class="btn small ghost" type="button" id="mcPick">${lib ? 'Clips folder: ' + esc(lib.h.name) : 'Choose clips folder…'}</button>
       ${locked.length ? '<button class="btn small ghost" type="button" id="mcAllow">Allow access to play</button>' : ''}</div>
     ${lib ? '' : '<p class="hint">Pick Movies › Kotoba Mine (or wherever your clips are) once, so they play here.</p>'}
     <div id="mcList"></div>`;
-  box.querySelector('#mcImm').onclick = openImm;
+  box.querySelector('#mcImm').onclick = () => openImm();
   box.querySelector('#mcPick').onclick = async () => { try { const h = await showDirectoryPicker({ id: 'kmClipLib', mode: 'read' }); await Folders.saveKey('clipLib', h); renderMyClips(box); } catch (e) {} };
   if (locked.length) box.querySelector('#mcAllow').onclick = () => renderMyClips(box, true);
   const ok = roots.filter(r => r.ok).map(r => r.h);
@@ -6364,6 +6372,8 @@ async function renderMyClips(box, ask) {
   const immNames = new Set(imm.flatMap(x => [x.name + '.mp4', x.name + '.mp3']));
   const immFiles = []; for (const h of ok) await findFiles(h, immNames, 3, immFiles);
   const rows = [];
+  const pls = (await chrome.storage.local.get('immLists')).immLists || [];
+  if (pls.length) rows.push(`<h5>Playlists (play here)</h5>` + pls.map(x => `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.lines.length} lines · ${new Date(x.at).toLocaleDateString()}</span><button class="btn small ghost" type="button" data-pl="${x.id}">▶ Play</button><button class="icon" type="button" data-plrm="${x.id}" title="Remove">×</button></div>`).join(''));
   if (imm.length) rows.push(`<h5>Immersion videos</h5>` + imm.map((x, k) => {
     const got = immFiles.filter(f => f.name.replace(/\.[^.]+$/, '') === x.name); files.set('i' + k, got);
     return `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.n} lines · ${x.min} min · ${new Date(x.at).toLocaleDateString()}${got.length ? '' : ' · in ' + esc(x.out || '~/Movies/Kotoba Mine/Immersion')}</span>${got.map((f, n) => `<button class="btn small ghost" type="button" data-mc="i${k}:${n}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('')}</div>`;
@@ -6377,5 +6387,117 @@ async function renderMyClips(box, ask) {
   }
   const list = box.querySelector('#mcList');
   list.innerHTML = rows.join('') || '<p class="hint">Nothing made yet.</p>';
-  list.onclick = e => { const b = e.target.closest('[data-mc]'); if (!b) return; const [id, n] = b.dataset.mc.split(':'); const f = (files.get(id) || [])[+n]; if (f) playClipFile(f).catch(err => toast('Could not play it: ' + err.message, 'err')); };
+  list.onclick = async e => {
+    const pl = e.target.closest('[data-pl]'); if (pl) { playImmList(pl.dataset.pl).catch(err => toast('Could not play: ' + err.message, 'err')); return; }
+    const rm = e.target.closest('[data-plrm]');
+    if (rm) { const st = await chrome.storage.local.get('immLists'); await chrome.storage.local.set({ immLists: (st.immLists || []).filter(x => x.id !== rm.dataset.plrm) }); renderMyClips(box); return; }
+    const b = e.target.closest('[data-mc]'); if (!b) return; const [id, n] = b.dataset.mc.split(':'); const f = (files.get(id) || [])[+n]; if (f) playClipFile(f).catch(err => toast('Could not play it: ' + err.message, 'err')); };
+}
+
+
+// ---------- 0.35.0 ▶ Play here: the immersion lines back to back in this player, saved as playlists ----------
+async function immPlayClick() {
+  const { o, lines, segs } = await immCount();
+  if (!lines.length) { $('#imMsg').textContent = 'No lines to play.'; return; }
+  if (o.shuffle) for (let i = segs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [segs[i], segs[j]] = [segs[j], segs[i]]; }
+  const name = $('#imName').value.trim() || (o.src === 'queue' ? 'Queue ' : 'Immersion ') + new Date().toLocaleDateString('en-CA');
+  const st = await chrome.storage.local.get('immLists'), lists = (st.immLists || []).filter(x => x.name !== name);
+  lists.unshift({ id: Date.now().toString(36), name, at: Date.now(), o: { repeat: o.repeat, gap: o.gap, pad: o.pad, context: o.context }, lines: segs.map(g => g.m) });
+  await chrome.storage.local.set({ immLists: lists.slice(0, 50) });
+  $('#dlgImm').close();
+  await immPlay(segs, o, name);
+}
+$('#imPlay').onclick = () => immPlayClick().catch(e => toast('Could not play: ' + e.message, 'err'));
+// folders that may hold other episodes' videos (asks for access while the click still counts)
+async function immVideoRoots() {
+  const hs = [];
+  for (const sv of await Folders.loadSaved().catch(() => [])) if (sv && sv.handle) hs.push(sv.handle);
+  if (S.folder && S.folder.handle) hs.push(S.folder.handle);
+  for (const r of await clipRoots(false)) hs.push(r.h);
+  const out = [];
+  for (const h of hs) {
+    if (out.includes(h)) continue;
+    let p = await h.queryPermission({ mode: 'read' }).catch(() => 'denied');
+    if (p !== 'granted') p = await h.requestPermission({ mode: 'read' }).catch(() => 'denied');
+    if (p === 'granted') out.push(h);
+  }
+  return out;
+}
+async function immPlay(segs, o, name) {
+  immStop(true);
+  const others = [...new Set(segs.map(g => g.m.video))].filter(v => v !== S.videoName);
+  const files = new Map();
+  if (others.length) {
+    const roots = await immVideoRoots();
+    for (const v of others) { const got = []; for (const h of roots) { await findFiles(h, new Set([v]), 3, got); if (got.length) break; } if (got.length) files.set(v, got[0].fh); }
+  }
+  const play = segs.filter(g => g.m.video === S.videoName || files.has(g.m.video));
+  const skipped = segs.length - play.length;
+  if (!play.length) { toast(`None of these lines are from the open episode, and I can't reach their videos. Open the episode, or save its folder in Library › Episode folder.`, 'err', 8000); return; }
+  if (skipped) toast(`${skipped} line${skipped === 1 ? '' : 's'} skipped: I can't reach ${skipped === 1 ? 'its' : 'their'} video. Save the show's folder in Library › Episode folder to include them.`, 'info', 7000);
+  // the open episode first, then one episode at a time, so it doesn't switch videos back and forth (unless shuffled)
+  if (!S.settings.immShuffle) play.sort((a, b) => (a.m.video === S.videoName ? 0 : 1) - (b.m.video === S.videoName ? 0 : 1) || a.m.video.localeCompare(b.m.video) || a.m.at - b.m.at);
+  if (S.run) endRun();
+  S.stopAt = null;
+  S.imm = { segs: play, k: 0, rep: 0, o, name, files, timer: null, own: 0, iv: null };
+  S.imm.iv = setInterval(immTick, 40);
+  immGo();
+}
+async function immGo() {
+  const r = S.imm; if (!r) return;
+  const g = r.segs[r.k];
+  clearTimeout(r.timer); r.waiting = false;
+  if (g.m.video !== S.videoName) {
+    immShow('Opening ' + prettyName(g.m.video) + '…');
+    const file = await r.files.get(g.m.video).getFile();
+    r.switching = true;
+    openVideo(file);
+    const t = Date.now();
+    while (S.imm === r && (S.videoName !== g.m.video || video.readyState < 1) && Date.now() - t < 15000) await new Promise(res => setTimeout(res, 100));
+    r.switching = false;
+    if (S.imm !== r) return;
+    if (S.videoName !== g.m.video) { toast('Could not open ' + g.m.video, 'err'); immNext(true); return; }
+  }
+  r.own = performance.now();
+  video.currentTime = g.t0;
+  video.play().catch(() => {});
+  immShow();
+}
+function immTick() {
+  const r = S.imm; if (!r || r.waiting || r.switching) return;
+  const g = r.segs[r.k];
+  if (!g || video.paused || video.seeking || S.videoName !== g.m.video) return;
+  if (video.currentTime >= g.t1) { video.pause(); immNext(); }
+}
+function immNext(now) {
+  const r = S.imm; if (!r) return;
+  if (!now && ++r.rep < r.o.repeat) { r.waiting = true; r.timer = setTimeout(() => S.imm === r && immGo(), r.o.gap * 1000); immShow(); return; }
+  r.rep = 0;
+  if (++r.k >= r.segs.length) { toast(`Played ${r.segs.length} line${r.segs.length === 1 ? '' : 's'}: ${r.name}`, 'ok', 4000); immStop(); return; }
+  r.waiting = true; r.timer = setTimeout(() => S.imm === r && immGo(), now ? 0 : r.o.gap * 1000); immShow();
+}
+function immStop(quiet) {
+  const r = S.imm; if (!r) return;
+  clearTimeout(r.timer); clearInterval(r.iv);
+  S.imm = null; $('#immBar').hidden = true;
+}
+function immShow(msg) {
+  const r = S.imm; if (!r) return;
+  $('#immBar').hidden = false;
+  $('#immBarTxt').textContent = msg || `${r.name} · ${r.k + 1}/${r.segs.length}${r.o.repeat > 1 ? ` · ×${r.rep + 1}` : ''}`;
+}
+$('#immNext').onclick = () => { if (S.imm) { video.pause(); immNext(true); } };
+$('#immStopBtn').onclick = () => { video.pause(); immStop(); };
+// Space during the gap: go on now
+video.addEventListener('play', () => { const r = S.imm; if (r && r.waiting && !r.switching) { clearTimeout(r.timer); immGo(); } });
+// you jumped somewhere yourself: stop
+video.addEventListener('seeking', () => {
+  const r = S.imm; if (!r || r.switching || performance.now() - r.own < 1500) return;
+  const g = r.segs[r.k]; if (g && video.currentTime >= g.t0 - 1 && video.currentTime <= g.t1 + 1) return;
+  immStop();
+});
+async function playImmList(id) {
+  const st = await chrome.storage.local.get('immLists'), x = (st.immLists || []).find(l => l.id === id); if (!x) return;
+  const o = { ...immOpts(), ...x.o };
+  await immPlay(immSegs(x.lines, o), o, x.name);
 }

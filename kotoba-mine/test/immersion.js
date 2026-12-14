@@ -36,7 +36,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.fill('#imRepeat', '2'); await page.dispatchEvent('#imRepeat', 'change');
   await page.fill('#imGap', '1'); await page.dispatchEvent('#imGap', 'change');
   await page.selectOption('#imSize', '480');
-  await page.check('#imMp4'); await page.check('#imMp3');
+  await page.check('#imMp4'); await page.check('#imMp3'); await page.uncheck('#imContext');
   check('save-to folder shown, default Movies', (await page.inputValue('#imOut')) === '~/Movies/Kotoba Mine/Immersion');
   await page.fill('#imOut', '~/Japanese/My immersion'); await page.dispatchEvent('#imOut', 'change');
   await page.click('#imGo'); await page.waitForTimeout(400);

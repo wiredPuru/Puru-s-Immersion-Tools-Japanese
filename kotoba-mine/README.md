@@ -393,6 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.35.0 — ▶ Play your lines back to back here (no file needed)
+
+- The immersion window (Queue › **▶ Listen…**, Queue › Recently made, Library › My clips, Settings › Clips) now has **Lines: Cards I made / My queue (this episode)** and two buttons: **▶ Play here** and **Make script (MP4 / MP3)**.
+- ▶ Play here plays each line (with the line before and after, on by default) the set number of times with the gap, back to back, in the player. A small bar shows "name · 3/15" with ⏭ and ■ Stop; Space during a gap goes on; seeking elsewhere stops it. Prime listening and S stop-at-line-end pause while it plays.
+- Lines from another episode: Kotoba Mine opens that video if it can reach it through a saved show folder (Library › Episode folder › Save show), the episode folder or the clips folder; otherwise those lines are skipped and it says how many.
+- Every ▶ Play here is saved as a playlist in Library › My clips (▶ Play again, × remove).
+- Test: `test/immplay.js`.
+
 ## 0.34.1 — Immersion video: choose where it's saved
 
 - Immersion window has a **Save to** folder (default `~/Movies/Kotoba Mine/Immersion`; paste any path, e.g. from Finder with ⌥⌘C, also an external drive under /Volumes). Remembered, also in Settings › Clips.
