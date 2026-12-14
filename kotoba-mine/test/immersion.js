@@ -37,17 +37,20 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.fill('#imGap', '1'); await page.dispatchEvent('#imGap', 'change');
   await page.selectOption('#imSize', '480');
   await page.check('#imMp4'); await page.check('#imMp3');
+  check('save-to folder shown, default Movies', (await page.inputValue('#imOut')) === '~/Movies/Kotoba Mine/Immersion');
+  await page.fill('#imOut', '~/Japanese/My immersion'); await page.dispatchEvent('#imOut', 'change');
   await page.click('#imGo'); await page.waitForTimeout(400);
   const cmd = await page.inputValue('#imCmd');
   check('script made', /Immersion/.test(cmd) && (cmd.match(/^echo 'Line \d+ of 4'/gm) || []).length === 4, cmd.length + ' chars');
-  check('settings remembered', await v(() => S.settings.immSize === '480' && S.settings.immRepeat === 2));
+  check('settings remembered (incl. folder)', await v(() => S.settings.immSize === '480' && S.settings.immRepeat === 2 && S.settings.immOut === '~/Japanese/My immersion'));
+  check('script saves into that folder', cmd.includes(`OUT="$HOME"'/Japanese/My immersion'`));
   const made = await v(async () => (await chrome.storage.local.get('immersionMade')).immersionMade);
   check('recorded in My clips list', made.length === 1 && made[0].n === 4, JSON.stringify(made));
 
   // run it for real
   const home = '/tmp/km-imm-home-' + Date.now(); fs.mkdirSync(home + '/Videos', { recursive: true }); fs.copyFileSync(out + 'clips.webm', home + '/Videos/clips.webm');
   const r = cp.spawnSync('bash', ['-c', cmd], { env: { ...process.env, HOME: home }, encoding: 'utf8', timeout: 300000 });
-  const dir = home + '/Movies/Kotoba Mine/Immersion', name = made[0].name;
+  const dir = home + '/Japanese/My immersion', name = made[0].name;
   const has = f => fs.existsSync(dir + '/' + f);
   check('real ffmpeg: mp4, mp3, ja.srt, en.srt made', has(name + '.mp4') && has(name + '.mp3') && has(name + '.ja.srt') && has(name + '.en.srt'), (r.stdout + r.stderr).slice(-500).replace(/\n/g, ' '));
   if (has(name + '.mp4')) {
@@ -65,7 +68,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
     check('timings line up (2nd play later than 1st, total length sane)', times[1] > times[0] + 1 && times.every((t, i) => !i || t >= times[i - 1]) && dur > 10 && dur < 80, times.map(t => t.toFixed(2)).join(' ') + ' | ' + dur);
     // copy into OPFS and play from My clips
     const files = [name + '.mp4', name + '.ja.srt', name + '.en.srt'].map(f => ({ f, b64: fs.readFileSync(dir + '/' + f).toString('base64') }));
-    await v(async files => { const root = await navigator.storage.getDirectory(); const d = await root.getDirectoryHandle('Immersion', { create: true });
+    await v(async files => { const root = await navigator.storage.getDirectory(); const d = await root.getDirectoryHandle('My immersion', { create: true });
       for (const { f, b64 } of files) { const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }
       await Folders.saveKey('clipLib', root); }, files);
     await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); showTab('library'); });

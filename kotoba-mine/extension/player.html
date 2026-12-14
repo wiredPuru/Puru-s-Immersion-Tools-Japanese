@@ -151,11 +151,12 @@
 <label class="chk"><input type="checkbox" id="imMp4"> Video (MP4) with Japanese and English subtitle tracks you can turn on and off</label>
 <div class="pack-sub"><label>Size <select id="imSize"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label></div>
 <label class="chk"><input type="checkbox" id="imMp3"> Audio only (MP3)</label>
-<p class="hint">Saved in Movies › Kotoba Mine › Immersion, with .ja.srt and .en.srt next to the video.</p>
-<div id="imCmdBox" hidden><p class="hint">Paste into Terminal. It finds each episode's video by itself.</p><textarea id="imCmd" rows="5" readonly></textarea>
+<div class="clip-where"><span>Save to</span> <input id="imOut" placeholder="~/Movies/Kotoba Mine/Immersion"></div>
+<p class="hint">The files are made on your Mac, not inside Kotoba Mine: “Make script” copies a script, you paste it into Terminal, and ffmpeg saves the video, MP3 and .ja/.en.srt in this folder. Any folder works: in Finder, select it and press ⌥⌘C to copy its path, then paste it here. Library › My clips plays them once you choose that folder there.</p>
+<div id="imCmdBox" hidden><p class="hint">Copied. Paste into Terminal: it finds each episode's video by itself and saves the files in the folder above.</p><textarea id="imCmd" rows="5" readonly></textarea>
 <div class="clip-where"><button type="button" class="btn small ghost" id="imCmdCopy">Copy</button><button type="button" class="btn small ghost" id="imCmdSave">Save as .sh</button></div></div>
 <p class="hint" id="imMsg"></p>
-<div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="imGo" type="button">Make</button></div>
+<div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="imGo" type="button">Make script</button></div>
 </form></dialog>
 <dialog id="dlgClips"><form method="dialog" class="choose-form clips-form">
   <h2>Episode → clips</h2>
@@ -340,6 +341,7 @@
       <label class="chk"><input type="checkbox" name="immShuffle"> Shuffle the lines</label>
       <label class="chk"><input type="checkbox" name="immMp4"> Video (MP4)</label>
       <label class="chk"><input type="checkbox" name="immMp3"> Audio only (MP3)</label>
+      <label>Save immersion videos to <input name="immOut" placeholder="~/Movies/Kotoba Mine/Immersion"></label>
       <button type="button" class="btn small ghost" id="setOpenImm">Make an immersion video…</button>
 
     </fieldset>

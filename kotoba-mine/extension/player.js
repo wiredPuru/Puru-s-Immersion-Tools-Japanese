@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: false, immShuffle: false, immMp4: true, immMp3: true, immSize: '720', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: false, immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -6207,7 +6207,7 @@ async function immLines(days) {
   const from = days > 0 ? new Date(new Date().toDateString()).getTime() - (days - 1) * 864e5 : 0;
   return out.filter(m => m.at >= from && m.line).sort((a, b) => a.at - b.at);
 }
-const IM_KEEP = { imRange: 'immRange', imRepeat: 'immRepeat', imGap: 'immGap', imPad: 'immPad', imContext: 'immContext', imShuffle: 'immShuffle', imMp4: 'immMp4', imMp3: 'immMp3', imSize: 'immSize' };
+const IM_KEEP = { imRange: 'immRange', imRepeat: 'immRepeat', imGap: 'immGap', imPad: 'immPad', imContext: 'immContext', imShuffle: 'immShuffle', imMp4: 'immMp4', imMp3: 'immMp3', imSize: 'immSize', imOut: 'immOut' };
 async function openImm() {
   const s = S.settings;
   for (const [id, key] of Object.entries(IM_KEEP)) { const x = $('#' + id); if (x.type === 'checkbox') x.checked = !!s[key]; else x.value = s[key]; }
@@ -6219,7 +6219,13 @@ async function openImm() {
 function immOpts() {
   const n = (id, lo, hi, d) => { const v = +$('#' + id).value; return Number.isFinite(v) && $('#' + id).value !== '' ? Math.max(lo, Math.min(hi, v)) : d; };
   return { days: +$('#imRange').value, repeat: Math.round(n('imRepeat', 1, 5, 2)), gap: n('imGap', 0, 10, 1), pad: n('imPad', 0, 3, 0.5),
-    context: $('#imContext').checked, shuffle: $('#imShuffle').checked, mp4: $('#imMp4').checked, mp3: $('#imMp3').checked, size: +$('#imSize').value || 720 };
+    out: $('#imOut').value.trim() || '~/Movies/Kotoba Mine/Immersion', context: $('#imContext').checked, shuffle: $('#imShuffle').checked, mp4: $('#imMp4').checked, mp3: $('#imMp3').checked, size: +$('#imSize').value || 720 };
+}
+// the save folder as a shell word: ~ and $HOME expand, everything else is taken literally
+function immOutSh(p) {
+  p = String(p || '').trim().replace(/^["']|["']$/g, '').replace(/\/$/, '') || '~/Movies/Kotoba Mine/Immersion';
+  const m = p.match(/^(~|\$HOME)(\/.*)?$/);
+  return m ? '"$HOME"' + (m[2] ? shq(m[2]) : '') : shq(p);
 }
 function immSegs(lines, o) {
   return lines.map(m => {
@@ -6245,7 +6251,7 @@ function immFfmpeg(segs, o, name) {
   const L = ['# Kotoba Mine immersion video. Paste into Terminal (any folder).', '(',
     'FFB=ffmpeg; for c in /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg /usr/local/opt/ffmpeg-full/bin/ffmpeg; do [ -x "$c" ] && FFB="$c" && break; done',
     'command -v "$FFB" >/dev/null || { echo "ffmpeg is not installed. Install it with: brew install ffmpeg"; exit 1; }',
-    'OUT="$HOME/Movies/Kotoba Mine/Immersion"; mkdir -p "$OUT" && cd "$OUT" || exit 1',
+    `OUT=${immOutSh(o.out)}; mkdir -p "$OUT" && cd "$OUT" || { echo "Could not use the folder $OUT"; exit 1; }`,
     'T=$(mktemp -d) || exit 1; trap \'rm -rf "$T"\' EXIT',
     'findv() { F=""; [ -n "$2" ] && [ -f "$2/$1" ] && F="$2/$1"; [ -n "$F" ] || F=$(mdfind -name "$1" 2>/dev/null | awk -F/ -v n="$1" \'$NF==n\' | head -1); [ -n "$F" ] || F=$(find "$HOME" -type f -name "$3" 2>/dev/null | head -1); printf %s "$F"; }'];
   const vids = [...new Set(segs.map(g => g.m.video))];
@@ -6278,12 +6284,12 @@ function immFfmpeg(segs, o, name) {
   } else {
     L.push(`${FF} -f concat -safe 0 -i "$T/list.txt" -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')} || exit 1`);
   }
-  L.push(`echo ${shq('Done: ' + base)} "in $OUT"`, 'if [ "$(uname)" = Darwin ]; then open .; fi', ')');
+  L.push(`echo ${shq('Done: ' + base)} "in $(pwd)"`, 'if [ "$(uname)" = Darwin ]; then open .; fi', ')');
   return L.join('\n') + '\n';
 }
 $('#dlgImm').addEventListener('change', e => {
   const key = IM_KEEP[e.target.id];
-  if (key) { S.settings[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value; chrome.storage.local.set({ settings: S.settings }); }
+  if (key) { S.settings[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim(); chrome.storage.local.set({ settings: S.settings }); }
   if (e.target.id !== 'imName') immCount();
 });
 $('#imGo').onclick = async () => {
@@ -6297,7 +6303,7 @@ $('#imGo').onclick = async () => {
   $('#imMsg').textContent = `Commands for ${lines.length} lines copied. Paste them into Terminal (or Save as .sh).`;
   const st = await chrome.storage.local.get('immersionMade'), made = (st.immersionMade || []).filter(x => x.name !== safeName(name));
   const secs = segs.reduce((t, g) => t + (g.dur + o.gap) * o.repeat, 0);
-  made.unshift({ name: safeName(name), at: Date.now(), n: lines.length, min: Math.max(1, Math.round(secs / 60)), mp4: o.mp4, mp3: o.mp3 });
+  made.unshift({ name: safeName(name), at: Date.now(), n: lines.length, min: Math.max(1, Math.round(secs / 60)), mp4: o.mp4, mp3: o.mp3, out: o.out });
   await chrome.storage.local.set({ immersionMade: made.slice(0, 200) });
   if (S.tab === 'library') renderLibrary();
 };
@@ -6320,6 +6326,13 @@ async function findDir(h, name, depth = 2) {
   if (depth <= 0) return null;
   try { for await (const [n, x] of h.entries()) if (x.kind === 'directory') { const f = n === name ? x : await findDir(x, name, depth - 1); if (f) return f; } } catch (e) {}
   return null;
+}
+async function findFiles(h, names, depth, out) {
+  try { for await (const [n, x] of h.entries()) {
+    if (x.kind === 'file' && names.has(n) && !out.some(f => f.name === n)) out.push({ name: n, fh: x, dir: h });
+    else if (x.kind === 'directory' && depth > 0) await findFiles(x, names, depth - 1, out);
+  } } catch (e) {}
+  return out;
 }
 async function mediaIn(dir) {
   const out = [];
@@ -6348,11 +6361,12 @@ async function renderMyClips(box, ask) {
   const ok = roots.filter(r => r.ok).map(r => r.h);
   const files = new Map(); // row id → media files
   const find = async name => { for (const h of ok) { const d = await findDir(h, name); if (d) return mediaIn(d); } return []; };
-  const immFiles = await find('Immersion');
+  const immNames = new Set(imm.flatMap(x => [x.name + '.mp4', x.name + '.mp3']));
+  const immFiles = []; for (const h of ok) await findFiles(h, immNames, 3, immFiles);
   const rows = [];
   if (imm.length) rows.push(`<h5>Immersion videos</h5>` + imm.map((x, k) => {
     const got = immFiles.filter(f => f.name.replace(/\.[^.]+$/, '') === x.name); files.set('i' + k, got);
-    return `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.n} lines · ${x.min} min · ${new Date(x.at).toLocaleDateString()}</span>${got.map((f, n) => `<button class="btn small ghost" type="button" data-mc="i${k}:${n}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('')}</div>`;
+    return `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.n} lines · ${x.min} min · ${new Date(x.at).toLocaleDateString()}${got.length ? '' : ' · in ' + esc(x.out || '~/Movies/Kotoba Mine/Immersion')}</span>${got.map((f, n) => `<button class="btn small ghost" type="button" data-mc="i${k}:${n}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('')}</div>`;
   }).join(''));
   for (const [k, ep] of eps.entries()) {
     const got = await find(safeName(ep.clips.name || '')); files.set('e' + k, got);

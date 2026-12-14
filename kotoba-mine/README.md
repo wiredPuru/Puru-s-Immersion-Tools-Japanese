@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.34.1 — Immersion video: choose where it's saved
+
+- Immersion window has a **Save to** folder (default `~/Movies/Kotoba Mine/Immersion`; paste any path, e.g. from Finder with ⌥⌘C, also an external drive under /Volumes). Remembered, also in Settings › Clips.
+- Clearer: the button is "Make script", and the window says the files are made on your Mac by the pasted Terminal script, not inside Kotoba Mine. My clips shows where each one was saved and finds files in any folder you chose there.
+
 ## 0.34.0 — Immersion videos from your mined lines + My clips
 
 - Every card you make now logs its line (where it is in the video, Japanese + English, the lines around it).
