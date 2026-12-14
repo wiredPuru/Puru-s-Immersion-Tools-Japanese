@@ -89,10 +89,11 @@
 <fieldset id="game"><legend>GAME WINDOW</legend>
   <label class="row">Find lines of text <select id="vnLines"><option value="auto">Auto (each line on its own)</option><option value="one">All as one line</option><option value="off">Off: read the whole box at once</option></select></label>
   <label class="row">Read lines in pieces of about <span><input type="number" id="vnSeg" min="3" max="40"> characters</span></label>
+  <label class="row">Keep the last <span><input type="number" id="vnHistory" min="1" max="200"> lines (← / →)</span></label>
   <label class="row">Underline new words on the game <input type="checkbox" id="vnMarkNew"></label>
   <label class="row">Breakdown every new line <input type="checkbox" id="vnAutoBd"></label>
   <label class="row">Card picture <select id="vnPic"><option value="window">Whole game window</option><option value="box">Just the text box</option><option value="none">None</option></select></label>
-  <p class="hint">Keys on the Game window page: R read again · B breakdown · F float over the game · P pause.</p>
+  <p class="hint">Keys on the Game window page: ← / → older / newer line · ↑ or B breakdown · R read again · F float over the game · P pause.</p>
 </fieldset>
 
 <fieldset><legend>HOTKEYS</legend>

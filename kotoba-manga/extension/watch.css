@@ -68,3 +68,7 @@ body.pip #lens { align-self: stretch; flex: none; }
 body.pip #lensCv { width: 100%; max-width: none; border-radius: 0; }
 body.pip #panel { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
 body.pip #line { font-size: 18px; }
+
+.nav { display: inline-flex; align-items: center; gap: 4px; }
+.nav button { width: 30px; padding: 4px 0; text-align: center; }
+#pos { min-width: 52px; text-align: center; color: #a9abb6; font-size: 12px; }

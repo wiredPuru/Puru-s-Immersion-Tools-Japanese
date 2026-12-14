@@ -14,8 +14,8 @@ const W = {
   box: null,           // {x, y, w, h} in video pixels
   paused: false, busy: false, again: false,
   prevThumb: null, stable: 0, seen: [], changedAt: 0,
-  cur: null,           // the line on screen: {text, words, statuses, chars:[{x0,x1,y0,y1}], snap: ImageBitmap, bd, en}
-  view: null,          // the line shown in the panel (cur, or one from history)
+  cur: null,           // the newest line: {text, words, statuses, chars:[{x0,x1,y0,y1}], crop: ImageBitmap of the box, win: JPEG Blob of the window, bd}
+  view: null,          // the line shown (cur = live, or an older one picked with ← / →)
   history: [], pip: null, forceAnki: new Set(),
 };
 const video = $('#screen');
@@ -30,6 +30,10 @@ function buttons() {
   $('#btnBox').classList.toggle('main', live && !W.box);
   for (const id of ['#btnRead', '#btnPause', '#btnFloat']) $(id).disabled = !boxed;
   $('#btnBd').disabled = !(W.view && W.view.text);
+  const list = lines(), i = Math.max(0, list.indexOf(W.view));
+  $('#btnPrev').disabled = i >= list.length - 1; $('#btnNext').disabled = i <= 0;
+  $('#pos').textContent = !list.length ? '' : i === 0 ? 'Live' : `${i} back`;
+  $('#pos').title = `${list.length} line${list.length === 1 ? '' : 's'} kept`;
   $('#btnPause').textContent = W.paused ? '▶ Resume' : 'Pause';
   $('#btnPause').classList.toggle('on', W.paused);
   $('#btnFloat').classList.toggle('on', !!W.pip);
@@ -165,8 +169,7 @@ function diff(a, b) {
 function tick() {
   if (!W.box || !source()) return;
   // the box, live
-  const cv = $('#lensCv'), g = cv.getContext('2d');
-  try { g.drawImage(source(), W.box.x, W.box.y, W.box.w, W.box.h, 0, 0, cv.width, cv.height); } catch {}
+  if (live()) { const cv = $('#lensCv'); try { cv.getContext('2d').drawImage(source(), W.box.x, W.box.y, W.box.w, W.box.h, 0, 0, cv.width, cv.height); } catch {} }
   if (W.paused || tickN % 2) return;
   const t = thumb(); if (!t) return;
   const moved = diff(t, W.prevThumb);
@@ -256,6 +259,7 @@ async function readNow(t) {
     const box = { ...W.box };
     // one still picture of the whole window: OCR, the card picture and the char layout all use it
     const snap = await createImageBitmap(src);
+    try {
     const c = new OffscreenCanvas(Math.round(box.w), Math.round(box.h));
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(snap, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height);
@@ -293,13 +297,15 @@ async function readNow(t) {
     if (!text) { setLine(null); status(`Watching ${boxKey()} · no text found in the box`); return; }
     if (W.cur && W.cur.text === text) { status(`Watching ${boxKey()}`); return; }
     W.seen = t ? [t] : [];
-    const line = { text, chars, snap, box, w: c.width, h: c.height, at: Date.now() };
+    // keep what an older line needs: the box picture (shown again with ← / →) and a small JPEG of the window (card picture)
+    const line = { text, chars, box, w: c.width, h: c.height, at: Date.now(), crop: await createImageBitmap(c), win: await jpeg(snap, 0, 0, snap.width, snap.height) };
     const wr = await send({ type: 'mm-words', texts: [text] });
     if (!wr.error) line.words = wr.words[0];
     line.statuses = line.words ? await statusesFor(line.words) : null;
     setLine(line);
     status(`Watching ${boxKey()}`);
     if (S.vnAutoBd) renderBreakdown(line);
+    } finally { snap.close(); }
   } catch (e) {
     status(e.message, true);
   } finally {
@@ -317,17 +323,20 @@ async function statusesFor(words) {
   return out;
 }
 function setLine(line) {
+  const following = live();
   if (W.cur && W.cur.text && (!line || line.text !== W.cur.text)) {
-    W.history.unshift(W.cur); if (W.history.length > 50) { const old = W.history.pop(); if (old.snap && old !== W.view) old.snap.close(); }
+    W.history.unshift(W.cur);
+    while (W.history.length > Math.max(1, +S.vnHistory || 50)) { const old = W.history.pop(); if (old === W.view) W.view = W.history[W.history.length - 1]; if (old.crop) old.crop.close(); }
   }
-  W.cur = line; W.view = line; pinned = false;
-  renderHits(); renderPanel(); renderHistory(); buttons();
+  W.cur = line;
+  if (following) { W.view = line; pinned = false; renderHits(); renderPanel(); }
+  renderHistory(); buttons();
 }
 
 // ---------------- the invisible layer over the box ----------------
 function renderHits() {
   const box = $('#hits'); box.textContent = '';
-  const L = W.cur; if (!L) return;
+  const L = W.view; if (!L) return;
   const words = L.words || [{ surface: L.text, content: false }];
   let p = 0;
   words.forEach((w, wi) => {
@@ -359,7 +368,7 @@ function wordHover(e, list, statuses, line, click) {
   if (click) { pinned = true; go(); } else overT = setTimeout(go, 120);
 }
 function unpin() { pinned = false; }
-for (const [sel, L] of [['#hits', () => W.cur], ['#line', () => W.view]]) {
+for (const [sel, L] of [['#hits', () => W.view], ['#line', () => W.view]]) {
   $(sel).addEventListener('mouseover', e => { const l = L(); if (l && l.words) wordHover(e, l.words, l.statuses, l); });
   $(sel).addEventListener('mouseout', () => clearTimeout(overT));
   $(sel).addEventListener('click', e => { const l = L(); if (!l || !l.words) return; if (!e.target.closest('.w')) { unpin(); return; } wordHover(e, l.words, l.statuses, l, true); });
@@ -394,7 +403,7 @@ function renderPanel() {
 function renderHistory() {
   const ol = $('#hist'); ol.textContent = '';
   $('#histBox').hidden = !W.history.length;
-  W.history.slice(0, 50).forEach(h => { const li = el('li', null, h.text); li.onclick = () => { W.view = h; renderPanel(); buttons(); }; ol.appendChild(li); });
+  W.history.forEach(h => { const li = el('li', null, h.text); li.onclick = () => showLine(h); ol.appendChild(li); });
 }
 async function renderBreakdown(L = W.view) {
   if (!L || !L.text) return;
@@ -457,21 +466,40 @@ async function addToAnki(w, cur) {
   const key = cur.word + '|' + L.text, force = W.forceAnki.has(key);
   const r = await send({ type: 'mm-anki', card: {
     word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, text, plain: L.text,
+    words: words.map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi })), target: [...target],
     meaning: chunk ? chunk.meaning : '', translation: (L.bd && L.bd.translation) || '', breakdown: L.bd || null,
     picture: await picture(L), source: W.title ? boxKey() : 'Game', force } });
   if (r.dup) { W.forceAnki.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
   W.forceAnki.delete(key);
-  if (!r.error) { L.statuses = await statusesFor(words); if (L === W.cur) renderHits(); }
+  if (!r.error) { L.statuses = await statusesFor(words); if (L === W.view) renderHits(); }
   return r;
 }
-async function picture(L) {
-  const what = S.vnPic || 'window'; if (what === 'none' || !L.snap) return '';
-  const [sx, sy, sw, sh] = what === 'box' ? [L.box.x, L.box.y, L.box.w, L.box.h] : [0, 0, L.snap.width, L.snap.height];
+async function jpeg(src, sx, sy, sw, sh) {
   const k = Math.min(1, 1280 / sw);
   const c = new OffscreenCanvas(Math.round(sw * k), Math.round(sh * k));
-  c.getContext('2d').drawImage(L.snap, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+}
+async function picture(L) {
+  const what = S.vnPic || 'window'; if (what === 'none') return '';
+  const blob = what === 'box' ? (L.crop && await jpeg(L.crop, 0, 0, L.crop.width, L.crop.height)) : L.win;
+  if (!blob) return '';
   return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+}
+
+// ---------------- older lines: ← / → ----------------
+const lines = () => [W.cur, ...W.history].filter(Boolean);
+const live = () => !W.view || W.view === W.cur;
+function showLine(L) {
+  if (!L) return;
+  W.view = L; pinned = false; Card.hide(); $('#dict').textContent = '';
+  if (L !== W.cur && L.crop) { const cv = $('#lensCv'); cv.getContext('2d').drawImage(L.crop, 0, 0, cv.width, cv.height); }
+  renderHits(); renderPanel(); buttons();
+}
+function step(d) { // d = +1 older, -1 newer
+  const list = lines(); if (!list.length) return;
+  const i = Math.max(0, list.indexOf(W.view));
+  showLine(list[Math.min(list.length - 1, Math.max(0, i + d))]);
 }
 
 // ---------------- floating window (always on top) ----------------
@@ -506,8 +534,10 @@ document.querySelector = s => _q(s) || (W.pip ? W.pip.document.querySelector(s) 
 // ---------------- buttons + keys ----------------
 $('#btnPick').onclick = pick;
 $('#btnBox').onclick = () => drawMode(!$('#btnBox').dataset.on);
-$('#btnRead').onclick = () => { W.seen = []; W.cur = W.cur && { ...W.cur, text: '' }; readNow(); };
+$('#btnRead').onclick = () => { W.seen = []; if (W.cur) { W.cur.text = ''; showLine(W.cur); } readNow(); };
 $('#btnBd').onclick = () => renderBreakdown();
+$('#btnPrev').onclick = () => step(1);
+$('#btnNext').onclick = () => step(-1);
 $('#btnFloat').onclick = float;
 $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused: not reading new text' : `Watching ${boxKey()}`); buttons(); };
 $('#btnSet').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1#game') });
@@ -515,7 +545,9 @@ function onKey(e) {
   if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase(); let fn = null;
   if (k === 'r' && W.box) fn = () => $('#btnRead').click();
-  else if (k === 'b' && W.view) fn = () => renderBreakdown();
+  else if ((k === 'b' || k === 'arrowup') && W.view) fn = () => renderBreakdown();
+  else if (k === 'arrowleft' && W.cur) fn = () => step(1);
+  else if (k === 'arrowright' && W.cur) fn = () => step(-1);
   else if (k === 'f' && W.box) fn = float;
   else if (k === 'p' && W.box) fn = () => $('#btnPause').click();
   else if (k === 'escape' && $('#btnBox').dataset.on && W.box) fn = () => drawMode(false);
@@ -527,7 +559,7 @@ chrome.runtime.onMessage.addListener(msg => {
   if (msg && msg.type === 'mm-progress') {
     if (msg.stage === 'download') status(`Downloading manga-ocr (once): ${Math.round(msg.got / 1e6)} / ${Math.round((msg.total || 0) / 1e6)} MB`);
     else if (msg.stage === 'init') status('Starting manga-ocr…');
-  } else if (msg && msg.type === 'mm-known-changed' && W.cur && W.cur.words) statusesFor(W.cur.words).then(st => { W.cur.statuses = st; renderHits(); renderPanel(); });
+  } else if (msg && msg.type === 'mm-known-changed' && W.view && W.view.words) { const L = W.view; statusesFor(L.words).then(st => { L.statuses = st; renderHits(); renderPanel(); }); }
 });
 window.addEventListener('resize', () => { if ($('#screenWrap').classList.contains('drawing')) showSel(); });
 
