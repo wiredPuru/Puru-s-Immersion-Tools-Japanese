@@ -54,6 +54,10 @@
     + 'height:20px;line-height:20px;padding:0 8px;max-width:100vw;transform:translateX(-50%);border-radius:4px;background:rgba(10,10,16,.45);color:rgba(255,255,255,.82);'
     + 'font:14px/20px "Hiragino Sans","Noto Sans JP",sans-serif;text-align:center;';
   textHost.appendChild(strip);
+  // faint outline around each word it read, so you can see what was recognised (setting vnOutline)
+  const outl = document.createElement('div');
+  outl.style.cssText = 'position:absolute;pointer-events:none;';
+  textHost.appendChild(outl);
 
   document.addEventListener('kotoba-manga-vn-replaced', () => { dead = true; off(); });
 
@@ -93,6 +97,7 @@
     mount();
     const r = boxRect(); if (!r) return;
     Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    Object.assign(outl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', display: S && S.vnOutline === 'off' ? 'none' : 'block' });
     const showStrip = !!(line && line.text) && !(S && S.vnStrip === 'off');
     strip.style.display = showStrip ? 'block' : 'none';
     if (showStrip) {
@@ -111,8 +116,20 @@
   setInterval(layout, 500);
 
   function render() {
-    box.textContent = ''; strip.textContent = '';
+    box.textContent = ''; strip.textContent = ''; outl.textContent = '';
     if (!line) { layout(); return; }
+    // one outline per word per text row
+    let g = null;
+    const flush = () => { if (!g) return; const w = line.words[g.wi] || {}, d = document.createElement('div');
+      d.style.cssText = `position:absolute;box-sizing:border-box;left:${g.x0 * 100}%;top:${g.y0 * 100}%;width:${(g.x1 - g.x0) * 100}%;height:${(g.y1 - g.y0) * 100}%;border-radius:3px;`
+        + (w.content ? 'border:1px solid rgba(255,255,255,.4);background:rgba(120,170,255,.10);' : 'border:1px solid rgba(255,255,255,.16);');
+      outl.appendChild(d); g = null; };
+    for (const c of line.chars) {
+      if (g && (c.wi !== g.wi || Math.abs(c.y - g.y0) > c.h / 2)) flush();
+      if (!g) g = { wi: c.wi, x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h };
+      else { g.x0 = Math.min(g.x0, c.x); g.x1 = Math.max(g.x1, c.x + c.w); g.y1 = Math.max(g.y1, c.y + c.h); }
+    }
+    flush();
     line.words.forEach((w, wi) => { const s = document.createElement('span'); s.textContent = w.surface; s.dataset.wi = wi; if (w.content) s.style.cursor = 'pointer'; s.style.borderRadius = '2px'; strip.appendChild(s); });
     for (const c of line.chars) {
       const w = line.words[c.wi] || {};

@@ -133,6 +133,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
     return { n: sp.length, first: sp[0] && sp[0].getBoundingClientRect().toJSON(), color: sp[0] && getComputedStyle(sp[0]).color, strip: st && getComputedStyle(st).display !== 'none' ? { top: st.getBoundingClientRect().top, h: st.getBoundingClientRect().height, text: st.textContent } : null }; }); if (pg.n) break; await sleep(300); }
   ok(pg.n === hits.length, 'the shared tab gets the invisible characters too', pg.n + ' characters');
   ok(pg.first && Math.abs(pg.first.left - 130) < 25 && Math.abs(pg.first.top - 530) < 25 && pg.color === 'rgba(0, 0, 0, 0)', 'they sit over the text in the video', pg.first && `x=${pg.first.left.toFixed(0)} y=${pg.first.top.toFixed(0)}`);
+  ok(await vp.$$eval('#kotoba-manga-vn > div:nth-child(3) > div', d => d.length > 2 && d.every(x => /border/.test(x.style.cssText))), 'faint outlines around the words it read');
   ok(pg.strip && pg.strip.top >= 685 && pg.strip.h <= 22 && pg.strip.text.length > 3, 'thin strip with the line just under the text box', JSON.stringify(pg.strip));
   // hover a character in the video → the card opens beside the box, never over it
   const vsp = await vp.$('#kotoba-manga-vn > div:first-child > span[style*="cursor"]');
@@ -364,6 +365,18 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   const vfirst = await vp.evaluate(() => { const s = document.querySelector('#kotoba-manga-vn > div:first-child'); return s.getBoundingClientRect().toJSON(); });
   ok(Math.abs(geo.w - 550) < 4 && Math.abs(geo.x - 45) < 3, 'the Game window follows the box when the video resizes', JSON.stringify({ x: Math.round(geo.x), w: Math.round(geo.w) }));
   ok(Math.abs(vfirst.left - 45) < 3 && Math.abs(vfirst.width - 550) < 4, 'the layer on the page follows the video', JSON.stringify({ x: Math.round(vfirst.left), w: Math.round(vfirst.width) }));
+  // no capture handle (tab open before Kotoba Manga was reloaded): found by the shape of the shared picture
+  const vnTabId = await page.evaluate(() => OV.tab);
+  const found = await page.evaluate(async () => { MediaStreamTrack.prototype.getCaptureHandle = () => null; await findTab(); return OV.tab; });
+  ok(found === vnTabId && found != null, 'without a capture handle the tab is found by its shape', String(found));
+  // 🔗 Page: pick the tab by hand
+  await page.bringToFront();
+  await page.evaluate(() => { tabOff(); });
+  ok(await page.$eval('#btnTab', b => !b.hidden && b.textContent === '🔗 Page'), '🔗 Page shows the layer is off');
+  await page.click('#btnTab');
+  for (let i = 0; i < 20 && !(await page.$('#tabList .tabItem')); i++) await sleep(200);
+  await page.click('#tabList .tabItem:text("Playthrough")'); await sleep(800);
+  ok(await page.evaluate(() => OV.tab) === vnTabId && await page.$eval('#btnTab', b => b.textContent === '🔗 On page'), 'picking the tab from 🔗 Page puts the layer on it');
   ok(!vpLog.length, 'no errors on the shared tab', vpLog.join(' | '));
   await page.bringToFront();
   // settings section
@@ -374,6 +387,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   ok(await pop.$$eval('#cardTypes .ct-row', r => r.length >= 6), 'popup has the Cards section');
   ok(await pop.$eval('#vnShowPic', e => e.checked), 'picture toggle in the popup too');
   ok(await pop.$eval('#vnHover', e => e.value === 'hover'), 'hover / hold Shift setting in the popup');
+  ok(await pop.$eval('#vnOutline', e => e.value === 'on'), 'outline setting in the popup');
   ok(await pop.$eval('#vnRec', e => e.value === 'auto') && await pop.$eval('#vnStrip', e => e.value === 'on') && await pop.$eval('#vnOverlay', e => e.checked), 'line audio, strip and shared-tab settings in the popup');
   await pop.screenshot({ path: T + 'shot_watch_settings.png', fullPage: true });
   ok(!log.length, 'no page errors', log.join(' | '));

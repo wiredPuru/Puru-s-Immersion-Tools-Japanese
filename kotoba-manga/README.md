@@ -90,6 +90,14 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
   of the line shown when you started, untrimmed, max 30 s) · 🔇 Off. Also in the popup ("Line audio").
 - **⧉ Float over game removed** (it moved the box into a picture-in-picture window, which wasn't what he wanted).
 
+**1.9.1** (his asks, after trying 1.9.0 on a browser VN in Helium split view, where the layer didn't appear):
+- The shared tab is now also found when it was open before Kotoba Manga was (re)loaded (no capture handle): the visible tab whose
+  shape matches the shared picture; its script is added then.
+- **🔗 Page** button in the bar: green "🔗 On page" when the layer is on the shared tab; click it to pick the tab by hand or turn the
+  layer off.
+- **Faint outlines** around each word it read on the page (content words a little stronger), so you can see what was recognised.
+  Popup → "Faint outline around each word read": On / Off.
+
 Limits: Chrome can't draw on top of other apps, so a real game (not a tab) only gets the Game window itself; that needs the Mac app;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
 line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for

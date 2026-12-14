@@ -37,7 +37,7 @@ function buttons() {
   $('#pos').title = `${list.length} line${list.length === 1 ? '' : 's'} kept`;
   $('#btnPause').textContent = W.paused ? '▶ Resume' : 'Pause';
   $('#btnPause').classList.toggle('on', W.paused);
-  renderRecBtn();
+  renderRecBtn(); renderTabBtn();
 }
 
 // ---------------- settings ----------------
@@ -170,36 +170,84 @@ const OV = { tab: null, finding: null };
 const toTab = msg => OV.tab == null ? Promise.resolve(null) : chrome.tabs.sendMessage(OV.tab, msg).catch(() => null);
 function findTab() { return (OV.finding = findTab1().finally(() => { OV.finding = null; })); }
 async function findTab1() {
-  OV.tab = null;
+  tabOff();
   const track = W.track; if (!track || (S && S.vnOverlay === false)) return;
   const surface = (track.getSettings && track.getSettings().displaySurface) || '';
-  if (surface && surface !== 'browser') return;
+  if (surface && surface !== 'browser') { renderTabBtn(); return; }
   let handle = ''; try { const h = track.getCaptureHandle && track.getCaptureHandle(); handle = (h && h.handle) || ''; } catch {}
-  const me = await chrome.tabs.getCurrent().then(t => t && t.id, () => null);
-  const tabs = (await chrome.tabs.query({})).filter(t => t.id !== me && /^https?:/.test(t.url || ''));
+  const tabs = await pageTabs();
   const hello = id => chrome.tabs.sendMessage(id, { type: 'vnl-hello', handle }).then(r => !!(r && r.ok), () => false);
-  if (/^kmg-/.test(handle)) for (const t of tabs) if (await hello(t.id)) { OV.tab = t.id; break; }
-  if (OV.tab == null) { // no handle (tab opened before Kotoba Manga loaded): the one tab playing sound, script injected if needed
-    const aud = tabs.filter(t => t.audible);
-    if (aud.length === 1) {
-      const id = aud[0].id, ask = () => chrome.tabs.sendMessage(id, { type: 'vnl-hello' }).then(r => !!(r && r.ok), () => false);
-      if (!(await ask())) {
+  let id = null;
+  if (/^kmg-/.test(handle)) for (const t of tabs) if (await hello(t.id)) { id = t.id; break; }
+  // no handle (the tab was open before Kotoba Manga was (re)loaded): the visible tab whose shape matches the shared picture
+  if (id == null) {
+    for (let i = 0; i < 50 && !srcSize()[0]; i++) await sleep(100);
+    const [fw, fh] = srcSize();
+    if (fw && fh) {
+      const cand = [];
+      for (const t of tabs) {
+        if (t.discarded) continue;
         try {
-          const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
-          await chrome.scripting.executeScript({ target: { tabId: id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'vnlayer.js'].filter(Boolean) });
+          const [{ result: r } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => [innerWidth, innerHeight, document.visibilityState] });
+          if (r && r[2] === 'visible' && r[1]) cand.push({ id: t.id, ar: r[0] / r[1], audible: t.audible });
         } catch {}
       }
-      if (await ask()) OV.tab = id;
+      let m = cand.filter(c => Math.abs(c.ar - fw / fh) / (fw / fh) < 0.02);
+      if (m.length > 1) m = m.filter(c => c.audible);
+      if (m.length === 1) id = m[0].id;
     }
   }
-  if (OV.tab != null && W.track === track) { tabBox(); pushLine(); }
+  if (id != null && W.track === track) await connectTab(id, true);
+  renderTabBtn();
+}
+// tabs a page layer can go on (not this one, not browser pages)
+async function pageTabs() {
+  const me = await chrome.tabs.getCurrent().then(t => t && t.id, () => null);
+  return (await chrome.tabs.query({})).filter(t => t.id !== me && /^https?:/.test(t.url || ''));
+}
+// put the layer on a tab (its script is added if the tab was open before Kotoba Manga loaded)
+async function connectTab(id, quiet) {
+  tabOff();
+  const ask = () => chrome.tabs.sendMessage(id, { type: 'vnl-hello' }).then(r => !!(r && r.ok), () => false);
+  if (!(await ask())) {
+    try {
+      const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
+      await chrome.scripting.executeScript({ target: { tabId: id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'vnlayer.js'].filter(Boolean) });
+    } catch {}
+    for (let i = 0; i < 10 && !(await ask()); i++) await sleep(100);
+  }
+  if (!(await ask())) { if (!quiet) status('Kotoba Manga can\'t run on that tab. Reload it and try again.', true); renderTabBtn(); return false; }
+  OV.tab = id; tabBox(); pushLine(); renderTabBtn();
+  return true;
+}
+// 🔗 Page: shows whether the layer is on the shared tab; click to pick the tab by hand or turn it off
+function renderTabBtn() {
+  const b = $('#btnTab'); if (!b) return;
+  b.hidden = !W.stream;
+  b.classList.toggle('on', OV.tab != null);
+  b.textContent = OV.tab != null ? '🔗 On page' : '🔗 Page';
+  b.title = OV.tab != null ? 'The text layer is on the shared tab: hover the text there. Click to change.' : 'Put the text layer on the tab you share (hover the text there)';
+}
+async function openTabMenu() {
+  const m = $('#tabMenu');
+  if (!m.hidden) { m.hidden = true; return; }
+  const list = $('#tabList'); list.textContent = '';
+  m.style.top = Math.round($('#bar').getBoundingClientRect().bottom + 6) + 'px'; m.hidden = false;
+  const tabs = await pageTabs();
+  if (!tabs.length) list.appendChild(el('div', 'ct-hint', 'No web page tabs open.'));
+  for (const t of tabs) {
+    const b = el('button', 'tabItem' + (t.id === OV.tab ? ' on' : ''), t.title || t.url); b.title = t.url;
+    b.onclick = async () => { m.hidden = true; if (await connectTab(t.id)) status('Text layer on: ' + (t.title || t.url)); };
+    list.appendChild(b);
+  }
+  if (OV.tab != null) { const off = el('button', 'tabItem', 'Off (only this window)'); off.onclick = () => { m.hidden = true; tabOff(); renderTabBtn(); }; list.appendChild(off); }
 }
 function tabBox() {
   if (OV.tab == null || !W.box) return;
   const [vw, vh] = srcSize(); if (!vw) return;
   toTab({ type: 'vnl-box', box: [W.box.x / vw, W.box.y / vh, W.box.w / vw, W.box.h / vh] }).then(r => { if (r && r.ok) status(`Watching ${boxKey()} · hover the text on the page too`); });
 }
-function tabOff() { if (OV.tab != null) toTab({ type: 'vnl-off' }); OV.tab = null; }
+function tabOff() { if (OV.tab != null) toTab({ type: 'vnl-off' }); OV.tab = null; renderTabBtn(); }
 // the live line's characters as fractions of the box, with its words + statuses
 function pushLine() {
   if (OV.tab == null) return;
@@ -838,12 +886,13 @@ $('#btnBd').onclick = () => renderBreakdown();
 $('#btnPrev').onclick = () => step(1);
 $('#btnAudio').onclick = () => playLine(W.view);
 $('#btnPic').onclick = togglePic;
+$('#btnTab').onclick = e => { e.stopPropagation(); openTabMenu(); };
 $('#btnRec').onclick = recToggle;
 $('#recMode').onchange = e => setRecMode(e.target.value);
 $('#btnLineCard').onclick = async () => { const b = $('#btnLineCard'); b.disabled = true; await addCard({ kind: 'line' }); b.disabled = false; };
 // 🃏 Cards: which card types / decks you get (saved in Kotoba Mine)
 $('#btnCards').onclick = e => { e.stopPropagation(); const m = $('#cardsMenu'); m.hidden = !m.hidden; if (!m.hidden) { m.style.top = Math.round($('#bar').getBoundingClientRect().bottom + 6) + 'px'; KMCardTypes.render($('#cardsList'), send); } };
-document.addEventListener('mousedown', e => { const m = $('#cardsMenu'); if (!m.hidden && !m.contains(e.target) && e.target !== $('#btnCards')) m.hidden = true; });
+document.addEventListener('mousedown', e => { for (const [m, b] of [[$('#cardsMenu'), $('#btnCards')], [$('#tabMenu'), $('#btnTab')]]) if (!m.hidden && !m.contains(e.target) && e.target !== b) m.hidden = true; });
 $('#btnNext').onclick = () => step(-1);
 $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused: not reading new text' : `Watching ${boxKey()}`); buttons(); };
 $('#btnSet').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1#game') });
@@ -861,6 +910,7 @@ function onKey(e) {
   else if (k === 'i') fn = togglePic;
   else if (k === 'escape' && $('#btnBox').dataset.on && W.box) fn = () => drawMode(false);
   else if (k === 'escape' && !$('#cardsMenu').hidden) fn = () => { $('#cardsMenu').hidden = true; };
+  else if (k === 'escape' && !$('#tabMenu').hidden) fn = () => { $('#tabMenu').hidden = true; };
   else if (k === 'escape' && pinned) fn = unpin;
   if (fn) { e.preventDefault(); fn(); }
 }
