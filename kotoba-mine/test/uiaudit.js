@@ -61,7 +61,7 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1024, 600]];
     await v(() => document.getElementById('dlgSettings').close());
     // the other dialogs
     for (const [id, open] of [['dlgChoose', () => { const ws = wordsFor(1); openCardChooser({ cue: 1, idx: 0, w: ws[0] }); }], ['dlgAddTypes', () => openAddTypes()], ['dlgDicts', () => { renderDicts(); document.getElementById('dlgDicts').showModal(); }],
-      ['dlgClips', () => openClips()], ['dlgSubSearch', () => openSubSearch()], ['dlgKeys', () => document.getElementById('dlgKeys').showModal()], ['dlgLineEdit', () => openLineEdit && openLineEdit(1)], ['dlgFix', () => openFixDialog(null)]]) {
+      ['dlgClips', () => openClips()], ['dlgImm', () => openImm()], ['dlgSubSearch', () => openSubSearch()], ['dlgKeys', () => document.getElementById('dlgKeys').showModal()], ['dlgLineEdit', () => openLineEdit && openLineEdit(1)], ['dlgFix', () => openFixDialog(null)]]) {
       const ok = await v(async f => { try { await (0, eval)('(' + f + ')')(); return true; } catch (e) { return e.message; } }, open.toString());
       await page.waitForTimeout(300);
       if (ok === true && await v(id => document.getElementById(id).open, id)) note(`${tag} ${id}`, await audit('#' + id)); else if (W === 1280) console.log('  (could not open ' + id + ': ' + ok + ')');

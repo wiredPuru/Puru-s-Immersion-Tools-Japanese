@@ -137,6 +137,26 @@
   <p class="hint" id="packMsg"></p>
   <div class="dlg-actions"><button type="button" class="btn ghost" id="packCopy">Copy ffmpeg command</button><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="packGo" type="button">Export</button></div>
 </form></dialog>
+<dialog id="dlgImm"><form method="dialog" class="choose-form clips-form">
+<h2>Immersion video from your mined lines</h2>
+<div class="sc-range"><label class="field">From <select id="imRange"><option value="1">Today</option><option value="2">Today and yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="0">Everything</option></select></label>
+<label class="field">Name<input id="imName" type="text"></label></div>
+<p class="hint" id="imCount"></p>
+<div class="sc-range"><label class="field">Each line plays (times)<input id="imRepeat" type="number" min="1" max="5"></label>
+<label class="field">Gap after each (s)<input id="imGap" type="number" min="0" max="10" step="0.5"></label>
+<label class="field">Extra before / after (s)<input id="imPad" type="number" min="0" max="3" step="0.25"></label></div>
+<label class="chk"><input type="checkbox" id="imContext"> Include the line before and after</label>
+<label class="chk"><input type="checkbox" id="imShuffle"> Shuffle (otherwise in the order you mined them)</label>
+<h3>Make</h3>
+<label class="chk"><input type="checkbox" id="imMp4"> Video (MP4) with Japanese and English subtitle tracks you can turn on and off</label>
+<div class="pack-sub"><label>Size <select id="imSize"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label></div>
+<label class="chk"><input type="checkbox" id="imMp3"> Audio only (MP3)</label>
+<p class="hint">Saved in Movies › Kotoba Mine › Immersion, with .ja.srt and .en.srt next to the video.</p>
+<div id="imCmdBox" hidden><p class="hint">Paste into Terminal. It finds each episode's video by itself.</p><textarea id="imCmd" rows="5" readonly></textarea>
+<div class="clip-where"><button type="button" class="btn small ghost" id="imCmdCopy">Copy</button><button type="button" class="btn small ghost" id="imCmdSave">Save as .sh</button></div></div>
+<p class="hint" id="imMsg"></p>
+<div class="dlg-actions"><span class="spacer"></span><button value="cancel" class="btn ghost">Cancel</button><button class="btn" id="imGo" type="button">Make</button></div>
+</form></dialog>
 <dialog id="dlgClips"><form method="dialog" class="choose-form clips-form">
   <h2>Episode → clips</h2>
   <p class="hint clip-src" id="clipSrc"></p>
@@ -312,6 +332,16 @@
       <label class="chk"><input type="checkbox" name="clipSrtEn"> English .srt next to each clip (when English is loaded)</label>
       <label>Make the files <select name="clipFiles"><option value="ffmpeg">with ffmpeg: commands to paste in Terminal (fast)</option><option value="browser">here in Kotoba Mine (slower)</option></select></label>
       <button type="button" class="btn small ghost" id="setOpenClips">Cut this episode into clips…</button>
+      <h4>Immersion video (mined lines)</h4>
+      <label>Each line plays (times) <input type="number" name="immRepeat" min="1" max="5"></label>
+      <label>Gap after each line (s) <input type="number" name="immGap" min="0" max="10" step="0.5"></label>
+      <label>Extra before / after each line (s) <input type="number" name="immPad" min="0" max="3" step="0.25"></label>
+      <label class="chk"><input type="checkbox" name="immContext"> Include the line before and after</label>
+      <label class="chk"><input type="checkbox" name="immShuffle"> Shuffle the lines</label>
+      <label class="chk"><input type="checkbox" name="immMp4"> Video (MP4)</label>
+      <label class="chk"><input type="checkbox" name="immMp3"> Audio only (MP3)</label>
+      <button type="button" class="btn small ghost" id="setOpenImm">Make an immersion video…</button>
+
     </fieldset>
     <fieldset><legend>Subtitles</legend>
       <label>Japanese subtitle size (px) <input name="subSize" type="number" min="16" max="80"></label>

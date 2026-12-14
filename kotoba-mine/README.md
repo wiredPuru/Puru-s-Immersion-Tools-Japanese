@@ -393,6 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.34.0 — Immersion videos from your mined lines + My clips
+
+- Every card you make now logs its line (where it is in the video, Japanese + English, the lines around it).
+- Queue › Recently made › **Immersion video…** (also Library › My clips, Settings › Clips): pick Today / 2 days / 7 / 30 / everything, how many times each line plays (2), the gap after each (1 s), extra before/after (0.5 s), the lines around it, shuffle, and Video (MP4) and/or Audio (MP3). It makes an ffmpeg script (paste into Terminal) that finds each episode's video and saves `Immersion <date>.mp4/.mp3/.ja.srt/.en.srt` in Movies › Kotoba Mine › Immersion. The MP4 has Japanese and English tracks to toggle (MPV: `j`). Your choices are the defaults next time.
+- Lines you queued before this version count too when their episode is open.
+- Library › **My clips** lists your immersion videos and the episodes you cut into clips. Choose your clips folder once (e.g. Movies › Kotoba Mine) and ▶ plays them here with their subtitles.
+- Test: `test/immersion.js` (runs the real ffmpeg script and checks tracks, cue timings and playback).
+
 ## 0.33.7 — English .srt next to each clip
 
 - New checkbox in Episode → clips (and Settings → Clips): "English subtitles (.srt) next to each clip", on by default, greyed out until English subtitles are loaded. It works on its own, without the Japanese .srt or video.

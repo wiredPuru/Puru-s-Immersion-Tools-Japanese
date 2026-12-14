@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', companionUrl: '', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: false, immShuffle: false, immMp4: true, immMp3: true, immSize: '720', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -1848,6 +1848,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     if (minedKey) await Migaku.markMined(minedKey).then(refreshStatus).catch(() => {});
     S.lastMade = { ids, word: fields.Word || 'whole line', minedKey, files: [base + '.jpg', base + '.mp3'] };
     logStat('cards', ids.length);
+    if (!opt.extra) mineLog(ci, fields.Word || '').catch(e => console.warn('mine log', e));
     if (opt.batch) return { ok: true, ids, word: fields.Word };
     toast(`${made.length > 1 ? made.length + ' cards' : 'Card'} added: ${fields.Word || 'whole line'}${hint ? ' [' + hint + ']' : ''}${made.length > 1 || types.length > 1 ? ' · ' + made.join(', ') : ''}${skipped.length ? ` (skipped ${skipped.map(t => Anki.TYPES[t].label.split(' (')[0]).join(', ')})` : ''}`, 'ok', 6000, [['Open in Anki', () => Anki.guiBrowseNote(id)], [`Undo (${keyName(S.settings.hotkeys.undoCard)})`, () => undoLastCard()]]);
     if (s.openAfterAdd) Anki.guiBrowseNote(id).catch(() => {});
@@ -2918,9 +2919,11 @@ async function renderLibrary() {
       <div class="lib-search"><input id="libQ" placeholder="A word, or part of a line"><select id="libG"><option value="">or pick a grammar point…</option>${Grammar.LEVELS.map(l => `<optgroup label="${l}">${Grammar.list.filter(g => g.level === l).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div id="libResults"></div>
     </div>
+    <div class="lv-sec"><h4>My clips</h4><div id="libMyClips"></div></div>
     <div class="lv-sec"><h4>Scenes</h4><div id="libScenes"></div></div>
     ${hist}`;
   renderLibraryScenes($('#libScenes'));
+  renderMyClips($('#libMyClips')).catch(e => console.warn('my clips', e));
   renderFolder($('#libFolder'));
   $('#libStats').onclick = () => showTab('stats');
   const search = () => librarySearch($('#libQ').value.trim(), $('#libG').value);
@@ -3328,12 +3331,13 @@ async function renderQHist() {
   const here = list.filter(h => h.sub === S.subName && S.cues[h.cue] && S.cues[h.cue].text === h.line);
   const other = list.length - here.length;
   box.innerHTML = (here.length ? `<div class="q-hist-acts"><button class="btn small ghost" type="button" data-qh="all">Queue all ${here.length} again</button>` : '<div class="q-hist-acts">') +
-    `<button class="btn small ghost" type="button" data-qh="types">Add card types to cards already in Anki…</button></div>` +
+    `<button class="btn small ghost" type="button" data-qh="types">Add card types to cards already in Anki…</button><button class="btn small ghost" type="button" data-qh="imm">Immersion video…</button></div>` +
     here.slice(0, 60).map((h, n) => `<div class="q-hist-row"><b>${esc(h.key)}</b> <span>${esc(h.line.slice(0, 40))}</span> <span class="hint">${new Date(h.at).toLocaleDateString()}</span><button class="btn small ghost" type="button" data-qh="${n}">Queue again</button></div>`).join('') +
     (other ? `<p class="hint">${other} more from other episodes: open that episode to queue them, or add card types in Anki.</p>` : '') + (list.length ? '' : '<p class="hint">Nothing made from the queue yet.</p>');
   box.onclick = e => {
     const b = e.target.closest('[data-qh]'); if (!b) return;
     if (b.dataset.qh === 'types') { openAddTypes(); return; }
+    if (b.dataset.qh === 'imm') { openImm(); return; }
     const add = b.dataset.qh === 'all' ? here : [here[+b.dataset.qh]];
     let n = 0; for (const h of add) if (!S.queue.some(q => q.cue === h.cue && q.idx === h.idx)) { S.queue.push({ key: h.key, cue: h.cue, idx: h.idx }); n++; }
     saveQueue(); renderQueue(); toast(n ? `Queued ${n} again. Pick the card types under "Cards".` : 'Already in the queue.', 'ok', 2500);
@@ -4960,6 +4964,7 @@ $('#clipPick').onclick = async () => {
 };
 $('#clipUnpick').onclick = async () => { S.clipOut = null; await Folders.saveOut(null); renderClipFolder(); };
 $('#clipGo').onclick = () => { if (S.clipRun) { S.clipRun.stop = true; const st = $('#recStop'); if (S.recording && st) st.click(); $('#clipGo').textContent = 'Stopping…'; return; } makeClips(); };
+$('#setOpenImm') && ($('#setOpenImm').onclick = () => { tryCloseSettings(); if (!$('#dlgSettings').open) openImm(); });
 $('#setOpenClips') && ($('#setOpenClips').onclick = () => { tryCloseSettings(); if (!$('#dlgSettings').open) openClips(); });
 
 // Only the clip's own stretch of audio is read (never the whole file: a movie's whole track is
@@ -6175,3 +6180,188 @@ $('#setMatch').addEventListener('click', e => {
   f._enOff.dispatchEvent(new Event('input', { bubbles: true })); f._jpOff.dispatchEvent(new Event('input', { bubbles: true }));
   toast(`${r.hits} of ${r.n} lines line up. Save to keep it.`, 'ok');
 });
+
+
+// ---------- 0.34.0 immersion video: every line you mine, stitched into one MP4 / MP3 ----------
+// Each card you make logs its line (times in the video, Japanese + English, the lines around it) in storage minedLines.
+async function mineLog(ci, word) {
+  if (!S.cues[ci] || !S.videoName) return;
+  const st = await chrome.storage.local.get(['minedLines', 'videoDirs']);
+  const list = st.minedLines || [];
+  if (list.some(m => m.sub === S.subName && m.cue === ci && Date.now() - m.at < 864e5)) return; // the same line twice in a day plays once
+  list.unshift(mineSegOf(ci, word, (st.videoDirs || {})[S.videoName] || ''));
+  await chrome.storage.local.set({ minedLines: list.slice(0, 3000) });
+}
+function mineSegOf(ci, word, dir, at = Date.now()) {
+  const seg = i => { const x = S.cues[i]; return x ? { a: +(x.start + S.offset).toFixed(2), b: +(x.end + S.offset).toFixed(2), ja: x.text, en: enTextFor(i) || '' } : null; };
+  return { at, video: S.videoName, dir, track: audioOrdinal(), word, sub: S.subName, cue: ci, line: seg(ci), prev: seg(ci - 1), next: seg(ci + 1) };
+}
+// lines to use: the mined-line log, plus queue history of the open episode from before the log existed
+async function immLines(days) {
+  const st = await chrome.storage.local.get(['minedLines', 'queueHist', 'videoDirs']);
+  const out = [...(st.minedLines || [])];
+  for (const h of st.queueHist || []) {
+    if (out.some(m => m.sub === h.sub && m.cue === h.cue)) continue;
+    if (h.sub === S.subName && S.cues[h.cue] && S.cues[h.cue].text === h.line && S.videoName) out.push(mineSegOf(h.cue, h.key, (st.videoDirs || {})[S.videoName] || '', h.at));
+  }
+  const from = days > 0 ? new Date(new Date().toDateString()).getTime() - (days - 1) * 864e5 : 0;
+  return out.filter(m => m.at >= from && m.line).sort((a, b) => a.at - b.at);
+}
+const IM_KEEP = { imRange: 'immRange', imRepeat: 'immRepeat', imGap: 'immGap', imPad: 'immPad', imContext: 'immContext', imShuffle: 'immShuffle', imMp4: 'immMp4', imMp3: 'immMp3', imSize: 'immSize' };
+async function openImm() {
+  const s = S.settings;
+  for (const [id, key] of Object.entries(IM_KEEP)) { const x = $('#' + id); if (x.type === 'checkbox') x.checked = !!s[key]; else x.value = s[key]; }
+  $('#imName').value = 'Immersion ' + new Date().toLocaleDateString('en-CA');
+  $('#imCmdBox').hidden = true; $('#imMsg').textContent = '';
+  await immCount();
+  if (!$('#dlgImm').open) $('#dlgImm').showModal();
+}
+function immOpts() {
+  const n = (id, lo, hi, d) => { const v = +$('#' + id).value; return Number.isFinite(v) && $('#' + id).value !== '' ? Math.max(lo, Math.min(hi, v)) : d; };
+  return { days: +$('#imRange').value, repeat: Math.round(n('imRepeat', 1, 5, 2)), gap: n('imGap', 0, 10, 1), pad: n('imPad', 0, 3, 0.5),
+    context: $('#imContext').checked, shuffle: $('#imShuffle').checked, mp4: $('#imMp4').checked, mp3: $('#imMp3').checked, size: +$('#imSize').value || 720 };
+}
+function immSegs(lines, o) {
+  return lines.map(m => {
+    const near = (x, gap) => o.context && x && gap < 6 ? x : null;
+    const p = near(m.prev, m.line.a - (m.prev ? m.prev.b : 1e9)), q = near(m.next, (m.next ? m.next.a : 1e9) - m.line.b);
+    const t0 = Math.max(0, (p ? p.a : m.line.a) - o.pad), t1 = (q ? q.b : m.line.b) + o.pad;
+    const cues = [p, m.line, q].filter(Boolean).map(x => ({ a: Math.max(0, x.a - t0), b: Math.min(t1 - t0, x.b - t0), ja: x.ja, en: x.en }));
+    return { m, t0, t1, dur: t1 - t0, cues };
+  });
+}
+async function immCount() {
+  const o = immOpts(), lines = await immLines(o.days), segs = immSegs(lines, o);
+  const secs = segs.reduce((t, g) => t + (g.dur + o.gap) * o.repeat, 0), eps = new Set(lines.map(m => m.video)).size;
+  $('#imCount').textContent = lines.length ? `${lines.length} line${lines.length === 1 ? '' : 's'} from ${eps} episode${eps === 1 ? '' : 's'} · about ${Math.max(1, Math.round(secs / 60))} min`
+    : 'No mined lines in this range yet. Every card you make from now on is added here.';
+  return { o, lines, segs };
+}
+const srtOf = cues => cues.map((c, k) => `${k + 1}\n${srtTime(c.a)} --> ${srtTime(c.b)}\n${c.text}\n`).join('\n');
+function immFfmpeg(segs, o, name) {
+  const W = { 1080: 1920, 720: 1280, 480: 854 }[o.size] || 1280, H = { 1080: 1080, 720: 720, 480: 480 }[o.size] || 720;
+  const base = safeName(name), hasEn = segs.some(g => g.cues.some(c => c.en.trim()));
+  const FF = '"$FFB" -nostdin -hide_banner -loglevel error -y';
+  const L = ['# Kotoba Mine immersion video. Paste into Terminal (any folder).', '(',
+    'FFB=ffmpeg; for c in /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg /usr/local/opt/ffmpeg-full/bin/ffmpeg; do [ -x "$c" ] && FFB="$c" && break; done',
+    'command -v "$FFB" >/dev/null || { echo "ffmpeg is not installed. Install it with: brew install ffmpeg"; exit 1; }',
+    'OUT="$HOME/Movies/Kotoba Mine/Immersion"; mkdir -p "$OUT" && cd "$OUT" || exit 1',
+    'T=$(mktemp -d) || exit 1; trap \'rm -rf "$T"\' EXIT',
+    'findv() { F=""; [ -n "$2" ] && [ -f "$2/$1" ] && F="$2/$1"; [ -n "$F" ] || F=$(mdfind -name "$1" 2>/dev/null | awk -F/ -v n="$1" \'$NF==n\' | head -1); [ -n "$F" ] || F=$(find "$HOME" -type f -name "$3" 2>/dev/null | head -1); printf %s "$F"; }'];
+  const vids = [...new Set(segs.map(g => g.m.video))];
+  vids.forEach((v, k) => { const dir = (segs.find(g => g.m.video === v).m.dir || '');
+    L.push(`V${k}=$(findv ${shq(v)} ${shq(dir)} ${shq(v.replace(/([[\]*?\\])/g, '\\$1'))})`, `[ -n "$V${k}" ] && echo "Video: $V${k}" || echo ${shq('Could not find ' + v + ', its lines are skipped.')}`); });
+  const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p${o.gap ? `,tpad=stop_duration=${o.gap}:stop_mode=add:color=black` : ''}`;
+  const af = `aresample=48000${o.gap ? `,apad=pad_dur=${o.gap}` : ''}`;
+  segs.forEach((g, j) => {
+    const id = 's' + String(j + 1).padStart(4, '0'), k = vids.indexOf(g.m.video), len = (g.dur + o.gap).toFixed(2);
+    const ja = g.cues.map(c => ({ a: c.a, b: c.b, text: c.ja })), en = g.cues.filter(c => c.en.trim()).map(c => ({ a: c.a, b: c.b, text: c.en }));
+    L.push(`echo ${shq(`Line ${j + 1} of ${segs.length}`)}`);
+    if (o.mp4) {
+      L.push(`cat > "$T/${id}.ja.srt" <<'KM_SUB_END'`, srtOf(ja).trim(), 'KM_SUB_END');
+      if (hasEn) L.push(`cat > "$T/${id}.en.srt" <<'KM_SUB_END'`, srtOf(en.length ? en : [{ a: 0, b: 0.1, text: '​' }]).trim(), 'KM_SUB_END');
+      L.push(`[ -n "$V${k}" ] && ${FF} -ss ${g.t0.toFixed(2)} -t ${g.dur.toFixed(2)} -i "$V${k}" -i "$T/${id}.ja.srt" ${hasEn ? `-i "$T/${id}.en.srt" ` : ''}-map 0:v:0 -map 0:a:${g.m.track || 0} -map 1:0 ${hasEn ? '-map 2:0 ' : ''}` +
+        `-vf "${vf}" -af "${af}" -t ${len} -c:v libx264 -preset veryfast -crf 23 -c:a aac -ar 48000 -ac 2 -b:a 160k -c:s mov_text "$T/${id}.mp4" && ` +
+        `for r in ${Array.from({ length: o.repeat }, (_, i) => i + 1).join(' ')}; do echo "file '${id}.mp4'" >> "$T/list.txt"; done`);
+    } else {
+      L.push(`[ -n "$V${k}" ] && ${FF} -ss ${g.t0.toFixed(2)} -t ${g.dur.toFixed(2)} -i "$V${k}" -map 0:a:${g.m.track || 0} -vn -af "${af}" -t ${len} -c:a aac -ar 48000 -ac 2 -b:a 160k "$T/${id}.m4a" && ` +
+        `for r in ${Array.from({ length: o.repeat }, (_, i) => i + 1).join(' ')}; do echo "file '${id}.m4a'" >> "$T/list.txt"; done`);
+    }
+  });
+  L.push('[ -s "$T/list.txt" ] || { echo "No lines could be cut (videos not found)."; exit 1; }');
+  if (o.mp4) {
+    L.push(`echo ${shq('Joining into ' + base + '.mp4')}`,
+      `${FF} -f concat -safe 0 -i "$T/list.txt" -map 0 -c copy -metadata:s:s:0 language=jpn -metadata:s:s:0 handler_name=Japanese -disposition:s:0 default${hasEn ? ' -metadata:s:s:1 language=eng -metadata:s:s:1 handler_name=English -disposition:s:1 0' : ''} -movflags +faststart ${shq(base + '.mp4')} || exit 1`,
+      `${FF} -i ${shq(base + '.mp4')} -map 0:s:0 ${shq(base + '.ja.srt')}`);
+    if (hasEn) L.push(`${FF} -i ${shq(base + '.mp4')} -map 0:s:1 ${shq(base + '.en.srt')}`);
+    if (o.mp3) L.push(`${FF} -i ${shq(base + '.mp4')} -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')}`);
+  } else {
+    L.push(`${FF} -f concat -safe 0 -i "$T/list.txt" -vn -c:a libmp3lame -q:a 4 ${shq(base + '.mp3')} || exit 1`);
+  }
+  L.push(`echo ${shq('Done: ' + base)} "in $OUT"`, 'if [ "$(uname)" = Darwin ]; then open .; fi', ')');
+  return L.join('\n') + '\n';
+}
+$('#dlgImm').addEventListener('change', e => {
+  const key = IM_KEEP[e.target.id];
+  if (key) { S.settings[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value; chrome.storage.local.set({ settings: S.settings }); }
+  if (e.target.id !== 'imName') immCount();
+});
+$('#imGo').onclick = async () => {
+  const { o, lines, segs } = await immCount(), name = $('#imName').value.trim() || 'Immersion ' + new Date().toLocaleDateString('en-CA');
+  if (!lines.length) { $('#imMsg').textContent = 'No mined lines in this range.'; return; }
+  if (!o.mp4 && !o.mp3) { $('#imMsg').textContent = 'Tick Video or Audio.'; return; }
+  if (o.shuffle) for (let i = segs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [segs[i], segs[j]] = [segs[j], segs[i]]; }
+  const cmd = immFfmpeg(segs, o, name);
+  $('#imCmd').value = cmd; $('#imCmdBox').hidden = false;
+  navigator.clipboard.writeText(cmd).catch(() => {});
+  $('#imMsg').textContent = `Commands for ${lines.length} lines copied. Paste them into Terminal (or Save as .sh).`;
+  const st = await chrome.storage.local.get('immersionMade'), made = (st.immersionMade || []).filter(x => x.name !== safeName(name));
+  const secs = segs.reduce((t, g) => t + (g.dur + o.gap) * o.repeat, 0);
+  made.unshift({ name: safeName(name), at: Date.now(), n: lines.length, min: Math.max(1, Math.round(secs / 60)), mp4: o.mp4, mp3: o.mp3 });
+  await chrome.storage.local.set({ immersionMade: made.slice(0, 200) });
+  if (S.tab === 'library') renderLibrary();
+};
+$('#imCmdCopy').onclick = () => navigator.clipboard.writeText($('#imCmd').value).then(() => toast('Commands copied. Paste them into Terminal.', 'ok', 3000));
+$('#imCmdSave').onclick = () => download(new Blob([$('#imCmd').value], { type: 'text/x-shellscript' }), safeName($('#imName').value || 'Immersion') + '.sh');
+
+// ---------- My clips: immersion videos + episode clips, played here when a folder you gave can reach them ----------
+async function clipRoots(ask) {
+  const roots = [];
+  for (const [label, h] of [['clips folder', await Folders.loadKey('clipLib').catch(() => null)], ['save folder', S.clipOut || await Folders.loadOut().catch(() => null)], ['episode folder', S.folder && S.folder.handle]]) {
+    if (!h || roots.some(r => r.h === h)) continue;
+    let p = await h.queryPermission({ mode: 'read' }).catch(() => 'denied');
+    if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' }).catch(() => 'denied');
+    roots.push({ label, h, ok: p === 'granted' });
+  }
+  return roots;
+}
+async function findDir(h, name, depth = 2) {
+  if (h.name === name) return h;
+  if (depth <= 0) return null;
+  try { for await (const [n, x] of h.entries()) if (x.kind === 'directory') { const f = n === name ? x : await findDir(x, name, depth - 1); if (f) return f; } } catch (e) {}
+  return null;
+}
+async function mediaIn(dir) {
+  const out = [];
+  for await (const [n, x] of dir.entries()) if (x.kind === 'file' && /\.(mp4|webm|mkv|mov|m4v|mp3)$/i.test(n)) out.push({ name: n, fh: x, dir });
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+async function playClipFile(it) {
+  const file = await it.fh.getFile(), b = it.name.replace(/\.[^.]+$/, '');
+  const sib = async n => { try { return await (await it.dir.getFileHandle(n)).getFile(); } catch (e) { return null; } };
+  const ja = await sib(b + '.ja.srt'), en = await sib(b + '.en.srt');
+  S.skipAuto = !!ja; openVideo(file); if (ja) { await S.mkvProbe; await openSubs(ja); } if (en) await openSubs(en, true);
+}
+async function renderMyClips(box, ask) {
+  const st = await chrome.storage.local.get('immersionMade'), imm = st.immersionMade || [];
+  const eps = (await Library.all()).filter(e => e.clips && e.clips.made && Object.keys(e.clips.made).length);
+  const roots = await clipRoots(ask), lib = roots.find(r => r.label === 'clips folder');
+  const locked = roots.filter(r => !r.ok);
+  box.innerHTML = `<div class="mine-acts"><button class="btn small" type="button" id="mcImm">Immersion video from mined lines…</button>
+      <button class="btn small ghost" type="button" id="mcPick">${lib ? 'Clips folder: ' + esc(lib.h.name) : 'Choose clips folder…'}</button>
+      ${locked.length ? '<button class="btn small ghost" type="button" id="mcAllow">Allow access to play</button>' : ''}</div>
+    ${lib ? '' : '<p class="hint">Pick Movies › Kotoba Mine (or wherever your clips are) once, so they play here.</p>'}
+    <div id="mcList"></div>`;
+  box.querySelector('#mcImm').onclick = openImm;
+  box.querySelector('#mcPick').onclick = async () => { try { const h = await showDirectoryPicker({ id: 'kmClipLib', mode: 'read' }); await Folders.saveKey('clipLib', h); renderMyClips(box); } catch (e) {} };
+  if (locked.length) box.querySelector('#mcAllow').onclick = () => renderMyClips(box, true);
+  const ok = roots.filter(r => r.ok).map(r => r.h);
+  const files = new Map(); // row id → media files
+  const find = async name => { for (const h of ok) { const d = await findDir(h, name); if (d) return mediaIn(d); } return []; };
+  const immFiles = await find('Immersion');
+  const rows = [];
+  if (imm.length) rows.push(`<h5>Immersion videos</h5>` + imm.map((x, k) => {
+    const got = immFiles.filter(f => f.name.replace(/\.[^.]+$/, '') === x.name); files.set('i' + k, got);
+    return `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.n} lines · ${x.min} min · ${new Date(x.at).toLocaleDateString()}</span>${got.map((f, n) => `<button class="btn small ghost" type="button" data-mc="i${k}:${n}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('')}</div>`;
+  }).join(''));
+  for (const [k, ep] of eps.entries()) {
+    const got = await find(safeName(ep.clips.name || '')); files.set('e' + k, got);
+    const count = Object.keys(ep.clips.made).length;
+    rows.push(`<details class="mc-ep"><summary>${esc(prettyName(ep.name))} · ${count} clip${count === 1 ? '' : 's'}${got.length ? '' : ' <span class="hint">(files not in a folder I can see)</span>'}</summary>` +
+      (got.length ? got.map((f, n) => `<div class="q-hist-row"><span>${esc(f.name)}</span><button class="btn small ghost" type="button" data-mc="e${k}:${n}">▶</button></div>`).join('')
+        : `<p class="hint">With ffmpeg they're in the folder “${esc(safeName(ep.clips.name || ''))}” next to the video.</p>`) + '</details>');
+  }
+  const list = box.querySelector('#mcList');
+  list.innerHTML = rows.join('') || '<p class="hint">Nothing made yet.</p>';
+  list.onclick = e => { const b = e.target.closest('[data-mc]'); if (!b) return; const [id, n] = b.dataset.mc.split(':'); const f = (files.get(id) || [])[+n]; if (f) playClipFile(f).catch(err => toast('Could not play it: ' + err.message, 'err')); };
+}

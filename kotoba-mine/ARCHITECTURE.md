@@ -53,9 +53,11 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 
 `chrome.storage.local` keys: `settings`, `subMemory` (per video name: `{jp, en}` subtitles you attached; write only through `subMemSet`/`subMemPut`, which queue writes), `folderOver` (table picks), `folderImports`, `epComp` (comprehension per episode), `en:<name>` + `enList` (English subtitles), `wordFixes` (reading fixes: global + per show), `wordMarks`, `migakuWords`, `ankiWords`, `migakuPending`, `mineQueue`, `minedWords`, `grammarKnown`, `stats`, `cardsSinceSync`, `speakerAI` (AI speaker names per show), `showTitles` (AI short titles per show), `audioPicks`, `offsets`, `enOffsets`, `videoDirs`, `jimakuKey`, `jimakuCatalog/Queries/Counts`, `bdCache`, `pitchQuiz`.
 
-IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders` (folder handles, saved shows, clip output folder), `kotoba-migaku-backup`.
+IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders` (folder handles, saved shows, clip output folder `clipOut`, My clips folder `clipLib` via `Folders.saveKey/loadKey`), `kotoba-migaku-backup`.
 
 `showKey(name)` turns a file name into a per-show key (used by wordFixes, speakerAI, showTitles).
+
+Also `minedLines` (every card's line: video, dir, audio track, times incl. offset, ja/en, prev/next; logged by `mineLog` in makeCard, not for clip cards) and `immersionMade` (immersion videos made).
 
 ## Main flows
 
@@ -65,6 +67,7 @@ IndexedDB: `kotoba-mine` (dictionaries), `kotoba-lib` (Library), `kotoba-folders
 - **Breakdown**: `getBreakdown(i)` → `AI.ask(AI.breakdownPrompt…)`, cached in `S.aiCache` + `bdCache`; reading mismatches → `wordFixes`.
 - **Card types**: `settings.ct_<type>` / `ctDeck_<type>` = defaults for every mine; the C chooser (`openCardChooser`) and the Queue tab's `#qCardSet` (`qCardSetHTML`) write back to them (+ `chooseCtx`, used by Q and batches).
 - **Folder table ↔ open episode**: a table pick for the open episode runs `applyEpSubs(ep, lang)` (no video reload); `subMemSet1` re-renders the Library table when it's showing. Saved shows: `#fdShows` details (`settings.savedOpen`).
+- **Immersion video**: `openImm` (#dlgImm, settings imm*) → `immLines(days)` (minedLines + queueHist of the open episode) → `immSegs` → `immFfmpeg` script: per line an MP4 segment (scaled/padded, tpad/apad gap, its own JA/EN mov_text cues, ZWSP cue when no English) → concat -c copy (repeat = listed N times) → extract .ja/.en.srt + MP3, in ~/Movies/Kotoba Mine/Immersion. Library › My clips (`renderMyClips`) finds files through clipLib / clipOut / folder handles and plays them (`playClipFile`). Test: immersion.js (runs real ffmpeg).
 - **Add types later**: `openAddTypes` (#dlgAddTypes) → findNotes/notesInfo of KM notes → `clozeFromSentence` (Sentence's .km-target + Hint) → addNote per missing type (dedupe by model + Word + Timestamp + Source). Queue history: storage `queueHist` (`qHistAdd`, `renderQHist`).
 - **Make a card**: `makeCard(target, withContext, pick, opt)` (guarded by `cardBusy`): breakdown + AI card text → `cardReadingFixes` → picture `frameAt`/`Clipper.frameFromVideo` + audio `Clipper.record` → word audio + pitch clips → `Anki.storeMedia` + `Anki.addNote` per chosen card type (`Anki.TYPES`, deck `Deck::Type`). Every step has a time limit.
 - **Clips**: `openClips()` dialog → `makeClips()`: per clip, word cards (`makeCard`), `clipCapture` (2× speed PCM), clip cards, files (ffmpeg script or folder handle).
