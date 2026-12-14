@@ -189,7 +189,10 @@
       else if (/hidden|clip/.test(cs.overflowY) && cs.textOverflow === 'ellipsis') tight = e;
     }
     // room above the first line so its furigana isn't cut off at the top
-    if (tight) tight.classList.add('ke-tightbox');
+    // Only on a plain text box: never on a box holding a picture (YouTube thumbnails keep their shape with
+    // padding-top: 56.25%, so overriding the padding squashed them to a sliver) or one with its own padding.
+    if (tight && !tight.querySelector('img, video, picture, canvas, svg, yt-image, yt-thumbnail-view-model')
+      && parseFloat(getComputedStyle(tight).paddingTop) === 0 && !/%/.test(tight.style.paddingTop)) tight.classList.add('ke-tightbox');
     tightCache.set(el, tight);
     return tight;
   }

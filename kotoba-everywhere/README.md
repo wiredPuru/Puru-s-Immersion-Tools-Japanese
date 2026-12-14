@@ -67,3 +67,10 @@ JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pro
   swap to a word whose main meaning they are ("one single aspect" no longer becomes 独身 "unmarried"; "soon" no longer もう).
   "a balanced approach" is read as a noun (no more 近づく), and "it takes" isn't 取る.
 - Not tested on the real YouTube page with Migaku installed (the cloud can't reach YouTube); the test copies its layout.
+
+## 1.1.1
+- **YouTube playlist thumbnails no longer collapse to thin strips.** Swapping the "11 videos" badge made the thumbnail count as a
+  text box that clips, and the room added above it for furigana replaced the padding YouTube uses to keep the picture's shape.
+  That room is now only added to plain text boxes (no picture inside, no padding of their own). Test: `test/clamp.js` (thumb).
+- "View full playlist" no longer becomes "View たっぷりな playlist": "full" is now a tricky word (only swapped with "Guess tricky words"),
+  and "top" no longer becomes 上.
