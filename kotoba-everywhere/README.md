@@ -74,3 +74,12 @@ JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pro
   That room is now only added to plain text boxes (no picture inside, no padding of their own). Test: `test/clamp.js` (thumb).
 - "View full playlist" no longer becomes "View たっぷりな playlist": "full" is now a tricky word (only swapped with "Guess tricky words"),
   and "top" no longer becomes 上.
+
+## 1.2.0
+- **Common nouns** (popup → Words → Common nouns): shows the most common Japanese nouns in Japanese even if you don't know them yet,
+  for constant exposure. Pick how many: top 1k / 2k (default) / 5k / 10k most common words (JPDB rank), which gives about
+  75 / 200 / 550 / 940 plain nouns. Only one-meaning nouns are used: the English word is the noun's first meaning, no more common
+  word owns it, it isn't also a common English verb or adjective ("work", "answer", "best"), and many-use single kanji (者, 方, 彼)
+  are left out. Your own known words still win. The hover card says "New · common noun"; Mark known adds it to Kotoba Mine.
+- "My family lives in…" no longer reads "lives" as the plural of life (命).
+- Test: `test/common.js`.

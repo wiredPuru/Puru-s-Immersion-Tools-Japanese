@@ -1,4 +1,4 @@
-const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false },
+const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false, COMMON: false }, commonTop: 2000,
   furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [], kmId: '' };
 const $ = id => document.getElementById(id);
 let host = null, S = null;
@@ -37,6 +37,9 @@ function render() {
   $('pitch').checked = S.pitchColors; $('guess').checked = S.guessAmbiguous; $('kata').checked = S.katakana; $('spaces').checked = S.wideSpaces;
   chips('types', 't', t => S.types[t], t => save({ types: { ...S.types, [t]: !S.types[t] } }));
   chips('statuses', 's', s => S.statuses[s], s => save({ statuses: { ...S.statuses, [s]: !S.statuses[s] } }));
+  $('commonRow').hidden = !S.statuses.COMMON;
+  chips('commonTop', 'n', n => +n === S.commonTop, n => save({ commonTop: +n }));
+  if (S.statuses.COMMON) chrome.runtime.sendMessage({ type: 'ke-common', top: S.commonTop }, r => { if (r && r.count) $('commonCount').textContent = `${r.count.toLocaleString()} plain nouns${S.types.n ? '' : ' · turn Nouns on'}`; });
   chips('furi', 'f', f => S.furigana === f, f => save({ furigana: f }));
   list('sites', S.disabledSites, x => save({ disabledSites: S.disabledSites.filter(y => y !== x) }));
   list('exEn', S.excludedEn, x => save({ excludedEn: S.excludedEn.filter(y => y !== x) }));
