@@ -30,7 +30,7 @@ const EN = (() => {
     oh ok okay hey hi hello please thanks thank mr mrs ms dr etc vs`.split(/\s+/));
 
   // English words that mean very different things (bank: 銀行 / 岸). Skipped unless you  guessing on.
-  const AMBIGUOUS = new Set(`little company show shows bank bark bat bear bill bit bolt bow box can case cell  charge check clip club coach count court crane cross date deal  draft
+  const AMBIGUOUS = new Set(`full little company show shows bank bark bat bear bill bit bolt bow box can case cell  charge check clip club coach count court crane cross date deal  draft
     express fair fan fast figure file fine fire firm fit flat fly  form game  grade ground  hard  hit interest  jam key kind  last lead leave
      light line lock log long match matter mean mine miss mold mole note novel  organ pack   part pass patient peer pen pick pitch  plain  
     point pole pool post pound present press pupil race rank rare record  right ring rock roll  root rose row ruler run safe saw scale  seal  second sentence
@@ -40,7 +40,7 @@ const EN = (() => {
   // Common English words whose Japanese match is only a side meaning that rarely fits
   // ("one single aspect" → 独身 "unmarried", "the rest" → 他, "soon" → もう). For these only a
   // Japanese word whose MAIN meaning is the English word is used. From an audit of 5,000 known words (1.1.0).
-  const MAIN_ONLY = new Set(`single rest soon quietly deeply lately note view post tip nice cap little ruler hollow fine lost public assume exist
+  const MAIN_ONLY = new Set(`single top rest soon quietly deeply lately note view post tip nice cap little ruler hollow fine lost public assume exist
     unlucky amazing free ready regular proper summary said average words file cost base rank square term firm track bill score issue process
     project club pop gay sticks singing drive plot script volume novel mean lay trying posing raising guts despise fail defect icon goal
     tee dong pan bel dummy draft leading crown post stool sake vary swap rear join flood restore retire sweet worth anyway kindly often

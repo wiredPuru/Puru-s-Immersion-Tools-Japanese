@@ -7,6 +7,7 @@ const T = 'font:500 16px/22px Roboto,Arial,sans-serif;display:-webkit-box;-webki
 const PAGE = `<!doctype html><html><body style="background:#0f0f0f;color:#f1f1f1;font-family:Arial;padding:30px;display:flex;gap:24px">
 <div><h3 id="t1" style="${T}">Unemployed at 27, No Career, No future plans... But I'm happy living my life in Japan</h3><div id="m1">Mika's life in Japan · 83K views</div></div>
 <div><h3 id="t2" style="${T}">French billionaire slapped as he came for corruption trial in Paris</h3></div>
+<div style="width:240px;flex:none"><div id="thumb" style="position:relative;padding-top:56.25%;overflow:hidden;border-radius:8px;background:#345"><img style="position:absolute;left:0;top:0;width:100%;height:105%"><div style="position:absolute;right:6px;bottom:6px;font:12px Roboto"><div>11 videos</div></div></div></div>
 <div><p id="p" style="font:16px/1.6 Arial;width:300px">Normal text: I ate a book with my cat in Japan.</p></div></body></html>`;
 (async () => {
   const ctx = await chromium.launchPersistentContext('/tmp/kec-' + Date.now(), {
@@ -15,7 +16,7 @@ const PAGE = `<!doctype html><html><body style="background:#0f0f0f;color:#f1f1f1
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await new Promise(r => setTimeout(r, 250)); sws = ctx.serviceWorkers(); }
   const keSW = sws.find(s => s.url().includes('fkmgenhfagaepfodeafnomflnelmamjk')), kmSW = sws.find(s => s !== keSW);
-  const known = '来る:くる 試験:しけん 予定:よてい 命:いのち 日本:にっぽん 嬉しい:うれしい 今:いま 将来:しょうらい 生活:せいかつ 裁判:さいばん 食べる:たべる 本:ほん 猫:ねこ 幸せ:しあわせ 人生:じんせい'.split(' ').map(x => x.split(':'));
+  const known = '来る:くる 試験:しけん 予定:よてい 命:いのち 日本:にっぽん 嬉しい:うれしい 今:いま 将来:しょうらい 生活:せいかつ 裁判:さいばん 食べる:たべる 本:ほん 猫:ねこ 幸せ:しあわせ 人生:じんせい 動画:どうが'.split(' ').map(x => x.split(':'));
   await kmSW.evaluate(k => chrome.storage.local.set({ migakuWords: k.map(([f, r]) => [f, 'KNOWN', r, 0]), migakuMeta: { at: Date.now(), counts: {} } }), known);
   const pop = await ctx.newPage();
   await pop.goto('chrome-extension://fkmgenhfagaepfodeafnomflnelmamjk/popup.html');
@@ -34,6 +35,9 @@ const PAGE = `<!doctype html><html><body style="background:#0f0f0f;color:#f1f1f1
     });
     console.log(id, JSON.stringify(r));
   }
+  // YouTube playlist thumbnail: keeps its shape with padding-top 56.25%; a swapped badge ("11 videos") must not squash it
+  const th = await page.$eval('#thumb', el => ({ pt: getComputedStyle(el).paddingTop, cls: [...el.querySelectorAll('*')].map(e => e.className).join(','), h: Math.round(el.getBoundingClientRect().height), swapped: !!el.querySelector('.ke-w'), box: el.classList.contains('ke-tightbox') }));
+  console.log('thumb', JSON.stringify(th), th.h === 135 && th.swapped && !th.box ? 'PASS' : 'FAIL');
   await page.screenshot({ path: OUT + 'shot_clamp.png' });
   await ctx.close();
 })().catch(e => { console.error(e); process.exit(1); });
