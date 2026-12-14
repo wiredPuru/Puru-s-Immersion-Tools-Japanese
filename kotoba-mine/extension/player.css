@@ -813,3 +813,15 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 .tk-log #tkMin{width:66px}.tk-log select{flex:1}.tk-log #tkNote{flex:1;min-width:120px}
 .tk-nums{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mute)}.tk-nums b{color:var(--ink);font-variant-numeric:tabular-nums}
 .tk-st{font-size:12px}
+
+/* continue watching (0.39) */
+.cw-list{display:grid;gap:6px}
+.cw-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.cw-row.cur{border-color:var(--accent)}
+.cw-main{flex:1 1 160px;min-width:0;display:grid;gap:3px}
+.cw-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-main .hint{font-size:12px}
+.cw-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}.cw-bar i{display:block;height:100%;background:var(--accent)}
+.cw-row .btn{margin-left:auto}
+.cw-empty{text-align:left;margin:14px auto 4px;max-width:420px}.cw-empty h4{margin:0 0 6px;color:var(--ink);font-size:14px}
+.toast.next-ep{border-color:var(--accent)}

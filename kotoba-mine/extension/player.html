@@ -40,6 +40,7 @@
       <h1>Drop a video and its subtitles here</h1>
       <p>Local video (mp4, webm, most mkv) plus a Japanese .srt or .ass file.<br>
       Hover a word to look it up, press <kbd>Q</kbd> to make an Anki card, <kbd>B</kbd> to break down the line.</p>
+      <div id="cwEmpty" class="cw-empty" hidden><h4>Continue watching</h4><div class="cw-list"></div></div>
       <form id="jmCheck" class="jm-check"><input id="jmCheckQ" placeholder="Does Jimaku have it? Type a show name" autocomplete="off"><button class="btn small" type="submit">Check Jimaku</button></form>
       <div id="setup" hidden><div id="setupList"></div></div>
       <p id="emptyDictHint" class="hint" hidden>No dictionaries yet. Open <b>Dictionaries</b> to download the free Japanese and English ones.</p>
@@ -408,6 +409,9 @@
       <label class="chk"><input type="checkbox" name="runLoop"> Play in a row: start over at the end</label>
       <label>Immersion tracker: video time counts as
         <select name="trackMode"><option value="active">Active (watching)</option><option value="passive">Passive (background listening)</option></select></label>
+      <label class="chk"><input type="checkbox" name="resume"> Continue where I left off when I open a video again</label>
+      <label>When an episode ends
+        <select name="autoNext"><option value="auto">Play the next one after 10 s (Cancel stops it)</option><option value="ask">Ask</option><option value="off">Do nothing</option></select></label>
       <label>Clicking a line in the transcript
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
       <label>Listening mode (N)

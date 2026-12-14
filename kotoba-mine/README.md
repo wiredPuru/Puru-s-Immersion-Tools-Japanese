@@ -393,6 +393,13 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.39.0 — Continue watching and auto next episode
+
+- **Continue where you left off.** Kotoba Mine remembers where you stopped in every video (saved every few seconds, on pause and when you switch). Opening it again jumps there with a "Continuing at 12:34 · Start over" note. Not when there's under 20 s watched or under 45 s left.
+- **Continue watching** list at the top of the Library tab and on the start screen: your last 5 shows, one row each, with the episode, time left and a progress bar. Continue ▶ reopens the saved show folder (asks for permission if the browser needs it) and the episode at that spot; a finished episode offers Next episode ▶.
+- **Auto next episode.** At the end of an episode in a folder: "Next: <episode> in 10 s · Play now · Cancel". Pressing play or seeking cancels it. Settings → Player: "When an episode ends" = play the next one after 10 s (default) / ask / do nothing, and "Continue where I left off" (on).
+- Saved in `watchPos`. Test: `test/continue.js` (real 90 s video made with ffmpeg). Not tried on his Mac with a real show folder.
+
 ## 0.38.2 — What-if splits known (mature) and still-learning words
 
 - The tracker now also saves how many words are still learning (Anki interval under 21 days / Learning in Migaku), next to known words.

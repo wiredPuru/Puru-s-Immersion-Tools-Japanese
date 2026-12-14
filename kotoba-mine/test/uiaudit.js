@@ -9,7 +9,7 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1024, 600]];
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
-  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off', lineFilter: 'known' } })); await page.reload();
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off', lineFilter: 'known' }, watchPos: { '[SubsPlease] A Really Long Show Name That Goes On - S02E11 (1080p) [ABCD1234].mkv': { t: 754, dur: 1420, at: Date.now(), show: 'Long Show' }, 'Other Show - 03.mkv': { t: 1400, dur: 1420, at: Date.now() - 9e5, show: 'Other' } } })); await page.reload();
   await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
   const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));

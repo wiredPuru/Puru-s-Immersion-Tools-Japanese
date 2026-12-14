@@ -9,7 +9,7 @@ const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
-  aiMode: 'companion', companionUrl: '', trackMode: 'active', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
+  aiMode: 'companion', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
@@ -300,6 +300,7 @@ function wordSpans(i, colored) {
 
 // ---------- files ----------
 function openVideo(file) {
+  savePos(); // where you stopped in the video you're leaving
   if (S.videoUrl) URL.revokeObjectURL(S.videoUrl);
   S.videoFile = file; S.mediaBlob = file; S.audioPick = null;
   $('#audioTrack').hidden = true;
@@ -307,6 +308,8 @@ function openVideo(file) {
   S.mkvProbe = (/\.(mkv|mka|webm)$/i.test(file.name) || file.type === 'video/x-matroska') ? inspectMkv(file) : Promise.resolve();
   S.videoUrl = URL.createObjectURL(file);
   S.videoName = file.name;
+  S.posReady = false; // don't save a position for this video until we've jumped to where you stopped
+  video.addEventListener('loadedmetadata', () => resumeAt(file.name), { once: true });
   video.src = S.videoUrl;
   S.embedded = [];
   $('#stage').classList.add('has-video');
@@ -1056,6 +1059,7 @@ function loop() {
     const now = performance.now();
     if (!video.paused && S.lastTick) { S.watchAcc = (S.watchAcc || 0) + (now - S.lastTick) / 1000; if (S.watchAcc > 30) { logStat('watchSec', Math.round(S.watchAcc)); S.watchAcc = 0; saveProgress(); } }
     S.lastTick = now;
+    if (!video.paused && now - (S.posAt || 0) > 5000) { S.posAt = now; savePos(); }
     if (S.shadow && !video.paused && !S.shadowBusy) {
       // stop right at the end of the line, while its subtitle is still on screen
       // (if a frame was missed and the line already ended, step back into it)
@@ -2921,7 +2925,7 @@ async function renderLibrary() {
   // with a folder open, the folder's episodes are the list; the subtitle-file history folds away
   const hist = S.folder ? `<details class="lv-sec lib-hist"><summary><h4>All subtitle files you've opened (${eps.length})</h4></summary>${histInner}</details>`
     : `<div class="lv-sec"><h4>Episodes (${eps.length})</h4>${histInner}</div>`;
-  box.innerHTML = thisEp + `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
+  box.innerHTML = `<div class="lv-sec" id="libCont" hidden><h4>Continue watching</h4><div class="cw-list"></div></div>` + thisEp + `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
     <div class="lv-sec"><h4>Today</h4>
       <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total <button type="button" class="linkish" id="libStats">All stats ▸</button></div>
     </div>
@@ -2932,6 +2936,7 @@ async function renderLibrary() {
     <div class="lv-sec"><h4>My clips</h4><div id="libMyClips"></div></div>
     <div class="lv-sec"><h4>Scenes</h4><div id="libScenes"></div></div>
     ${hist}`;
+  renderContinue($('#libCont'));
   renderLibraryScenes($('#libScenes'));
   renderMyClips($('#libMyClips')).catch(e => console.warn('my clips', e));
   renderFolder($('#libFolder'));
@@ -4034,9 +4039,83 @@ async function openEpisode(k) {
   } catch (e) { toast('Could not open that episode: ' + e.message + ' (reconnect the folder in the Library tab)', 'err', 6000); }
 }
 function curEpisodeIndex() { return S.folder ? S.folder.eps.findIndex(e => e.name === S.videoName) : -1; }
+// ---------- continue watching + next episode (0.39, his ask) ----------
+// storage watchPos { videoName: { t, dur, at, show } } (show = the episode folder's label, so Continue can reopen it)
+const clockOf = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+let posQ = Promise.resolve();
+function savePos(done) {
+  if (!S.posReady || !S.videoName || !(video.duration > 0) || S.imm) return posQ;
+  const name = S.videoName, t = done ? video.duration : video.currentTime, dur = video.duration, k = curEpisodeIndex(), show = k >= 0 ? S.folder.label : '';
+  return (posQ = posQ.then(async () => {
+    const all = (await chrome.storage.local.get('watchPos')).watchPos || {};
+    all[name] = { t: Math.round(t), dur: Math.round(dur), at: Date.now(), show: show || (all[name] || {}).show || '' };
+    const keys = Object.keys(all); if (keys.length > 300) keys.sort((a, b) => all[a].at - all[b].at).slice(0, keys.length - 300).forEach(x => delete all[x]);
+    await chrome.storage.local.set({ watchPos: all });
+  }).catch(() => {}));
+}
+async function resumeAt(name) {
+  const p = ((await chrome.storage.local.get('watchPos')).watchPos || {})[name];
+  if (name !== S.videoName) return;
+  if (S.settings.resume !== false && !S.imm && p && p.t > 20 && p.t < video.duration - 45 && video.currentTime < 5) {
+    video.currentTime = p.t;
+    toast(`Continuing at ${clockOf(p.t)}.`, '', 6000, [['Start over', () => { video.currentTime = 0; }]]);
+  }
+  S.posReady = true;
+  savePos(); // this one is what you're watching now (Continue watching follows it)
+}
+video.addEventListener('pause', () => savePos());
+addEventListener('pagehide', () => savePos());
+// what you were watching: newest first, one row per show
+async function continueList(n = 5) {
+  const all = (await chrome.storage.local.get('watchPos')).watchPos || {}, seen = new Set(), out = [];
+  for (const [name, p] of Object.entries(all).sort((a, b) => b[1].at - a[1].at)) {
+    const key = p.show || name; if (seen.has(key)) continue; seen.add(key);
+    out.push({ name, ...p, done: p.dur > 0 && p.t >= p.dur - 45 });
+    if (out.length >= n) break;
+  }
+  return out;
+}
+async function continueAt(x) {
+  if (!S.folder || S.folder.label !== x.show) {
+    const it = (await Folders.loadSaved().catch(() => [])).find(s => s.name === x.show);
+    let h = it ? { video: it.handle, subs: [] } : null;
+    if (!h) { const last = await Folders.loadHandles().catch(() => null); if (last && last.video && [last.video.name, ...(last.subs || []).map(d => d.name)].join(' + ') === x.show) h = last; }
+    if (!h || !await folderFromHandles(h, true).catch(() => false)) { toast(`Open ${x.show} again (Library › Episode folder) to continue.`, 'err', 6000); return; }
+    await Folders.saveHandles(h);
+  }
+  const k = S.folder.eps.findIndex(e => e.name === x.name), nk = x.done ? k + 1 : k;
+  if (k < 0) { toast(`${prettyName(x.name)} isn't in ${x.show} any more.`, 'err', 5000); return; }
+  if (!S.folder.eps[nk]) { toast('That was the last episode in the folder.', 'ok', 4000); return; }
+  await openEpisode(nk);
+}
+async function renderContinue(box) {
+  if (!box) return;
+  const list = (await continueList()).filter(x => x.show || x.name === S.videoName);
+  box.hidden = !list.length;
+  const rows = list.map((x, i) => {
+    const left = Math.max(1, Math.round((x.dur - x.t) / 60)), pct = x.dur ? Math.min(100, Math.round(100 * x.t / x.dur)) : 0, here = x.name === S.videoName;
+    return `<div class="cw-row${here ? ' cur' : ''}" data-cw="${i}"><div class="cw-main"><b title="${esc(x.name)}">${esc(prettyName(x.name))}</b>
+      <span class="hint">${x.done ? 'Finished' : `${clockOf(x.t)} · ${left} min left`}</span><div class="cw-bar"><i style="width:${pct}%"></i></div></div>
+      ${here && !x.done ? '' : `<button class="btn small" type="button" data-cwgo="${i}">${x.done ? 'Next episode ▶' : 'Continue ▶'}</button>`}</div>`;
+  }).join('');
+  box.querySelector('.cw-list').innerHTML = rows;
+  box.querySelector('.cw-list').onclick = e => { const b = e.target.closest('[data-cwgo]'); if (b) continueAt(list[+b.dataset.cwgo]); };
+}
+// end of an episode: the next one plays after a 10 s countdown (Settings → Player: auto / ask / off)
 video.addEventListener('ended', () => {
-  const k = curEpisodeIndex();
-  if (k >= 0 && S.folder.eps[k + 1]) toast('Episode finished.', 'ok', 0, [['Next episode', () => openEpisode(k + 1)], ['Stay', () => {}]]);
+  savePos(true);
+  const k = curEpisodeIndex(), next = k >= 0 && S.folder.eps[k + 1], mode = S.settings.autoNext || 'auto';
+  if (!next || S.imm || mode === 'off') return;
+  if (mode === 'ask') { toast('Episode finished.', 'ok', 0, [['Next episode', () => openEpisode(k + 1)], ['Stay', () => {}]]); return; }
+  let n = 10; const say = () => `Next: ${prettyName(next.name)} in ${n} s`;
+  const stop = () => { clearInterval(S.nextIv); video.removeEventListener('play', cancel); video.removeEventListener('seeking', cancel); };
+  const cancel = () => { stop(); t.remove(); };
+  const go = () => { stop(); if (curEpisodeIndex() === k) openEpisode(k + 1); };
+  const t = toast(say(), 'next-ep', 0, [['Play now', () => go()], ['Cancel', () => stop()]]);
+  t.querySelector('.tx').addEventListener('click', stop);
+  clearInterval(S.nextIv);
+  S.nextIv = setInterval(() => { if (!t.isConnected) return stop(); if (--n <= 0) { t.remove(); go(); } else t.firstChild.nodeValue = say(); }, 1000);
+  video.addEventListener('play', cancel); video.addEventListener('seeking', cancel);
 });
 // subtitle choices for one episode: files with this episode's number first, then the rest in episode order (his ask, 0.31.5)
 function subOptions(ep, list, imp) {
@@ -5733,6 +5812,7 @@ renderTrackChip(); setInterval(renderTrackChip, 60000);
 
 // ---------- first-run checklist (on the empty screen until everything is set up) ----------
 async function renderSetup() {
+  if (!S.videoFile) renderContinue($('#cwEmpty'));
   const box = $('#setupList'); if (!box) return;
   const hasFolder = !!S.folder || !!(await Folders.loadHandles().catch(() => null) || {}).video;
   const jk = !!(await chrome.storage.local.get('jimakuKey')).jimakuKey;
