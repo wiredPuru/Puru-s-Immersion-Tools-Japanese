@@ -19,7 +19,7 @@
   const handle = 'kmg-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   try { navigator.mediaDevices.setCaptureHandleConfig({ handle, exposeOrigin: false, permittedOrigins: ['*'] }); } catch {}
 
-  let Card = null;
+  let Card = null, focusWi = null;
   let S = null, on = false, rel = null, vid = null, last = '', line = null, pinned = false, overT = null, overLast = null, bdOpen = false;
   // the characters: plain page text (light DOM), invisible
   const textHost = document.createElement('div');
@@ -40,7 +40,7 @@
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 4px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 2px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 16px; white-space: nowrap; } .bd td.n { color: #a9abb6; font-size: 12px; }
-    .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }`;
+    .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; } .bd .sent { font-size: 15px; margin-bottom: 4px; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const bd = el('div', 'bd'); bd.hidden = true; layer.appendChild(bd);
@@ -144,8 +144,19 @@
 
   // ---------------- hover / click a character ----------------
   function wordAt(t) { const s = t && t.closest && t.closest('#kotoba-manga-vn span'); return s && line ? { s, wi: +s.dataset.wi, w: line.words[+s.dataset.wi] } : null; }
+  // the row of text the hovered word is on, in viewport px (the card goes just under or over it)
+  let curRow = null;
+  function rowOf(s) {
+    const y = parseFloat(s.style.top), h = parseFloat(s.style.height);
+    const rs = [...box.children].filter(x => Math.abs(parseFloat(x.style.top) - y) < h / 2).map(x => x.getBoundingClientRect());
+    const b = box.getBoundingClientRect(), top = Math.min(...rs.map(q => q.top)), bottom = Math.max(...rs.map(q => q.bottom));
+    return { left: b.left, top, width: b.width, height: bottom - top };
+  }
   function open(hit, click) {
     if (!hit || !hit.w || !hit.w.content) return;
+    const rowEl = box.contains(hit.s) ? hit.s : null;
+    curRow = rowEl ? () => rowOf(rowEl) : null;
+    focusWi = hit.wi;
     hot(hit.wi); Card.show(hit.s, hit.w, (line.statuses || [])[hit.wi], click);
     if (click) pinned = true;
   }
@@ -173,13 +184,14 @@
   Card = KMCard.create({
     layer, send,
     onMarked: () => send({ type: 'vnl-refresh' }),
-    avoid: () => { // the text box and the strip
-      const r = boxRect(); if (!r) return null;
+    avoid: () => { // the text box (a big box: just the row of the word) and the strip
+      let r = boxRect(); if (!r) return null;
+      if (r.height > innerHeight * 0.3 && curRow) return curRow();
       if (strip.style.display === 'none') return r;
       const q = strip.getBoundingClientRect(), top = Math.min(r.top, q.top), bottom = Math.max(r.top + r.height, q.bottom);
       return { left: r.left, top, width: r.width, height: bottom - top };
     },
-    anki: (w, cur) => send({ type: 'vnl-anki', w, cur }),
+    anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
   });
 
   // ---------------- breakdown beside the box ----------------
@@ -197,11 +209,12 @@
     bdOpen = true; bd.hidden = false; bd.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = closeBd; bd.appendChild(x);
     bd.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); placeBd();
-    const forText = line.text, r = await send({ type: 'vnl-bd' });
+    const forText = line.text, r = await send({ type: 'vnl-bd', wi: overLast ? overLast.wi : focusWi });
     if (!bdOpen || !line || line.text !== forText) return;
     bd.textContent = ''; bd.appendChild(x);
     if (r.error || !r.bd) { bd.appendChild(el('div', 'err', r.error || 'No breakdown.')); placeBd(); return; }
     const d = r.bd, row = (lab, val) => { if (!val) return; const e = el('div', 'row'); e.appendChild(el('span', 'lab', lab)); e.appendChild(document.createTextNode(val)); bd.appendChild(e); };
+    if (r.sentence) { const e = el('div', 'sent', r.sentence); e.lang = 'ja'; bd.appendChild(e); }
     row('T', d.translation); row('L', d.literal);
     if (d.chunks && d.chunks.length) {
       const t = el('table');
@@ -243,7 +256,7 @@
     if (msg.type === 'vnl-line') {
       const same = line && msg.line && line.text === msg.line.text;
       line = msg.line; render();
-      if (!same) { closeBd(); if (!pinned) Card.hide(); hot(null); }
+      if (!same) { closeBd(); if (!pinned) Card.hide(); hot(null); focusWi = null; overLast = null; }
       reply({ ok: true }); return false;
     }
     if (msg.type === 'vnl-off') { off(); reply({ ok: true }); return false; }

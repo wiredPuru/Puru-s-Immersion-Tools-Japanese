@@ -98,6 +98,19 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
 - **Faint outlines** around each word it read on the page (content words a little stronger), so you can see what was recognised.
   Popup → "Faint outline around each word read": On / Off.
 
+**1.9.2** (his asks, after trying 1.9.1):
+- **Pop-up next to the word's row**: with a tall box, the dictionary card now sits just above or below the row you hover,
+  not below the whole box (which pushed it to the bottom of the screen).
+- **Strip under the box is off by default** (it repeated the line). Popup → "Thin strip with the line under the text" turns it back on.
+- **Faster fill**: each line of the box shows up as soon as it is read (top line first), and pieces of text already seen
+  (same picture) come back from a cache at once. Less padding where a long line is cut into pieces, so fewer doubled characters.
+- **Fixed as it goes**: after a line is read, its sentences are broken down quietly in the background (your Kotoba Mine AI),
+  and the furigana is corrected from the breakdown's readings; a bar asks whether to keep a fix. Popup →
+  "Breakdown every new line in the background (fixes furigana)" turns it off.
+- **Breakdown per sentence**: B / ↑ breaks down the sentence you hovered last (or the last one), with one sentence before and
+  one after as context (also across lines). Card pop-ups and ＋ Anki make cards from that sentence, with its neighbours as
+  context; "＋ Line" is now "＋ Sentence".
+
 Limits: Chrome can't draw on top of other apps, so a real game (not a tab) only gets the Game window itself; that needs the Mac app;
 character positions are spread evenly (good for the fixed-width fonts VNs use, rougher for proportional ones);
 line audio needs a shared tab with sound (voice detection is loudness-based, so loud music or sound effects can be mistaken for

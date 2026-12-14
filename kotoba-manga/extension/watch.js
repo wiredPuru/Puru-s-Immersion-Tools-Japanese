@@ -374,6 +374,78 @@ function meanLum(img, x0, y0, x1, y1) {
 }
 
 // ---------------- reading ----------------
+// manga-ocr results by a tiny picture of the piece: unchanged pieces aren't read again
+const OCRC = new Map();
+function ocrCache(fp, text) { OCRC.delete(fp); OCRC.set(fp, text); if (OCRC.size > 400) OCRC.delete(OCRC.keys().next().value); }
+function fingerprint(c, x, y, w, h) {
+  const fw = 48, fh = 12, f = new OffscreenCanvas(fw, fh), g = f.getContext('2d', { willReadFrequently: true });
+  g.drawImage(c, x, y, w, h, 0, 0, fw, fh);
+  const d = g.getImageData(0, 0, fw, fh).data; let s = Math.round(w) + 'x' + Math.round(h) + ':';
+  for (let i = 0; i < d.length; i += 4) s += String.fromCharCode(48 + ((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) >> 5));
+  return s;
+}
+// ---------------- sentences ----------------
+// A box can hold several sentences. Breakdowns and cards work on the sentence you're on (the word you last
+// hovered or clicked, else the newest one), with one sentence before and one after as context.
+const BDC = new Map(); // sentence text → its breakdown
+function bdCache(k, v) { BDC.delete(k); BDC.set(k, v); if (BDC.size > 300) BDC.delete(BDC.keys().next().value); }
+const S_END = /[。！？!?…‥]$/, S_CLOSE = /^[」』）)】〉》"”]+$/;
+function sentences(L) {
+  const ws = L.words || [{ surface: L.text || '' }];
+  if (L._sw === ws) return L._s;
+  const cut = []; let w0 = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const t = ws[i].surface, ends = S_END.test(t) || (S_CLOSE.test(t) && i > 0 && S_END.test(ws[i - 1].surface));
+    if (ends && !(i + 1 < ws.length && S_CLOSE.test(ws[i + 1].surface))) { cut.push([w0, i + 1]); w0 = i + 1; }
+  }
+  if (w0 < ws.length) cut.push([w0, ws.length]);
+  const out = cut.map(([a, b]) => ({ w0: a, w1: b, text: ws.slice(a, b).map(w => w.surface).join('') }))
+    .filter(x => x.text.replace(/[\s。！？!?…‥、」』）)"”]/g, ''));
+  L._sw = ws; L._s = out.length ? out : [{ w0: 0, w1: ws.length, text: L.text || '' }];
+  return L._s;
+}
+function sentAt(L, wi) { const ss = sentences(L); const k = ss.findIndex(x => wi >= x.w0 && wi < x.w1); return k >= 0 ? k : ss.length - 1; }
+function focusSi(L) { return W.focus && W.focus.L === L && W.focus.wi != null ? sentAt(L, W.focus.wi) : sentences(L).length - 1; }
+// sentences around one, across lines (oldest first)
+function sentNeighbors(L, si, nb, na) {
+  const flat = [];
+  for (const X of lines().slice().reverse()) sentences(X).forEach((x, k) => flat.push({ L: X, s: x, k }));
+  const at = flat.findIndex(f => f.L === L && f.k === si); if (at < 0) return { before: [], after: [] };
+  return { before: nb ? flat.slice(Math.max(0, at - nb), at) : [], after: flat.slice(at + 1, at + 1 + na) };
+}
+async function fetchBd(L, si) {
+  const x = sentences(L)[si]; if (!x) return { error: 'No sentence.' };
+  if (BDC.has(x.text)) return BDC.get(x.text);
+  const n = sentNeighbors(L, si, 1, 1);
+  const r = await send({ type: 'mm-breakdown', sentence: x.text, before: n.before.map(f => f.s.text), after: n.after.map(f => f.s.text) });
+  if (!r.error) bdCache(x.text, r);
+  return r;
+}
+const lineReadings = L => sentences(L).flatMap(x => (BDC.get(x.text) || {}).readings || []);
+// The AI breakdowns, fetched quietly after a line is read (newest sentences first): the furigana is then corrected
+// from their reading checks (R: lines) on this line only, and ↑ / B open at once. The fix bar still offers to save a
+// fix for this game or everywhere.
+async function backgroundBd(L) {
+  if (!L || !L.text || L.bdBusy) return;
+  L.bdBusy = true; const text = L.text;
+  try {
+    const ss = sentences(L);
+    for (let k = ss.length - 1, n = 0; k >= 0 && n < 3; k--) {
+      if (BDC.has(ss[k].text)) continue;
+      n++; await fetchBd(L, k);
+      if (L.text !== text) return;
+    }
+  } finally { L.bdBusy = false; }
+  autoFix(L);
+  if (L.bdSi == null) { const ss = sentences(L); L.bdSi = ss.length - 1; L.bd = BDC.get(ss[L.bdSi].text) || null; }
+  if (W.view === L) { renderHits(); renderPanel(); } else pushLine();
+}
+function autoFix(L) {
+  if (!L.words) return;
+  const wrong = mismatches(L); if (!wrong.length) return;
+  if (!L.words0) L.words0 = L.words;
+  L.words = applyList(L.words0, wrong.map(r => ({ surface: r.surface, reading: r.reading, kind: r.name ? 'name' : 'word', auto: true })));
+}
 async function readNow(t, f0 = Rec.frame()) {
   if (W.busy) { W.again = true; return; }
   const src = source(); if (!src || !W.box) return;
@@ -394,40 +466,72 @@ async function readNow(t, f0 = Rec.frame()) {
       if (found.ink < 0.004) { if (W.cur) setLine(null, f0); status(`Watching ${boxKey()}`); return; }
       lines.push({ y0: 0, y1: c.height, x0: 0, x1: c.width, segs: [[0, c.width]], whole: true });
     }
-    const images = [], where = [];
+    // pieces already read (same pixels as before, e.g. the earlier lines of a page that adds lines) come from
+    // the cache; only new pieces go to manga-ocr, line by line, and the layer fills in as each line arrives
+    const pieces = [];
     for (const ln of lines) {
-      const bh = ln.y1 - ln.y0, py = Math.round(bh * 0.18), px = Math.round(bh * 0.3);
-      for (const [a, b] of ln.segs) {
-        const y0 = Math.max(0, ln.y0 - py), y1 = Math.min(c.height, ln.y1 + py), x0 = Math.max(0, a - px), x1 = Math.min(c.width, b + px);
-        const invert = meanLum(img, a, ln.y0, b, ln.y1) < 110; // light text on a dark box: manga-ocr reads dark on light best
-        images.push(await cropURL(c, x0, y0, x1 - x0, y1 - y0, invert));
-        where.push({ line: ln, a, b });
-      }
+      const bh = ln.y1 - ln.y0, py = Math.round(bh * 0.18), pend = Math.round(bh * 0.3), pmid = Math.round(bh * 0.08);
+      ln.segs.forEach(([a, b], k) => {
+        // little padding where a line was cut into pieces, so a character at the cut isn't read twice
+        const y0 = Math.max(0, ln.y0 - py), y1 = Math.min(c.height, ln.y1 + py);
+        const x0 = Math.max(0, a - (k === 0 ? pend : pmid)), x1 = Math.min(c.width, b + (k === ln.segs.length - 1 ? pend : pmid));
+        const fp = fingerprint(c, x0, y0, x1 - x0, y1 - y0);
+        pieces.push({ line: ln, a, b, x0, y0, x1, y1, fp, text: OCRC.has(fp) ? OCRC.get(fp) : null });
+      });
     }
-    if (images.length > 40) { images.length = 40; where.length = 40; }
-    status(`Reading ${images.length} piece${images.length > 1 ? 's' : ''}…`);
-    const r = await send({ type: 'mm-ocr', images });
-    if (r.error) throw new Error(r.error);
-    // characters spread evenly over the piece they were read from
-    let text = ''; const chars = [];
-    r.results.forEach((o, i) => {
-      const t = (o.text || '').replace(/\s+/g, '');
-      if (!t) return;
-      const { line, a, b } = where[i]; const n = t.length, cw = (b - a) / n;
-      for (let k = 0; k < n; k++) chars.push({ x0: a + k * cw, x1: a + (k + 1) * cw, y0: line.y0, y1: line.y1 });
-      text += t;
-    });
+    if (pieces.length > 60) pieces.length = 60;
+    const build = () => {
+      let text = ''; const chars = [];
+      for (const p of pieces) {
+        const t = (p.text || '').replace(/\s+/g, ''); if (!t) continue;
+        const n = t.length, cw = (p.b - p.a) / n; // characters spread evenly over the piece they were read from
+        for (let k = 0; k < n; k++) chars.push({ x0: p.a + k * cw, x1: p.a + (k + 1) * cw, y0: p.line.y0, y1: p.line.y1 });
+        text += t;
+      }
+      return { text, chars };
+    };
+    let line = null;
+    const show = async (final) => {
+      const { text, chars } = build();
+      if (!text) return;
+      if (!line) {
+        if (W.cur && W.cur.text === text) return; // same text as before (e.g. only the ▼ blinked), or nothing new yet
+        line = { text, chars, f0, box, w: c.width, h: c.height, at: Date.now(), crop: await createImageBitmap(c) };
+        const wr = await send({ type: 'mm-words', texts: [text] });
+        if (!wr.error) line.words = applyFixes(wr.words[0], text);
+        setLine(line);
+      } else if (text !== line.text) {
+        const wr = await send({ type: 'mm-words', texts: [text] });
+        Object.assign(line, { text, chars, words: wr.error ? null : applyFixes(wr.words[0], text), statuses: null, bd: null, words0: null });
+        if (W.view === line) { renderHits(); renderPanel(); } else pushLine();
+        renderHistory();
+      }
+    };
+    const todo = pieces.filter(p => p.text == null);
+    if (pieces.length > todo.length) await show(false); // lines read before: on screen at once
+    const byLine = [];
+    for (const p of todo) { const last = byLine[byLine.length - 1]; if (last && last[0].line === p.line) last.push(p); else byLine.push([p]); }
+    for (let i = 0; i < byLine.length; i++) {
+      const group = byLine[i];
+      status(`Reading line ${i + 1} of ${byLine.length}…`);
+      const images = [];
+      for (const p of group) images.push(await cropURL(c, p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0, meanLum(img, p.a, p.line.y0, p.b, p.line.y1) < 110));
+      const r = await send({ type: 'mm-ocr', images });
+      if (r.error) throw new Error(r.error);
+      r.results.forEach((o, k) => { group[k].text = o.text || ''; ocrCache(group[k].fp, group[k].text); });
+      await show(i === byLine.length - 1);
+    }
+    if (!todo.length) await show(true);
+    const { text } = build();
     if (!text) { setLine(null); status(`Watching ${boxKey()} · no text found in the box`); return; }
-    if (W.cur && W.cur.text === text) { status(`Watching ${boxKey()}`); return; }
     W.seen = t ? [t] : [];
-    // keep what an older line needs: the box picture (shown again with ← / →) and a small JPEG of the window (card picture)
-    const line = { text, chars, f0, box, w: c.width, h: c.height, at: Date.now(), crop: await createImageBitmap(c), win: await jpeg(snap, 0, 0, snap.width, snap.height) };
-    const wr = await send({ type: 'mm-words', texts: [text] });
-    if (!wr.error) line.words = applyFixes(wr.words[0], text);
+    if (!line) { status(`Watching ${boxKey()}`); return; }
+    // then the slower parts: known / new words, the window picture for cards, and the AI breakdown in the background
     line.statuses = line.words ? await statusesFor(line.words) : null;
-    setLine(line);
+    if (W.view === line) { renderHits(); renderPanel(); } else pushLine();
     status(`Watching ${boxKey()}`);
-    if (S.vnAutoBd) renderBreakdown(line);
+    line.win = await jpeg(snap, 0, 0, snap.width, snap.height);
+    if (S.vnAutoBd) backgroundBd(line);
     } finally { snap.close(); }
   } catch (e) {
     status(e.message, true);
@@ -493,7 +597,7 @@ function wordHover(e, list, statuses, line, click) {
   clearTimeout(overT);
   if (!click) overLast = { t, list, statuses, line };
   if (pinned && !click) return;
-  const go = () => { if (line === W.view) hot(t.closest('#hits, #line') ? wi : null); Card.show(t, w, (statuses || [])[wi], false, $('#dict')); Card.line = line; };
+  const go = () => { if (line === W.view) hot(t.closest('#hits, #line') ? wi : null); if (list === line.words) W.focus = { L: line, wi }; Card.show(t, w, (statuses || [])[wi], false, $('#dict')); Card.line = line; };
   const shiftOnly = S && S.vnHover === 'shift';
   if (click) { pinned = true; go(); } else if (shiftOnly) { if (e.shiftKey) go(); } else overT = setTimeout(go, 120);
 }
@@ -542,24 +646,26 @@ function renderHistory() {
   $('#histBox').hidden = !W.history.length;
   W.history.forEach(h => { const li = el('li', null, h.text); li.onclick = () => showLine(h); ol.appendChild(li); });
 }
-async function renderBreakdown(L = W.view) {
+async function renderBreakdown(L = W.view, si) {
   if (!L || !L.text) return;
   if (W.view !== L) { W.view = L; renderPanel(); }
+  if (si == null) si = focusSi(L);
+  const x = sentences(L)[si]; if (!x) return;
+  L.bdSi = si;
+  if (BDC.has(x.text)) { L.bd = BDC.get(x.text); autoFix(L); renderHits(); renderPanel(); return; }
   const box = $('#bd');
-  if (!L.bd) {
-    box.textContent = ''; box.appendChild(el('div', 'hint', 'Asking Kotoba Mine…'));
-    const all = [W.cur, ...W.history].filter(Boolean); const at = all.indexOf(L);
-    const r = await send({ type: 'mm-breakdown', sentence: L.text, before: all.slice(at + 1, at + 3).reverse().map(x => x.text), after: [] });
-    if (W.view !== L) return;
-    if (r.error) { box.textContent = ''; box.appendChild(el('div', 'merr', r.error)); return; }
-    L.bd = r;
-  }
-  drawBreakdown(L);
+  box.textContent = ''; box.appendChild(el('div', 'hint', 'Asking Kotoba Mine…'));
+  const r = await fetchBd(L, si);
+  if (W.view !== L || L.bdSi !== si) return;
+  if (r.error) { box.textContent = ''; box.appendChild(el('div', 'merr', r.error)); return; }
+  L.bd = r; autoFix(L); renderHits(); renderPanel();
 }
 async function drawBreakdown(L) {
   const box = $('#bd'), d = L.bd; box.textContent = '';
   const row = (lab, val) => { if (!val) return; const r = el('div', 'row'); r.appendChild(el('span', 'lab', lab)); r.appendChild(document.createTextNode(val)); box.appendChild(r); };
   fixBar(L, box);
+  const ss = sentences(L);
+  if (ss.length > 1 && ss[L.bdSi]) { const r = el('div', 'row sent'); r.lang = 'ja'; r.textContent = ss[L.bdSi].text; r.title = 'The sentence this breakdown is for (hover a word in another sentence, then B)'; box.appendChild(r); }
   row('T', d.translation); row('L', d.literal);
   const cells = [];
   if (d.chunks && d.chunks.length) {
@@ -598,7 +704,10 @@ function applyFixes(words, line) {
   if (!words) return words;
   const own = (line && FIX.lines[line]) || {};
   const all = { ...FIX.global, ...FIX.show, ...own };
-  const list = Object.entries(all).map(([surface, f]) => ({ surface, ...f })).sort((a, b) => b.surface.length - a.surface.length);
+  return applyList(words, Object.entries(all).map(([surface, f]) => ({ surface, ...f })));
+}
+function applyList(words, list) {
+  list = list.slice().sort((a, b) => b.surface.length - a.surface.length);
   if (!list.length) return words;
   const out = [];
   for (let k = 0; k < words.length; k++) {
@@ -612,8 +721,8 @@ function applyFixes(words, line) {
 }
 // The breakdown's R: line says a kanji word is read differently than the tokenizer guessed: offer the fix
 function mismatches(L) {
-  const out = [], words = L.words || [], text = words.map(w => w.surface).join('');
-  for (const r of (L.bd && L.bd.readings) || []) {
+  const out = [], words = L.words0 || L.words || [], text = words.map(w => w.surface).join('');
+  for (const r of lineReadings(L)) {
     const at = text.indexOf(r.surface); if (at < 0) continue;
     let pos = 0, have = '';
     for (const w of words) { const a = pos, b = pos + w.surface.length; pos = b; if (b <= at || a >= at + r.surface.length) continue; if (w.fix) { have = null; break; } have += w.reading || ''; }
@@ -625,7 +734,7 @@ function mismatches(L) {
 }
 function fixBar(L, box) {
   const wrong = mismatches(L); if (!wrong.length) return;
-  const bar = el('div', 'fixbar'); bar.appendChild(el('b', null, 'The text reads this differently'));
+  const bar = el('div', 'fixbar'); bar.appendChild(el('b', null, L.words0 ? 'Furigana fixed here from the breakdown · keep it?' : 'The text reads this differently'));
   wrong.forEach(r => {
     const row = el('div', 'fixrow');
     row.appendChild(el('span', null, `${r.surface} is read ${r.reading}${r.name ? ' (a name)' : ''}, the furigana showed ${r.have || '?'}`));
@@ -635,7 +744,7 @@ function fixBar(L, box) {
         const res = await send({ type: 'mm-km', req: { type: 'km-fix-save', surface: r.surface, scope: sc, show: gameKey(), line: L.text, fix: { reading: r.reading, kind: r.name ? 'name' : 'word', meaning: r.meaning || '' } } });
         if (res.error) { status(res.error, true); return; }
         await loadFixes();
-        for (const X of [W.cur, ...W.history]) if (X && X.words) { X.words = applyFixes(X.words, X.text); }
+        for (const X of [W.cur, ...W.history]) if (X && X.words) { X.words = applyFixes(X.words0 || X.words, X.text); X.words0 = null; if (X.bd) autoFix(X); }
         L.statuses = await statusesFor(L.words); renderHits(); renderPanel();
         status(`Fixed: ${r.surface} → ${r.reading} (${sc === 'global' ? 'everywhere' : sc === 'line' ? 'this line' : 'this game'})`);
       };
@@ -653,15 +762,18 @@ const Card = KMCard.create({
   placeSlot: () => {},
   anki: (w, cur) => addToAnki(w, cur),
 });
-function addToAnki(w, cur) { return addCard({ kind: 'word', w, cur }, Card.line || W.view); }
+function addToAnki(w, cur) { const L = Card.line || W.view; return addCard({ kind: 'word', w, cur, wi: L && L.words ? L.words.indexOf(w) : -1 }, L); }
 // Kinds: word (from the dictionary card), chunk (breakdown row ＋), line (＋ Line: the whole line clozed)
 async function addCard(t, L = W.view) {
   if (!L || !L.text) return { error: 'No line.' };
-  const words = L.words || [];
+  const ss = sentences(L);
+  const si = t.kind === 'word' && t.wi != null && t.wi >= 0 ? sentAt(L, t.wi) : t.kind === 'chunk' && L.bdSi != null ? L.bdSi : focusSi(L);
+  const sen = ss[si] || { w0: 0, w1: (L.words || []).length, text: L.text };
+  const words = (L.words || []).slice(sen.w0, sen.w1), bd = BDC.get(sen.text) || null;
   let target = new Set(), card = { kind: t.kind };
   if (t.kind === 'word') {
     target = new Set(words.map((x, i) => x.content && (x.base || x.surface) === (t.w.base || t.w.surface) ? i : -1).filter(i => i >= 0));
-    const chunk = L.bd && (L.bd.chunks || []).find(c => c.chunk && c.chunk.includes(t.w.surface));
+    const chunk = bd && (bd.chunks || []).find(c => c.chunk && c.chunk.includes(t.w.surface));
     Object.assign(card, { word: t.cur.word, reading: t.cur.reading, surface: t.w.surface, pos: t.w.pos, meaning: chunk ? chunk.meaning : '' });
   } else if (t.kind === 'chunk') {
     const text = words.map(w => w.surface).join(''), clean = x => x.replace(/[\s、。！？!?,.…「」『』]/g, '');
@@ -678,21 +790,20 @@ async function addCard(t, L = W.view) {
     Object.assign(card, { word: cw, reading: tw.map(w => w.reading || '').join(''), surface: cw, meaning: t.chunk.meaning || '' });
     if (content.length === 1 && tw.length === 1) Object.assign(card, { base: content[0].base, reading: content[0].baseReading || content[0].reading, pos: content[0].pos }); // one word: pitch + word audio too
   }
-  const list = lines(), i = list.indexOf(L);
-  const ws = X => (X.words || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: !!x.fix }));
+  const ws = list => (list || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: !!x.fix }));
   const nb = Math.max(0, +S.vnCtxBefore || 0), na = Math.max(0, +S.vnCtxAfter || 0);
-  const before = i < 0 ? [] : list.slice(i + 1, i + 1 + nb).reverse().map(ws);
-  const after = i <= 0 ? [] : list.slice(Math.max(0, i - na), i).reverse().map(ws).reverse();
-  const key = t.kind + '|' + (card.word || '') + '|' + L.text, force = W.forceAnki.has(key);
+  const near = sentNeighbors(L, si, nb, na), part = f => ws((f.L.words || []).slice(f.s.w0, f.s.w1));
+  const before = near.before.map(part).filter(x => x.length), after = near.after.map(part).filter(x => x.length);
+  const key = t.kind + '|' + (card.word || '') + '|' + sen.text, force = W.forceAnki.has(key);
   const r = await send({ type: 'mm-anki', card: {
-    ...card, words: ws(L), target: [...target], before, after, plain: L.text,
-    translation: (L.bd && L.bd.translation) || '', breakdown: L.bd || null,
+    ...card, words: ws(words), target: [...target], before, after, plain: sen.text,
+    translation: (bd && bd.translation) || '', breakdown: bd,
     audio: await audioURL(L), picture: await picture(L), source: W.title ? boxKey() : 'Game', force } });
   if (r.dup) { W.forceAnki.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
   W.forceAnki.delete(key);
   if (r.error) { ankiBar(null, r.error); return r; }
-  ankiBar(r, null, card.word || 'whole line');
-  L.statuses = await statusesFor(words); if (L === W.view) renderHits();
+  ankiBar(r, null, card.word || 'whole sentence');
+  L.statuses = await statusesFor(L.words); if (L === W.view) renderHits();
   return r;
 }
 // after a card: what was made, Undo, Open in Anki (like Kotoba Mine's toast)
@@ -919,10 +1030,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && /^vnl-/.test(msg.type)) {
     if (!sender.tab || sender.tab.id !== OV.tab) return false;
     if (msg.type === 'vnl-geom') tabGeom(msg.box);
-    else if (msg.type === 'vnl-anki') { if (!W.cur) { reply({ error: 'No line.' }); return false; } addCard({ kind: 'word', w: msg.w, cur: msg.cur }, W.cur).then(reply); return true; }
+    else if (msg.type === 'vnl-anki') { if (!W.cur) { reply({ error: 'No line.' }); return false; } if (msg.wi != null) W.focus = { L: W.cur, wi: msg.wi }; addCard({ kind: 'word', w: msg.w, cur: msg.cur, wi: msg.wi }, W.cur).then(reply); return true; }
     else if (msg.type === 'vnl-bd') {
       const L = W.cur; if (!L || !L.text) { reply({ error: 'No line.' }); return false; }
-      (L.bd ? Promise.resolve() : renderBreakdown(L)).then(() => reply(L.bd ? { bd: L.bd } : { error: 'The breakdown failed (see the Game window).' }));
+      if (msg.wi != null) W.focus = { L, wi: msg.wi };
+      const si = msg.wi != null ? sentAt(L, msg.wi) : sentences(L).length - 1, text = sentences(L)[si].text;
+      fetchBd(L, si).then(r => {
+        if (!r.error && L.text) { autoFix(L); if (W.view === L) { L.bdSi = si; L.bd = r; renderHits(); renderPanel(); } else pushLine(); }
+        reply(r.error ? { error: r.error } : { bd: r, sentence: sentences(L).length > 1 ? text : '' });
+      });
       return true;
     }
     else if (msg.type === 'vnl-refresh' && W.cur && W.cur.words) { const L = W.cur; statusesFor(L.words).then(st => { L.statuses = st; renderHits(); if (W.view === L) renderPanel(); }); }
