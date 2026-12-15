@@ -61,6 +61,7 @@ window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.ge
   const p = typeof input === 'string' ? input : input[input.length-1].content;
   (window.__tiers = window.__tiers || []).push([(opts && opts.modelTier) || '', p.slice(0, 40)]); localStorage.setItem('km-test-tiers', JSON.stringify(window.__tiers.slice(-40)));
   await new Promise(r => setTimeout(r, 300));
+  if (/^A Japanese learner is looking at the chunk/.test(p)) { await new Promise(r => setTimeout(r, +(localStorage.getItem('km-test-deepms') || 0))); return { text: '#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)\\n#5 can I receive the favor of you speaking?\\n#6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ | 写真を撮ってもらえますか？ = Could you take a picture for me?' }; }
   if (/^Translate the Japanese TARGET line/.test(p)) return { text: 'T: QUICK ' + (p.match(/TARGET: (.*)/) || [])[1] };
   if (/TARGET:/.test(p) && localStorage.getItem('km-test-slowbd')) await new Promise(r => setTimeout(r, +localStorage.getItem('km-test-slowbd')));
   if (window.__hang || localStorage.getItem('km-test-hang')) await new Promise(() => {});
