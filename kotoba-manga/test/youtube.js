@@ -61,6 +61,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: JSON3 }); }
     return r.fulfill({ status: 404, body: '' });
   });
+  const bdAsked = [];
+  await ctx.route('https://api.anthropic.com/**', r => { try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -74,7 +77,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     const b64 = fs.readFileSync(path.join(REPO, `kotoba-mine/test/${z}.zip`)).toString('base64');
     await p0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
-  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, settings: { ...s, aiMode: 'off', wordAudio: false } }); });
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, settings: { ...s, aiMode: 'apikey', apiKey: 'test-key', wordAudio: false } }); });
   await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', vnCtxBefore: 1, vnCtxAfter: 0 } }));
   await p0.close();
 
@@ -91,10 +94,23 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(/auto-generated/.test(st.how), 'auto-generated Japanese picked (no human Japanese, English not used)', st.how);
   ok(plain.length >= 1 && st.loads.length === 1 && st.loads[0].languageCode === 'ja' && st.loads[0].kind === 'asr', 'empty plain request → the player was asked to load them, its download was used', JSON.stringify(st.loads));
   ok(st.ytHidden, "YouTube's own captions are hidden while ours show");
+  for (let i = 0; i < 20 && !await yt.evaluate(() => /st-/.test(document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line').innerHTML)); i++) await sleep(250);
   const words = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => ({ t: s.textContent, c: s.className, ruby: !!s.querySelector('ruby') })));
   const senpai = words.find(w => /先輩/.test(w.t)), nani = words.find(w => /何/.test(w.t));
   ok(senpai && !/st-new/.test(senpai.c) && !senpai.ruby, 'known word: no underline, no furigana', JSON.stringify(senpai));
   ok(nani && (/st-new/.test(nani.c) || nani.ruby), 'new word: underline / furigana', JSON.stringify(nani));
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 1.2; });
+  // pitch colours (Kotoba Mine's pitch data): all words, words you don't know, off
+  const pas = () => yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => s.textContent.replace(/[ぁ-ゖ]+(?=[^ぁ-ゖ]|$)/g, m => m) + ':' + ((s.className.match(/pa-\w+/) || [''])[0]) + ':' + getComputedStyle(s).color).join(' '));
+  let pa = '';
+  for (let i = 0; i < 20 && !/pa-/.test(pa); i++) { await sleep(250); pa = await pas(); }
+  ok(/先輩[^ ]*:pa-heiban:rgb\(76, 157, 255\)/.test(pa), 'pitch colours on by default: 先輩 is blue (heiban)', pa);
+  const setYt = patch => mgSW.evaluate(async p => { const s = (await chrome.storage.sync.get('settings')).settings || {}; await chrome.storage.sync.set({ settings: { ...s, ...p } }); }, patch);
+  await setYt({ ytPitch: 'new' }); await sleep(600); pa = await pas();
+  ok(/先輩[^ ]*::/.test(pa) && /pa-/.test(pa), "'Words you don't know': known 先輩 loses its colour, new words keep theirs", pa);
+  await setYt({ ytPitch: 'off' }); await sleep(600); pa = await pas();
+  ok(!/pa-/.test(pa), 'Off: no pitch colours', pa);
+  await setYt({ ytPitch: 'all' }); await sleep(600);
   await yt.screenshot({ path: T + 'shot_yt_line.png' });
 
   // hover a word: the card opens, the video waits
@@ -121,6 +137,22 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(anki.media.some(m => /\.jpg$/.test(m[0])), 'card has a picture of the video');
     ok(/YouTube/.test(JSON.stringify(n.fields)), 'source says YouTube');
   }
+  // B on the hovered word: Kotoba Mine's breakdown of the line, the word's chunk marked, the video waits
+  await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(300);
+  bdAsked.length = 0;
+  await yt.keyboard.press('b');
+  const bdq = () => yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd'); if (!b || b.hidden) return null; const hit = b.querySelector('tr.hit td.c'); return { text: b.innerText, hit: hit ? hit.textContent : '', ruby: !!b.querySelector('td.c ruby'), pa: !!b.querySelector('td.c .pa-heiban, td.c .pa-atamadaka'), r: b.getBoundingClientRect().toJSON(), line: b.getRootNode().querySelector('.line').getBoundingClientRect().toJSON() }; });
+  let bdv = null;
+  for (let i = 0; i < 40 && !(bdv && bdv.ruby); i++) { await sleep(250); bdv = await bdq(); }
+  ok(bdv && /what are you doing/.test(bdv.text), 'B → breakdown of the line', bdv && bdv.text.slice(0, 80).replace(/\n/g, ' '));
+  ok(bdv && /何/.test(bdv.hit), 'the chunk with the word you were on is marked', bdv && bdv.hit);
+  ok(bdv && bdv.ruby && bdv.pa, 'chunks get furigana and pitch colours', JSON.stringify(bdv && { ruby: bdv.ruby, pa: bdv.pa }));
+  ok(bdv && bdv.r.bottom <= bdv.line.top + 1, 'the breakdown sits above the line, not on it', bdv && (bdv.r.bottom + ' / ' + bdv.line.top));
+  ok(bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), 'it asks with the next line as context', bdAsked.length + '');
+  ok(await yt.evaluate(() => document.querySelector('video').paused), 'the video waits while the breakdown is open');
+  await yt.screenshot({ path: T + 'shot_yt_bd.png' });
+  await yt.keyboard.press('b'); await sleep(300);
+  ok(!(await bdq()), 'B again closes it');
   await yt.mouse.move(5, 5); await sleep(500);
   ok(!(await yt.evaluate(() => document.querySelector('video').paused)), 'video plays on when you move away');
 

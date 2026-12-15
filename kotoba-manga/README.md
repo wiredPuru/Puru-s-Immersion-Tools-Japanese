@@ -131,6 +131,12 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## YouTube: pitch colours and B breakdown, 1.11.1
+
+- **Pitch colours** on the YouTube line, the same colours as Kotoba Mine (blue heiban, red atamadaka, orange nakadaka, green odaka). On by default; popup › YOUTUBE › Pitch colours: All words / Words you don't know / Off. Patterns come from Kotoba Mine (`km-pitch`, through background `mm-pitch`), asked once for every line that has its words.
+- **B** opens Kotoba Mine's breakdown of the line above it (your breakdown setting, the line before and after as context), with the chunk of the word you're hovering marked. The chunks get furigana, pitch colours, underlines and the hover dictionary. The video waits while it's open; B or Esc closes it (and plays on), A / D move it to the other line. A card made after a breakdown carries it.
+- Test: `test/youtube.js` (pitch on / new / off, B breakdown, placement, context).
+
 ## YouTube subtitles, 1.11.0
 Japanese subtitles you can mine, right on YouTube (his ask: mine YouTube videos with Kotoba Mine; he turns Migaku off while using it).
 - **Which subtitles**: the video's own captions. Japanese written by a person first; else **auto-generated Japanese** (on by default,

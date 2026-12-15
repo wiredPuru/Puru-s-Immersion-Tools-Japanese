@@ -19,7 +19,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   let S = null;            // settings
-  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), cur: -1, on: true, video: null, pausedByUs: false, busy: false };
+  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), cur: -1, on: true, video: null, pausedByUs: false, busy: false };
   window.__kmgYt = Y;      // for tests
 
   // ---------- captions ----------
@@ -106,6 +106,20 @@
     Y.stats.set(i, out);
     return out;
   }
+  // pitch accent pattern of each content word (Kotoba Mine's pitch data), for the pitch colours; every line that has its words, in one ask
+  async function pitchFor(i) {
+    if (Y.pitch.has(i)) return Y.pitch.get(i);
+    const lines = [...Y.words.keys()].filter(k => Y.words.get(k) && !Y.pitch.has(k));
+    const ask = [], at = [];
+    for (const k of lines) { const ws = Y.words.get(k); Y.pitch.set(k, ws.map(() => null)); ws.forEach((w, n) => { if (w.content) { ask.push([w.base || w.surface, w.baseReading || w.reading || '', /動詞|形容詞/.test(w.pos || '')]); at.push([k, n]); } }); }
+    if (ask.length) {
+      const r = await send({ type: 'mm-pitch', words: ask });
+      if (!r.patterns) { lines.forEach(k => Y.pitch.delete(k)); return null; } // Kotoba Mine not there: try again next line
+      r.patterns.forEach((p, n) => { if (p) Y.pitch.get(at[n][0])[at[n][1]] = p[0]; });
+    }
+    return Y.pitch.get(i);
+  }
+  const pitchOn = status => S.ytPitch === 'all' || (S.ytPitch === 'new' && status && status !== 'KNOWN' && status !== 'IGNORED');
 
   // ---------- the subtitle line over the video ----------
   const host = document.createElement('div');
@@ -124,13 +138,26 @@
     .w.content:hover, .w.hot { background: rgba(255,255,255,.18); }
     .w.st-new { text-decoration: underline 2px #f2a93b; text-underline-offset: .22em; }
     .w.st-learning { text-decoration: underline 2px #4c9dff; text-underline-offset: .22em; }
+    /* pitch colours, the same as Kotoba Mine's subtitles */
+    .pa-heiban { color: #4c9dff; } .pa-atamadaka { color: #ff5c5c; } .pa-nakadaka { color: #ff9f40; } .pa-odaka { color: #3ccf7a; } .pa-kifuku { color: #b57bff; }
     rt { font-size: .5em; font-weight: 500; opacity: .92; }
+    .bd { position: fixed; box-sizing: border-box; pointer-events: auto; transform: translateX(-50%); background: rgba(23,24,28,.96); color: #e9e9ee; border: 1px solid #3a3b44;
+      border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); padding: 8px 32px 8px 12px; overflow: auto; text-align: left;
+      font: 14px/1.45 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; text-shadow: none; }
+    .bd[hidden] { display: none; }
+    .bd .x { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; }
+    .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
+    .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
+    .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
+    .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
+    .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }
     .note { position: fixed; transform: translateX(-50%); pointer-events: none; padding: 4px 10px; border-radius: 6px; background: rgba(8,8,12,.78); color: #eee;
       font: 13px/1.4 system-ui, -apple-system, sans-serif; transition: opacity .4s; }
     .note[hidden] { display: none; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const lineEl = el('div', 'line'); lineEl.hidden = true; lineEl.setAttribute('lang', 'ja'); layer.appendChild(lineEl);
+  const bdEl = el('div', 'bd'); bdEl.hidden = true; bdEl.setAttribute('lang', 'ja'); layer.appendChild(bdEl);
   const note = el('div', 'note'); note.hidden = true; layer.appendChild(note);
   let noteT = 0;
   function say(text, ms = 3500) { note.textContent = text; note.hidden = false; note.style.opacity = '1'; clearTimeout(noteT); noteT = setTimeout(() => { note.style.opacity = '0'; setTimeout(() => { note.hidden = true; }, 400); }, ms); place(); }
@@ -150,6 +177,12 @@
     lineEl.style.maxWidth = (r.width * 0.92) + 'px';
     lineEl.style.bottom = Math.max(4, innerHeight - (r.top + r.height) + r.height * 0.11) + 'px';
     note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (r.top + 12) + 'px';
+    if (!bdEl.hidden) { // over the video, just above our line (never on it)
+      const lr = lineEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
+      const top = lineEl.hidden ? r.top + r.height * 0.9 : lr.top;
+      bdEl.style.width = w + 'px'; bdEl.style.left = Math.min(Math.max(r.left + r.width / 2, w / 2 + 6), innerWidth - w / 2 - 6) + 'px';
+      bdEl.style.bottom = (innerHeight - top + 8) + 'px'; bdEl.style.maxHeight = Math.max(120, top - Math.max(0, r.top) - 16) + 'px';
+    }
   }
   // YouTube's own captions are hidden while ours show
   const hideYT = document.createElement('style');
@@ -157,36 +190,44 @@
   function showYT(show) { if (show) hideYT.remove(); else if (!hideYT.isConnected) (document.head || document.documentElement).appendChild(hideYT); }
 
   const furiOn = (w, status) => S.ytFuri === 'on' || (S.ytFuri !== 'off' && w.content && status !== 'KNOWN');
+  // a run of words as spans: furigana, new / learning underline, pitch colours (the line, and breakdown chunks)
+  function wordsNode(ws, sts, pas) {
+    const f = document.createDocumentFragment();
+    ws.forEach((w, k) => {
+      const s = el('span', 'w ' + (w.content ? 'content' : 'fn') + (sts[k] && sts[k] !== 'KNOWN' && sts[k] !== 'IGNORED' && S.ytUnderline !== false ? ' st-' + String(sts[k]).toLowerCase() : '')
+        + (pas[k] && pitchOn(sts[k]) ? ' pa-' + pas[k] : ''));
+      s.dataset.k = k;
+      if (furiOn(w, sts[k]) && /[一-鿿々]/.test(w.surface)) {
+        for (const [txt, rd] of (w.furi || [[w.surface, w.reading]])) {
+          if (rd && /[一-鿿々]/.test(txt)) for (const [a, b] of JA.rubyParts(txt, rd)) { if (b) { const r = el('ruby'); r.append(a, el('rt', null, b)); s.appendChild(r); } else s.append(a); }
+          else s.append(txt);
+        }
+      } else s.textContent = w.surface;
+      f.appendChild(s);
+    });
+    return f;
+  }
   function render() {
     const i = Y.cur, ws = i >= 0 ? Y.words.get(i) : null;
     if (i < 0 || !Y.on) { lineEl.hidden = true; lineEl.textContent = ''; return; }
     lineEl.textContent = '';
     if (!ws) lineEl.textContent = Y.cues[i].text;
     else {
-      const sts = Y.stats.get(i) || [];
-      ws.forEach((w, k) => {
-        const s = el('span', 'w ' + (w.content ? 'content' : 'fn') + (sts[k] && sts[k] !== 'KNOWN' && sts[k] !== 'IGNORED' && S.ytUnderline !== false ? ' st-' + String(sts[k]).toLowerCase() : ''));
-        s.dataset.k = k;
-        if (furiOn(w, sts[k]) && /[一-鿿々]/.test(w.surface)) {
-          for (const [txt, rd] of (w.furi || [[w.surface, w.reading]])) {
-            if (rd && /[一-鿿々]/.test(txt)) for (const [a, b] of JA.rubyParts(txt, rd)) { if (b) { const r = el('ruby'); r.append(a, el('rt', null, b)); s.appendChild(r); } else s.append(a); }
-            else s.append(txt);
-          }
-        } else s.textContent = w.surface;
-        lineEl.appendChild(s);
-      });
+      lineEl.appendChild(wordsNode(ws, Y.stats.get(i) || [], Y.pitch.get(i) || []));
     }
     lineEl.hidden = false; place();
   }
   async function setCur(i) {
     if (i === Y.cur) return;
     Y.cur = i; hover = null;
+    if (!bdEl.hidden && i >= 0 && i !== bdFor) showBd(i, null);
     if (!(Card && Card.open && (Card.hovered || pinned))) { Card && Card.hide(); pinned = false; }
     if (i < 0) { render(); return; }
     render();
     const ws = await wordsFor(i); if (Y.cur !== i || !ws) return;
     render();
     if (!Y.stats.has(i)) { await statusesFor(i); if (Y.cur === i) render(); }
+    if (S.ytPitch !== 'off' && !Y.pitch.has(i)) { await pitchFor(i); if (Y.cur === i) render(); }
   }
   const cueAt = t => { const c = Y.cues; let lo = 0, hi = c.length - 1, at = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (c[m].start <= t) { at = m; lo = m + 1; } else hi = m - 1; } return at >= 0 && t < c[at].end + 0.05 ? at : -1; };
   function tick() {
@@ -208,7 +249,7 @@
   }
   // pauses when you MOVE the mouse onto the line (a new line appearing under a resting mouse doesn't stop the video)
   function pauseForReading() { const v = Y.video; if (S.ytPause && v && !v.paused && !Y.busy && !Y.pausedByUs) { v.pause(); Y.pausedByUs = true; } }
-  function resumeAfterReading() { setTimeout(() => { const v = Y.video; if (Y.pausedByUs && v && !lineEl.matches(':hover') && !(Card && (Card.hovered || pinned)) && !Y.busy) { Y.pausedByUs = false; v.play().catch(() => {}); } }, 60); }
+  function resumeAfterReading() { setTimeout(() => { const v = Y.video; if (Y.pausedByUs && bdEl.hidden && v && !lineEl.matches(':hover') && !(Card && (Card.hovered || pinned)) && !Y.busy) { Y.pausedByUs = false; v.play().catch(() => {}); } }, 60); }
   let lastXY = '';
   lineEl.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (xy !== lastXY) { lastXY = xy; pauseForReading(); } });
   lineEl.addEventListener('mouseleave', () => { if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(); resumeAfterReading(); });
@@ -330,7 +371,7 @@
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
     const r = await send({ type: 'mm-anki', card: {
       kind: 'word', word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, meaning: '',
-      words: plainWords(ws), target, before, after, plain: c.text, translation: '', breakdown: null,
+      words: plainWords(ws), target, before, after, plain: c.text, translation: (Y.bd.get(i) || {}).translation || '', breakdown: Y.bd.get(i) || null,
       audio: snd ? await wavURL(snd) : '', picture: pic, source: 'YouTube · ' + (Y.title || 'video'), force } });
     if (r.dup) { forced.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
     forced.delete(key);
@@ -338,8 +379,83 @@
     return r;
   }
 
+  // ---------- B: breakdown of the line (Kotoba Mine's AI breakdown), the chunk with your word marked ----------
+  let bdFor = -1, bdWord = null, bdPaused = false;
+  async function askStatuses(ws) {
+    const ask = [], at = [], out = ws.map(() => null);
+    ws.forEach((w, k) => { if (w.content) { ask.push([w.base, w.baseReading || '']); at.push(k); } });
+    if (ask.length) { const r = await send({ type: 'mm-status', words: ask }); if (r.statuses) r.statuses.forEach((st, n) => { out[at[n]] = st || 'NEW'; }); }
+    return out;
+  }
+  async function askPitch(ws) {
+    const ask = [], at = [], out = ws.map(() => null);
+    if (S.ytPitch === 'off') return out;
+    ws.forEach((w, k) => { if (w.content) { ask.push([w.base || w.surface, w.baseReading || w.reading || '', /動詞|形容詞/.test(w.pos || '')]); at.push(k); } });
+    if (ask.length) { const r = await send({ type: 'mm-pitch', words: ask }); if (r.patterns) r.patterns.forEach((p, n) => { out[at[n]] = p ? p[0] : null; }); }
+    return out;
+  }
+  function closeBd() {
+    if (bdEl.hidden) return;
+    bdEl.hidden = true; bdEl.textContent = ''; bdFor = -1; bdWord = null;
+    if (bdPaused) { bdPaused = false; const v = Y.video; if (v && v.paused && !Y.busy) v.play().catch(() => {}); }
+  }
+  async function showBd(i, word) {
+    if (i < 0 || !Y.cues[i]) return;
+    const v = Y.video; if (v && !v.paused) { v.pause(); bdPaused = true; } else if (Y.pausedByUs) { Y.pausedByUs = false; bdPaused = true; } // the video waits while it's open
+    bdFor = i; bdWord = word || null; bdEl.hidden = false; bdEl.textContent = '';
+    const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
+    bdEl.appendChild(x);
+    if (!Y.bd.has(i)) {
+      bdEl.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); place();
+      const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
+      const r = await send({ type: 'mm-breakdown', sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
+      if (bdFor !== i) return;
+      if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdEl.textContent = ''; bdEl.append(x, el('div', 'err', r.error || 'No breakdown.')); place(); return; }
+      Y.bd.set(i, r);
+    }
+    drawBd(i, x);
+  }
+  async function drawBd(i, x) {
+    const d = Y.bd.get(i); bdEl.textContent = ''; bdEl.appendChild(x);
+    const row = (lab, val) => { if (!val) return; const e = el('div', 'row'); e.appendChild(el('span', 'lab', lab)); e.appendChild(document.createTextNode(val)); bdEl.appendChild(e); };
+    row('T', d.translation); row('L', d.literal);
+    const cells = [];
+    if (d.chunks && d.chunks.length) {
+      const t = el('table'), want = bdWord ? [bdWord.surface, bdWord.base].filter(Boolean) : [];
+      let hit = false;
+      for (const c of d.chunks) {
+        const tr = el('tr'), cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]);
+        if (!hit && want.some(w => c.chunk && c.chunk.includes(w))) { tr.classList.add('hit'); hit = true; }
+        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr);
+      }
+      bdEl.appendChild(t);
+    }
+    row('N', d.nuance);
+    if (d.source === 'google') bdEl.appendChild(el('div', 'hint', 'Word by word from Google (no AI). Set up another breakdown in Kotoba Manga settings.'));
+    place();
+    if (!cells.length) return;
+    // the chunks get furigana, pitch colours, underlines and the hover dictionary, like the line
+    const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });
+    if (wr.error || !wr.words || bdFor !== i) return;
+    for (let n = 0; n < cells.length; n++) {
+      const ws = wr.words[n] || [], [sts, pas] = await Promise.all([askStatuses(ws), askPitch(ws)]);
+      if (bdFor !== i) return;
+      const cell = cells[n][0]; cell.textContent = ''; cell.appendChild(wordsNode(ws, sts, pas));
+      cell.__words = ws; cell.__sts = sts;
+    }
+    place();
+  }
+  bdEl.addEventListener('mouseover', e => {
+    const s = e.target.closest && e.target.closest('.w'); const cell = s && s.closest('td.c'); if (!cell || !cell.__words) return;
+    const w = cell.__words[+s.dataset.k]; if (!w || !w.content) return;
+    clearTimeout(overT); Card.cancelHide();
+    if (!pinned) overT = setTimeout(() => { hover = null; bdEl.querySelectorAll('.hot').forEach(q => q.classList.remove('hot')); s.classList.add('hot'); Card.show(s, w, cell.__sts[+s.dataset.k], false); }, 100);
+  });
+  bdEl.addEventListener('mouseleave', () => { if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(); });
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel']) bdEl.addEventListener(t, e => e.stopPropagation(), { passive: true }); // not YouTube's play / pause
+
   // ---------- keys: Q card · A / D previous / next line · S replay ----------
-  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^[qads]$/i.test(e.key);
+  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^[qadsb]$/i.test(e.key);
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.composedPath()[0] || e.target;
@@ -352,6 +468,8 @@
       else Y.cues.forEach((c, n) => { if (c.start < now - 1) j = n; }); // back to the start of this line, or the one before when you're just in
       if (j < 0) return; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {});
     };
+    else if (k === 'b') fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && hover.i === Y.cur && hover.s.matches(':hover') ? hover : null; showBd(Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
+    else if (k === 'escape' && !bdEl.hidden) fn = () => closeBd();
     else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
@@ -383,7 +501,7 @@
     for (let i = 0; i < 20 && my === loading; i++) { info = await askTracks(); if (info && info.videoId && location.href.includes(info.videoId)) break; await sleep(500); }
     if (my !== loading || !info) return;
     if (info.videoId === Y.vid && Y.cues.length) return;
-    Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.cur = -2; Y.track = null;
+    Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null;
     recStop();
     const t = pickTrack(info.tracks || [], info.canTranslate);
     if (!t) { apply(); return; }
@@ -407,7 +525,7 @@
   document.addEventListener('yt-navigate-finish', () => { if (S) load(); });
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (reload) { Y.vid = ''; load(); } else { apply(); render(); } } }); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cur >= 0) { Y.stats.clear(); statusesFor(Y.cur).then(render); } });
   start();
 })();
