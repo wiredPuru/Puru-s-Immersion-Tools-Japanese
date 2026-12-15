@@ -1,0 +1,22 @@
+{
+  "word_audio_key": "Up",
+  "sentence_audio_key": "Down",
+  "again_key": "Left",
+  "good_key": "Right",
+  "show_answer_first": true,
+  "word_audio_fields": [
+    "WordSound",
+    "WordAudio",
+    "Word Audio",
+    "VocabAudio",
+    "Vocab Audio",
+    "ExpressionAudio",
+    "Expression Audio"
+  ],
+  "sentence_audio_fields": [
+    "SentenceAudio",
+    "Sentence Audio",
+    "SentAudio",
+    "Audio"
+  ]
+}
