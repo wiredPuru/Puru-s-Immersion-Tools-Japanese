@@ -17,6 +17,13 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.1.1 — 🔊 on phones
+
+- If the Claude voice isn't available or fails (e.g. on a phone), 🔊 now plays the device's Japanese voice. Before, iPhone blocked that backup because it started a moment after the tap; the tap now unlocks it first.
+- When sound fails, the status line says why ("Claude voice: … · using device voice", "No Japanese voice on this device") instead of staying silent.
+- Tip for iPhone: turn off silent mode; web speech is muted there.
+- Tested with a stub voice that fails (`test/run.js`); not tested on a real phone.
+
 ## 0.1.0 — first version (2026-12-15)
 
 - Everything above.
