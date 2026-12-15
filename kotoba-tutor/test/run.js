@@ -12,7 +12,9 @@ const ANSWER = {
   best: { parts: [{ t: '後', r: 'うし' }, { t: 'ろ' }, { t: '！' }, { t: '一人', r: 'ひとり' }, { t: 'いる' }, { t: '！' }], en: 'Behind you! There’s one!', register: 'casual' },
   why: 'In a fight you shout the place first. 後ろ！ alone is what players actually yell; いる says an enemy is there.',
   literal: 'Behind! One person is there!', nuance: 'Urgent, short, friendly team callout.',
-  chunks: [{ jp: '後ろ！', meaning: 'behind (you)!', note: 'place word shouted on its own' }, { jp: '一人', meaning: 'one (enemy)', note: '' }, { jp: 'いる！', meaning: 'is there!', note: 'いる for people and animals' }],
+  chunks: [{ jp: '後ろ！', meaning: 'behind (you)!', note: 'place word shouted on its own' }, { jp: '一人', meaning: 'one (enemy)', note: '' }, { jp: 'いる！', meaning: 'is there!', note: 'いる for people and animals',
+    parts: [{ jp: 'いる', base: 'いる', meaning: 'to be (people, animals)', form: 'plain' }, { jp: '！', base: '', meaning: 'shouted', form: '' }], lit: '(someone) exists!',
+    pattern: { name: '〜がいる', use: 'says a person or animal is there', politer: '〜がいます', casual: '', vs: 'ある is for things, いる for living beings', ex: { parts: [{ t: '猫', r: 'ねこ' }, { t: 'がいる。' }], en: "There's a cat." } } }],
   alts: [{ parts: [{ t: '後', r: 'うし' }, { t: 'ろ' }, { t: '敵', r: 'てき' }, { t: 'いるよ！' }], en: 'Enemy behind you!', when: 'a bit calmer, still casual' },
          { parts: [{ t: 'うしろうしろ！' }], en: 'Behind, behind!', when: 'the panicked version' }],
 };
@@ -69,6 +71,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.screenshot({ path: T + `shot_listening_${tag}.png` }); shots.push(T + `shot_listening_${tag}.png`);
     ok(await p.inputValue('#say') === "there's a guy behind you", 'mic replaces the old text (starts from scratch)');
     await p.keyboard.press('Backquote');                       // mic off → sends
+    await p.waitForSelector('#thinking');
+    ok(/guy behind you/.test(await p.textContent('#thinking')), 'right away: old answer gone, "thinking" card with what you said');
+    await p.screenshot({ path: T + `shot_thinking_${tag}.png` }); shots.push(T + `shot_thinking_${tag}.png`);
     await p.waitForSelector('#bestJp ruby');
     ok(await p.$('#pendingRow') !== null, 'sentence shows first, breakdown still coming');
     await p.screenshot({ path: T + `shot_pending_${tag}.png` }); shots.push(T + `shot_pending_${tag}.png`);
@@ -81,10 +86,16 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(/Valorant match, my teammate/.test(prompt) && /casual speech/.test(prompt) && /guy behind you/.test(prompt), 'prompt carries scene, politeness and the line');
     ok(await p.$eval('#bestJp', e => e.querySelector('rt').textContent) === 'うし', 'furigana on 後');
     ok(await p.$$eval('.ch', e => e.length) === 3, 'breakdown has 3 chunks');
-    ok(await p.$$eval('.ch .jp', e => e.map(x => [...x.querySelectorAll('rt')].map(r => r.textContent).join('|')).join(',')) === 'うし,ひとり,', 'breakdown chunks have furigana (後ろ！ → うし, 一人 → ひとり)');
+    ok(await p.$$eval('.ch > .jp', e => e.map(x => [...x.querySelectorAll('rt')].map(r => r.textContent).join('|')).join(',')) === 'うし,ひとり,', 'breakdown chunks have furigana (後ろ！ → うし, 一人 → ひとり)');
     ok(await p.$$eval('.alt', e => e.length) === 2, 'two other ways');
     await p.waitForFunction(() => window.__log.spoken.length === 1);
     ok(await p.evaluate(() => window.__log.spoken[0][0]) === 'うしろ！ひとりいる！', 'answer read aloud by its furigana (kana)');
+    ok(await p.$$eval('.ch details', d => d.length === 2 && d.every(x => !x.open)), 'grammar chunk gets Parts + Pattern, folded');
+    for (const sm of await p.$$('.ch summary')) await sm.click();
+    const more = await p.$eval('.ch:nth-child(3)', e => e.textContent);
+    ok(/to be \(people, animals\)/.test(more) && /Literally/.test(more) && /〜がいます/.test(more) && /ある is for things/.test(more) && /There's a cat/.test(more), 'opened: parts, literal, politer, vs, example');
+    ok(await p.$eval('.ch:nth-child(3) details rt', e => e.textContent) === 'ねこ', 'example has furigana');
+    await p.screenshot({ path: T + `shot_grammar_${tag}.png`, fullPage: true }); shots.push(T + `shot_grammar_${tag}.png`);
     await p.click('[data-slow="1"]');
     ok(await p.evaluate(() => window.__log.spoken[1][1]) === 0.75, 'slow button plays at 0.75×');
     await p.screenshot({ path: T + `shot_answer_${tag}.png`, fullPage: true }); shots.push(T + `shot_answer_${tag}.png`);

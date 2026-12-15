@@ -17,6 +17,17 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.4.0 — richer breakdown for grammar chunks
+
+- His format (agreed in the "Speed up AI breakdowns" thread, same for every Kotoba tool): short words keep the one-line row; a chunk whose grammar is the hard part (e.g. 話してもらえますか) also gets two folded sections:
+  - ▸ **Parts**: each piece = dictionary form (meaning), form name; plus "Literally: …".
+  - ▸ **Pattern: 〜てもらえますか**: what it does, politer / casual variants, how it differs from a similar form, one example with furigana.
+- This loosens the old "no grammar lessons" rule, only for those chunks. Anki cards get the pattern in the chunk note (parts/pattern are passed along to Kotoba Mine too).
+
+## 0.3.2 — you can see it working on a new line
+
+- The moment a line is sent (mic stopped or Teach me), the old answer is replaced by a "thinking" card: what you said, pulsing placeholder lines and "Finding the natural Japanese…"; the 🎙 button glows amber until the sentence arrives. Any old audio stops. (His ask: before, the old answer stayed and nothing seemed to happen.)
+
 ## 0.3.1 — each mic press starts from scratch
 
 - Pressing `` ` `` (or 🎙) clears what you say before listening; `\` (or the Scene 🎙) clears the Scene the same way. No separate clear key needed (his ask).
