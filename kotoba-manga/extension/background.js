@@ -227,6 +227,16 @@ async function quickTr(msg) {
   return { none: true };
 }
 
+// 1.18 (his ask): Parts + Pattern of one grammar chunk, asked only when you open "Parts & pattern"
+async function deepBd(msg) {
+  const s = await getSettings();
+  const chunk = String(msg.chunk || '').slice(0, 200), sentence = String(msg.sentence || '').slice(0, 500), name = String(msg.name || '').slice(0, 60);
+  if (s.bdBy === 'kmai') return km({ type: 'km-deep', chunk, sentence, name }, 120000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.44 or newer.' : e.message); });
+  if (s.bdBy === 'anthropic') { const d = Breakdown.parseDeep(chunk, await bdAnthropic(Breakdown.deepPrompt(chunk, sentence, name), s)); if (!d.parts.length && !d.pattern) throw new Error('No details in the answer.'); return d; }
+  if (s.bdBy === 'openai') { const d = Breakdown.parseDeep(chunk, await bdOpenai(Breakdown.deepPrompt(chunk, sentence, name), s)); if (!d.parts.length && !d.pattern) throw new Error('No details in the answer.'); return d; }
+  throw new Error('Parts & pattern need an AI breakdown (Kotoba Manga settings).');
+}
+
 // ---------------- messages ----------------
 let ocrTab = null;
 // Toolbar buttons → the page. Tabs opened before the extension was installed or reloaded have no
@@ -284,6 +294,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-quick': return go(quickTr(msg));
+    case 'mm-deep': return go(deepBd(msg));
     case 'mm-ai-speed': return go(km({ type: 'km-ai-speed', set: msg.set }, 5000).then(r => { if (r.error) throw new Error(/unknown request/.test(r.error) ? 'Update Kotoba Mine to 0.42 or newer.' : r.error); return r; }));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null), anki: msg.words.map(([b]) => !!m.get('a:' + b)) })).catch(e => ({ statuses: null, error: e.message })));
     case 'mm-freq': return go(km({ type: 'km-freq', words: (msg.words || []).slice(0, 5000) }, 30000).catch(e => ({ error: e.message }))); // Mine tab: frequency ranks (Kotoba Mine 0.41+)

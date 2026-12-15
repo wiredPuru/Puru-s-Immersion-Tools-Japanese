@@ -128,16 +128,33 @@ const Forms = (() => {
     return find(note).map(f => `<details class="${cls}"><summary>${esc(f.name)}</summary><div><b>What it means:</b> ${esc(f.what)}</div><div><b>How it's made:</b> ${esc(f.how)}</div><div class="${cls}-ex">${esc(f.ex)}</div></details>`).join('');
   }
   // 0.43 (his ask): the AI breakdown's own Parts (#4, #5) and Pattern (#6) for a grammar chunk, as closed toggles.
-  // fmt turns Japanese text into HTML (furigana); the fixed list above only shows when the AI gave no pattern.
-  function deep(c, fmt = esc, cls = 'km-form') {
+  // fmt turns Japanese text into HTML (furigana); the fixed list above only shows when the AI named no pattern.
+  // 0.44: the breakdown only names the pattern (c.gram); Parts + Pattern load when you open "Parts & pattern" (lazy).
+  // card: no loading on a card (no script in Anki), so an unloaded pattern is just named.
+  function deep(c, fmt = esc, cls = 'km-form', card = false) {
     if (!c) return '';
     let h = '';
-    if (c.parts && c.parts.length) h += `<details class="${cls} ${cls}-parts"><summary>Parts</summary>${c.parts.map(p => `<div>• ${fmt(p)}</div>`).join('')}${c.lit ? `<div class="${cls}-ex">Literally: ${fmt(c.lit)}</div>` : ''}</details>`;
     const p = c.pattern;
+    if (c.parts && c.parts.length) h += `<details class="${cls} ${cls}-parts"><summary>Parts</summary>${c.parts.map(x => `<div>• ${fmt(x)}</div>`).join('')}${c.lit ? `<div class="${cls}-ex">Literally: ${fmt(c.lit)}</div>` : ''}</details>`;
     if (p && p.name) h += `<details class="${cls} ${cls}-pat"><summary>Pattern: ${fmt(p.name)}</summary>${p.use ? `<div>${fmt(p.use)}</div>` : ''}${(p.variants || []).map(v => `<div>• ${fmt(v)}</div>`).join('')}${p.example ? `<div class="${cls}-ex">${fmt(p.example)}</div>` : ''}</details>`;
-    if (!(p && p.name) && c.explanation) h += html(c.explanation, cls);
+    else if (c.gram && !h) h += card ? `<div class="${cls}-gram">Pattern: ${fmt(c.gram)}</div>` : `<details class="${cls} ${cls}-lazy" data-gram="1"><summary>Parts &amp; pattern: ${fmt(c.gram)}</summary><div class="${cls}-wait">Loading…</div></details>`;
+    if (!(p && p.name) && !c.gram && c.explanation) h += html(c.explanation, cls);
     return h;
   }
-  return { LIST, find, html, deep };
+  // Opening a lazy toggle inside root asks load(c) for {parts, lit, pattern}, keeps it on c, and shows Parts + Pattern open.
+  function lazy(root, c, load, fmt = esc, cls = 'km-form') {
+    root.addEventListener('toggle', async e => {
+      const d = e.target;
+      if (!d.open || !d.matches || !d.matches('details[data-gram]') || d.dataset.busy) return;
+      d.dataset.busy = '1';
+      try {
+        Object.assign(c, await load(c));
+        const box = document.createElement('div'); box.innerHTML = deep(c, fmt, cls);
+        box.querySelectorAll('details').forEach(x => { x.open = true; });
+        d.replaceWith(...box.childNodes);
+      } catch (err) { const w = d.querySelector('.' + cls + '-wait'); if (w) w.textContent = (err && err.message) || 'Could not load it.'; delete d.dataset.busy; }
+    }, true);
+  }
+  return { LIST, find, html, deep, lazy };
 })();
 if (typeof self !== 'undefined') self.Forms = Forms;

@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Parts & pattern load when opened, 1.18.0
+Like Kotoba Mine 0.44: a grammar chunk gets one closed toggle **Parts & pattern: …**; opening it asks for the details (`mm-deep`: Kotoba Mine AI via `km-deep`, or your Claude / OpenAI-compatible key) and shows Parts + Pattern open. Shorter breakdowns, so they come faster. Needs Kotoba Mine 0.44 for the Kotoba Mine AI route.
+Test: `test/youtube.js` (screen `shot_yt_bd_grammar.png`).
+
 ## Parts and Pattern for grammar chunks, 1.17.0
 Same as Kotoba Mine 0.43: a chunk whose meaning depends on grammar gets two closed toggles in a full-width row under it, **Parts** (each piece with its dictionary form, meaning and form name, plus a literal) and **Pattern** (what it does, politer / casual forms, one example). On YouTube B, the Game window, the manga pop-up and the text layer beside a played-back VN. lib/forms.js now also loads on pages (content scripts) for this.
 Test: `test/youtube.js` (screen `shot_yt_bd_grammar.png`).

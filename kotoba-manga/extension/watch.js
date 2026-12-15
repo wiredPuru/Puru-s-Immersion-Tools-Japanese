@@ -687,7 +687,7 @@ async function drawBreakdown(L) {
       add.onclick = async () => { add.disabled = true; add.textContent = '…'; const r = await addCard({ kind: 'chunk', chunk: c }, L); add.disabled = false; add.textContent = r.error ? '!' : '✓'; add.title = r.error || 'Card added'; };
       const ac = el('td', 'a'); ac.appendChild(add);
       tr.append(cc, el('td', null, c.meaning), note, ac); t.appendChild(tr);
-      { const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 4; td.innerHTML = h; g.appendChild(td); t.appendChild(g); } } // named forms; 1.17 the AI's Parts + Pattern, full width
+      { const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 4; td.innerHTML = h; g.appendChild(td); t.appendChild(g); if (typeof Forms !== 'undefined' && Forms.lazy) Forms.lazy(g, c, async c => { const r = await send({ type: 'mm-deep', chunk: c.chunk, sentence: (sentences(L)[L.bdSi] || {}).text || L.text, name: c.gram }); if (r.error) throw new Error(r.error); return r; }, undefined, 'bd-form'); } } // named forms; 1.17 the AI's Parts + Pattern, full width
     }
     box.appendChild(t);
   }

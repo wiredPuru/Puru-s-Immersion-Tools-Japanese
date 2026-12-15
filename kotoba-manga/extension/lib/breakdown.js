@@ -22,19 +22,16 @@ Usually one chunk is one word with its particle. When several words work togethe
 'Chunk' MUST be in its original language, copied exactly from the sentence.
 'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
 'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise.
-Outside #4 to #6, do NOT give parts of speech, grammar lessons, or grammar labels.
-ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... #5 ... #6 ... only for grammar chunks. DO NOT count higher than #6.
+Do NOT give parts of speech, grammar lessons, or grammar labels.
+ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... only for grammar chunks. DO NOT count higher than #4.
 
-Extra lines for a chunk whose meaning depends on grammar (a conjugation, or a pattern such as 〜てもらえますか, 〜わけじゃない, 〜ばかり), right after its #3:
-#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name. Example: 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
-#5 a word-for-word literal English of the chunk. Example: can I receive the favor of you speaking?
-#6 the pattern as: pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one short natural example = its English. Example: 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 写真を撮ってもらえますか？ = Could you take a picture for me?
-Leave #4 to #6 out for plain words, names and simple particles.
+#4 only for a chunk whose meaning depends on grammar (a conjugation, or a pattern such as 〜てもらえますか, 〜わけじゃない, 〜ばかり): the pattern's name, a few characters, right after its #3. Example: #4 〜てもらえますか
+Leave #4 out for plain words, names and simple particles.
 DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
-DO NOT OUTPUT readings or romaji/furigana/pronunciations anywhere except the R: line. Brackets only in #4.
+DO NOT OUTPUT readings or romaji/furigana/pronunciations anywhere except the R: line.
 DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
-Apart from the chunks themselves and the Japanese pieces in #4 and #6, ONLY output English.`;
+Apart from the chunks themselves and the pattern names in #4, ONLY output English.`;
 
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
@@ -60,7 +57,7 @@ Apart from the chunks themselves and the Japanese pieces in #4 and #6, ONLY outp
       else if (cur && m[1] === '2') cur.meaning = val.replace(/["“”]/g, '');
       else if (cur && m[1] === '3') cur.explanation = val;
       // 0.43: grammar chunks: #4 parts, #5 literal, #6 pattern | use | variants | example
-      else if (cur && m[1] === '4' && val) cur.parts = val.split(/\s*[;；]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 8);
+      else if (cur && m[1] === '4' && val) { if (/^PARTS/.test(val)) cur.parts = val.replace(/^PARTS\s*/, '').split(/\s*[;；]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 8); else cur.gram = val.slice(0, 40); } // 0.44: #4 = pattern name; its parts come from deepPrompt (#4PARTS)
       else if (cur && m[1] === '5' && val) cur.lit = val;
       else if (cur && m[1] === '6' && val) { const f = val.split(/\s*[|｜]\s*/); if (f[0]) cur.pattern = { name: f[0], use: f[1] || '', variants: (f[2] || '').split(/\s*[;；]\s*/).filter(Boolean).slice(0, 5), example: f.slice(3).join(' | ') }; }
     }
@@ -77,5 +74,25 @@ Apart from the chunks themselves and the Japanese pieces in #4 and #6, ONLY outp
     const src = String(text || '').trim(), m = src.match(/^\s*T\s*[:：]\s*(.+)$/m);
     return (m ? m[1] : src.split('\n')[0] || '').trim();
   }
-  return { breakdownPrompt, parseBreakdown, quickPrompt, parseQuick };
+  // 0.44: Parts + Pattern of one grammar chunk, asked only when you open its toggle (keeps the breakdown itself short)
+  function deepPrompt(chunk, sentence, name) {
+    return `A Japanese learner is looking at the chunk 「${chunk}」 in this sentence: ${sentence}${name ? `\nIts grammar pattern: ${name}` : ''}
+
+Reply with exactly these three lines and nothing else:
+#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name
+#5 a word-for-word literal English of the chunk
+#6 pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one short natural example = its English
+
+Example for 話してもらえますか:
+#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
+#5 can I receive the favor of you speaking?
+#6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 写真を撮ってもらえますか？ = Could you take a picture for me?
+
+No readings, romaji or furigana.`;
+  }
+  function parseDeep(chunk, text) {
+    const c = parseBreakdown('#1 ' + chunk + '\n' + String(text || '').replace(/^\s*#4/m, '#4 PARTS')).chunks[0] || {};
+    return { parts: c.parts || [], lit: c.lit || '', pattern: c.pattern || null };
+  }
+  return { breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, deepPrompt, parseDeep };
 })();

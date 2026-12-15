@@ -110,7 +110,7 @@ const KMExt = (() => {
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
       [msg.meaning, bd && bd.nuance, ...ja.map(jaText)].forEach(collect);
-      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
+      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); collect(c.gram); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
         const list = [...jpRuns];
         const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list }).catch(() => null);
@@ -175,7 +175,7 @@ const KMExt = (() => {
     }
     let bdHTML = '';
     if (bd) {
-      const forms = c => typeof Forms !== 'undefined' ? Forms.deep(c, furiText) : ''; // named forms + the AI's Parts / Pattern (0.43)
+      const forms = c => typeof Forms !== 'undefined' ? Forms.deep(c, furiText, 'km-form', true) : ''; // named forms + the AI's Parts / Pattern (0.43)
       const hi = c => kind === 'chunk' ? c.chunk === word : c.chunk && c.chunk.includes(msg.surface || word || '\u0000');
       if (bd.literal) bdHTML += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
       if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${hi(c) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${forms(c)}</li>`).join('') + '</ol>';
@@ -291,6 +291,11 @@ const KMExt = (() => {
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
         return AI.quick(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
+      }
+      case 'km-deep': { // 0.44: Parts + Pattern of one grammar chunk, when it's opened
+        if (!msg.fromManga) return { error: 'not allowed' };
+        AI.configure(await aiSettings());
+        return AI.deep(String(msg.chunk || '').slice(0, 200), String(msg.sentence || '').slice(0, 500), String(msg.name || '').slice(0, 60));
       }
       case 'km-ai-speed': { // 0.42: Settings › AI › Speed, also changed from Kotoba Manga's popup (one setting for both)
         if (!msg.fromManga) return { error: 'not allowed' };

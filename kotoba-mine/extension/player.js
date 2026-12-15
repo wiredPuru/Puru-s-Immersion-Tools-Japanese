@@ -1470,6 +1470,7 @@ function renderAI(i, bd) {
     btn.onclick = () => makeCard({ cue: i, chunk: c }, false);
     if (c.explanation) addJ(row, 'div', 'bd-cex', c.explanation);
     { const fh = Forms.deep(c, t => furiText(t, furi), 'bd-form'); if (fh) row.insertAdjacentHTML('beforeend', fh); } // 0.32.0 named forms; 0.43 the AI's Parts + Pattern (closed toggles)
+    Forms.lazy(row, c, async c => { const x = await AI.deep(c.chunk, S.cues[i].text, c.gram); Object.assign(c, x); saveBdCache(); return x; }, t => furiText(t, furi), 'bd-form'); // 0.44: loaded when opened
   });
   if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
   box.innerHTML = '';
@@ -1622,7 +1623,7 @@ function breakdownHTML(bd, highlight) {
   let h = '';
   if (bd.literal) h += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
   if (bd.chunks.length) h += '<ol class="km-bd">' + bd.chunks.map(c =>
-    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${Forms.deep(c, t => furiText(t))}</li>`).join('') + '</ol>';
+    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${Forms.deep(c, t => furiText(t), 'km-form', true)}</li>`).join('') + '</ol>';
   if (bd.nuance) h += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
   return h;
 }

@@ -73,27 +73,34 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await v(() => document.getElementById('btnSettings').click()); await page.waitForTimeout(300);
   await page.click('#setTabs .set-tab >> text="AI"'); await page.waitForTimeout(200);
   await page.screenshot({ path: out + 'shot_settings_ai.png' });
-  // 0.43 (his ask): grammar chunks get Parts (#4, #5) and Pattern (#6), as closed toggles in the panel and on cards
+  // 0.43 + 0.44 (his asks): a grammar chunk names its pattern (#4); Parts + Pattern load only when you open the toggle
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-  const TXT = ['T: Could you speak (to me)?', 'L: speaking, can I receive?', '#1 話してもらえますか？', '#2 could you speak (to me)?', '#3 polite request: te-form + もらえますか',
-    '#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)', '#5 can I receive the favor of you speaking?',
-    '#6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください | 写真を撮ってもらえますか？ = Could you take a picture for me?',
-    'N: Polite.', 'R: none'].join('\n');
+  const TXT = ['T: Could you speak (to me)?', 'L: speaking, can I receive?', '#1 話してもらえますか？', '#2 could you speak (to me)?', '#3 polite request: te-form + もらえますか', '#4 〜てもらえますか',
+    '#1 ね', '#2 right?', '#3', 'N: Polite.', 'R: none'].join('\n');
   const bd = await v(t => AI.parseBreakdown(t), TXT);
-  const c0 = bd.chunks[0] || {};
-  check('parser reads #4 parts, #5 literal, #6 pattern', bd.chunks.length === 1 && c0.parts.length === 4 && /もらう \(to receive a favor\)/.test(c0.parts[1]) && /favor of you speaking/.test(c0.lit) && c0.pattern.name === '〜てもらえますか' && c0.pattern.variants.length === 3 && /写真/.test(c0.pattern.example), JSON.stringify(c0).slice(0, 300));
-  check('the breakdown rules ask for them', await v(() => /#4 the parts/.test(AI.breakdownPrompt('x', [], [])) && /DO NOT count higher than #6/.test(AI.breakdownPrompt('x', [], []))));
+  check('parser: #4 is the pattern name', bd.chunks.length === 2 && bd.chunks[0].gram === '〜てもらえますか' && !bd.chunks[1].gram, JSON.stringify(bd.chunks));
+  check('the breakdown rules ask only for the name', await v(() => { const p = AI.breakdownPrompt('x', [], []); return /#4 only for a chunk whose meaning depends on grammar/.test(p) && /DO NOT count higher than #4/.test(p) && !/#6/.test(p); }));
+  await comp.evaluate(() => localStorage.setItem('km-test-deepms', '1200'));
   await v(b => { window.__km.settings.bdDisplay = 'side'; applySettings(); window.__km.aiCache.set(window.__km.cues[1].text, b); openBreakdown(1); }, bd);
   await page.waitForTimeout(300);
-  const dd = await v(() => [...document.querySelectorAll('#bdAI .bd-chunk details')].map(d => d.querySelector('summary').textContent + (d.open ? ' open' : ' closed')));
-  check('panel: Parts + Pattern toggles, closed', dd.length === 2 && dd[0] === 'Parts closed' && /^Pattern: 〜てもらえますか closed$/.test(dd[1]) , JSON.stringify(dd));
-  check('the fixed form list stays out when the AI gave a pattern', await v(() => document.querySelectorAll('#bdAI .bd-chunk details').length === 2));
+  const dd = () => v(() => [...document.querySelectorAll('#bdAI .bd-chunk details')].map(d => d.querySelector('summary').textContent + (d.open ? ' open' : ' closed')));
+  let d1 = await dd();
+  check('panel: one closed "Parts & pattern" toggle, nothing asked yet', d1.length === 1 && d1[0] === 'Parts & pattern: 〜てもらえますか closed', JSON.stringify(d1));
+  check('card before opening: the pattern is named', /Pattern: /.test(await v(b => breakdownHTML(b, null), bd)));
   await page.screenshot({ path: out + 'shot_grammar_closed.png' });
-  await v(() => document.querySelectorAll('#bdAI .bd-chunk details').forEach(d => d.open = true)); await page.waitForTimeout(200);
+  const t1 = Date.now();
+  await page.click('#bdAI .bd-chunk details summary'); await page.waitForTimeout(300);
+  check('opening it shows Loading…', /Loading/.test(await v(() => document.querySelector('#bdAI .bd-chunk details')?.innerText || '')));
+  await page.screenshot({ path: out + 'shot_grammar_loading.png' });
+  await page.waitForFunction(() => document.querySelectorAll('#bdAI .bd-chunk details').length === 2, null, { timeout: 15000 }).catch(() => {});
+  d1 = await dd();
+  check('then Parts + Pattern, open', d1.length === 2 && d1[0] === 'Parts open' && /^Pattern: 〜てもらえますか open$/.test(d1[1]), JSON.stringify(d1) + ' ' + (Date.now() - t1) + ' ms');
   await page.screenshot({ path: out + 'shot_grammar_open.png' });
-  const card = await v(b => breakdownHTML(b, null), bd);
-  check('card Breakdown field has them too', /<summary>Parts<\/summary>/.test(card) && /Pattern: /.test(card) && /Literally: /.test(card));
-  check('old breakdowns (no #4–#6) still show the fixed form list', await v(() => /te-form/i.test(Forms.deep({ chunk: 'して', explanation: 'te-form of する' }))));
+  const saved = await v(() => window.__km.aiCache.get(window.__km.cues[1].text).chunks[0]);
+  check('kept with the breakdown (no second ask)', saved.parts && saved.parts.length === 4 && saved.pattern && saved.pattern.variants.length === 2, JSON.stringify(saved).slice(0, 200));
+  const card = await v(() => breakdownHTML(window.__km.aiCache.get(window.__km.cues[1].text), null));
+  check('card after opening: Parts + Pattern in the Breakdown field', /<summary>Parts<\/summary>/.test(card) && /Pattern: /.test(card) && /Literally: /.test(card));
+  check('old breakdowns (no #4) still show the fixed form list', await v(() => /te-form/i.test(Forms.deep({ chunk: 'して', explanation: 'te-form of する' }))));
   check('no page errors', !errors.length, errors.join('\n'));
   await ctx.close();
 })();

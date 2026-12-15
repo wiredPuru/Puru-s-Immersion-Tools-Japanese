@@ -784,7 +784,7 @@
       for (const c of d.chunks) {
         const tr = el('tr'), cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]);
         if (!hit && want.some(w => c.chunk && c.chunk.includes(w))) { tr.classList.add('hit'); hit = true; }
-        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr); { const g = deepRow(t, c, 3); if (g && tr.classList.contains('hit')) g.classList.add('hit'); }
+        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr); { const g = deepRow(t, c, 3); if (g && tr.classList.contains('hit')) g.classList.add('hit'); if (g) if (typeof Forms !== 'undefined' && Forms.lazy) Forms.lazy(g, c, async c => { const r = await send({ type: 'mm-deep', chunk: c.chunk, sentence: Y.cues[i] ? Y.cues[i].text : c.chunk, name: c.gram }); if (r.error) throw new Error(r.error); return r; }, undefined, 'bd-form'); }
       }
       bdEl.appendChild(t);
     }
