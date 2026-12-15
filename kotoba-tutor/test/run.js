@@ -69,6 +69,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.screenshot({ path: T + `shot_listening_${tag}.png` }); shots.push(T + `shot_listening_${tag}.png`);
     ok(await p.inputValue('#say') === "there's a guy behind you", 'mic replaces the old text (starts from scratch)');
     await p.keyboard.press('Backquote');                       // mic off → sends
+    await p.waitForSelector('#thinking');
+    ok(/guy behind you/.test(await p.textContent('#thinking')), 'right away: old answer gone, "thinking" card with what you said');
+    await p.screenshot({ path: T + `shot_thinking_${tag}.png` }); shots.push(T + `shot_thinking_${tag}.png`);
     await p.waitForSelector('#bestJp ruby');
     ok(await p.$('#pendingRow') !== null, 'sentence shows first, breakdown still coming');
     await p.screenshot({ path: T + `shot_pending_${tag}.png` }); shots.push(T + `shot_pending_${tag}.png`);
