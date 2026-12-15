@@ -110,7 +110,7 @@ const KMExt = (() => {
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
       [msg.meaning, bd && bd.nuance, ...ja.map(jaText)].forEach(collect);
-      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); });
+      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
         const list = [...jpRuns];
         const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list }).catch(() => null);
@@ -175,10 +175,10 @@ const KMExt = (() => {
     }
     let bdHTML = '';
     if (bd) {
-      const forms = note => typeof Forms !== 'undefined' ? Forms.html(note) : '';
+      const forms = c => typeof Forms !== 'undefined' ? Forms.deep(c, furiText) : ''; // named forms + the AI's Parts / Pattern (0.43)
       const hi = c => kind === 'chunk' ? c.chunk === word : c.chunk && c.chunk.includes(msg.surface || word || '\u0000');
       if (bd.literal) bdHTML += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
-      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${hi(c) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>${forms(c.explanation)}` : ''}</li>`).join('') + '</ol>';
+      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${hi(c) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${forms(c)}</li>`).join('') + '</ol>';
       if (bd.nuance) bdHTML += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
     }
     const freq = word ? await DictDB.freqOf(lookFor, reading).catch(() => []) : [];
@@ -279,13 +279,24 @@ const KMExt = (() => {
       case 'km-ai': { // Kotoba Manga only: plain prompt through your Kotoba Mine AI route
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000)) };
+        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000), { tier: msg.step === 'translate' ? AI.tiers()[0] : ['quick', 'default', 'complex'].includes(msg.tier) ? msg.tier : 'default' }) };
       }
       case 'km-breakdown': {
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)));
+        const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)), { tier: AI.tiers()[1] });
         return AI.parseBreakdown(text);
+      }
+      case 'km-quick': { // 0.42: just the translation, from a quick model, while the breakdown is still coming
+        if (!msg.fromManga) return { error: 'not allowed' };
+        AI.configure(await aiSettings());
+        return AI.quick(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
+      }
+      case 'km-ai-speed': { // 0.42: Settings › AI › Speed, also changed from Kotoba Manga's popup (one setting for both)
+        if (!msg.fromManga) return { error: 'not allowed' };
+        if (['fastest', 'balanced', 'best'].includes(msg.set)) await oneAtATime(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; s.aiSpeed = msg.set; await chrome.storage.local.set({ settings: s }); });
+        const s = await aiSettings();
+        return { speed: ['fastest', 'balanced', 'best'].includes(s.aiSpeed) ? s.aiSpeed : 'balanced', mode: s.aiMode };
       }
       case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add(/^YouTube/.test(msg.source || '') ? 'yt.cards' : 'manga.cards', 1); return r; }
       case 'km-track': { // immersion tracker counts from Kotoba Everywhere / Kotoba Manga

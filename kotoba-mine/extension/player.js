@@ -9,7 +9,7 @@ const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
-  aiMode: 'companion', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
+  aiMode: 'companion', aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
@@ -1354,7 +1354,7 @@ function getBreakdown(i) {
   if (S.aiCache.has(key)) return Promise.resolve(S.aiCache.get(key));
   if (bdInflight.has(key)) return bdInflight.get(key);
   const { b, a } = ctxLines(i, 2, 1);
-  const p = AI.ask(AI.breakdownPrompt(key, b, a)).then(txt => {
+  const p = AI.ask(AI.breakdownPrompt(key, b, a), { tier: AI.tiers()[1] }).then(txt => {
     const bd = AI.parseBreakdown(txt);
     if (!bd.chunks.length && !bd.translation) throw new Error('Claude answered in an unexpected format. Press "Ask again".');
     S.aiCache.set(key, bd);
@@ -1410,16 +1410,44 @@ function markTranscriptBd(i) {
   const el = document.querySelector(`#transcript .cue[data-i="${i}"]`);
   if (el) el.classList.toggle('has-bd', S.aiCache.has(S.cues[i].text));
 }
+// 0.42 (his ask: breakdowns felt slow): a quick model answers with just the translation first, shown in a second or
+// two, while the full breakdown (Settings › AI › Speed picks its model) is asked at the same time and replaces it.
+const quickCache = new Map(), quickInflight = new Map();
+function getQuick(i) {
+  const key = S.cues[i].text;
+  if (quickCache.has(key)) return Promise.resolve(quickCache.get(key));
+  if (quickInflight.has(key)) return quickInflight.get(key);
+  const { b, a } = ctxLines(i, 2, 1);
+  const p = AI.quick(key, b, a).then(r => { quickCache.set(key, r.translation); if (quickCache.size > 500) quickCache.delete(quickCache.keys().next().value); return r.translation; })
+    .finally(() => quickInflight.delete(key));
+  quickInflight.set(key, p);
+  return p;
+}
+function quickHTML(tr) {
+  return `<div class="bd-ai bd-quick"><h4>TRANSLATION</h4><div class="tr">${esc(tr)}</div><div class="hint bd-more"><span class="spin"></span>Adding the word by word…</div></div>`;
+}
 async function explain(i, force) {
   const key = S.cues[i].text;
   const box = $('#bdAI');
-  if (force) S.aiCache.delete(key);
+  if (force) { S.aiCache.delete(key); quickCache.delete(key); }
   if (S.aiCache.has(key)) return renderAI(i, S.aiCache.get(key));
-  box.innerHTML = '<div class="bd-ai"><span class="spin"></span>Asking Claude…</div>';
+  const tok = S.bdTok = {};
+  let quickTr = '';
+  box.innerHTML = quickCache.has(key) ? quickHTML(quickCache.get(key)) : '<div class="bd-ai"><span class="spin"></span>Asking Claude…</div>';
+  const full = getBreakdown(i);
+  getQuick(i).then(tr => { quickTr = tr; if (S.bdTok === tok && S.bdCue === i && !tok.done) box.innerHTML = quickHTML(tr); }).catch(() => {});
   try {
-    const chunks = await getBreakdown(i);
-    if (S.bdCue === i) renderAI(i, chunks);
-  } catch (e) { if (S.bdCue === i) { box.innerHTML = '<div class="bd-ai"></div>'; aiError(e, box.firstChild); } }
+    const chunks = await full;
+    tok.done = true;
+    if (S.bdCue === i && S.bdTok === tok) renderAI(i, chunks);
+  } catch (e) {
+    tok.done = true;
+    if (S.bdCue === i && S.bdTok === tok) {
+      box.innerHTML = quickTr ? quickHTML(quickTr) : '<div class="bd-ai"></div>';
+      box.querySelector('.bd-more')?.remove();
+      const err = document.createElement('div'); box.firstChild.appendChild(err); aiError(e, err);
+    }
+  }
 }
 function renderAI(i, bd) {
   const box = $('#bdAI');
@@ -1441,7 +1469,7 @@ function renderAI(i, bd) {
     btn.type = 'button'; btn.title = 'Cloze this chunk, with its English meaning in the brackets';
     btn.onclick = () => makeCard({ cue: i, chunk: c }, false);
     if (c.explanation) addJ(row, 'div', 'bd-cex', c.explanation);
-    if (c.explanation) { const fh = Forms.html(c.explanation, 'bd-form'); if (fh) row.insertAdjacentHTML('beforeend', fh); } // 0.32.0: open-able explanation of the named form
+    { const fh = Forms.deep(c, t => furiText(t, furi), 'bd-form'); if (fh) row.insertAdjacentHTML('beforeend', fh); } // 0.32.0 named forms; 0.43 the AI's Parts + Pattern (closed toggles)
   });
   if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
   box.innerHTML = '';
@@ -1594,7 +1622,7 @@ function breakdownHTML(bd, highlight) {
   let h = '';
   if (bd.literal) h += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
   if (bd.chunks.length) h += '<ol class="km-bd">' + bd.chunks.map(c =>
-    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>${Forms.html(c.explanation)}` : ''}</li>`).join('') + '</ol>';
+    `<li${highlight && c.chunk === highlight.chunk ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${Forms.deep(c, t => furiText(t))}</li>`).join('') + '</ol>';
   if (bd.nuance) h += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
   return h;
 }
@@ -6828,3 +6856,8 @@ $('#apiModelOther').addEventListener('change', e => {
   sel.dispatchEvent(new Event('input', { bubbles: true }));
 });
 form.elements.apiKey && form.elements.apiKey.addEventListener('change', () => loadApiModels(true));
+// 0.42: Speed can also be changed from Kotoba Manga's popup; keep it, so the next save here doesn't put it back
+chrome.storage.onChanged.addListener((ch, area) => {
+  const v = area === 'local' && ch.settings && ch.settings.newValue && ch.settings.newValue.aiSpeed;
+  if (v && v !== S.settings.aiSpeed) { S.settings.aiSpeed = v; const f = document.querySelector('[name="aiSpeed"]'); if (f) f.value = v; }
+});

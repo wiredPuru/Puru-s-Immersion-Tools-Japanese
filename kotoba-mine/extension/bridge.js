@@ -35,7 +35,7 @@
       return true;
     }
     if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 7000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }
-    askPage({ km: 'req', id: msg.id, prompt: msg.prompt, json: msg.json }, 175000)
+    askPage({ km: 'req', id: msg.id, prompt: msg.prompt, json: msg.json, tier: msg.tier }, 175000)
       .then(d => sendResponse({ ok: !!d.ok, text: d.text, value: d.value, error: d.error }));
     return true;
   });

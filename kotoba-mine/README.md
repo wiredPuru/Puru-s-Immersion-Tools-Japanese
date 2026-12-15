@@ -393,6 +393,18 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.43.0 — Parts and Pattern for grammar chunks
+His ask (with 話してもらえますか as the example): a note like "polite request: te-form + もらえますか" didn't show what the pieces are. The breakdown rules now ask, only for chunks whose meaning depends on grammar, for three extra lines: #4 the parts (piece = dictionary form (meaning), form name), #5 a word-for-word literal, #6 the pattern (what it does | other forms and how they differ | one example). `AI.parseBreakdown` puts them on the chunk as `parts`, `lit`, `pattern {name, use, variants, example}`.
+They show as two closed toggles under the chunk, **Parts** and **Pattern: …** (`Forms.deep`), in the breakdown panel and on cards (Breakdown field, also cards from Kotoba Manga). The fixed form list (0.32) still shows when the AI gave no pattern, so older saved breakdowns look as before. Plain words keep their one-line row. Kotoba Manga's lib/breakdown.js and lib/forms.js are copies; the companion's paste box uses the same rules.
+Test: `node test/run-tests.js quickbd` (parser, panel, card; screens `shot_grammar_closed.png`, `shot_grammar_open.png`).
+
+## 0.42.0 — Translation first, breakdown after (faster AI)
+Anthony said breakdowns took too long. Now each breakdown asks two things at once: a quick model for just the translation, and the full word-by-word breakdown. The translation shows in a second or two with "Adding the word by word…" under it, and the full breakdown replaces it when it comes. If the quick step fails nothing changes; the breakdown still comes.
+Settings › AI › **Speed** picks the models (same names as Kotoba Tutor): Fastest (quick model for both), Balanced (quick translation, default model for the breakdown; the default), Best (default model for the translation, strongest for the breakdown). With an API key, the quick step uses Claude Haiku 5.5.
+Kotoba Manga gets the same: `km-quick` (translation only), `km-ai-speed` (read / change Speed from its popup; one setting for both), `km-breakdown` uses Speed's breakdown model, and its page translations (`km-ai` with `step: 'translate'`) use the quick one.
+The companion page passes the model tier on (`req.tier`), so **republish the companion artifact** with this version. An older companion still works, just without the speed-up.
+Test: `node test/run-tests.js quickbd` (screens `shot_quick_pending.png`, `shot_quick_modal.png`, `shot_settings_ai.png`). Not tested against real Claude: whether the quick tier is actually faster for him has to be seen on his account.
+
 ## 0.41.0 — Frequency ranks for Kotoba Manga
 
 `km-freq` {words} → {ranks, dict}: ranks from the first rank-based frequency list, for the Level filter in Kotoba Manga's YouTube Mine tab.

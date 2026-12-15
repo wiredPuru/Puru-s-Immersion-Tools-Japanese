@@ -131,6 +131,15 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Parts and Pattern for grammar chunks, 1.17.0
+Same as Kotoba Mine 0.43: a chunk whose meaning depends on grammar gets two closed toggles in a full-width row under it, **Parts** (each piece with its dictionary form, meaning and form name, plus a literal) and **Pattern** (what it does, politer / casual forms, one example). On YouTube B, the Game window, the manga pop-up and the text layer beside a played-back VN. lib/forms.js now also loads on pages (content scripts) for this.
+Test: `test/youtube.js` (screen `shot_yt_bd_grammar.png`).
+
+## Translation first, breakdown after, 1.16.0
+His ask: breakdowns were too slow. With Kotoba Mine AI (or your Claude key) as the breakdown, B on YouTube, the Game window's breakdown and the manga pop-up now show the quick-model translation first (T row + "Adding the word by word…"), and the full breakdown replaces it. "Breakdown for every box" translates all boxes in one quick request first, then breaks them down one by one.
+**AI speed** in the popup (Breakdown section, shown when Kotoba Mine AI is used) is Kotoba Mine's Settings › AI › Speed: Fastest / Balanced / Best. Needs Kotoba Mine 0.42.
+Test: `test/youtube.js` (quick translation first, popup AI speed; screens `shot_yt_bd_quick.png`, `shot_popup_speed.png`).
+
 ## Kotoba Tutor: dictionary + Anki, 1.15.0
 
 - Hover any word of Japanese in **Kotoba Tutor** (the claude.ai speaking tutor, `kotoba-tutor/`) → the Kotoba Mine dictionary card (pitch, 🔊, Known / Learning), with **＋ Anki**: a Kotoba Mine word card whose sentence, English and breakdown are the tutor's own (source "Kotoba Tutor · scene"). No sentence audio or picture on these cards yet.
