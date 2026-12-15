@@ -368,7 +368,8 @@ function keep() {
 const box = () => target === 'scene' ? $('#scene') : $('#say');
 function micStart(where) {
   if (!dict) { status('Mic works on claude.ai in Chrome or the Claude app. Type instead.'); (where === 'scene' ? $('#scene') : $('#say')).focus(); return; }
-  target = where; base = box().value.trim(); finals = ''; wantSend = false;
+  target = where; base = ''; finals = ''; wantSend = false; // each press starts from scratch (his ask)
+  setText('');
   if (tts) try { tts.stop(); } catch {}
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   dict.start().catch(e => {
