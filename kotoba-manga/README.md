@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Open in Anki on the pop-up, 1.12.1
+
+His ask: an "Open in Anki ↗" button for words that already have cards. The dictionary pop-up (YouTube, manga pages, Game window, game layer) asks Kotoba Mine 0.40.1 (`km-anki-find`, same search as Kotoba Mine's own pop-up: Kotoba Mine notes with that Word, or any note containing it) and shows the button when Anki has some; it opens Anki's browser on them (`km-anki-open`). It also appears right after you make a card (＋ Anki or Q). Off when Kotoba Mine's "Check Anki" setting is off. Test: `test/youtube.js`.
+
 ## YouTube: English line, playback modes, transcript tools, tracker time, 1.12.0
 
 His ask: bring Kotoba Mine's dual subtitles, playback modes and transcript features to YouTube, and count YouTube time in the tracker.

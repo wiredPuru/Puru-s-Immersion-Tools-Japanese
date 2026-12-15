@@ -295,6 +295,15 @@ const KMExt = (() => {
         if (msg.mined) await Migaku.unmarkMined(msg.mined).catch(() => {});
         return { ok: true };
       }
+      case 'km-anki-find': case 'km-anki-open': { // 0.40.1: does Anki have notes for this word (Kotoba Mine's or any)? open them in Anki's browser
+        const s = (await chrome.storage.local.get('settings')).settings || {};
+        if (s.ankiCheck === false) return { off: true };
+        Anki.setUrl(s.ankiUrl || 'http://127.0.0.1:8765');
+        const r = await Anki.findWord(String(msg.word || '').slice(0, 60));
+        const query = r.mine && r.other ? `(${r.mineQuery}) OR ${r.anyQuery}` : r.mine ? r.mineQuery : r.anyQuery;
+        if (msg.type === 'km-anki-open') { if (!r.mine && !r.other) return { error: 'No card for this word in Anki' }; await Anki.guiBrowse(query); return { ok: true }; }
+        return { mine: r.mine, other: r.other };
+      }
       case 'km-open-note': {
         if (!msg.fromManga) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');

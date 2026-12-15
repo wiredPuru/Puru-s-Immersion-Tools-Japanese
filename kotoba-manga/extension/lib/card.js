@@ -140,6 +140,7 @@ const KMCard = {
           const r = await o.anki(word, mine).catch(err => ({ error: err.message }));
           ab.disabled = false; ab.textContent = r.error ? r.error : '✓ Added' + (r.made && r.made > 1 ? ` (${r.made} cards)` : '');
           ab.classList.toggle('err', !!r.error);
+          if (!r.error && curEl) ankiButton(acts, dict, seq); // the card is in Anki now
           place();
         };
         acts.appendChild(ab);
@@ -166,6 +167,17 @@ const KMCard = {
       if (k.ja && k.ja.length) { const sct = section('国語辞典', k.ja); sct.classList.add('ja'); body.appendChild(sct); }
       if (!(k.en && k.en.length) && !(k.ja && k.ja.length)) body.appendChild(el('div', 'hint', k.dictCount ? 'Not in your Kotoba Mine dictionaries.' : 'No dictionaries in Kotoba Mine yet (open Kotoba Mine → Dictionaries).'));
       place();
+      ankiButton(acts, dict, my);
+    }
+    // "Open in Anki ↗" when Anki already has notes with this word (Kotoba Mine 0.40.1 km-anki-find / km-anki-open)
+    async function ankiButton(acts, word, my) {
+      const r = await o.send({ type: 'mm-anki-find', word });
+      if (my !== seq || !r || r.error || r.off || !(r.mine || r.other)) return;
+      let b = acts.querySelector('.open-anki');
+      if (!b) { b = el('button', 'btn ghost open-anki', 'Open in Anki ↗'); acts.appendChild(b); }
+      b.title = `Show ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' and ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''} for ${word} in Anki's browser`;
+      b.onclick = async e => { e.stopPropagation(); b.disabled = true; const x = await o.send({ type: 'mm-anki-open', word }); b.disabled = false; b.textContent = x.error ? x.error : 'Open in Anki ↗'; b.classList.toggle('err', !!x.error); place(); };
+      place();
     }
     async function sayWord() {
       if (!cur) return;
@@ -185,6 +197,8 @@ const KMCard = {
       box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
     function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
-    return { show, hide, hideLater, cancelHide, place, intent, aiming, get inModal() { return inModal && !!box && !box.hidden; }, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
+    // a card was just made for the open word (Q): show "Open in Anki ↗"
+    function ankiCheck() { if (box && !box.hidden && cur) { const a = box.querySelector('.acts'); if (a) ankiButton(a, cur.word, seq); } }
+    return { show, hide, hideLater, cancelHide, place, intent, aiming, ankiCheck, get inModal() { return inModal && !!box && !box.hidden; }, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
   },
 };

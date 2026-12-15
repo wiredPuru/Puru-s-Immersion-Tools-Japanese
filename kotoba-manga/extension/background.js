@@ -285,6 +285,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return { id, version: hello && hello.version, error: err };
     })());
     case 'mm-open-km': return go(km({ type: 'km-open' }));
+    case 'mm-anki-find': return go(km({ type: 'km-anki-find', word: msg.word }, 15000).catch(e => ({ error: e.message })));
+    case 'mm-anki-open': return go(km({ type: 'km-anki-open', word: msg.word }, 15000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.40.1 or newer.' : e.message); }));
     case 'mm-anki': return go(km({ type: 'km-add-card', ...msg.card }, 180000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
     case 'mm-open-watch': return go(openWatch());
     case 'mm-km': { // Game window ↔ Kotoba Mine: card types, undo, open in Anki, reading fixes

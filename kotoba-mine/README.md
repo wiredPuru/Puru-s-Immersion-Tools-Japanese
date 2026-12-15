@@ -393,6 +393,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.40.1 — Open in Anki for Kotoba Manga
+
+`km-anki-find` {word} → {mine, other} and `km-anki-open` {word} (Anki's browser on those notes) for Kotoba Manga's pop-up "Open in Anki ↗" button. Same search as this player's pop-up (`Anki.findWord`); nothing when Settings "Check Anki" is off.
+
 ## 0.40.0 — YouTube time in the tracker
 
 Kotoba Manga 1.12.0 counts the time you watch YouTube with its Japanese subtitles. The tracker takes it as `yt.activeSec` (tab in front: watching) and `yt.passiveSec` (tab behind: listening), plus `yt.words`, `yt.lookups` and `yt.cards` (cards whose source is YouTube). The top-bar chip adds the YouTube time; the tracker page counts it in Watching / Listening, adds an "On YouTube" tile and puts its words, lookups and cards in the totals and the widget summary. `km-sub-style` also gives the English size (subEnSize) for the English line on YouTube. Test: `test/tracker.js`.

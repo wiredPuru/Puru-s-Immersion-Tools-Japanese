@@ -10,7 +10,7 @@ const ok = (cond, name, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') 
 const VID = '/tmp/kmg_yt.webm';
 if (!fs.existsSync(VID)) execSync(`ffmpeg -loglevel error -y -f lavfi -i "color=c=0x334455:s=320x180:d=12:r=10" -f lavfi -i "sine=f=330:r=48000:d=12" -t 12 -c:v libvpx -b:v 50k -c:a libopus -b:a 32k ${VID}`);
 
-const anki = { notes: [], media: [] };
+const anki = { notes: [], media: [], browse: [] };
 function ankiServer() {
   return new Promise(r => {
     const srv = http.createServer((req, res) => {
@@ -19,7 +19,11 @@ function ankiServer() {
         if (req.method !== 'POST') { res.end('{}'); return; }
         const j = JSON.parse(b), p = j.params || {}; let result = null;
         if (j.action === 'modelNames') result = []; else if (j.action === 'deckNames') result = ['Default', 'Kotoba Mine'];
-        else if (j.action === 'findNotes') result = [];
+        else if (j.action === 'findNotes') { // "Word:何" or "何": notes made here with that word
+          const w = ((p.query || '').match(/"(?:Word:)?([^"]+)"\s*$/) || [])[1] || '';
+          result = anki.notes.map((n, i) => (n.fields.Word === w || (!/Word:/.test(p.query) && JSON.stringify(n.fields).includes(w))) && w ? 1001 + i : 0).filter(Boolean);
+          if (/note:/.test(p.query) && !/Word:/.test(p.query)) result = []; }
+        else if (j.action === 'guiBrowse') { anki.browse.push(p.query); result = []; }
         else if (j.action === 'storeMediaFile') { anki.media.push([p.filename, p.data.length]); result = p.filename; }
         else if (j.action === 'addNote') { anki.notes.push(p.note); result = 1000 + anki.notes.length; }
         res.end(JSON.stringify({ result, error: null }));
@@ -159,6 +163,14 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(anki.media.some(m => /\.jpg$/.test(m[0])), 'card has a picture of the video');
     ok(/YouTube/.test(JSON.stringify(n.fields)), 'source says YouTube');
   }
+  // the word is in Anki now: the pop-up offers "Open in Anki ↗" (Anki's browser with its cards)
+  const openBtn = () => yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .open-anki'); return b ? b.textContent : ''; });
+  let ob = ''; for (let i = 0; i < 30 && !ob; i++) { await sleep(200); ob = await openBtn(); }
+  ok(/Open in Anki/.test(ob), 'a word that has a card in Anki: Open in Anki ↗ on the pop-up', ob || 'no button');
+  await yt.screenshot({ path: T + 'shot_yt_openanki.png' });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .open-anki').click());
+  for (let i = 0; i < 20 && !anki.browse.length; i++) await sleep(200);
+  ok(anki.browse.length === 1 && /何/.test(anki.browse[0]), "clicking it opens Anki's browser on that word", anki.browse.join(' | '));
   // B on the hovered word: Kotoba Mine's breakdown of the line, the word's chunk marked, the video waits
   await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(300);
   bdAsked.length = 0;

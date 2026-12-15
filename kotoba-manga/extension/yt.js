@@ -1070,7 +1070,7 @@
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase(), v = Y.video; let fn = null;
-    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); };
+    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
     else if (k === 'a' || k === 'd') fn = () => {
       const now = v.currentTime; let j = -1;
       if (k === 'd') j = Y.cues.findIndex(c => c.start > now + 0.05);
