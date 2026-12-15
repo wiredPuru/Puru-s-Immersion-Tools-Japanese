@@ -196,21 +196,31 @@ function textFor(btn) {
   return btn.dataset.say === 'alt' ? plain(r.alts?.[+btn.dataset.i]?.parts) : plain(r.best?.parts);
 }
 function systemSpeak(text, rate) {
-  if (!('speechSynthesis' in window)) { status('No voice on this computer', 'err'); return; }
+  if (!('speechSynthesis' in window)) { status('No voice on this device', 'err'); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP'; u.rate = rate;
-  const v = speechSynthesis.getVoices().find(v => /^ja/i.test(v.lang));
-  if (v) u.voice = v;
+  const vs = speechSynthesis.getVoices(), v = vs.find(v => /^ja/i.test(v.lang));
+  if (v) u.voice = v; else if (vs.length) status('No Japanese voice on this device', 'err');
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') status('Voice failed: ' + e.error, 'err'); };
   speechSynthesis.speak(u);
 }
-function speak(text, slow) {
+// iPhone/iPad only let the computer voice start inside a tap. Speaking a silent line during the tap
+// unlocks it, so the fallback still plays if the Claude voice fails a moment later.
+function unlockSystemVoice() {
+  if (!('speechSynthesis' in window)) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch {}
+}
+function speak(text, slow, fromTap) {
   if (!text) return;
   const rate = Math.max(0.7, Math.min(1.5, S.rate * (slow ? 0.75 : 1)));
   if (S.voice === 'claude' && tts) {
+    if (fromTap) unlockSystemVoice();
     tts.speak(text, { rate }).catch(e => {
-      if (e?.code === 'not_granted') { tts = null; }
-      if (e?.code !== 'viewer_stopped') systemSpeak(text, rate);
+      if (e?.code === 'not_granted') tts = null;
+      if (e?.code === 'viewer_stopped') return;
+      status('Claude voice: ' + (e?.code || 'failed') + ' · using device voice');
+      systemSpeak(text, rate);
     });
   } else systemSpeak(text, rate);
 }
@@ -311,7 +321,7 @@ $('#send').addEventListener('click', () => { if (listening) micStop(true); else 
 $('#say').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); teach(); } });
 $('#out').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.say) speak(textFor(b), !!b.dataset.slow);
+  if (b.dataset.say) speak(textFor(b), !!b.dataset.slow, true);
   if (b.id === 'copyBtn') navigator.clipboard?.writeText(plain(cur.res.best.parts)).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); }).catch(() => {});
 });
 $('#out').addEventListener('submit', e => { e.preventDefault(); const q = $('#ask').value.trim(); if (q) teach(q); });

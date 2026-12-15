@@ -88,6 +88,23 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing spills sideways at ' + w + 'px');
     await ctx.close();
   }
+  // Claude voice fails (e.g. phone): 🔊 tap unlocks + falls back to the device voice, and says so
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 800 } });
+    await ctx.addInitScript(stub.replace('speak: async (t, o) => { log.spoken.push([t, o && o.rate]); }', "speak: async () => { throw { code: 'unavailable' }; }"));
+    await ctx.addInitScript(() => { window.__sys = []; const orig = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = u => { window.__sys.push([u.text, u.volume, u.lang]); }; });
+    const p = await ctx.newPage();
+    await p.goto(url); await p.waitForFunction(() => /Ready/.test(document.querySelector('#status').textContent));
+    await p.fill('#say', "there's a guy behind you"); await p.click('#send');
+    await p.waitForSelector('#bestJp ruby');
+    await p.evaluate(() => window.__sys.length = 0);
+    await p.click('[data-say=best]:not([data-slow])');
+    await p.waitForFunction(() => window.__sys.some(x => x[0] === '後ろ！一人いる！'));
+    const sys = await p.evaluate(() => window.__sys);
+    ok(sys[0][1] === 0 && sys.at(-1)[2] === 'ja-JP', 'tap unlocks the device voice first, then plays the line in Japanese');
+    ok(/device voice/.test(await p.textContent('#status')), 'status says it fell back to the device voice');
+    await ctx.close();
+  }
   // no Claude (opened outside claude.ai): typing still possible, clear status
   const ctx = await b.newContext({ viewport: { width: 420, height: 500 } });
   const p = await ctx.newPage();
