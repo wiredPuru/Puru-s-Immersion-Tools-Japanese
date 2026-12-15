@@ -56,6 +56,11 @@ h2{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 6px}
 .ch{display:grid;grid-template-columns:minmax(5em,38%) minmax(0,1fr);gap:4px 12px;padding:7px 0;border-top:1px solid var(--line)}
 .ch .jp{font-size:18px;line-height:1.9}
 .ch small{grid-column:2;color:var(--mute);font-size:13px}
+.ch details{grid-column:1/-1;margin:2px 0 0;font-size:14px}
+.ch summary{cursor:pointer;color:var(--mute);font-weight:600;padding:4px 0;min-height:32px}
+.ch details[open] summary{color:var(--ink)}
+.ch details ul{margin:2px 0 6px;padding-left:20px}.ch details li{margin:3px 0}.ch details p{margin:2px 0 4px}
+.ch details .jp{font-size:15px}
 .alt{padding:8px 0;border-top:1px solid var(--line)}
 .alt .when{font-size:13px;color:var(--mute)}
 .alt-top{display:flex;gap:8px;align-items:flex-start}.alt-top>div{flex:1}
@@ -152,12 +157,17 @@ Reply with ONLY a JSON object, no code fence:
  "why": "one or two short sentences on why a native says it this way here",
  "literal": "a literal, close-to-the-Japanese English translation",
  "nuance": "the tone or what it implies, in ONE short sentence",
- "chunks": [{"jp": "...", "meaning": "...", "note": "..."}],
+ "chunks": [{"jp": "...", "meaning": "...", "note": "...", "parts": [...], "lit": "...", "pattern": {...}}],
  "alts": [{"parts": [...], "en": "...", "when": "when you'd pick this one instead, under 10 words"}]
 }
 
 "parts" splits a Japanese sentence so furigana can be shown: an array of {"t": text} or {"t": text, "r": reading}. Joining every t must give the sentence exactly, punctuation included. Every part that contains kanji is its own short word and has "r": its reading in hiragana as said in this sentence. Kana and punctuation parts have no "r".
-"chunks" is the word-by-word breakdown of the best sentence, in order, covering all of it: usually one word with its particle; keep set phrases together. "jp" is copied exactly from the sentence. "meaning" is English and reworded (not a romaji copy). "note" is optional, at most 12 English words (e.g. what a particle or conjugation is doing; name forms plainly: te-form, past, potential, volitional, polite masu form...); use "" when it adds nothing. No parts of speech, no grammar lessons.
+"chunks" is the word-by-word breakdown of the best sentence, in order, covering all of it: usually one word with its particle; keep set phrases together. "jp" is copied exactly from the sentence. "meaning" is English and reworded (not a romaji copy). "note" is optional, at most 12 English words (e.g. what a particle or conjugation is doing; name forms plainly: te-form, past, potential, volitional, polite masu form...); use "" when it adds nothing. No parts of speech.
+Only for a chunk whose grammar is the hard part (a conjugation chain or grammar pattern such as 話してもらえますか, not a plain word with a particle), also add:
+ "parts": [{"jp": "a piece as written", "base": "its dictionary form", "meaning": "English", "form": "plain form name, e.g. te-form, \"can\" form, polite, question; or \"\""}] covering the chunk in order,
+ "lit": "a literal English rendering of the chunk",
+ "pattern": {"name": "the pattern written with 〜, e.g. 〜てもらえますか", "use": "what it does, under 15 words", "politer": "a politer variant or \"\"", "casual": "a casual variant or \"\"", "vs": "how it differs from a similar pattern, under 15 words, or \"\"", "ex": {"parts": [...], "en": "English"}} where ex is one short example sentence using the pattern (parts as above, with furigana).
+Leave parts, lit and pattern out for simple chunks.
 "alts": 1 or 2 other natural ways (a different politeness, or a shorter/more native option). Use [] if there is truly no other good way.
 Names and titles: speech-to-text often garbles romanized Japanese names (a title said as "Tsui no Sora" may arrive as "Sui no Sora"). Match them to the real name or title you know (games, visual novels, anime, people, places) and write it the official way, with its real reading in "r". If you are not sure of the spelling, keep your best guess and say so in "why".
 Keep every English field short.`;
@@ -191,6 +201,19 @@ const ruby = parts => (Array.isArray(parts) ? parts : []).map(p => {
 }).join('');
 // what the voice reads: the furigana for kanji words (so 水 read as すい is said すい, not guessed by the voice)
 const spoken = parts => (Array.isArray(parts) ? parts : []).map(p => { const t = String(p?.t ?? ''), r = String(p?.r ?? ''); return r && /[\u3400-\u9fff々〆ヶ]/.test(t) ? r : t; }).join('');
+// a chunk whose grammar is the hard part: folded "Parts" (each piece, its dictionary form, form, meaning, literal)
+// and "Pattern" (what it does, politer / casual, vs a similar form, an example)
+function more(c) {
+  const parts = Array.isArray(c.parts) ? c.parts.filter(x => x && x.jp) : [], pt = c.pattern && typeof c.pattern === 'object' ? c.pattern : null;
+  let h = '';
+  if (parts.length) h += `<details class="more"><summary>Parts</summary><ul>${parts.map(x => `<li><span class="jp">${esc(x.jp)}</span>${x.base && x.base !== x.jp ? ` = <span class="jp">${esc(x.base)}</span>` : ''}${x.meaning ? ` (${esc(x.meaning)})` : ''}${x.form ? `, ${esc(x.form)}` : ''}</li>`).join('')}${c.lit ? `<li>Literally: “${esc(c.lit)}”</li>` : ''}</ul></details>`;
+  if (pt && pt.name) {
+    const v = [pt.politer ? `Politer: <span class="jp">${esc(pt.politer)}</span>` : '', pt.casual ? `Casual: <span class="jp">${esc(pt.casual)}</span>` : ''].filter(Boolean).join(' · ');
+    const ex = pt.ex && plain(pt.ex.parts) ? `<li>e.g. <span class="jp">${ruby(pt.ex.parts)}</span> ${esc(pt.ex.en)}</li>` : '';
+    h += `<details class="more"><summary>Pattern: <span class="jp">${esc(pt.name)}</span></summary>${pt.use ? `<p>${esc(pt.use)}</p>` : ''}<ul>${v ? `<li>${v}</li>` : ''}${pt.vs ? `<li>${esc(pt.vs)}</li>` : ''}${ex}</ul></details>`;
+  }
+  return h;
+}
 // furigana for a breakdown chunk, taken from the sentence's own parts (the chunk is copied from the sentence)
 function chunkRuby(chunk, parts, from) {
   const sent = plain(parts), a = sent.indexOf(chunk, from.at);
@@ -222,7 +245,7 @@ function render() {
     </div>
     ${r.why ? `<p class="why">${esc(r.why)}</p>` : ''}
     ${cur.pending ? '<h2>Breakdown</h2><p class="meta loading" id="pendingRow">Adding the breakdown…</p>' : `<h2>Breakdown</h2>
-    <div class="chunks">${(pos => (r.chunks || []).map(c => `<div class="ch"><span class="jp" data-kt-ja data-kt-s="best">${chunkRuby(String(c.jp ?? ''), b.parts || [], pos)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>`).join(''))({ at: 0 })}</div>
+    <div class="chunks">${(pos => (r.chunks || []).map(c => `<div class="ch"><span class="jp" data-kt-ja data-kt-s="best">${chunkRuby(String(c.jp ?? ''), b.parts || [], pos)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}${more(c)}</div>`).join(''))({ at: 0 })}</div>
     ${r.literal ? `<p class="meta" style="margin-top:10px">Literally: ${esc(r.literal)}</p>` : ''}
     ${r.nuance ? `<p class="meta">Feel: ${esc(r.nuance)}</p>` : ''}
     ${(r.alts || []).length ? `<h2>Other ways</h2>${r.alts.map((a, i) => `<div class="alt"><div class="alt-top"><div><div class="jp" data-kt-ja data-kt-s="alt${i}">${ruby(a.parts)}</div><div>${esc(a.en)}</div><div class="when">${esc(a.when)}</div></div><button class="ghost icon" data-say="alt" data-i="${i}" aria-label="Listen">🔊</button></div></div>`).join('')}` : ''}
@@ -232,7 +255,7 @@ function render() {
   // For Kotoba Manga (pop-up dictionary + ＋ Anki on the Japanese above): the sentences, English and breakdown.
   $('#ktData').textContent = JSON.stringify({
     scene: r.scene || cur.scene || '',
-    best: { text: plain(b.parts), en: b.en || '', breakdown: { translation: b.en || '', literal: r.literal || '', nuance: r.nuance || '', chunks: (r.chunks || []).map(c => ({ chunk: c.jp, meaning: c.meaning || '', explanation: c.note || '' })) } },
+    best: { text: plain(b.parts), en: b.en || '', breakdown: { translation: b.en || '', literal: r.literal || '', nuance: r.nuance || '', chunks: (r.chunks || []).map(c => ({ chunk: c.jp, meaning: c.meaning || '', explanation: c.note || (c.pattern && c.pattern.name ? c.pattern.name + (c.pattern.use ? ': ' + c.pattern.use : '') : ''), parts: c.parts || null, literal: c.lit || '', pattern: c.pattern || null })) } },
     alts: (r.alts || []).map(a => ({ text: plain(a.parts), en: a.en || '' })),
   });
 }
