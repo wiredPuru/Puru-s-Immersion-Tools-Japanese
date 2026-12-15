@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotoba Tutor</title>
+<meta name="claude:search" content="A side-panel Japanese speaking tutor. Say or type what you want to say, optionally describe the scene, and it shows the natural Japanese with furigana, a word-by-word breakdown and other ways to say it, and reads it aloud. Warm paper card on an ink ground with an amber mic button; like a phrasebook that answers back.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16161a);--card:light-dark(#fffdf7,#202026);--ink:light-dark(#1c1b19,#ece8df);--mute:light-dark(#6d675c,#9b978e);--line:light-dark(#e2dccd,#33333b);--lamp:#f2a93b;--rec:#d4543f;--ok:#3aa76d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:680px;margin:0 auto;padding:14px max(3vw,12px) 40px}
+.jp,textarea.jp{font-family:"Zen Kaku Gothic New","Hiragino Sans",sans-serif}
+header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+h1{font:700 22px/1.1 "Zen Kaku Gothic New",Inter,sans-serif;margin:0;flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:var(--ok)}.dot.bad{background:var(--rec)}
+button{font:600 15px Inter,system-ui;background:var(--lamp);color:#24160a;border:0;border-radius:9px;padding:9px 14px;min-height:40px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.icon{width:40px;padding:0;display:inline-grid;place-items:center;font-size:17px;flex:none}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+label.lb,.lb{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+textarea,input[type=text]{width:100%;font:16px/1.45 Inter,"Zen Kaku Gothic New",sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.regs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.regs button{min-height:34px;padding:5px 12px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.regs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.talk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
+#mic{width:64px;height:64px;border-radius:50%;padding:0;font-size:26px;display:grid;place-items:center}
+#mic.rec{background:var(--rec);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--rec) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){#mic.rec{animation:none}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#status{font-size:13px;color:var(--mute);flex:1}
+#say{min-height:64px}
+#out{margin-top:14px}
+#out:empty{display:none}
+.best{font-size:clamp(24px,6vw,32px);line-height:1.9;margin:0 0 2px;font-weight:500;word-break:keep-all;overflow-wrap:anywhere}
+.alt .jp{font-size:20px;line-height:1.9}
+rt{font-size:.5em;color:var(--mute);font-weight:500}
+body.furi-off rt{display:none}
+body.furi-hover rt{visibility:hidden}body.furi-hover ruby:hover rt{visibility:visible}
+.en{margin:0 0 6px}
+.meta{font-size:13px;color:var(--mute);margin:0 0 8px}
+.why{border-left:3px solid var(--lamp);padding:2px 0 2px 10px;margin:10px 0}
+h2{font-size:14px;color:var(--mute);font-weight:600;margin:16px 0 6px}
+.chunks{display:grid;gap:0}
+.ch{display:grid;grid-template-columns:minmax(5em,38%) minmax(0,1fr);gap:4px 12px;padding:7px 0;border-top:1px solid var(--line)}
+.ch .jp{font-size:18px}
+.ch small{grid-column:2;color:var(--mute);font-size:13px}
+.alt{padding:8px 0;border-top:1px solid var(--line)}
+.alt .when{font-size:13px;color:var(--mute)}
+.alt-top{display:flex;gap:8px;align-items:flex-start}.alt-top>div{flex:1}
+#hist{margin-top:18px}
+#hist:empty{display:none}
+.h{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border:0;border-top:1px solid var(--line);border-radius:0;font-weight:400;padding:8px 2px;min-height:44px}
+.h .jp{display:block;font-size:16px}.h span.e{font-size:13px;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;width:min(420px,92vw);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgb(0 0 0/.35)}
+dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
+.dlg-x{position:absolute;top:10px;right:10px;width:36px;height:36px;min-height:36px;padding:0;background:transparent;color:var(--ink);border:0;font-size:18px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.set select,.set input[type=range]{font:15px Inter;min-height:36px;max-width:170px}
+.set select{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 8px}
+.set input[type=checkbox]{width:22px;height:22px}
+.err{color:var(--rec)}
+</style>
+</head>
+<body class="furi-on">
+<div class="wrap">
+  <header>
+    <span class="dot" id="dot"></span>
+    <h1>Kotoba Tutor</h1>
+    <button class="ghost icon" id="setBtn" aria-label="Settings">⚙</button>
+  </header>
+
+  <div class="card">
+    <label class="lb" for="scene">Scene</label>
+    <textarea id="scene" rows="1" placeholder="e.g. at a ramen shop, talking to the staff"></textarea>
+    <div class="regs" id="regs" role="group" aria-label="How polite">
+      <button data-r="auto">Auto</button><button data-r="casual">Casual</button><button data-r="polite">Polite</button><button data-r="keigo">Keigo</button>
+    </div>
+    <div class="talk">
+      <button id="mic" aria-label="Talk">🎙</button>
+      <div>
+        <textarea id="say" rows="2" placeholder="What do you want to say?"></textarea>
+        <div class="row"><span id="status">Starting…</span><button id="send">Teach me</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="out"></div>
+  <div id="hist"></div>
+</div>
+
+<dialog id="dlgSet">
+  <button class="dlg-x" aria-label="Close">✕</button>
+  <h3>Settings</h3>
+  <div class="set"><span>Mic key</span><button class="ghost" id="keyBtn"></button></div>
+  <div class="set"><span>Furigana</span><select id="sFuri"><option value="on">On</option><option value="hover">On hover</option><option value="off">Off</option></select></div>
+  <div class="set"><span>Voice</span><select id="sVoice"><option value="claude">Claude voice</option><option value="system">Computer voice</option></select></div>
+  <div class="set"><span>Speed <b id="rateV"></b></span><input type="range" id="sRate" min="0.7" max="1.3" step="0.05"></div>
+  <div class="set"><span>Read answers aloud by itself</span><input type="checkbox" id="sAuto"></div>
+  <div class="set"><span>Send when I stop the mic</span><input type="checkbox" id="sSend"></div>
+</dialog>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'kotobaTutor.v1';
+const DEF = { scene: '', reg: 'auto', key: 'Backquote', furi: 'on', voice: 'claude', rate: 1, autoSpeak: true, sendOnStop: true, hist: [] };
+let S = { ...DEF };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+let sample = null, dict = null, tts = null;
+let listening = false, wantSend = false, base = '', finals = '';
+let cur = null;          // { say, scene, reg, res, msgs }
+let busy = false;
+
+const status = (t, cls) => { const s = $('#status'); s.textContent = t; s.className = cls || ''; };
+const keyName = c => ({ Backquote: '`', Space: 'Space', Escape: 'Esc' }[c] || c.replace(/^Key|^Digit/, ''));
+
+// ---------- prompt ----------
+const RULES = `You are a friendly Japanese speaking tutor for an English-speaking learner. The learner tells you, by voice (so expect speech-to-text slips) or by typing, something they want to say in Japanese. It may be in English, broken Japanese, or a mix. They may describe the situation before saying the line ("I'm at a bar with coworkers, I want to say..."); if so, separate the situation from the line.
+
+Teach how a native speaker would most naturally say it in that situation, not a word-for-word translation.
+
+Reply with ONLY a JSON object, no code fence:
+{
+ "scene": "the situation you assumed, a few English words",
+ "intent": "the line they want to say, cleaned up, in English",
+ "best": {"parts": [...], "en": "natural English meaning of your Japanese", "register": "casual | polite | keigo"},
+ "why": "one or two short sentences on why a native says it this way here",
+ "literal": "a literal, close-to-the-Japanese English translation",
+ "nuance": "the tone or what it implies, in ONE short sentence",
+ "chunks": [{"jp": "...", "meaning": "...", "note": "..."}],
+ "alts": [{"parts": [...], "en": "...", "when": "when you'd pick this one instead, under 10 words"}]
+}
+
+"parts" splits a Japanese sentence so furigana can be shown: an array of {"t": text} or {"t": text, "r": reading}. Joining every t must give the sentence exactly, punctuation included. Every part that contains kanji is its own short word and has "r": its reading in hiragana as said in this sentence. Kana and punctuation parts have no "r".
+"chunks" is the word-by-word breakdown of the best sentence, in order, covering all of it: usually one word with its particle; keep set phrases together. "jp" is copied exactly from the sentence. "meaning" is English and reworded (not a romaji copy). "note" is optional, at most 12 English words (e.g. what a particle or conjugation is doing; name forms plainly: te-form, past, potential, volitional, polite masu form...); use "" when it adds nothing. No parts of speech, no grammar lessons.
+"alts": 1 or 2 other natural ways (a different politeness, or a shorter/more native option). Use [] if there is truly no other good way.
+Keep every English field short.`;
+
+function firstPrompt(say, scene, reg) {
+  const regTxt = { auto: 'Pick the politeness that fits the scene.', casual: 'Use casual speech (friends, family).', polite: 'Use polite desu/masu speech.', keigo: 'Use respectful keigo (customers, superiors).' }[reg] || '';
+  return `${RULES}\n\n${scene ? 'Scene given by the learner: ' + scene + '\n' : ''}Politeness: ${regTxt}\n\nWhat the learner said:\n${say}`;
+}
+
+// ---------- render ----------
+const ruby = parts => (Array.isArray(parts) ? parts : []).map(p => {
+  const t = String(p?.t ?? ''), r = String(p?.r ?? '');
+  return r && /[㐀-鿿々〆ヶ]/.test(t) ? `<ruby>${esc(t)}<rt>${esc(r)}</rt></ruby>` : esc(t);
+}).join('');
+const plain = parts => (Array.isArray(parts) ? parts : []).map(p => String(p?.t ?? '')).join('');
+
+function render() {
+  const o = $('#out');
+  if (!cur || !cur.res) { o.innerHTML = ''; return; }
+  const r = cur.res, b = r.best || {};
+  const regLbl = { casual: 'Casual', polite: 'Polite', keigo: 'Keigo' }[String(b.register || '').trim().toLowerCase()] || '';
+  o.innerHTML = `<div class="card">
+    <p class="meta">${esc([r.scene, regLbl].filter(Boolean).join(' · '))}</p>
+    <p class="best jp" id="bestJp">${ruby(b.parts)}</p>
+    <p class="en">${esc(b.en)}</p>
+    <div class="row">
+      <button class="icon" data-say="best" aria-label="Listen">🔊</button>
+      <button class="ghost icon" data-say="best" data-slow="1" aria-label="Listen slowly">🐢</button>
+      <button class="ghost" id="copyBtn">Copy</button>
+    </div>
+    ${r.why ? `<p class="why">${esc(r.why)}</p>` : ''}
+    <h2>Breakdown</h2>
+    <div class="chunks">${(r.chunks || []).map(c => `<div class="ch"><span class="jp">${esc(c.jp)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>`).join('')}</div>
+    ${r.literal ? `<p class="meta" style="margin-top:10px">Literally: ${esc(r.literal)}</p>` : ''}
+    ${r.nuance ? `<p class="meta">Feel: ${esc(r.nuance)}</p>` : ''}
+    ${(r.alts || []).length ? `<h2>Other ways</h2>${r.alts.map((a, i) => `<div class="alt"><div class="alt-top"><div><div class="jp">${ruby(a.parts)}</div><div>${esc(a.en)}</div><div class="when">${esc(a.when)}</div></div><button class="ghost icon" data-say="alt" data-i="${i}" aria-label="Listen">🔊</button></div></div>`).join('')}` : ''}
+    <h2>Ask about it</h2>
+    <form class="row" id="askF" style="margin-top:0"><input type="text" id="ask" placeholder="What if I'm talking to my boss?" style="flex:1;min-width:180px"><button>Ask</button></form>
+  </div>`;
+}
+
+function renderHist() {
+  const h = $('#hist');
+  h.innerHTML = S.hist.length ? `<h2>Earlier</h2>${S.hist.map((x, i) => `<button class="h" data-h="${i}"><span class="jp">${esc(plain(x.res?.best?.parts))}</span><span class="e">${esc(x.say)}</span></button>`).join('')}` : '';
+}
+
+// ---------- audio ----------
+function textFor(btn) {
+  const r = cur?.res; if (!r) return '';
+  return btn.dataset.say === 'alt' ? plain(r.alts?.[+btn.dataset.i]?.parts) : plain(r.best?.parts);
+}
+function systemSpeak(text, rate) {
+  if (!('speechSynthesis' in window)) { status('No voice on this computer', 'err'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP'; u.rate = rate;
+  const v = speechSynthesis.getVoices().find(v => /^ja/i.test(v.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function speak(text, slow) {
+  if (!text) return;
+  const rate = Math.max(0.7, Math.min(1.5, S.rate * (slow ? 0.75 : 1)));
+  if (S.voice === 'claude' && tts) {
+    tts.speak(text, { rate }).catch(e => {
+      if (e?.code === 'not_granted') { tts = null; }
+      if (e?.code !== 'viewer_stopped') systemSpeak(text, rate);
+    });
+  } else systemSpeak(text, rate);
+}
+
+// ---------- ask Claude ----------
+function clean(res) {
+  if (!res || typeof res !== 'object' || !res.best || !Array.isArray(res.best.parts) || !plain(res.best.parts)) throw { code: 'bad_answer' };
+  res.chunks = Array.isArray(res.chunks) ? res.chunks.filter(c => c && c.jp) : [];
+  res.alts = Array.isArray(res.alts) ? res.alts.filter(a => a && plain(a.parts)).slice(0, 3) : [];
+  return res;
+}
+async function askClaude(msgs) {
+  if (!sample) throw { code: 'no_sample' };
+  const v = await sample.json(msgs, { cache: false });
+  return clean(typeof v === 'string' ? JSON.parse(v) : v);
+}
+function errText(e) {
+  return { no_sample: 'Open this page on claude.ai to use Claude', not_granted: 'Claude access is off for this page', rate_limited: 'Claude limit reached, try again soon', bad_answer: 'Odd answer, try again' }[e?.code] || ('Error: ' + (e?.message || e?.code || e));
+}
+
+async function teach(followup) {
+  if (busy) return;
+  let msgs, say, scene, reg;
+  if (followup) {
+    if (!cur?.msgs) return;
+    say = cur.say; scene = cur.scene; reg = cur.reg;
+    msgs = [...cur.msgs, { role: 'assistant', content: JSON.stringify(cur.res) }, { role: 'user', content: `Follow-up from the learner: ${followup}\n\nAnswer by giving a NEW JSON object in exactly the same shape, changing the Japanese if the follow-up calls for it, and putting the direct answer to their question in "why".` }];
+  } else {
+    say = $('#say').value.trim(); scene = S.scene.trim(); reg = S.reg;
+    if (!say) { status('Say or type something first'); return; }
+    msgs = [{ role: 'user', content: firstPrompt(say, scene, reg) }];
+  }
+  busy = true; $('#send').disabled = true; status('Thinking…');
+  try {
+    const res = await askClaude(msgs);
+    cur = { say: followup ? say + ' → ' + followup : say, scene, reg, res, msgs };
+    S.hist.unshift({ at: Date.now(), say: cur.say, scene, reg, res, msgs });
+    S.hist = S.hist.slice(0, 50); save();
+    render(); renderHist();
+    status('Ready');
+    if (S.autoSpeak) speak(plain(res.best.parts));
+  } catch (e) { status(errText(e), 'err'); }
+  finally { busy = false; $('#send').disabled = false; }
+}
+
+// ---------- mic ----------
+function micStart() {
+  if (!dict) { status('Mic works on claude.ai in Chrome or the Claude app. Type instead.'); $('#say').focus(); return; }
+  base = $('#say').value.trim(); finals = ''; wantSend = false;
+  if (tts) try { tts.stop(); } catch {}
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  dict.start().catch(e => {
+    if (e?.code === 'not_granted') { dict = null; status('Mic is off for this page. Type instead.'); }
+    else status('Mic did not start', 'err');
+  });
+}
+async function micStop(send) {
+  wantSend = send;
+  try { await dict.stop(); } catch {}
+  if (!listening && wantSend) { wantSend = false; if ($('#say').value.trim()) teach(); }
+}
+function micToggle() { listening ? micStop(S.sendOnStop) : micStart(); }
+const joinTxt = (...a) => a.map(s => s.trim()).filter(Boolean).join(' ');
+
+function hookDict() {
+  dict.onPartial(({ text }) => { $('#say').value = joinTxt(base, finals, text); });
+  dict.onFinal(({ text }) => { finals = joinTxt(finals, text); $('#say').value = joinTxt(base, finals); });
+  dict.onState(({ state, reason }) => {
+    listening = state === 'listening';
+    $('#mic').classList.toggle('rec', listening);
+    $('#mic').setAttribute('aria-label', listening ? 'Stop' : 'Talk');
+    if (listening) status('Listening… press ' + keyName(S.key) + ' to stop');
+    else {
+      if (reason === 'viewer_stopped' && S.sendOnStop) wantSend = true;
+      status('Ready');
+      if (wantSend) { wantSend = false; if ($('#say').value.trim()) teach(); }
+    }
+  });
+}
+
+// ---------- settings ----------
+let capKey = false;
+function applySettings() {
+  document.body.className = 'furi-' + S.furi;
+  $('#keyBtn').textContent = capKey ? 'Press a key…' : keyName(S.key);
+  $('#sFuri').value = S.furi; $('#sVoice').value = S.voice; $('#sRate').value = S.rate; $('#rateV').textContent = (+S.rate).toFixed(2) + '×';
+  $('#sAuto').checked = S.autoSpeak; $('#sSend').checked = S.sendOnStop;
+  for (const b of document.querySelectorAll('#regs button')) b.setAttribute('aria-pressed', b.dataset.r === S.reg);
+  $('#mic').title = 'Talk (' + keyName(S.key) + ')';
+}
+
+// ---------- events ----------
+$('#scene').value = S.scene;
+$('#scene').addEventListener('input', e => { S.scene = e.target.value; save(); });
+$('#regs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.reg = b.dataset.r; save(); applySettings(); });
+$('#mic').addEventListener('click', micToggle);
+$('#send').addEventListener('click', () => { if (listening) micStop(true); else teach(); });
+$('#say').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); teach(); } });
+$('#out').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.say) speak(textFor(b), !!b.dataset.slow);
+  if (b.id === 'copyBtn') navigator.clipboard?.writeText(plain(cur.res.best.parts)).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200); }).catch(() => {});
+});
+$('#out').addEventListener('submit', e => { e.preventDefault(); const q = $('#ask').value.trim(); if (q) teach(q); });
+$('#hist').addEventListener('click', e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  const x = S.hist[+b.dataset.h]; if (!x) return;
+  cur = { ...x }; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+const dlg = $('#dlgSet');
+$('#setBtn').addEventListener('click', () => { applySettings(); dlg.showModal(); });
+dlg.querySelector('.dlg-x').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close(); } });
+dlg.addEventListener('close', () => { capKey = false; applySettings(); });
+$('#keyBtn').addEventListener('click', () => { capKey = true; applySettings(); });
+$('#sFuri').addEventListener('change', e => { S.furi = e.target.value; save(); applySettings(); });
+$('#sVoice').addEventListener('change', e => { S.voice = e.target.value; save(); });
+$('#sRate').addEventListener('input', e => { S.rate = +e.target.value; save(); applySettings(); });
+$('#sAuto').addEventListener('change', e => { S.autoSpeak = e.target.checked; save(); });
+$('#sSend').addEventListener('change', e => { S.sendOnStop = e.target.checked; save(); });
+
+window.addEventListener('keydown', e => {
+  if (capKey) {
+    e.preventDefault(); e.stopPropagation();
+    if (e.code !== 'Escape' && !/^(Shift|Control|Alt|Meta)/.test(e.code)) S.key = e.code;
+    capKey = false; save(); applySettings(); return;
+  }
+  if (e.code === S.key && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !dlg.open) {
+    e.preventDefault(); micToggle(); return;
+  }
+  if (e.key === 'Escape' && listening) { e.preventDefault(); micStop(false); }
+}, true);
+
+applySettings(); renderHist();
+if (S.hist[0]) { cur = { ...S.hist[0] }; render(); }
+
+// ---------- connect capabilities ----------
+function lamp() {
+  $('#dot').className = 'dot ' + (sample ? 'on' : 'bad');
+  $('#dot').title = [sample ? 'Claude ✓' : 'Claude ✗', dict ? 'Mic ✓' : 'Mic ✗', tts ? 'Claude voice ✓' : 'Claude voice ✗'].join(' · ');
+  $('#mic').disabled = false;
+}
+let tries = 0, settled = 0;
+const done = () => { if (++settled === 3) { lamp(); status(sample ? (dict ? 'Ready · ' + keyName(S.key) + ' to talk' : 'Ready · type below') : errText({ code: 'no_sample' }), sample ? '' : 'err'); } else lamp(); };
+const go = () => {
+  if (window.claude && window.claude.use) {
+    window.claude.use('sample').then(s => { sample = s; }).catch(() => {}).finally(done);
+    window.claude.use('dictation').then(d => { dict = d; if (d) hookDict(); }).catch(() => {}).finally(done);
+    window.claude.use('tts').then(t => { tts = t; }).catch(() => {}).finally(done);
+  } else if (++tries > 40) { settled = 2; done(); }
+  else setTimeout(go, 250);
+};
+go();
+}
+</script>
+</body>
+</html>
