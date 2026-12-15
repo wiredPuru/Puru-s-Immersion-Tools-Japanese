@@ -205,7 +205,7 @@ async function breakdown(msg) {
   for (const by of order) {
     try {
       if (by === 'kmai') return await km({ type: 'km-breakdown', sentence: msg.sentence, before: msg.before || [], after: msg.after || [] }, 200000);
-      if (by === 'google') return await bdGoogle(msg.sentence);
+      if (by === 'google') { const g = await bdGoogle(msg.sentence); return errors.length ? { ...g, aiError: errors.join(' · ') } : g; } // (aiError: why the AI breakdown failed)
       const prompt = Breakdown.breakdownPrompt(msg.sentence, (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
       const text = by === 'anthropic' ? await bdAnthropic(prompt, s) : await bdOpenai(prompt, s);
       const r = Breakdown.parseBreakdown(text);

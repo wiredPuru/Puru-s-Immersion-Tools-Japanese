@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Cards always carry the AI breakdown, 1.14.1
+
+Every card (YouTube Q, Mine Card, Queue Make all cards, Game window cards) now gets the line's AI breakdown first, even if you never pressed B on that line. If the AI can't make it (Kotoba Mine's AI companion not connected), a box asks: **Unable to create the AI breakdown** with the reason, then **Make the card anyway** (Enter; the card gets Google's word-by-word breakdown) or **Cancel** (Esc; no card). Make all cards asks once for the whole batch; Cancel stops it and the rest stay queued. The breakdown panel also shows why the AI failed when it fell back to Google.
+
 ## Hotkeys off on a site, 1.14.0
 
 His ask: turn Kotoba Manga off for a site, because hotkeys can clash with the site's own. Popup: "Hotkeys on <site>" switch under the buttons (the HOTKEYS section lists the sites where they're off, with Turn on). On YouTube the same switch is in the 字 menu. Off = none of Kotoba Manga's keys (drawing, game layer, YouTube Q/A/D/S/K/W…) are taken on that site, so the site's own keys work; buttons, menus and the subtitles still work, and Esc still closes our panels. `settings.offSites` (hostnames), read by `lib/sitekeys.js` (`KMSiteKeys.off()`, first content script). Test: `test/youtube.js`.

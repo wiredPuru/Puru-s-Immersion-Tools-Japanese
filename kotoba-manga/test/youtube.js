@@ -67,9 +67,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: u.searchParams.get('lang') === 'en' || u.searchParams.get('tlang') === 'en' ? JSON3_EN : JSON3 }); }
     return r.fulfill({ status: 404, body: '' });
   });
-  const bdAsked = [];
+  const bdAsked = []; let aiDown = false;
   const noiseAsked = [];
-  await ctx.route('https://api.anthropic.com/**', r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+  await ctx.route('https://api.anthropic.com/**', r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
@@ -153,7 +153,8 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(cw2 && !/^何/.test(cw2), 'resting on another word switches the card to it', cw2);
   await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(600);
 
-  // Q: card with the line's audio (it played from the start) + picture
+  // Q: card with the line's audio (it played from the start) + picture + the line's AI breakdown
+  bdAsked.length = 0;
   await yt.keyboard.press('q');
   for (let i = 0; i < 60 && !anki.notes.length; i++) await sleep(250);
   const n = anki.notes[0];
@@ -162,6 +163,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(/\[sound:/.test(JSON.stringify(n.fields)) && anki.media.some(m => /\.mp3$/.test(m[0])), 'card has the line audio', anki.media.map(m => m[0]).join(','));
     ok(anki.media.some(m => /\.jpg$/.test(m[0])), 'card has a picture of the video');
     ok(/YouTube/.test(JSON.stringify(n.fields)), 'source says YouTube');
+    ok(/Senpai, what are you doing/.test(JSON.stringify(n.fields)) && bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), "the card has the line's AI breakdown (asked with the next line as context)", bdAsked.length + ' ' + JSON.stringify(n.fields).slice(0, 120));
   }
   // the word is in Anki now: the pop-up offers "Open in Anki ↗" (Anki's browser with its cards)
   const openBtn = () => yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .open-anki'); return b ? b.textContent : ''; });
@@ -182,7 +184,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(bdv && /何/.test(bdv.hit), 'the chunk with the word you were on is marked', bdv && bdv.hit);
   ok(bdv && bdv.ruby && bdv.pa, 'chunks get furigana and pitch colours', JSON.stringify(bdv && { ruby: bdv.ruby, pa: bdv.pa }));
   ok(bdv && bdv.r.bottom <= bdv.line.top + 1, 'the breakdown sits above the line, not on it', bdv && (bdv.r.bottom + ' / ' + bdv.line.top));
-  ok(bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), 'it asks with the next line as context', bdAsked.length + '');
+  ok(bdAsked.length === 0, 'B shows the breakdown already made for the card (no second ask)', bdAsked.length + '');
   ok(await yt.evaluate(() => document.querySelector('video').paused), 'the video waits while the breakdown is open');
   await yt.screenshot({ path: T + 'shot_yt_bd.png' });
   // ▶ Replay in the breakdown (and S): the line plays once, the breakdown stays open
@@ -247,8 +249,23 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   const b3 = await yt.evaluate(() => { const s = [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w.content')].find(x => /雨/.test(x.textContent)); if (!s) return null; const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   ok(!!b3, 'line 3 shows when you jump there', await line());
   if (b3) {
+    // the AI is down: Q asks first ("Unable to create the AI breakdown"); Cancel makes nothing, "anyway" makes the card
+    aiDown = true;
+    const askQ = () => yt.evaluate(() => { const a = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.ask'); return a && !a.hidden ? { text: a.innerText, btns: [...a.querySelectorAll('button')].map(b => b.textContent) } : null; });
     await yt.mouse.move(b3.x, b3.y); await sleep(900); await yt.keyboard.press('q');
+    let aq = null; for (let i = 0; i < 120 && !aq; i++) { await sleep(250); aq = await askQ(); }
+    ok(aq && /Unable to create the AI breakdown/.test(aq.text) && aq.btns.includes('Cancel') && aq.btns.some(b => /anyway/.test(b)), 'AI down: it asks before making the card without a breakdown', JSON.stringify(aq));
+    await yt.screenshot({ path: T + 'shot_yt_ask_bd.png' });
+    await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.ask button')].find(b => b.textContent === 'Cancel').click());
+    await sleep(1500);
+    ok(anki.notes.length === before && !(await askQ()), 'Cancel: no card is made', String(anki.notes.length - before));
+    await yt.mouse.move(b3.x, b3.y - 2); await yt.mouse.move(b3.x, b3.y); await sleep(700); await yt.keyboard.press('q');
+    aq = null; for (let i = 0; i < 120 && !aq; i++) { await sleep(250); aq = await askQ(); }
+    ok(!!aq, 'Q again asks again', JSON.stringify(aq));
+    if (aq) await yt.keyboard.press('Enter');
     for (let i = 0; i < 80 && anki.notes.length === before; i++) await sleep(250);
+    ok(anki.notes.length > before, '"Make the card anyway" (Enter) makes it', String(anki.notes.length - before));
+    aiDown = false;
     const n3 = anki.notes[before];
     ok(n3 && /\[sound:/.test(JSON.stringify(n3.fields)), 'a line not heard yet is replayed to get its audio', n3 ? Object.keys(n3.fields).join(',') : 'no note');
     const back = await yt.evaluate(() => document.querySelector('video').currentTime);
@@ -556,7 +573,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await txDo('.pane.queue details.qd summary', 'n.click();'); await sleep(200);
   const notes0 = anki.notes.length;
   await txDo('.pane.queue .qtop .sb.pri', 'n.click();');
-  for (let i = 0; i < 120; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
+  for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
   ok(/Done: 2 cards made/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
   await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(200);

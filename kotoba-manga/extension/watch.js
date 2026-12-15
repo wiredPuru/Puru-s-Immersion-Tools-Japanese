@@ -683,7 +683,7 @@ async function drawBreakdown(L) {
     box.appendChild(t);
   }
   row('N', d.nuance);
-  if (d.source === 'google') box.appendChild(el('div', 'hint', 'Word by word from Google (no AI).'));
+  if (d.source === 'google') box.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI).'));
   if (!cells.length) return;
   const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });
   if (wr.error || W.view !== L) return;
@@ -770,13 +770,44 @@ const Card = KMCard.create({
   anki: (w, cur) => addToAnki(w, cur),
 });
 function addToAnki(w, cur) { const L = Card.line || W.view; return addCard({ kind: 'word', w, cur, wi: L && L.words ? L.words.indexOf(w) : -1 }, L); }
+// every card carries the sentence's AI breakdown (his rule); without one (AI not connected, error, only Google) ask first
+async function cardBd(L, si) {
+  const x = sentences(L)[si]; if (!x) return { bd: null };
+  const had = BDC.get(x.text);
+  if (had && !had.error && had.source !== 'google') return { bd: had };
+  if (S && S.bdBy === 'google') return { bd: had || null };
+  if (had) BDC.delete(x.text);
+  const r = await fetchBd(L, si);
+  if (!r.error && r.source !== 'google' && (r.translation || (r.chunks && r.chunks.length))) return { bd: r };
+  const why = r.error || r.aiError || 'The AI is not connected (only Google word by word worked).';
+  const fallback = !r.error ? r : null;
+  const ok = await askUser('Unable to create the AI breakdown', `${why}\n\nThe card would have ${fallback ? "only Google's word-by-word breakdown" : 'no breakdown'}. Kotoba Mine's AI companion tab must be open and connected.`, 'Make the card anyway', 'Cancel');
+  return ok ? { bd: fallback } : { cancel: true };
+}
+// a question in the window (no browser dialog): Enter = yes, Esc = no
+let askRes = null;
+function askUser(title, detail, yes, no) {
+  if (askRes) askRes(false);
+  return new Promise(res => {
+    let box = document.getElementById('askBox'); if (!box) { box = el('div'); box.id = 'askBox'; document.body.appendChild(box); }
+    box.textContent = '';
+    const b1 = el('button', 'yes', yes), b2 = el('button', null, no), acts = el('div', 'acts'); acts.append(b2, b1);
+    box.append(el('div', 'tt', title), el('div', 'dt', detail), acts);
+    askRes = v => { askRes = null; box.hidden = true; res(v); };
+    b1.onclick = () => askRes && askRes(true); b2.onclick = () => askRes && askRes(false);
+    box.hidden = false; b1.focus();
+  });
+}
+addEventListener('keydown', e => { if (!askRes) return; if (e.key === 'Escape') askRes(false); else if (e.key === 'Enter') askRes(true); else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
 // Kinds: word (from the dictionary card), chunk (breakdown row ＋), line (＋ Line: the whole line clozed)
 async function addCard(t, L = W.view) {
   if (!L || !L.text) return { error: 'No line.' };
   const ss = sentences(L);
   const si = t.kind === 'word' && t.wi != null && t.wi >= 0 ? sentAt(L, t.wi) : t.kind === 'chunk' && L.bdSi != null ? L.bdSi : focusSi(L);
   const sen = ss[si] || { w0: 0, w1: (L.words || []).length, text: L.text };
-  const words = (L.words || []).slice(sen.w0, sen.w1), bd = BDC.get(sen.text) || null;
+  const words = (L.words || []).slice(sen.w0, sen.w1);
+  const B = await cardBd(L, si); if (B.cancel) return { error: 'Cancelled', cancelled: true };
+  const bd = B.bd;
   let target = new Set(), card = { kind: t.kind };
   if (t.kind === 'word') {
     target = new Set(words.map((x, i) => x.content && (x.base || x.surface) === (t.w.base || t.w.surface) ? i : -1).filter(i => i >= 0));

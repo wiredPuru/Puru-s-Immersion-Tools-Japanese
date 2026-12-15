@@ -181,6 +181,10 @@
     .bd .lt output { min-width: 42px; text-align: center; color: #e9e9ee; font-variant-numeric: tabular-nums; }
     .bd .ltb { width: 22px; height: 20px; border-radius: 5px; border: 1px solid #44464f; background: #2c2d33; color: #eee; cursor: pointer; font: 13px/1 system-ui, sans-serif; padding: 0; }
     .bd .ltb:hover { background: #3a3b44; } .bd .ltb.rs { width: auto; padding: 0 6px; font-size: 11.5px; }
+    .ask { position: fixed; z-index: 7; transform: translate(-50%, -50%); width: min(420px, 92vw); box-sizing: border-box; pointer-events: auto; background: rgba(28,28,32,.98); color: #eee; border: 1px solid #5a3b3b; border-radius: 12px; box-shadow: 0 12px 36px rgba(0,0,0,.6); padding: 14px 16px 12px; font: 13px/1.45 system-ui, -apple-system, sans-serif; text-shadow: none; text-align: left; }
+    .ask[hidden] { display: none; } .ask .tt { font-weight: 700; font-size: 14.5px; color: #ffb4b4; margin-bottom: 6px; } .ask .dt { color: #c9cbd4; white-space: pre-line; overflow-wrap: anywhere; }
+    .ask .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .ask button { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 7px; font: 600 12.5px system-ui, sans-serif; padding: 5px 12px; cursor: pointer; } .ask button.yes { background: #1f4e86; border-color: #3a78c2; }
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
@@ -606,12 +610,57 @@
     } catch { return ''; } // a protected video gives no picture
   }
 
+  // ---------- a question on the video (no browser dialog): Enter = yes, Esc = no ----------
+  const askEl = el('div', 'ask'); askEl.hidden = true; root.appendChild(askEl);
+  let askRes = null;
+  function askUser(title, detail, yes, no) {
+    if (askRes) askRes(false);
+    clearTimeout(noteT); note.hidden = true;
+    return new Promise(res => {
+      askEl.textContent = '';
+      const b1 = el('button', 'yes', yes), b2 = el('button', null, no); b1.type = b2.type = 'button';
+      const acts = el('div', 'acts'); acts.append(b2, b1);
+      askEl.append(el('div', 'tt', title), el('div', 'dt', detail), acts);
+      askRes = v => { askRes = null; askEl.hidden = true; res(v); };
+      b1.onclick = () => askRes && askRes(true); b2.onclick = () => askRes && askRes(false);
+      const r = Y.video ? picRect(Y.video) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+      askEl.style.left = (r.left + r.width / 2) + 'px'; askEl.style.top = (r.top + r.height / 2) + 'px'; askEl.hidden = false; b1.focus();
+    });
+  }
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) askEl.addEventListener(t, e => e.stopPropagation());
+  addEventListener('keydown', e => { if (!askRes) return; if (e.key === 'Escape') { askRes(false); } else if (e.key === 'Enter') { askRes(true); } else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+
   // ---------- cards (through Kotoba Mine) ----------
   const forced = new Set();
   const plainWords = ws => (ws || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: false }));
-  async function addCard(h, cur) {
+  // every card carries the line's AI breakdown (his rule). No AI breakdown (AI not connected, error, only Google word by word):
+  // ask before making the card; in a batch ask once, and "make them anyway" covers the rest
+  async function cardBd(i, job) {
+    let bd = Y.bd.get(i);
+    if (bd && bd.source !== 'google') return { bd };
+    if (S.bdBy === 'google') return { bd: bd || null }; // you chose Google word by word, no AI
+    let r;
+    if (job && job.bdSkip) r = { error: job.bdErr };
+    else {
+      say('Getting the AI breakdown for the card…', 6000);
+      const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
+      r = await send({ type: 'mm-breakdown', sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
+      if (!r.error && (r.translation || (r.chunks && r.chunks.length))) { Y.bd.set(i, r); if (r.source !== 'google') return { bd: r }; }
+    }
+    const fallback = !r.error && r.source === 'google' ? r : (bd || null);
+    if (job && job.bdSkip) return { bd: fallback };
+    const why = r.error || r.aiError || 'The AI is not connected (only Google word by word worked).';
+    const n = job ? job.left : 1;
+    const ok = await askUser('Unable to create the AI breakdown', `${why}\n\nThe card${n > 1 ? 's' : ''} would have ${fallback ? 'only Google\'s word-by-word breakdown' : 'no breakdown'}. Kotoba Mine's AI companion tab must be open and connected.`,
+      n > 1 ? `Make all ${n} cards anyway` : 'Make the card anyway', 'Cancel');
+    if (!ok) { if (job) job.stop = true; return { cancel: true }; }
+    if (job) { job.bdSkip = true; job.bdErr = why; }
+    return { bd: fallback };
+  }
+  async function addCard(h, cur, opt = {}) {
     const i = h.i; if (i < 0 || !Y.cues[i]) return { error: 'No line.' };
     const ws = await wordsFor(i); if (!ws) return { error: 'No words.' };
+    const B = await cardBd(i, opt.job); if (B.cancel) return { error: 'Cancelled', cancelled: true };
     const w = h.w; cur = cur || { word: w.base || w.surface, reading: w.baseReading || '' };
     const target = ws.map((x, k) => x.content && (x.base || x.surface) === (w.base || w.surface) ? k : -1).filter(k => k >= 0);
     const ctx = async (from, to) => { const out = []; for (let k = from; k < to; k++) if (Y.cues[k]) { const x = await wordsFor(k); if (x && x.length) out.push(plainWords(x)); } return out; };
@@ -624,7 +673,7 @@
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
     const r = await send({ type: 'mm-anki', card: {
       kind: 'word', word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, meaning: '',
-      words: plainWords(ws), target, before, after, plain: c.text, translation: (Y.bd.get(i) || {}).translation || '', breakdown: Y.bd.get(i) || null,
+      words: plainWords(ws), target, before, after, plain: c.text, translation: (B.bd || {}).translation || '', breakdown: B.bd || null,
       audio: snd ? await wavURL(snd) : '', picture: pic, source: 'YouTube · ' + (Y.title || 'video'), force } });
     if (r.dup) { forced.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
     forced.delete(key);
@@ -730,7 +779,7 @@
       bdEl.appendChild(t);
     }
     row('N', d.nuance);
-    if (d.source === 'google') bdEl.appendChild(el('div', 'hint', 'Word by word from Google (no AI). Set up another breakdown in Kotoba Manga settings.'));
+    if (d.source === 'google') bdEl.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI). Set up another breakdown in Kotoba Manga settings.'));
     place();
     if (!cells.length) return;
     // the chunks get furigana, pitch colours, underlines and the hover dictionary, like the line
@@ -1207,7 +1256,7 @@
         x.ent.cues.length > 1 ? badge('×' + x.ent.cues.length, '', `Said in ${x.ent.cues.length} lines of this video`) : null].filter(Boolean));
       const queued = Y.queue.some(q => q.key === x.ent.key);
       const qb = btn(queued ? '✓ Queued' : '+ Queue', 'sb', b => { if (queueAdd(x.ent.key, x.i, x.k)) { b.textContent = '✓ Queued'; b.disabled = true; } }, 'Add to the Queue (W on a word does the same)'); qb.disabled = queued;
-      const cb = btn('Card', 'sb pri', async b => { b.disabled = true; b.textContent = 'Making…'; const r2 = await addCard({ i: x.i, k: x.k, w: Y.words.get(x.i)[x.k] }); b.disabled = false; b.textContent = r2.error ? (/Already in Anki/.test(r2.error) ? 'In Anki · again?' : 'Failed') : '✓ Added'; if (r2.error) b.title = r2.error; }, 'Make a card for this word from this line');
+      const cb = btn('Card', 'sb pri', async b => { b.disabled = true; b.textContent = 'Making…'; const r2 = await addCard({ i: x.i, k: x.k, w: Y.words.get(x.i)[x.k] }); b.disabled = false; b.textContent = r2.cancelled ? 'Card' : r2.error ? (/Already in Anki/.test(r2.error) ? 'In Anki · again?' : 'Failed') : '✓ Added'; if (r2.error) b.title = r2.error; }, 'Make a card for this word from this line');
       bs.append(qb, cb); top.append(tags, bs);
       const mean = el('div', 'mean'); mean.dataset.gk = x.ent.key; mean.dataset.gr = x.ent.w.baseReading || '';
       r.append(top, mean, lineNode(x.i, x.k)); list.appendChild(r);
@@ -1320,7 +1369,9 @@
       if (job.stop) break; n++;
       Y.qMsg = `Making card ${n} of ${items.length}: ${it.key}…`; renderQueue();
       const ws = await wordsFor(it.i), w = ws && ws[it.k];
-      const r = w && wkey(w) === it.key ? await addCard({ i: it.i, k: it.k, w }) : { error: 'That line has changed' };
+      job.left = items.length - n + 1;
+      const r = w && wkey(w) === it.key ? await addCard({ i: it.i, k: it.k, w }, null, { job }) : { error: 'That line has changed' };
+      if (r.cancelled) break;
       if (r.error && /Already in Anki/.test(r.error)) it.state = 'dup';
       else if (r.error) { it.state = 'err'; it.err = r.error; failed++; }
       else { made++; Y.queue.splice(Y.queue.indexOf(it), 1); histAdd(it); }
@@ -1328,7 +1379,7 @@
     }
     Y.qBusy = null;
     const dups = Y.queue.filter(q => q.state === 'dup').length;
-    Y.qMsg = `${job.stop ? 'Stopped. ' : 'Done: '}${made} card${made === 1 ? '' : 's'} made${failed ? `, ${failed} failed (hover "failed" for why)` : ''}${dups ? `, ${dups} already in Anki ("Make anyway" adds them)` : ''}.`;
+    Y.qMsg = `${job.stop ? 'Stopped. ' : 'Done: '}${job.bdSkip ? '(no AI breakdown) ' : ''}${made} card${made === 1 ? '' : 's'} made${failed ? `, ${failed} failed (hover "failed" for why)` : ''}${dups ? `, ${dups} already in Anki ("Make anyway" adds them)` : ''}.`;
     renderQueue(); if (curTab() === 'mine') renderMine();
   }
   function listenQueue() {
@@ -1561,7 +1612,7 @@
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase(), v = Y.video; let fn = null;
-    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
+    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.cancelled ? 'No card made' : r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
     else if (k === 'a' || k === 'd') fn = () => {
       const now = v.currentTime; let j = -1;
       if (k === 'd') j = Y.cues.findIndex(c => c.start > now + 0.05);
