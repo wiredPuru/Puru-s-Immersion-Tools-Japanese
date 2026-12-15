@@ -12,6 +12,7 @@ const DEFAULTS = {
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
+  ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -31,7 +32,12 @@ async function ensureOffscreen() {
 }
 async function off(msg) {
   await ensureOffscreen();
-  const r = await chrome.runtime.sendMessage({ ...msg, target: 'offscreen' });
+  let r;
+  // a page made a moment ago may not be listening yet: try again for a little while
+  for (let i = 0; ; i++) {
+    try { r = await chrome.runtime.sendMessage({ ...msg, target: 'offscreen' }); break; }
+    catch (e) { if (i >= 20 || !/Receiving end does not exist/.test(e.message)) throw e; await new Promise(res => setTimeout(res, 150)); }
+  }
   if (r && r.error) throw new Error(r.error);
   return r;
 }

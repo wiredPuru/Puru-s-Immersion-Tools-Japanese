@@ -106,6 +106,19 @@
   <p class="hint">Keys on the Game window page: ← / → older / newer line · ↑ or B breakdown · A hear the line · M record / stop (Manual) · I hide / show the picture · R read again · P pause. On a shared tab: B breakdown beside the text.</p>
 </fieldset>
 
+<fieldset id="youtube"><legend>YOUTUBE</legend>
+  <label class="row">Japanese subtitles over YouTube videos <input type="checkbox" id="ytOn"></label>
+  <label class="row">Use auto-generated Japanese when there are no others <input type="checkbox" id="ytAuto"></label>
+  <label class="row">Use auto-translated Japanese when there's no Japanese at all <input type="checkbox" id="ytTranslate"></label>
+  <label class="row">Furigana <select id="ytFuri"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
+  <label class="row">Underline new / learning words <input type="checkbox" id="ytUnderline"></label>
+  <label class="row">Pause while the mouse is on the subtitles <input type="checkbox" id="ytPause"></label>
+  <label class="row">Subtitle size <span><input type="number" id="ytSize" min="50" max="250" step="10"> %</span></label>
+  <label class="row">Line audio on cards <select id="ytAudio"><option value="line">The line</option><option value="off">Off</option></select></label>
+  <label class="row">Card picture <select id="ytPic"><option value="frame">The video frame</option><option value="none">None</option></select></label>
+  <p class="hint">On a YouTube video: 字 in the player bar shows / hides them · hover a word for the dictionary · Q card · A / D previous / next line · S replay the line. Lines before / after on cards: as in Game window.</p>
+</fieldset>
+
 <fieldset id="cards"><legend>CARDS (KOTOBA MINE)</legend>
   <div id="cardTypes" class="ct"></div>
   <p class="hint">Which cards each add makes, and their decks. Same setting as Kotoba Mine › Settings › Cards. 🎧 = only when the line has voice (share a Chrome tab with its audio).</p>

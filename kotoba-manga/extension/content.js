@@ -879,6 +879,7 @@
   }
   window.addEventListener('keydown', e => {
     if (!S || editable(e.composedPath()[0] || e.target)) return;
+    if (globalThis.__kmgYtOwns && globalThis.__kmgYtOwns(e)) return; // YouTube subtitles on: Q / A / D / S are theirs (yt.js)
     const K = S.keys; let handled = true;
     if (matches(e, K.run)) runAll();
     else if (matches(e, K.draw)) setDrawing(!state.drawing);

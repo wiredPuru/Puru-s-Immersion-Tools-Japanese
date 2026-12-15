@@ -131,6 +131,24 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## YouTube subtitles, 1.11.0
+Japanese subtitles you can mine, right on YouTube (his ask: mine YouTube videos with Kotoba Mine; he turns Migaku off while using it).
+- **Which subtitles**: the video's own captions. Japanese written by a person first; else **auto-generated Japanese** (on by default,
+  popup → YOUTUBE); else, if you turn it on, another language **auto-translated to Japanese**. A note at the top says which one.
+  The captions come from what YouTube's player downloads (`yt-hook.js` in the page passes them on); when a plain request comes back
+  empty (YouTube signs its own requests), the player is asked to load the Japanese track, and YouTube's own caption box is hidden.
+- **Over the video**: our line with furigana on words you don't know and an orange / blue underline on new / learning words
+  (from Kotoba Mine). Hover a word → the Kotoba Mine card (pitch, dictionaries, audio, Known / Learning, ＋ Anki). Moving the mouse
+  onto the line pauses the video; moving away plays on. Works in full screen. **字** in the player bar hides / shows it.
+- **Cards**: Q on a hovered word (or ＋ Anki on the card) → a Kotoba Mine card with the line, its audio and a picture of the frame,
+  your card types and decks, and lines before / after (Game window setting). The audio is kept from the video's sound as it plays
+  (last ~2 minutes); a line you haven't heard yet is played once to record it, then the video goes back.
+- **Keys** (only while our subtitles are on, so Kotoba Manga's S = draw waits): Q card · A / D previous / next line · S replay the line.
+- Settings (popup → YOUTUBE): on / off, auto-generated, auto-translated, furigana, underline, pause on hover, size, line audio, picture.
+- Not tested on real YouTube (the cloud can't reach it): `test/youtube.js` uses a fake watch page with YouTube's caption format
+  (json3, auto-generated "append" events), an empty plain request and the player's signed one. Protected videos (films, some
+  Premium) give no picture or audio. Next: side panel (transcript, breakdown, best lines) and YouTube time in the tracker.
+
 ## How it works
 - **OCR**: `onnx-community/manga-ocr-base-ONNX` (8-bit encoder + decoder) run with onnxruntime-web (WASM, multi-threaded) in an
   offscreen page; vocab from `kha-white/manga-ocr-base`. Same preprocessing and greedy decoding as manga-ocr. "Full precision" = fp32 (460 MB).
@@ -143,4 +161,4 @@ Not tested against a real game yet: tests use a canvas "game" with a fake voice 
 `extension/` (manifest, background.js, offscreen.js/html, content.js, overlay.css, card.css from Kotoba Everywhere, popup, lib/, dict/),
 `watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by content.js and watch.js),
 `test/run.js` (Playwright end-to-end with a tiny fake model; real model checked only for file names and inputs),
-`test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 34 checks), `test/env.js` (paths, fake model server).
+`test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 34 checks), `yt.js` + `yt-hook.js` + `test/youtube.js` (YouTube subtitles), `test/env.js` (paths, fake model server).
