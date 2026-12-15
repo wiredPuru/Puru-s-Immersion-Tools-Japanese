@@ -860,7 +860,7 @@ function lineMatches(i, q) {
 }
 function lineKept(i) {
   const f = lineFilter(), m = S.mine, q = (S.txQuery || '').trim();
-  const ok = f === 'all' || (m && (f === 'known' ? m.knownLines.has(i) : m.i1.has(i)));
+  const ok = f === 'all' || (m && (f === 'known' ? m.knownLines : f === 'learning' ? m.learnLines : f === 'anki' ? m.ankiLines : m.i1).has(i));
   return !!ok && lineMatches(i, q);
 }
 function applyLineFilter() {
@@ -879,9 +879,12 @@ function applyLineFilter() {
   if (f === 'all' && !q) { note?.remove(); return; }
   if (!note) { note = document.createElement('div'); note.className = 'filter-note'; box.prepend(note); }
   const hits = q ? box.querySelectorAll('.cue.keep').length : 0;
-  note.textContent = q ? `${hits} line${hits === 1 ? '' : 's'} with “${q}”${f === 'known' ? ' (known lines)' : f === 'i1' ? ' (i+1 lines)' : ''}.`
+  const pl = n => `${n} line${n === 1 ? '' : 's'}`;
+  note.textContent = q ? `${pl(hits)} with “${q}”${({ known: ' (known lines)', i1: ' (i+1 lines)', learning: ' (learning words)', anki: ' (words in Anki)' })[f] || ''}.`
     : !m ? 'Sync Migaku (or Anki) first so I know which words you know.'
     : f === 'known' ? `${m.knownLines.size} lines where you know every word.${S.settings.lineTest ? ' Read each one, then click Check to see the English.' : ''}`
+    : f === 'learning' ? `${pl(m.learnLines.size)} with a word you're learning (blue underline).`
+    : f === 'anki' ? (Migaku.ankiMeta ? `${pl(m.ankiLines.size)} with a word that has an Anki card.` : 'Sync Anki first (Settings → Migaku / Anki) so I know which words have cards.')
     : `${m.i1.size} lines with exactly one new word.`;
 }
 // ---------- play in a row: the known / i+1 lines of the transcript, one after another ----------
@@ -995,7 +998,7 @@ function renderTranscript() {
 function highlightTranscript(i) {
   const box = $('#transcript');
   const gap = i < 0;
-  if (gap) i = S.cues.length ? Subs.activeIndex(S.cues, subTime()) : -1;
+  if (gap) i = S.cues.length ? Math.max(0, Subs.activeIndex(S.cues, subTime())) : -1;
   const old = box.querySelector('.cue.active');
   if (old && +old.dataset.i === i) { old.classList.toggle('gap', gap); return; }
   old?.classList.remove('active', 'gap');
@@ -1967,7 +1970,7 @@ function analyzeEpisode() {
   const countLearning = S.settings.mineLearning;
   const want = targetLength();
   let known = 0, learning = 0, total = 0;
-  const words = new Map(), lines = [];
+  const words = new Map(), lines = [], learnLines = new Set(), ankiLines = new Set();
   S.cues.forEach((c, i) => {
     const ws = wordsFor(i) || [];
     const sts = cueStatus(i) || [];
@@ -1978,6 +1981,9 @@ function analyzeEpisode() {
       if (!st) return;
       if (k > 0 && ws.keys[k] === ws.keys[k - 1] && sts[k - 1] === st) return; // rest of a compound
       content++; total++;
+      // 0.40.2 (his ask): lines to review the words you study: a word you're learning / a word with an Anki card
+      if (st === 'LEARNING') learnLines.add(i);
+      if (st !== 'IGNORED' && (Migaku.ankiInfo(ws.keys[k]) || Migaku.ankiInfo(wordKey(w)))) ankiLines.add(i);
       if (st === 'KNOWN' || st === 'IGNORED') { known++; return; }
       if (st === 'LEARNING') { learning++; if (countLearning) return; }
       solid = false;
@@ -2008,7 +2014,7 @@ function analyzeEpisode() {
     if (best) list.push({ ...e, best });
   }
   list.sort((a, b) => (a.best.n === 1 ? 0 : 1) - (b.best.n === 1 ? 0 : 1) || b.count - a.count || b.best.score - a.best.score);
-  S.mine = { list, i1, known, learning, total, want, knownLines, spoken, lines };
+  S.mine = { list, i1, known, learning, total, want, knownLines, spoken, lines, learnLines, ankiLines };
   S.mineRanks = null;
   updateCompChip();
   if (S.settings.skipNoise) noiseAuto();
@@ -6073,7 +6079,13 @@ function setSync(on) {
   S.sync = on;
   const b = $('#syncBtn'); b.classList.toggle('on', on); b.innerHTML = '⟳<span class="sync-word"> ' + (on ? 'Synced' : 'Sync') + '</span>';
   b.title = on ? 'Following the video. Scrolling or clicking a line turns this off.' : 'Click to follow the video again';
-  if (on) { const el = $('#transcript .cue.active'); if (el) syncScroll(el); }
+  if (on) { // jump straight there (a filtered-out line: the nearest line shown before it)
+    let el = $('#transcript .cue.active');
+    if (!el) { highlightTranscript(activeCue()); el = $('#transcript .cue.active'); }
+    let t = el; while (t && (!t.classList.contains('cue') || t.offsetParent === null)) t = t.previousElementSibling;
+    if (!t) { t = el; while (t && (!t.classList.contains('cue') || t.offsetParent === null)) t = t.nextElementSibling; }
+    if (t) syncScroll(t, true);
+  }
 }
 $('#syncBtn').onclick = () => setSync(!(S.sync !== false));
 {

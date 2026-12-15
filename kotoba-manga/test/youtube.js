@@ -439,11 +439,38 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     return bad; });
   ok(!txOv.length, 'transcript tools: nothing overlaps, nothing sticks out', txOv.join(', '));
   await txDo('.ro summary', 'n.click();'); await sleep(200);
-  await txDo('.tst', 'n.click();'); await setFilter('all'); await sleep(300);
+  await txDo('.tst', 'n.click();');
+  // Learning words (何 became Learning when its card was made) and Words in Anki (Kotoba Mine's Anki sync)
+  await setFilter('learning');
+  for (let i = 0; i < 20; i++) { await sleep(200); x0 = await TX(); if (/learning/.test(x0.note)) break; }
+  ok(x0.shown.length === 2 && /何/.test(x0.shown[0]) && !x0.shown.some(t => /猫/.test(t)) && /2 lines with a word you're learning/.test(x0.note) && /Play in a row/.test(x0.run), 'Learning words: the lines with 何 and 雨 (cards made earlier), not the known line; Play in a row offered', JSON.stringify(x0));
+  await setFilter('anki'); await sleep(400); x0 = await TX();
+  ok(x0.shown.length === 0 && /No words here have an Anki card/.test(x0.note), 'Words in Anki: none before Kotoba Mine knows any', JSON.stringify(x0));
+  await kmSW.evaluate(async () => chrome.storage.local.set({ ankiWords: [['雨', 'LEARNING', 3, 0]], ankiMeta: { at: Date.now() } }));
+  await mgSW.evaluate(() => { knownP = null; broadcast({ type: 'mm-known-changed' }); });
+  for (let i = 0; i < 30; i++) { x0 = await TX(); if (x0.shown.length === 1) break; await sleep(200); }
+  ok(x0.shown.length === 1 && /雨/.test(x0.shown[0]) && /1 line with a word that has an Anki card/.test(x0.note), 'Words in Anki: the line with 雨 after the Anki sync', JSON.stringify(x0));
+  await yt.screenshot({ path: T + 'shot_yt_tx_anki.png' });
+  await setFilter('all'); await sleep(300);
+  // where we are: always one line highlighted (between lines: the last one said), Sync jumps there at once
+  const HL = () => yt.evaluate(() => { const t = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx'), rows = t.querySelector('.rows'), c = [...t.querySelectorAll('.r.cur')];
+    return { cur: c.map(r => +r.dataset.i), gap: c.map(r => r.classList.contains('gap')), top: rows.scrollTop, want: c[0] ? Math.min(rows.scrollHeight - rows.clientHeight, Math.max(0, (c[0].previousElementSibling || c[0]).offsetTop - 4)) : -1 }; });
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 0.3; }); await sleep(400);
+  let hl = await HL();
+  ok(hl.cur.length === 1 && hl.cur[0] === 0, 'before the first line: line 1 is highlighted', JSON.stringify(hl));
+  await yt.evaluate(() => { document.querySelector('video').currentTime = 7.6; }); await sleep(400); hl = await HL();
+  ok(hl.cur.length === 1 && hl.cur[0] === 1 && hl.gap[0], 'between lines: the line just said stays highlighted (lighter)', JSON.stringify(hl));
+  await yt.evaluate(() => { document.querySelector('video').currentTime = 8.5; }); await sleep(400); hl = await HL();
+  ok(hl.cur.length === 1 && hl.cur[0] === 2 && !hl.gap[0], 'a line playing: that line', JSON.stringify(hl));
+  await txDo('.rows', "n.style.maxHeight = '60px';"); // small, so the list scrolls
   await txDo('.sync', 'n.click();'); await sleep(200);
   ok(!/Synced/.test((await TX()).sync), 'Sync button turns following off');
-  await txDo('.sync', 'n.click();'); await sleep(200);
-  ok(/Synced/.test((await TX()).sync), 'and on again');
+  await txDo('.rows', 'n.scrollTop = 0;'); await sleep(100);
+  await txDo('.sync', 'n.click();'); hl = await HL();
+  ok(/Synced/.test((await TX()).sync) && hl.want > 0 && Math.abs(hl.top - hl.want) < 6, 'Sync jumps to the line at once (no smooth scroll)', JSON.stringify(hl));
+  await setFilter('known'); await sleep(300); hl = await HL();
+  ok(hl.cur.length === 1 && hl.cur[0] === 1, 'filtered list: the nearest line shown before it is highlighted', JSON.stringify(hl));
+  await setFilter('all'); await txDo('.rows', "n.style.maxHeight = '';"); await sleep(200);
   await yt.keyboard.press('g'); await sleep(300);
 
   // tracker: time watched with these subtitles, words of the lines that played, lookups and cards → Kotoba Mine's tracker

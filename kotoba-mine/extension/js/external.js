@@ -37,7 +37,8 @@ const KMExt = (() => {
       const fd = (await DictDB.freqDicts())[0];
       if (fd && fd.mode !== 'occurrence-based') { const m = await DictDB.freqRanks(fd.title, words.map(w => w[0])); freq = Object.fromEntries(m); }
     } catch {}
-    return { words, freq, stamp, synced: { migaku: st.migakuMeta ? st.migakuMeta.at : null, anki: st.ankiMeta ? st.ankiMeta.at : null } };
+    const anki = (st.ankiWords || []).map(x => x[0]).filter(Boolean); // 0.40.2: words with an Anki card (Kotoba Manga's "Words in Anki" filter)
+    return { words, freq, stamp, anki, synced: { migaku: st.migakuMeta ? st.migakuMeta.at : null, anki: st.ankiMeta ? st.ankiMeta.at : null } };
   }
 
   async function lookup({ word, reading, verbOrAdj }) {

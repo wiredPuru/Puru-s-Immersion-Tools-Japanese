@@ -23,7 +23,7 @@
     en: [], enTrack: null, enMap: new Map(),            // the English line (1.12.0)
     stopAt: null, ap: -1, apDone: -1,                   // stop at a line's end · pause after each line
     prime: null, primeDone: -1, primeMax: -1, primeBack: null, primeOwnSeek: false, // prime listening
-    run: null, txQuery: '', sync: true };               // transcript: play in a row, search, follow the video
+    run: null, txQuery: '', sync: true, inAnki: new Set() };               // transcript: play in a row, search, follow the video
   window.__kmgYt = Y;      // for tests
 
   // ---------- captions ----------
@@ -127,7 +127,7 @@
     const ask = [], at = [];
     ws.forEach((w, k) => { if (w.content) { ask.push([w.base, w.baseReading || '']); at.push(k); } });
     const out = ws.map(() => null);
-    if (ask.length) { const r = await send({ type: 'mm-status', words: ask }); if (r.statuses) r.statuses.forEach((st, n) => { out[at[n]] = st || 'NEW'; }); }
+    if (ask.length) { const r = await send({ type: 'mm-status', words: ask }); if (r.statuses) r.statuses.forEach((st, n) => { out[at[n]] = st || 'NEW'; }); (r.anki || []).forEach((a, n) => { if (a) Y.inAnki.add(ask[n][0]); }); }
     Y.stats.set(i, out);
     return out;
   }
@@ -217,7 +217,7 @@
     .tx .cen { color: #9cc7ff; font-size: 13px; line-height: 1.4; }
     .tx .lk { background: none; border: 0; color: #8fc3ff; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
     .tx .r { display: flex; gap: 8px; align-items: baseline; padding: 5px 12px 5px 10px; border-left: 3px solid transparent; cursor: pointer; }
-    .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; }
+    .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; } .tx .r.cur.gap { background: rgba(76,157,255,.07); }
     .tx .t { flex: 0 0 auto; color: #8b8d99; font-size: 11.5px; font-variant-numeric: tabular-nums; min-width: 34px; }
     .tx .j { flex: 1 1 auto; min-width: 0; font: 600 16px/1.75 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow-wrap: anywhere; }
     .tx .j rt { font-size: .55em; font-weight: 500; }
@@ -401,7 +401,7 @@
   }
   async function setCur(i) {
     if (i === Y.cur) return;
-    Y.cur = i; hover = null; txFollow(i);
+    Y.cur = i; hover = null; txFollow();
     if (!bdEl.hidden && i >= 0 && i !== bdFor) showBd(i, null);
     if (!(Card && Card.open && (Card.hovered || pinned))) { Card && Card.hide(); pinned = false; }
     if (i < 0) { render(); return; }
@@ -416,7 +416,7 @@
   function tick() {
     if (dead) return;
     const v = Y.video;
-    if (v && Y.cues.length && Y.on) { mount(); const i = cueAt(v.currentTime); if (i !== Y.cur) setCur(i); place(); }
+    if (v && Y.cues.length && Y.on) { mount(); const i = cueAt(v.currentTime); if (i !== Y.cur) setCur(i); else if (i < 0 && txBuilt && !txEl.hidden && txHere() !== Y.txAt) txFollow(); place(); }
     requestAnimationFrame(tick);
   }
   setInterval(() => { if (document.hidden && Y.video && Y.cues.length) setCur(cueAt(Y.video.currentTime)); }, 500); // rAF stops in background tabs
@@ -673,6 +673,7 @@
           const list = [...keys.values()], r = list.length ? await send({ type: 'mm-status', words: list }) : { statuses: [] };
           if (my !== loading || !r.statuses) return;
           const st = new Map(list.map((x, n) => [x[0] + '|' + x[1], r.statuses[n] || 'NEW']));
+          (r.anki || []).forEach((a, n) => { if (a) Y.inAnki.add(list[n][0]); }); // words with an Anki card (Kotoba Mine 0.40.2+)
           for (const i of need) Y.stats.set(i, (Y.words.get(i) || []).map(w => w.content ? st.get(w.base + '|' + (w.baseReading || '')) || 'NEW' : null));
         }
         if (S.ytPitch !== 'off') { const miss = Y.cues.findIndex((c, i) => Y.words.get(i) && !Y.pitch.has(i)); if (miss >= 0) await pitchFor(miss); }
@@ -750,7 +751,13 @@
     return !n ? '' : !unk ? 'ok' : unk === 1 ? 'i1' : '';
   }
   // the filter (All / Known lines / i+1 lines) and the search: Japanese, its reading in kana, or the English
-  const lineFilter = () => ['known', 'i1'].includes(S.ytLineFilter) ? S.ytLineFilter : 'all';
+  const lineFilter = () => ['known', 'i1', 'learning', 'anki'].includes(S.ytLineFilter) ? S.ytLineFilter : 'all';
+  // lines to review what you study: a word you're learning / a word that has an Anki card
+  function lineHas(i, kind) {
+    const ws = Y.words.get(i); if (!ws || !Y.stats.has(i)) return false;
+    const st = effList(i);
+    return ws.some((w, k) => w.content && st[k] && st[k] !== 'IGNORED' && (kind === 'learning' ? st[k] === 'LEARNING' : Y.inAnki.has(w.base || w.surface)));
+  }
   function lineMatches(i, q) {
     if (!q) return true;
     const c = Y.cues[i]; if (!c) return false;
@@ -759,7 +766,10 @@
     if (ws && ws.map(w => JA.kataToHira(w.reading || w.surface)).join('').includes(h)) return true;
     const en = enFor(i); return !!en && en.toLowerCase().includes(q.toLowerCase());
   }
-  function lineKept(i) { const f = lineFilter(), mk = f === 'all' ? '' : lineMark(i); return (f === 'all' || (f === 'known' ? mk === 'ok' : mk === 'i1')) && lineMatches(i, (Y.txQuery || '').trim()); }
+  function lineKept(i) {
+    const f = lineFilter(), ok = f === 'all' || (f === 'learning' || f === 'anki' ? lineHas(i, f) : lineMark(i) === (f === 'known' ? 'ok' : 'i1'));
+    return ok && lineMatches(i, (Y.txQuery || '').trim());
+  }
   function txRow(i) {
     const r = el('div', 'r'); r.dataset.i = i;
     const j = el('div', 'j'); j.lang = 'ja'; const ws = Y.words.get(i);
@@ -789,8 +799,8 @@
     const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Transcript'), el('div', 'sub', `${Y.track ? Y.track.how : ''} · ${Y.cues.length} lines${Y.enTrack ? ' · ' + Y.enTrack.how : ''}`), sync);
     // the filter row: like Kotoba Mine's transcript
     const tb = el('div', 'tb');
-    const sel = el('select', 'flt'); sel.title = 'Show all lines, only lines where you know every word (to test your reading), or i+1 lines';
-    for (const [v, t] of [['all', 'All lines'], ['known', 'Known lines'], ['i1', 'i+1 lines']]) { const o = el('option', null, t); o.value = v; sel.appendChild(o); }
+    const sel = el('select', 'flt'); sel.title = 'Show all lines, lines where you know every word (to test your reading), i+1 lines, or lines with a word you are learning / a word that has an Anki card (to review them)';
+    for (const [v, t] of [['all', 'All lines'], ['known', 'Known lines'], ['i1', 'i+1 lines'], ['learning', 'Learning words'], ['anki', 'Words in Anki']]) { const o = el('option', null, t); o.value = v; sel.appendChild(o); }
     sel.value = lineFilter(); sel.onchange = () => { S.ytLineFilter = sel.value; setS({ ytLineFilter: sel.value }); applyFilter(); };
     const q = el('input', 'q'); q.type = 'search'; q.placeholder = 'Search lines'; q.autocomplete = 'off'; q.value = Y.txQuery || '';
     q.title = 'Search the transcript: Japanese, kana reading or English. Enter plays the first match, Esc clears.';
@@ -848,12 +858,14 @@
     if (Y.run && (Y.run.filter !== S.ytLineFilter || Y.run.q !== Y.txQuery)) endRun();
     let hits = 0; txRowsEl.querySelectorAll('.r').forEach(r => { const k = lineKept(+r.dataset.i); r.classList.toggle('out', !k); if (k) hits++; });
     txNoteEl.hidden = f === 'all' && !q;
-    txNoteEl.textContent = q ? `${hits} line${hits === 1 ? '' : 's'} with “${q}”${f === 'known' ? ' (known lines)' : f === 'i1' ? ' (i+1 lines)' : ''}.`
+    const pl = n => `${n} line${n === 1 ? '' : 's'}`;
+    txNoteEl.textContent = q ? `${pl(hits)} with “${q}”${({ known: ' (known lines)', i1: ' (i+1 lines)', learning: ' (learning words)', anki: ' (words in Anki)' })[f] || ''}.`
       : !m.ready ? 'Counting which words you know…'
       : f === 'known' ? `${m.full} line${m.full === 1 ? '' : 's'} where you know every word.${S.ytLineTest ? ' Read each one, then click Check to see the English.' : ''}`
-      : f === 'i1' ? `${m.i1} line${m.i1 === 1 ? '' : 's'} with exactly one new word.` : '';
-    // a filtered list follows the video only when the line playing is in it
-    txFollow(Y.cur);
+      : f === 'i1' ? `${m.i1} line${m.i1 === 1 ? '' : 's'} with exactly one new word.`
+      : f === 'learning' ? `${pl(hits)} with a word you're learning (blue underline).`
+      : f === 'anki' ? (Y.inAnki.size ? `${pl(hits)} with a word that has an Anki card.` : 'No words here have an Anki card (Kotoba Mine 0.40.2 or newer knows them after its Anki sync).') : '';
+    txFollow(true);
   }
   function txRefresh() {
     if (txBuilt && !txEl.hidden) {
@@ -865,23 +877,34 @@
   function setSync(on) {
     Y.sync = !!on;
     const b = txEl.querySelector('.sync'); if (b) { b.classList.toggle('on', Y.sync); b.textContent = Y.sync ? '⟳ Synced' : '⟳ Sync'; b.title = Y.sync ? 'Following the video. Scrolling or clicking a line turns this off.' : 'Click to follow the video again'; }
-    if (Y.sync) txFollow(Y.cur, true);
+    if (Y.sync) txFollow(true);
   }
-  function txFollow(i, now) {
-    if (txEl.hidden || !txRowsEl) return;
-    const old = txRowsEl.querySelector('.r.cur');
+  // where we are: the line playing, else (between lines) the last one that started; in a filtered list the nearest line shown before it
+  const cueBefore = t => { const c = Y.cues; let lo = 0, hi = c.length - 1, at = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (c[m].start <= t) { at = m; lo = m + 1; } else hi = m - 1; } return at; };
+  function txHere() {
+    if (!Y.cues.length) return -1;
+    let i = Y.cur >= 0 ? Y.cur : Math.max(0, cueBefore(Y.video ? Y.video.currentTime : 0));
+    if (lineKept(i)) return i;
+    for (let j = i - 1; j >= 0; j--) if (lineKept(j)) return j;
+    for (let j = i + 1; j < Y.cues.length; j++) if (lineKept(j)) return j;
+    return -1;
+  }
+  // now = jump at once (Sync pressed, list opened or filtered); else a smooth scroll when the line changes
+  function txFollow(now) {
+    if (txEl.hidden || !txRowsEl || !txBuilt) return;
+    const i = txHere(), old = txRowsEl.querySelector('.r.cur');
     if (old && +old.dataset.i !== i) old.classList.remove('cur');
-    const r = i >= 0 && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (!r) return;
-    r.classList.add('cur');
-    if (!Y.sync || r.classList.contains('out')) return;
-    let t = r.previousElementSibling; while (t && t.classList.contains('out')) t = t.previousElementSibling; t = t || r;
+    const r = i >= 0 && txRowsEl.querySelector(`.r[data-i="${i}"]`); Y.txAt = i; if (!r) return;
+    r.classList.add('cur'); r.classList.toggle('gap', Y.cur !== i);
+    if (!Y.sync) return;
+    let t = r.previousElementSibling; while (t && t.classList.contains('out') && txEl.classList.contains('filtered')) t = t.previousElementSibling; t = t || r;
     const want = Math.max(0, t.offsetTop - 4);
     if (Math.abs(txRowsEl.scrollTop - want) > 4) txRowsEl.scrollTo({ top: want, behavior: now ? 'auto' : 'smooth' });
   }
   function panels() {
     const show = Y.on && Y.cues.length > 0;
     if (show && S.ytTranscript) {
-      if (!txBuilt || txEl.hidden) { txEl.hidden = false; Y.sync = txEl.__wasOpen ? Y.sync : true; txEl.__wasOpen = true; buildTx(); txFollow(Y.cur, true); }
+      if (!txBuilt || txEl.hidden) { txEl.hidden = false; Y.sync = txEl.__wasOpen ? Y.sync : true; txEl.__wasOpen = true; buildTx(); txFollow(true); }
       else { // a setting changed (here or in the popup): the controls follow
         const set = (sel, prop, v) => { const n = txEl.querySelector(sel); if (n && n[prop] !== v) n[prop] = v; };
         set('.sk', 'checked', S.ytNoiseAI !== false); set('.tst', 'checked', !!S.ytLineTest);
@@ -1212,7 +1235,7 @@
     if (my !== loading || !info) return;
     if (info.videoId === Y.vid && Y.cues.length) return;
     Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = info.channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
-    Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear();
+    Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear(); Y.inAnki.clear();
     hookVideo(v);
     recStop();
     const t = pickTrack(info.tracks || [], info.canTranslate);
@@ -1252,6 +1275,6 @@
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
   let setSeq = 0; // quick changes (E E E): only the newest read counts, an older answer arriving late must not undo it
   chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
-  chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
+  chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); Y.inAnki.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();

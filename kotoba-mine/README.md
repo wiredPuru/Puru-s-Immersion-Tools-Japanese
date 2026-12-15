@@ -393,6 +393,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.40.2 — Learning words / Words in Anki filters, Sync jumps
+
+Transcript filter adds **Learning words** (lines with a word you're learning) and **Words in Anki** (lines with a word that has an Anki card; needs the Anki sync). Play in a row works on both, so you can listen to the lines of the words you're reviewing. The Sync button now jumps to the current line at once (also to the nearest shown line when the current one is filtered out), and before the first line line 1 is highlighted. `km-known` also returns `anki` (forms with Anki cards) for Kotoba Manga's YouTube filter. Test: `test/txfilters.js`.
+
 ## 0.40.1 — Open in Anki for Kotoba Manga
 
 `km-anki-find` {word} → {mine, other} and `km-anki-open` {word} (Anki's browser on those notes) for Kotoba Manga's pop-up "Open in Anki ↗" button. Same search as this player's pop-up (`Anki.findWord`); nothing when Settings "Check Anki" is off.

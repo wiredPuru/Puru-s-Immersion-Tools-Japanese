@@ -74,6 +74,7 @@ async function knownMap() {
   knownP = km({ type: 'km-known' }, 30000).then(r => {
     const m = new Map();
     for (const [form, status, reading] of r.words || []) { m.set(form, status); if (reading && !m.has(reading)) m.set('r:' + reading, status); }
+    for (const f of r.anki || []) m.set('a:' + f, true); // words with an Anki card (Kotoba Mine 0.40.2+)
     return m;
   }).catch(e => { knownP = null; throw e; });
   return knownP;
@@ -271,7 +272,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-words': return go(off({ type: 'mo-words', texts: msg.texts }));
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
-    case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null) })).catch(e => ({ statuses: null, error: e.message })));
+    case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null), anki: msg.words.map(([b]) => !!m.get('a:' + b)) })).catch(e => ({ statuses: null, error: e.message })));
     case 'mm-noise': return go(noiseAI(msg));
     case 'mm-sub-style': return go(km({ type: 'km-sub-style' }, 4000).catch(e => ({ error: e.message })));
     case 'mm-pitch': return go(km({ type: 'km-pitch', words: msg.words }).catch(e => ({ patterns: null, error: e.message })));

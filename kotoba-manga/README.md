@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Learning words / Words in Anki filters, Sync, 1.12.2
+
+His asks: filter the transcript to lines with words he is reviewing, and "Sync should jump to that part of the transcript at once, and something should always be highlighted". The YouTube transcript filter (G) now also has **Learning words** (a word with Learning status, blue underline) and **Words in Anki** (a word with a card in Anki, from Kotoba Mine 0.40.2's Anki sync: `km-known` returns `anki`, `mm-status` returns `anki` per word, kept in `Y.inAnki`). Play in a row works on them like the other filters. Sync now jumps straight to the line (no smooth scroll) and a line is always highlighted: the one playing, between lines the one just said (lighter, `.r.cur.gap`), before the first line line 1, and in a filtered list the nearest line shown before it (`txHere`). Test: `test/youtube.js`.
+
 ## Open in Anki on the pop-up, 1.12.1
 
 His ask: an "Open in Anki ↗" button for words that already have cards. The dictionary pop-up (YouTube, manga pages, Game window, game layer) asks Kotoba Mine 0.40.1 (`km-anki-find`, same search as Kotoba Mine's own pop-up: Kotoba Mine notes with that Word, or any note containing it) and shows the button when Anki has some; it opens Anki's browser on them (`km-anki-open`). It also appears right after you make a card (＋ Anki or Q). Off when Kotoba Mine's "Check Anki" setting is off. Test: `test/youtube.js`.
