@@ -164,7 +164,7 @@
     const hit = wordAt(e.target); if (!hit) return;
     clearTimeout(overT); overLast = hit; Card.cancelHide();
     if (pinned) return;
-    if (S && S.vnHover === 'shift') { if (e.shiftKey) open(hit); } else overT = setTimeout(() => open(hit), 120);
+    if (S && S.vnHover === 'shift') { if (e.shiftKey) open(hit); } else overT = Card.intent(hit.s, () => open(hit), 120, e);
   });
   textHost.addEventListener('mouseout', () => { clearTimeout(overT); if (!pinned && Card.open && !Card.hovered) Card.hideLater(); });
   // the video player must not get clicks meant for a word (play / pause / seek)

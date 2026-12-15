@@ -258,6 +258,10 @@ const KMExt = (() => {
     switch (msg && msg.type) {
       case 'km-hello': return { ok: true, version: chrome.runtime.getManifest().version };
       case 'km-known': return known();
+      case 'km-sub-style': { // Kotoba Manga's YouTube subtitles look like the player's: size, height, shadow, dark box
+        const s = (await chrome.storage.local.get('settings')).settings || {};
+        return { subSize: +s.subSize || 34, subBottom: s.subBottom != null ? +s.subBottom : 7, subShadow: s.subShadow != null ? +s.subShadow : 4, subBox: +s.subBox || 0 };
+      }
       case 'km-lookup': return lookup(msg);
       case 'km-audio': return audio(msg);
       case 'km-pitch': { // [[word, reading, verbOrAdj]] -> [pattern|null]

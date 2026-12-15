@@ -829,13 +829,13 @@
     if (w.closest('.modal')) {
       const it = modal.words[+w.dataset.k]; if (!it) return;
       Card.cancelHide(); clearTimeout(overT);
-      overT = setTimeout(() => Card.show(w, it[0], it[1], false, modal.dict), 140);
+      overT = Card.intent(w, () => Card.show(w, it[0], it[1], false, modal.dict), 140, e);
       return;
     }
     const ov = w.closest('.ov'); const s = ov && state.shapes.find(x => x.id === ov.dataset.id); if (!s) return;
     if (ov.classList.contains('ov') && modalWhat() !== 'off') return; // the pop-up shows it instead
     Card.cancelHide(); clearTimeout(overT);
-    overT = setTimeout(() => showCardFor(s, +w.dataset.i, w, false), 140);
+    overT = Card.intent(w, () => showCardFor(s, +w.dataset.i, w, false), 140, e);
   }
   function onWordOut(e) {
     clearTimeout(overT);

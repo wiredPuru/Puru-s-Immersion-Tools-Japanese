@@ -393,6 +393,10 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.39.1 — Your subtitle look on YouTube too
+
+Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japanese size, height on screen, shadow / outline, dark box behind), so YouTube subtitles look like the player's while "Same as Kotoba Mine" is on (the default, in the 字 menu on the video).
+
 ## 0.39.0 — Continue watching and auto next episode
 
 - **Continue where you left off.** Kotoba Mine remembers where you stopped in every video (saved every few seconds, on pause and when you switch). Opening it again jumps there with a "Continuing at 12:34 · Start over" note. Not when there's under 20 s watched or under 45 s left.

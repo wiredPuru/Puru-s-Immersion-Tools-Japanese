@@ -127,6 +127,25 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   const ov = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; const a = r.querySelector('.line').getBoundingClientRect(), b = r.querySelector('.card').getBoundingClientRect(); return !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top); });
   ok(!ov, 'the card does not cover the line');
 
+  // on the way to the card you pass other words: the card stays; stop on a word and it switches
+  const geo = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; const ws = [...r.querySelectorAll('.line .w.content')]; const other = ws[ws.findIndex(x => /何/.test(x.textContent)) + 1] || ws.find(x => !/何/.test(x.textContent));
+    const c = r.querySelector('.card').getBoundingClientRect(), o = other.getBoundingClientRect(); return { other: other.textContent, ox: o.left + o.width / 2, oy: o.bottom - 4, card: c.toJSON() }; });
+  const cardWord = () => yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return c && !c.hidden ? c.innerText.split('\n')[0] : ''; });
+  // from 何 down toward the card, crossing the other word (pausing on it a little, like a hand does)
+  for (let k = 1; k <= 8; k++) { await yt.mouse.move(box.x + (geo.ox - box.x) * k / 8, box.y + (geo.oy - box.y) * k / 8 + k); await sleep(16); }
+  await sleep(160);
+  const tx = geo.card.left + Math.min(80, geo.card.width / 3), ty = geo.card.top + 30;
+  for (let k = 1; k <= 5; k++) { await yt.mouse.move(geo.ox + (tx - geo.ox) * k / 5, geo.oy + (ty - geo.oy) * k / 5); await sleep(25); }
+  await sleep(700);
+  const cw = await cardWord();
+  ok(/何/.test(cw), 'moving to the card over another word keeps the card (' + geo.other + ' crossed)', cw);
+  // stopping on another word (moving sideways, not toward the card) switches to it
+  await yt.mouse.move(box.x, box.y); await sleep(500);
+  await yt.mouse.move((box.x + geo.ox) / 2, box.y - 4, { steps: 2 }); await yt.mouse.move(geo.ox, box.y - 4, { steps: 3 }); await sleep(700);
+  const cw2 = await cardWord();
+  ok(cw2 && !/^何/.test(cw2), 'resting on another word switches the card to it', cw2);
+  await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(600);
+
   // Q: card with the line's audio (it played from the start) + picture
   await yt.keyboard.press('q');
   for (let i = 0; i < 60 && !anki.notes.length; i++) await sleep(250);
@@ -180,11 +199,57 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(Math.abs(back - 8.4) < 0.3, 'and the video goes back to where you were', back.toFixed(2));
   }
 
-  // 字: off → our line hidden, YouTube's captions back
+  // 字: the subtitle settings menu on the video
   await yt.mouse.move(5, 5); await sleep(300);
-  await yt.click('.kmg-yt-btn', { timeout: 3000 }).catch(e => console.log('  click blocked')); await sleep(400);
-  ok(!(await line()) && await yt.evaluate(() => getComputedStyle(document.querySelector('.ytp-caption-window-container')).display !== 'none'), '字 hides ours and gives YouTube\'s captions back');
-  await yt.click('.kmg-yt-btn'); await sleep(400);
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.2; v.pause(); }); await sleep(500);
+  const R = () => document.getElementById('kotoba-manga-yt').shadowRoot;
+  const menuQ = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, m = r.querySelector('.menu'); if (!m || m.hidden) return null;
+    const mr = m.getBoundingClientRect(), bad = [];
+    for (const row of m.querySelectorAll('.row')) { const kids = [...row.children].map(k => k.getBoundingClientRect()); for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) { const a = kids[i], b = kids[j]; if (a.right > b.left + 0.5 && b.right > a.left + 0.5 && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5) bad.push(row.dataset.key); } if (row.scrollWidth > row.clientWidth + 1) bad.push(row.dataset.key + ' spills'); }
+    return { keys: [...m.querySelectorAll('.row')].map(x => x.dataset.key), sub: m.querySelector('.sub').textContent, r: mr.toJSON(), vw: innerWidth, vh: innerHeight, bad, scroll: m.scrollHeight > m.clientHeight }; });
+  await yt.click('.kmg-yt-btn'); await sleep(300);
+  let mq = await menuQ();
+  ok(mq && ['ytOn', 'ytAuto', 'ytTranslate', 'ytSize', 'ytFuri', 'ytPitch', 'ytUnderline', 'ytPause', 'ytAudio', 'ytPic', 'ctx'].every(k => mq.keys.includes(k)), '字 opens a menu with every YouTube setting', mq && mq.keys.join(','));
+  ok(mq && /auto-generated\) · 3 lines/.test(mq.sub), 'it says which subtitles are used', mq && mq.sub);
+  ok(mq && mq.r.left >= 0 && mq.r.top >= 0 && mq.r.right <= mq.vw && mq.r.bottom <= mq.vh && !mq.bad.length, 'menu fully on screen, nothing overlaps in it', mq && JSON.stringify({ r: mq.r, bad: mq.bad }));
+  await yt.screenshot({ path: T + 'shot_yt_menu.png' });
+  // looks like Kotoba Mine: its shadow / dark box / height settings carry over ("Same as Kotoba Mine", on by default)
+  const lineLook = () => yt.evaluate(() => { const l = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line'); return { bg: l.style.background, sh: l.style.textShadow, bottom: parseFloat(l.style.bottom) }; });
+  let lk0 = await lineLook();
+  ok(/rgba\(0, 0, 0, 0\)/.test(lk0.bg) && lk0.sh && lk0.sh !== 'none', 'default: Kotoba Mine look (shadow, no dark box)', JSON.stringify(lk0));
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ settings: { ...s, subBox: 60, subShadow: 0, subBottom: 20 } }); });
+  await yt.keyboard.press('Escape'); await yt.click('.kmg-yt-btn'); await sleep(600);
+  const lk1 = await lineLook();
+  ok(/0\.6\)/.test(lk1.bg) && lk1.sh === 'none' && lk1.bottom > lk0.bottom + 20, 'changing Kotoba Mine\'s subtitle settings changes these too', JSON.stringify(lk1));
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ settings: { ...s, subBox: 0, subShadow: 4, subBottom: 7 } }); });
+  await yt.keyboard.press('Escape'); await yt.click('.kmg-yt-btn'); await sleep(600);
+  // pitch colours off from the menu → the line follows, and so does the popup's setting
+  await yt.evaluate(() => { const s = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key=ytPitch] select'); s.value = 'off'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(700);
+  ok(!/pa-/.test(await pas()) && (await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.ytPitch)) === 'off', 'menu: pitch colours off → line changes, saved like the popup', await pas());
+  const fs0 = await yt.evaluate(() => parseFloat(document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line').style.fontSize));
+  await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.menu [data-key=ytSize] button')][1].click()); await sleep(500);
+  const fs1 = await yt.evaluate(() => parseFloat(document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line').style.fontSize));
+  ok(fs1 > fs0 * 1.05, 'menu: + makes the subtitles bigger', fs0.toFixed(1) + ' → ' + fs1.toFixed(1));
+  ok((await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.ytMatchKM)) === false, 'changing the look here switches to your own values (from Kotoba Mine\'s)');
+  ok(!!(await menuQ()), 'the menu stays open while you change things');
+  ok(await yt.evaluate(() => document.querySelector('video').paused), 'clicks in the menu do not play / pause the video');
+  // off switch → ours hidden, YouTube's captions back
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key=ytOn] input').click()); await sleep(600);
+  ok(!(await line()) && await yt.evaluate(() => getComputedStyle(document.querySelector('.ytp-caption-window-container')).display !== 'none'), "menu: Show Kotoba subtitles off → ours hidden, YouTube's captions back");
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key=ytOn] input').click()); await sleep(600);
+  ok(/先輩/.test(await line()), 'and on again');
+  await yt.keyboard.press('Escape'); await sleep(200);
+  ok(!(await menuQ()), 'Esc closes the menu');
+  await yt.click('.kmg-yt-btn'); await sleep(300); await yt.mouse.click(60, 60); await sleep(300);
+  ok(!(await menuQ()), 'a click outside closes it');
+  // a small window: the menu still fits (it scrolls)
+  await yt.setViewportSize({ width: 760, height: 430 }); await sleep(400);
+  await yt.click('.kmg-yt-btn'); await sleep(300);
+  mq = await menuQ();
+  ok(mq && mq.r.left >= 0 && mq.r.top >= 0 && mq.r.right <= mq.vw && mq.r.bottom <= mq.vh && !mq.bad.length, 'small window: menu on screen (scrolls when needed)', mq && JSON.stringify({ r: mq.r, scroll: mq.scroll, bad: mq.bad }));
+  await yt.screenshot({ path: T + 'shot_yt_menu_small.png' });
+  await mgSW.evaluate(async () => { const s = (await chrome.storage.sync.get('settings')).settings; await chrome.storage.sync.set({ settings: { ...s, ytPitch: 'all', ytSize: 100, ytMatchKM: true } }); });
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); hubSrv.close(); ankiSrv.close();

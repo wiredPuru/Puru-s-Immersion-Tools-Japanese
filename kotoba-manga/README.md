@@ -131,6 +131,13 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## YouTube: 字 settings menu, Kotoba Mine look, pop-up that stays, 1.11.2
+
+- **字** in YouTube's player bar opens a settings menu on the video with every YOUTUBE setting: show / hide, which subtitles, look, furigana, pitch colours, underlines, pause, card audio / picture, lines before / after. Saved in the same place as the popup (both stay in sync). ✕, Esc or a click outside closes it; clicks in it never play / pause the video.
+- **Look like Kotoba Mine**: "Same as Kotoba Mine" (on by default) takes Kotoba Mine's subtitle size, height, shadow / outline and dark box (KM 0.39.1 `km-sub-style`, re-read when the menu opens or you come back to the tab). Changing a look value in the menu or popup switches to your own values, starting from Kotoba Mine's. The line always stays above YouTube's control bar.
+- **The pop-up stays while you move to it.** Passing over other words on the way to the dictionary pop-up (e.g. the line below) no longer switches it: `KMCard.intent()` (lib/card.js) waits while the mouse is heading for the open card and only switches if you stop on the other word. Used on YouTube, the breakdown chunks, manga pages, the Game window and the game layer on a tab.
+- Test: `test/youtube.js` (menu, Kotoba Mine look, crossing a word on the way to the card, small window).
+
 ## YouTube: pitch colours and B breakdown, 1.11.1
 
 - **Pitch colours** on the YouTube line, the same colours as Kotoba Mine (blue heiban, red atamadaka, orange nakadaka, green odaka). On by default; popup › YOUTUBE › Pitch colours: All words / Words you don't know / Off. Patterns come from Kotoba Mine (`km-pitch`, through background `mm-pitch`), asked once for every line that has its words.

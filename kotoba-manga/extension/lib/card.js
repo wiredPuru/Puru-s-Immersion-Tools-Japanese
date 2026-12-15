@@ -8,9 +8,21 @@
 //   o.placeSlot() card is inside a slot (pop-up / side panel): let the slot place itself
 //   o.anki(word, cur) → Promise<{ok}|{error}>  optional: adds "＋ Anki"
 //   o.avoid() → viewport rect the card must not cover (the game's text box): card goes below or above it
+// card.intent(wordEl, fn, ms) → timer: hover a word → fn after ms; but while the mouse is on its way to the open
+//   card (passing over other words, e.g. the line below), it waits and only switches if you stop on that word.
 'use strict';
 const KMCard = {
+  // the last mouse positions, shared by every card on the page (for "on its way to the card")
+  pts: [],
+  track() {
+    if (KMCard.tracking) return; KMCard.tracking = true;
+    // mouseover comes before the mousemove of the same step, so both count
+    const add = e => { const a = KMCard.pts, l = a[a.length - 1]; if (l && l.x === e.clientX && l.y === e.clientY) return; a.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (a.length > 8) a.shift(); };
+    window.addEventListener('mouseover', add, { capture: true, passive: true });
+    window.addEventListener('mousemove', add, { capture: true, passive: true });
+  },
   create(o) {
+    KMCard.track();
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     let box = null, cur = null, curEl = null, seq = 0, sticky = false, hovered = false, inModal = false, outTimer = null;
     const PAT = { heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka', odaka: '尾高 odaka', kifuku: '起伏 kifuku' };
@@ -23,6 +35,30 @@ const KMCard = {
     }
     function hideLater(ms = 350) { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), ms); }
     function cancelHide() { clearTimeout(outTimer); }
+    // is the mouse heading for the open card? (inside the triangle from where it was ~60 ms ago to the card's near edge)
+    function aiming(ev) {
+      if (!box || box.hidden) return false;
+      let a = KMCard.pts;
+      if (ev && ev.clientX != null) a = a.concat({ x: ev.clientX, y: ev.clientY, t: performance.now() }); // the event that's happening now (its mousemove may not have come yet)
+      if (a.length < 2) return false;
+      const p1 = a[a.length - 1]; let p0 = null;
+      for (let i = a.length - 2; i >= 0 && p1.t - a[i].t <= 250; i--) { p0 = a[i]; if (p1.t - a[i].t >= 60) break; } // ~60 ms back, never older than 250 ms
+      if (!p0 || performance.now() - p1.t > 250 || Math.hypot(p1.x - p0.x, p1.y - p0.y) < 2) return false;
+      const r = box.getBoundingClientRect(), m = 40; // a little wider than the card: hands aren't exact
+      if (p1.x >= r.left && p1.x <= r.right && p1.y >= r.top && p1.y <= r.bottom) return true;
+      let c1, c2;
+      if (r.top >= p0.y) { c1 = [r.left - m, r.top]; c2 = [r.right + m, r.top]; }
+      else if (r.bottom <= p0.y) { c1 = [r.left - m, r.bottom]; c2 = [r.right + m, r.bottom]; }
+      else if (r.left >= p0.x) { c1 = [r.left, r.top - m]; c2 = [r.left, r.bottom + m]; }
+      else { c1 = [r.right, r.top - m]; c2 = [r.right, r.bottom + m]; }
+      const side = (ax, ay, bx, by, px, py) => (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+      const d1 = side(p0.x, p0.y, c1[0], c1[1], p1.x, p1.y), d2 = side(c1[0], c1[1], c2[0], c2[1], p1.x, p1.y), d3 = side(c2[0], c2[1], p0.x, p0.y, p1.x, p1.y);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    }
+    function intent(wordEl, fn, ms = 100, ev) {
+      if (aiming(ev)) return setTimeout(() => { if (!hovered && (!wordEl || !wordEl.matches || wordEl.matches(':hover'))) fn(); }, 450);
+      return setTimeout(fn, ms);
+    }
     function rubyEl(form, reading) {
       const s = el('span', 'hw');
       for (const [txt, furi] of JA.rubyParts(form, reading)) {
@@ -149,6 +185,6 @@ const KMCard = {
       box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
     function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
-    return { show, hide, hideLater, cancelHide, place, get inModal() { return inModal && !!box && !box.hidden; }, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
+    return { show, hide, hideLater, cancelHide, place, intent, aiming, get inModal() { return inModal && !!box && !box.hidden; }, get hovered() { return hovered; }, get sticky() { return sticky; }, get open() { return !!(box && !box.hidden); }, contains: t => !!box && box.contains(t) };
   },
 };

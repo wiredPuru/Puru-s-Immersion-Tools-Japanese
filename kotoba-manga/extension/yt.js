@@ -130,9 +130,10 @@
   const st = document.createElement('style');
   st.textContent = `
     .line { position: fixed; box-sizing: border-box; pointer-events: auto; text-align: center; transform: translateX(-50%);
-      padding: .15em .5em; border-radius: 6px; background: rgba(8,8,12,.62); color: #fff; white-space: pre-line;
+      padding: .1em .45em; border-radius: 8px; background: transparent; color: #fff; white-space: pre-line; paint-order: stroke fill;
       font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif; font-weight: 600; line-height: 1.55;
-      text-shadow: 0 0 3px #000, 0 0 2px #000; }
+      text-shadow: 0 0 4px #000, 0 0 4px #000, 0 2px 3px #000; }
+    .line rt { -webkit-text-stroke: 0; }
     .line[hidden] { display: none; }
     .w { cursor: pointer; border-radius: 3px; }
     .w.content:hover, .w.hot { background: rgba(255,255,255,.18); }
@@ -151,12 +152,34 @@
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
     .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }
+    .menu { position: fixed; box-sizing: border-box; pointer-events: auto; width: 300px; max-width: calc(100vw - 12px); overflow-y: auto; overscroll-behavior: contain;
+      background: rgba(28,28,30,.96); color: #eee; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 0 8px;
+      font: 13px/1.35 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; text-shadow: none; text-align: left; }
+    .menu[hidden] { display: none; }
+    .menu .hd { padding: 0 40px 6px 14px; } .menu .tt { font-weight: 700; font-size: 14px; } .menu .sub { color: #a9abb6; font-size: 12px; margin-top: 1px; }
+    .menu .x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+    .menu .x:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .menu .sec { color: #8b8d99; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 8px 14px 2px; border-top: 1px solid rgba(255,255,255,.08); margin-top: 4px; }
+    .menu .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 14px; min-height: 26px; cursor: pointer; }
+    .menu label.row:hover { background: rgba(255,255,255,.06); }
+    .menu .row > span:first-child { flex: 1 1 auto; min-width: 0; }
+    .menu select, .menu input[type=number] { flex: 0 0 auto; background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 12.5px system-ui, sans-serif; padding: 3px 4px; max-width: 175px; }
+    .menu input[type=number] { width: 44px; text-align: center; }
+    .menu .sw { flex: 0 0 auto; appearance: none; -webkit-appearance: none; width: 32px; height: 18px; border-radius: 9px; background: #55575f; position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+    .menu .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+    .menu .sw:checked { background: #3ea6ff; } .menu .sw:checked::after { left: 16px; }
+    .menu .size { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+    .menu .size button { width: 26px; height: 24px; border-radius: 6px; border: 1px solid #44464f; background: #2c2d33; color: #eee; cursor: pointer; font: 14px/1 system-ui, sans-serif; }
+    .menu .size output { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+    .menu .rg { width: 96px; accent-color: #3ea6ff; margin: 0; }
+    .menu .keys { color: #8b8d99; font-size: 11.5px; padding: 6px 14px 0; border-top: 1px solid rgba(255,255,255,.08); margin-top: 6px; }
     .note { position: fixed; transform: translateX(-50%); pointer-events: none; padding: 4px 10px; border-radius: 6px; background: rgba(8,8,12,.78); color: #eee;
       font: 13px/1.4 system-ui, -apple-system, sans-serif; transition: opacity .4s; }
     .note[hidden] { display: none; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const lineEl = el('div', 'line'); lineEl.hidden = true; lineEl.setAttribute('lang', 'ja'); layer.appendChild(lineEl);
+  const menu = el('div', 'menu'); menu.hidden = true; layer.appendChild(menu);
   const bdEl = el('div', 'bd'); bdEl.hidden = true; bdEl.setAttribute('lang', 'ja'); layer.appendChild(bdEl);
   const note = el('div', 'note'); note.hidden = true; layer.appendChild(note);
   let noteT = 0;
@@ -169,13 +192,35 @@
     const k = Math.min(r.width / vw, r.height / vh), w = vw * k, h = vh * k;
     return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h, bottom: r.top + (r.height + h) / 2 };
   }
+  // how the line looks: Kotoba Mine's subtitle settings (size, height, shadow / outline, dark box), or our own (ytMatchKM off)
+  let kmStyle = null, kmStyleAt = 0;
+  async function loadKmStyle(force) {
+    if (!force && Date.now() - kmStyleAt < 15000) return;
+    kmStyleAt = Date.now();
+    const r = await send({ type: 'mm-sub-style' });
+    if (r && !r.error && r.subSize) { const same = JSON.stringify(r) === JSON.stringify(kmStyle); kmStyle = r; if (!same) { place(); if (!menu.hidden) buildMenu(); } }
+  }
+  function look() {
+    if (S.ytMatchKM !== false && kmStyle) return { size: kmStyle.subSize / 34 * 100, bottom: kmStyle.subBottom, shadow: kmStyle.subShadow, box: kmStyle.subBox, km: true };
+    return { size: +S.ytSize || 100, bottom: S.ytBottom != null ? +S.ytBottom : 7, shadow: S.ytShadow != null ? +S.ytShadow : 4, box: +S.ytBox || 0, km: false };
+  }
+  // the same shadow / outline Kotoba Mine draws (player.js subShadowVars)
+  function shadowCss(L, size) {
+    L = Math.max(0, Math.min(10, L)); const a = Math.min(1, 0.55 + L * 0.05), blur = (1.5 + L * 0.7).toFixed(1);
+    const sh = L === 0 ? 'none' : [...Array(1 + Math.ceil(L / 2))].map(() => `0 0 ${blur}px rgba(0,0,0,${a})`).concat(`0 ${Math.round(1 + L / 3)}px ${Math.round(2 + L / 2)}px rgba(0,0,0,${a})`).join(',');
+    return { sh, stroke: (L <= 3 ? 0 : (L - 3) * 0.55 * (size / 34)).toFixed(2) + 'px' };
+  }
   function place() {
     const v = Y.video; if (!v) return;
-    const r = picRect(v), size = Math.max(16, Math.min(46, r.height * 0.052)) * ((+S.ytSize || 100) / 100);
+    const lk = look(), r = picRect(v), size = Math.max(16, Math.min(46, r.height * 0.052)) * (lk.size / 100);
+    const sc = shadowCss(lk.shadow, size);
     lineEl.style.fontSize = size + 'px';
+    lineEl.style.textShadow = sc.sh; lineEl.style.webkitTextStroke = sc.stroke + ' rgba(0,0,0,.92)';
+    lineEl.style.background = `rgba(0,0,0,${Math.max(0, Math.min(90, lk.box)) / 100})`;
     lineEl.style.left = (r.left + r.width / 2) + 'px';
     lineEl.style.maxWidth = (r.width * 0.92) + 'px';
-    lineEl.style.bottom = Math.max(4, innerHeight - (r.top + r.height) + r.height * 0.11) + 'px';
+    // height from the bottom of the picture, but always above YouTube's control bar
+    lineEl.style.bottom = Math.max(4, innerHeight - (r.top + r.height) + Math.max(r.height * Math.max(0, Math.min(85, lk.bottom)) / 100, 54)) + 'px';
     note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (r.top + 12) + 'px';
     if (!bdEl.hidden) { // over the video, just above our line (never on it)
       const lr = lineEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
@@ -252,8 +297,8 @@
   function resumeAfterReading() { setTimeout(() => { const v = Y.video; if (Y.pausedByUs && bdEl.hidden && v && !lineEl.matches(':hover') && !(Card && (Card.hovered || pinned)) && !Y.busy) { Y.pausedByUs = false; v.play().catch(() => {}); } }, 60); }
   let lastXY = '';
   lineEl.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (xy !== lastXY) { lastXY = xy; pauseForReading(); } });
-  lineEl.addEventListener('mouseleave', () => { if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(); resumeAfterReading(); });
-  lineEl.addEventListener('mouseover', e => { const h = wordAt(e.target); if (!h) return; clearTimeout(overT); Card.cancelHide(); if (!pinned) overT = setTimeout(() => openCard(h), 100); });
+  lineEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); resumeAfterReading(); });
+  lineEl.addEventListener('mouseover', e => { const h = wordAt(e.target); if (!h) return;  clearTimeout(overT); Card.cancelHide(); if (!pinned && !(hover && hover.s === h.s && Card.open)) overT = Card.intent(h.s, () => openCard(h), 100, e); });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) lineEl.addEventListener(t, e => {
     e.stopPropagation(); if (t !== 'mouseenter') e.preventDefault();
     if (t === 'click') { const h = wordAt(e.target); if (h) { pinned = false; openCard(h, true); } }
@@ -449,9 +494,9 @@
     const s = e.target.closest && e.target.closest('.w'); const cell = s && s.closest('td.c'); if (!cell || !cell.__words) return;
     const w = cell.__words[+s.dataset.k]; if (!w || !w.content) return;
     clearTimeout(overT); Card.cancelHide();
-    if (!pinned) overT = setTimeout(() => { hover = null; bdEl.querySelectorAll('.hot').forEach(q => q.classList.remove('hot')); s.classList.add('hot'); Card.show(s, w, cell.__sts[+s.dataset.k], false); }, 100);
+    if (!pinned) overT = Card.intent(s, () => { hover = null; bdEl.querySelectorAll('.hot').forEach(q => q.classList.remove('hot')); s.classList.add('hot'); Card.show(s, w, cell.__sts[+s.dataset.k], false); }, 100, e);
   });
-  bdEl.addEventListener('mouseleave', () => { if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(); });
+  bdEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel']) bdEl.addEventListener(t, e => e.stopPropagation(), { passive: true }); // not YouTube's play / pause
 
   // ---------- keys: Q card · A / D previous / next line · S replay ----------
@@ -482,13 +527,89 @@
       b = document.createElement('button'); b.className = 'ytp-button kmg-yt-btn';
       b.style.cssText = 'font: 600 17px/1 "Hiragino Sans","Noto Sans JP",sans-serif; color:#fff; text-align:center; vertical-align:top;';
       b.textContent = '字';
-      b.onclick = e => { e.stopPropagation(); Y.on = !Y.on; chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ytOn: Y.on } })); apply(); };
+      b.onclick = e => { e.stopPropagation(); e.preventDefault(); if (menu.hidden) openMenu(); else closeMenu(); };
       bar.prepend(b);
     }
     b.style.opacity = Y.on && Y.cues.length ? '1' : '.45';
-    b.title = !Y.cues.length ? 'Kotoba Manga: this video has no Japanese subtitles' : (Y.on ? 'Kotoba subtitles on (' + Y.track.how + '). Click to hide' : 'Kotoba subtitles off. Click to show');
+    b.title = 'Kotoba subtitles: settings' + (!Y.cues.length ? ' (no Japanese subtitles on this video)' : Y.on ? '' : ' (off)');
     b.setAttribute('aria-label', b.title);
   }
+  // ---------- 字: the subtitle settings, on the video (the same settings as the popup's YOUTUBE part) ----------
+  const MENU = [
+    ['ytOn', 'Show Kotoba subtitles', 'sw'],
+    ['sec', 'Which subtitles'],
+    ['ytAuto', 'Auto-generated Japanese when there are no others', 'sw'],
+    ['ytTranslate', "Auto-translated Japanese when there's no Japanese", 'sw'],
+    ['sec', 'Look'],
+    ['ytMatchKM', 'Same as Kotoba Mine', 'sw'],
+    ['ytSize', 'Size', 'size'],
+    ['ytBottom', 'Height on screen', 'size'],
+    ['ytShadow', 'Shadow / outline', 'range'],
+    ['ytBox', 'Dark box behind', 'range'],
+    ['ytFuri', 'Furigana', [['new', "Words you don't know"], ['on', 'All'], ['off', 'Off']]],
+    ['ytPitch', 'Pitch colours', [['all', 'All words'], ['new', "Words you don't know"], ['off', 'Off']]],
+    ['ytUnderline', 'Underline new / learning words', 'sw'],
+    ['ytPause', 'Pause while the mouse is on them', 'sw'],
+    ['sec', 'Cards'],
+    ['ytAudio', 'Line audio', [['line', 'The line'], ['off', 'Off']]],
+    ['ytPic', 'Picture', [['frame', 'The video frame'], ['none', 'None']]],
+    ['ctx', 'Lines before / after', 'ctx'],
+  ];
+  // leaving "Same as Kotoba Mine": your own values start from Kotoba Mine's
+  const ownFromKM = () => { const lk = look(); return { ytSize: Math.round(lk.size), ytBottom: Math.round(lk.bottom), ytShadow: Math.round(lk.shadow), ytBox: Math.round(lk.box), ytMatchKM: false }; };
+  function setS(patch) { return chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ...patch } })).catch(() => {}); }
+  function buildMenu() {
+    const keep = menu.scrollTop; menu.textContent = '';
+    const x = el('button', 'x', '✕'); x.title = 'Close (Esc)'; x.onclick = () => closeMenu(); menu.appendChild(x);
+    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Kotoba subtitles'), el('div', 'sub', Y.cues.length ? `${Y.track.how} · ${Y.cues.length} lines` : Y.vid ? 'No Japanese subtitles on this video' : 'Looking for Japanese subtitles…'));
+    menu.appendChild(hd);
+    for (const [key, label, kind] of MENU) {
+      if (key === 'sec') { menu.appendChild(el('div', 'sec', label)); continue; }
+      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
+      if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
+      else if (kind === 'size') {
+        // Size % / Height %: show Kotoba Mine's value while "Same as Kotoba Mine" is on; a change switches to your own values
+        const isSize = key === 'ytSize', lim = isSize ? [50, 250, 10] : [0, 85, 1];
+        const v = () => Math.round(isSize ? look().size : look().bottom), box = el('span', 'size'), out = el('output', null, v() + '%');
+        const step = d => { const n = Math.min(lim[1], Math.max(lim[0], v() + d * lim[2])); const patch = look().km ? { ...ownFromKM(), [key]: n } : { [key]: n }; Object.assign(S, patch); out.textContent = n + '%'; place(); setS(patch); };
+        const m = el('button', null, '−'), p = el('button', null, '+'); m.type = p.type = 'button'; m.title = 'Smaller'; p.title = 'Bigger';
+        m.onclick = e => { e.preventDefault(); step(-1); }; p.onclick = e => { e.preventDefault(); step(1); };
+        box.append(m, out, p); row.appendChild(box);
+      } else if (kind === 'range') {
+        const lk = look(), k = key === 'ytShadow' ? 'shadow' : 'box', max = k === 'shadow' ? 10 : 90, box = el('span', 'size');
+        const rg = el('input', 'rg'); rg.type = 'range'; rg.min = 0; rg.max = max; rg.step = k === 'shadow' ? 1 : 5; rg.value = Math.round(lk[k]);
+        const out = el('output', null, rg.value + (k === 'box' ? '%' : ''));
+        rg.oninput = () => { const patch = look().km ? { ...ownFromKM(), [key]: +rg.value } : { [key]: +rg.value }; Object.assign(S, patch); out.textContent = rg.value + (k === 'box' ? '%' : ''); place(); };
+        rg.onchange = () => setS({ ytMatchKM: S.ytMatchKM, ytSize: S.ytSize, ytBottom: S.ytBottom, ytShadow: S.ytShadow, ytBox: S.ytBox });
+        box.append(rg, out); row.appendChild(box);
+      } else if (kind === 'ctx') {
+        const box = el('span', 'size');
+        for (const k of ['vnCtxBefore', 'vnCtxAfter']) { const n = el('input'); n.type = 'number'; n.min = 0; n.max = 3; n.value = +S[k] || 0; n.title = k === 'vnCtxBefore' ? 'Lines before' : 'Lines after'; n.onchange = () => setS({ [k]: Math.min(3, Math.max(0, +n.value || 0)) }); box.append(n); if (k === 'vnCtxBefore') box.append(el('span', null, '/')); }
+        row.appendChild(box);
+      } else { const sel = el('select'); for (const [v, t] of kind) { const o = el('option', null, t); o.value = v; sel.appendChild(o); } sel.value = S[key]; sel.onchange = () => setS({ [key]: sel.value }); row.appendChild(sel); }
+      menu.appendChild(row);
+    }
+    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay'));
+    menu.scrollTop = keep;
+  }
+  function placeMenu() {
+    if (menu.hidden) return;
+    const b = document.querySelector('#movie_player .kmg-yt-btn'), pl = document.getElementById('movie_player');
+    const br = b && b.getBoundingClientRect().width ? b.getBoundingClientRect() : null, pr = pl ? pl.getBoundingClientRect() : { right: innerWidth - 12, bottom: innerHeight - 60, top: 0 };
+    const w = Math.min(300, innerWidth - 12), right = Math.min(innerWidth - 6, Math.max(w + 6, (pr.right || innerWidth) - 12));
+    const bottomAt = br ? br.top - 8 : (pr.bottom || innerHeight) - 60;
+    menu.style.left = (right - w) + 'px'; menu.style.top = ''; menu.style.bottom = (innerHeight - bottomAt) + 'px';
+    menu.style.maxHeight = Math.max(160, bottomAt - 6) + 'px';
+  }
+  function openMenu() { if (!S) return; loadKmStyle(true); buildMenu(); menu.hidden = false; mount(); placeMenu(); }
+  function closeMenu() { menu.hidden = true; }
+  // clicks and keys in the menu are ours, not YouTube's (no play / pause, no shortcuts while you type a number)
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'keypress']) menu.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') closeMenu(); }, { passive: t === 'wheel' });
+  document.addEventListener('mousedown', e => { if (menu.hidden) return; const p = e.composedPath(); if (p.includes(menu) || p.some(n => n.classList && n.classList.contains('kmg-yt-btn'))) return; closeMenu(); }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { closeMenu(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('resize', placeMenu);
+  document.addEventListener('fullscreenchange', () => setTimeout(placeMenu, 200));
+
   function apply() { showYT(!(Y.on && Y.cues.length)); if (!Y.on) { Y.cur = -2; lineEl.hidden = true; if (Card) Card.hide(); } else { Y.cur = -2; } button(); }
 
   // ---------- a new video ----------
@@ -509,7 +630,7 @@
     if (my !== loading) return;
     let cues = []; try { cues = parseCaptions(txt); } catch (e) { console.warn('Kotoba Manga: captions', e); }
     if (!cues.length) { apply(); say('Kotoba: could not read this video\'s Japanese subtitles.'); return; }
-    Y.track = t; Y.cues = cues; host.dataset.track = t.how;
+    Y.track = t; Y.cues = cues; host.dataset.track = t.how; loadKmStyle(true);
     apply();
     say(`Kotoba: ${t.how} subtitles · ${cues.length} lines`);
     v.addEventListener('play', recStart);
@@ -522,10 +643,11 @@
     load();
     requestAnimationFrame(tick);
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S && Y.cues.length) loadKmStyle(); }); // you may have changed Kotoba Mine's settings
   document.addEventListener('yt-navigate-finish', () => { if (S) load(); });
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cur >= 0) { Y.stats.clear(); statusesFor(Y.cur).then(render); } });
   start();
 })();

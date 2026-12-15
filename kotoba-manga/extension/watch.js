@@ -600,7 +600,7 @@ function wordHover(e, list, statuses, line, click) {
   if (pinned && !click) return;
   const go = () => { if (line === W.view) hot(t.closest('#hits, #line') ? wi : null); if (list === line.words) W.focus = { L: line, wi }; Card.show(t, w, (statuses || [])[wi], false, $('#dict')); Card.line = line; };
   const shiftOnly = S && S.vnHover === 'shift';
-  if (click) { pinned = true; go(); } else if (shiftOnly) { if (e.shiftKey) go(); } else overT = setTimeout(go, 120);
+  if (click) { pinned = true; go(); } else if (shiftOnly) { if (e.shiftKey) go(); } else overT = Card.intent(t, go, 120, e);
 }
 // Shift pressed while the mouse is on a word: open it
 function shiftOpen() {
