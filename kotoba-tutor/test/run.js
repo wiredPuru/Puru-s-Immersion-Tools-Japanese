@@ -69,6 +69,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(/Valorant match, my teammate/.test(prompt) && /casual speech/.test(prompt) && /guy behind you/.test(prompt), 'prompt carries scene, politeness and the line');
     ok(await p.$eval('#bestJp', e => e.querySelector('rt').textContent) === 'うし', 'furigana on 後');
     ok(await p.$$eval('.ch', e => e.length) === 3, 'breakdown has 3 chunks');
+    ok(await p.$$eval('.ch .jp', e => e.map(x => [...x.querySelectorAll('rt')].map(r => r.textContent).join('|')).join(',')) === 'うし,ひとり,', 'breakdown chunks have furigana (後ろ！ → うし, 一人 → ひとり)');
     ok(await p.$$eval('.alt', e => e.length) === 2, 'two other ways');
     await p.waitForFunction(() => window.__log.spoken.length === 1);
     ok(await p.evaluate(() => window.__log.spoken[0][0]) === 'うしろ！ひとりいる！', 'answer read aloud by its furigana (kana)');
@@ -108,12 +109,16 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.goto(url); await p.waitForFunction(() => /Ready/.test(document.querySelector('#status').textContent));
     await p.fill('#say', "there's a guy behind you"); await p.click('#send');
     await p.waitForSelector('#bestJp ruby');
+    await p.waitForTimeout(400);
+    ok(!(await p.evaluate(() => window.__sys.some(x => x[1] !== 0 && x[0]))), 'auto-read never falls back to the computer voice');
     await p.evaluate(() => window.__sys.length = 0);
     await p.click('[data-say=best]:not([data-slow])');
     await p.waitForFunction(() => window.__sys.some(x => x[0] === 'うしろ！ひとりいる！'));
     const sys = await p.evaluate(() => window.__sys);
     ok(sys[0][1] === 0 && sys.at(-1)[2] === 'ja-JP', 'tap unlocks the device voice first, then plays the line in Japanese');
     ok(/device voice/.test(await p.textContent('#status')), 'status says it fell back to the device voice');
+    // the Claude voice being cut off (e.g. a new line replaced it) never brings in the computer voice
+    await p.evaluate(() => window.__sys.length = 0);
     await ctx.close();
   }
   // no Claude (opened outside claude.ai): typing still possible, clear status
