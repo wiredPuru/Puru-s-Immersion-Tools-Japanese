@@ -375,12 +375,12 @@ window.Track = (() => {
   let sum = null, sumT = null;
   function summarize() {
     if (mode !== 'db') return;
-    const g = S(), t = dayOf(), a = autoOf(t), km = a.km || {}, mg = a.manga || {}, an = a.anki || {};
+    const g = S(), t = dayOf(), a = autoOf(t), km = a.km || {}, mg = a.manga || {}, an = a.anki || {}, yt = a.yt || {};
     let prev = 0; for (let d = addDays(t, -1); minOf(d) >= g.goalMin && prev < 5000; d = addDays(d, -1)) prev++;
     const known = allDays().filter(x => autoOf(x).migakuKnown).pop();
     const o = { day: t, todayMin: Math.round(minOf(t)), goalMin: g.goalMin, streakBefore: prev,
       totalHours: Math.round(allDays().reduce((x, d) => x + minOf(d), 0) / 6) / 10, goalHours: g.goalHours,
-      words: km.words || 0, cards: (km.cards || 0) + (mg.cards || 0), lookups: (km.lookups || 0) + (mg.lookups || 0), reviews: an.reviews || 0, newCards: an.newCards || 0, goalNew: g.goalNew, ankiMin: Math.round(ankiMin(t)), ankiInGoal: !!g.ankiInGoal,
+      words: (km.words || 0) + (yt.words || 0), cards: (km.cards || 0) + (mg.cards || 0) + (yt.cards || 0), lookups: (km.lookups || 0) + (mg.lookups || 0) + (yt.lookups || 0), reviews: an.reviews || 0, newCards: an.newCards || 0, goalNew: g.goalNew, ankiMin: Math.round(ankiMin(t)), ankiInGoal: !!g.ankiInGoal,
       decks: Object.entries(an.decks || {}).sort((x, y) => y[1].sec - x[1].sec).slice(0, 6).map(([name, o]) => ({ name: name.split('::').pop().slice(0, 40), n: o.n, min: Math.round(o.sec / 60) })),
       known: known ? autoOf(known).migakuKnown : 0,
       week: Array.from({ length: 7 }, (_, i) => Math.round(minOf(addDays(t, i - 6)))),
@@ -395,7 +395,8 @@ window.Track = (() => {
   const logsOf = d => Array.isArray(dayDoc(d).logs) ? dayDoc(d).logs : [];
   const autoOf = d => dayDoc(d).auto || {};
   function split(d) {
-    const km = autoOf(d).km || {}, out = { watching: (km.activeSec || 0) / 60, listening: (km.passiveSec || 0) / 60, freeform: (km.freeSec || 0) / 60, reading: 0, speaking: 0, other: 0 };
+    // YouTube with Kotoba Manga's subtitles: the tab in front = watching, behind = listening
+    const km = autoOf(d).km || {}, yt = autoOf(d).yt || {}, out = { watching: ((km.activeSec || 0) + (yt.activeSec || 0)) / 60, listening: ((km.passiveSec || 0) + (yt.passiveSec || 0)) / 60, freeform: (km.freeSec || 0) / 60, reading: 0, speaking: 0, other: 0 };
     for (const l of logsOf(d)) out[l.type in out ? l.type : 'other'] += +l.min || 0;
     if (S().ankiInGoal) out.anki = ankiMin(d);
     return out;
@@ -475,15 +476,17 @@ window.Track = (() => {
     $('tTotal').textContent = totalH.toLocaleString(undefined, { maximumFractionDigits: 1 }); $('tTotalGoal').textContent = num(g.goalHours);
     $('tTotalBar').style.width = Math.min(100, totalH / g.goalHours * 100) + '%';
     // tiles
-    const a = autoOf(d), km = a.km || {}, ke = a.ke || {}, mg = a.manga || {}, an = a.anki || {};
+    const a = autoOf(d), km = a.km || {}, ke = a.ke || {}, mg = a.manga || {}, an = a.anki || {}, yt = a.yt || {}, ytMin = ((yt.activeSec || 0) + (yt.passiveSec || 0)) / 60;
     const weekAgo = allDays().filter(x => x < d && x >= addDays(d, -7) && dayDoc(x).auto && dayDoc(x).auto.migakuKnown)[0];
     const T = [
-      ['Words read', km.words, 'in lines that played'], ['Looked up', (km.lookups || 0) + (mg.lookups || 0), 'words'], ['Cards mined', (km.cards || 0) + (mg.cards || 0), mg.cards ? `${num(mg.cards)} from games/manga` : ''],
+      ['Words read', (km.words || 0) + (yt.words || 0), yt.words ? `${num(yt.words)} on YouTube` : 'in lines that played'], ['Looked up', (km.lookups || 0) + (mg.lookups || 0) + (yt.lookups || 0), 'words'],
+      ['Cards mined', (km.cards || 0) + (mg.cards || 0) + (yt.cards || 0), [mg.cards ? `${num(mg.cards)} from games/manga` : '', yt.cards ? `${num(yt.cards)} from YouTube` : ''].filter(Boolean).join(', ')],
+      ['On YouTube', ytMin >= 0.5 ? ytMin : null, 'with Kotoba subtitles'],
       ['Anki reviews', an.reviews, an.sec ? fmt(an.sec / 60) + ' in Anki' : 'all decks'], ['New cards', an.newCards, `goal ${num(g.goalNew)}`],
       ['Words on pages', ke.shown, 'Kotoba Everywhere'], ['Hovered on pages', ke.hovered, 'Kotoba Everywhere'], ['Lines read', mg.lines, 'games and manga'],
       ['Known words', a.migakuKnown, weekAgo ? `${(a.migakuKnown - autoOf(weekAgo).migakuKnown >= 0 ? '+' : '')}${num(a.migakuKnown - autoOf(weekAgo).migakuKnown)} this week` : 'Migaku']];
     const tl = $('tiles'); tl.textContent = '';
-    for (const [name, v, sub] of T) { if (v == null && !['Words read', 'Looked up', 'Cards mined'].includes(name)) continue; const t = el('div', 'tile'); t.append(el('b', '', num(v)), el('span', '', name)); if (sub) t.append(el('em', '', sub)); tl.append(t); }
+    for (const [name, v, sub] of T) { if (v == null && !['Words read', 'Looked up', 'Cards mined'].includes(name)) continue; const t = el('div', 'tile'); t.append(el('b', '', name === 'On YouTube' ? fmt(v) : num(v)), el('span', '', name)); if (sub) t.append(el('em', '', sub)); tl.append(t); }
     // Anki by deck: reviews and time (Anki's own timing), slowest first
     const decks = Object.entries(an.decks || {}).sort((x, y) => y[1].sec - x[1].sec), dk = $('decks'), top = decks.length ? decks[0][1].sec : 0;
     $('deckCard').hidden = !decks.length; dk.textContent = '';
@@ -562,7 +565,7 @@ window.Track = (() => {
     const ln = kn.filter(x => autoOf(x).migakuLearning != null), l0 = ln.filter(x => x >= addDays(t, -31))[0], l1 = ln[ln.length - 1];
     const met = x => autoOf(x).migakuKnown + autoOf(x).migakuLearning, cardsL = l0 && l1 > l0 ? newIn(l0, addDays(l1, -1)) : 0;
     const wpc = cardsL >= 20 ? Math.min(1.5, Math.max(0.2, (met(l1) - met(l0)) / cardsL)) : null;
-    return { n, min: sum(minOf) / n, newCards: sum(x => (autoOf(x).anki || {}).newCards) / n, words: sum(x => (autoOf(x).km || {}).words) / n,
+    return { n, min: sum(minOf) / n, newCards: sum(x => (autoOf(x).anki || {}).newCards) / n, words: sum(x => ((autoOf(x).km || {}).words || 0) + ((autoOf(x).yt || {}).words || 0)) / n,
       met: span.filter(x => minOf(x) >= S().goalMin).length, known: k1 ? autoOf(k1).migakuKnown : null, knownPerDay,
       learning: k1 && autoOf(k1).migakuLearning != null ? autoOf(k1).migakuLearning : null, wordsPerCard: wpc };
   }
@@ -618,8 +621,8 @@ window.Track = (() => {
     for (const x of ds) { if (minOf(x) >= S().goalMin) { run = prev && addDays(prev, 1) === x ? run + 1 : 1; prev = x; best = Math.max(best, run); } }
     const last = allDays().filter(x => autoOf(x).migakuKnown).pop();
     const T = [['Hours', totalH.toLocaleString(undefined, { maximumFractionDigits: 1 })], ['Days immersed', num(ds.length)], ['Best streak', num(best) + ' days'],
-      ['Words read', num(sum(a => (a.km || {}).words))], ['Cards mined', num(sum(a => ((a.km || {}).cards || 0) + ((a.manga || {}).cards || 0)))],
-      ['Looked up', num(sum(a => ((a.km || {}).lookups || 0) + ((a.manga || {}).lookups || 0)))], ['Anki reviews', num(sum(a => (a.anki || {}).reviews))]];
+      ['Words read', num(sum(a => ((a.km || {}).words || 0) + ((a.yt || {}).words || 0)))], ['Cards mined', num(sum(a => ((a.km || {}).cards || 0) + ((a.manga || {}).cards || 0) + ((a.yt || {}).cards || 0)))],
+      ['Looked up', num(sum(a => ((a.km || {}).lookups || 0) + ((a.manga || {}).lookups || 0) + ((a.yt || {}).lookups || 0)))], ['Anki reviews', num(sum(a => (a.anki || {}).reviews))]];
     if (last) T.push(['Known words', num(autoOf(last).migakuKnown)]);
     const box = $('allTime'); box.textContent = '';
     for (const [k, v] of T) { const t = el('div', 'tile'); t.append(el('b', '', v), el('span', '', k)); box.append(t); }

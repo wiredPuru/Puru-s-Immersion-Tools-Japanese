@@ -260,7 +260,7 @@ const KMExt = (() => {
       case 'km-known': return known();
       case 'km-sub-style': { // Kotoba Manga's YouTube subtitles look like the player's: size, height, shadow, dark box
         const s = (await chrome.storage.local.get('settings')).settings || {};
-        return { subSize: +s.subSize || 34, subBottom: s.subBottom != null ? +s.subBottom : 7, subShadow: s.subShadow != null ? +s.subShadow : 4, subBox: +s.subBox || 0 };
+        return { subSize: +s.subSize || 34, subEnSize: +s.subEnSize || 24, subBottom: s.subBottom != null ? +s.subBottom : 7, subShadow: s.subShadow != null ? +s.subShadow : 4, subBox: +s.subBox || 0 };
       }
       case 'km-lookup': return lookup(msg);
       case 'km-audio': return audio(msg);
@@ -280,7 +280,7 @@ const KMExt = (() => {
         const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)));
         return AI.parseBreakdown(text);
       }
-      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add('manga.cards', 1); return r; }
+      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add(/^YouTube/.test(msg.source || '') ? 'yt.cards' : 'manga.cards', 1); return r; }
       case 'km-track': { // immersion tracker counts from Kotoba Everywhere / Kotoba Manga
         if (typeof Tracker === 'undefined') return { ok: false };
         for (const [k, n] of Object.entries(msg.add || {})) if (Tracker.EXTERNAL.has(k) && Number.isFinite(+n) && +n > 0 && +n < 100000) Tracker.add(k, +n);

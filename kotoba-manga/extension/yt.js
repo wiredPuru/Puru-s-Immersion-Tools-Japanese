@@ -19,7 +19,11 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   let S = null;            // settings
-  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), noise: { skip: {}, asked: [] }, channel: '', prepping: false, cur: -1, on: true, video: null, pausedByUs: false, busy: false };
+  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), noise: { skip: {}, asked: [] }, channel: '', prepping: false, cur: -1, on: true, video: null, pausedByUs: false, busy: false,
+    en: [], enTrack: null, enMap: new Map(),            // the English line (1.12.0)
+    stopAt: null, ap: -1, apDone: -1,                   // stop at a line's end · pause after each line
+    prime: null, primeDone: -1, primeMax: -1, primeBack: null, primeOwnSeek: false, // prime listening
+    run: null, txQuery: '', sync: true };               // transcript: play in a row, search, follow the video
   window.__kmgYt = Y;      // for tests
 
   // ---------- captions ----------
@@ -46,25 +50,46 @@
     if (S.ytTranslate && canTranslate) { const src = list.find(t => t.kind !== 'asr' && t.translatable) || list.find(t => t.translatable); if (src) return { ...src, translate: true, how: 'auto-translated to Japanese' }; }
     return null;
   }
-  const fileMatches = (url, t) => { try { const u = new URL(url); return u.searchParams.get('v') === Y.vid && (t.translate ? u.searchParams.get('tlang') === 'ja' : (u.searchParams.get('lang') || '').startsWith(t.lang) && !u.searchParams.get('tlang') && ((u.searchParams.get('kind') || '') === (t.kind || ''))); } catch { return false; } };
+  // which file a track is: { lang, kind, tlang } (tlang = YouTube's own translation into that language)
+  const want = t => t.q || (t.translate ? { tlang: 'ja' } : { lang: t.lang, kind: t.kind || '' });
+  const fileMatches = (url, q) => { try { const u = new URL(url), p = k => u.searchParams.get(k) || ''; return p('v') === Y.vid && (q.tlang ? p('tlang') === q.tlang && (!q.lang || p('lang').startsWith(q.lang)) : p('lang').startsWith(q.lang) && !p('tlang') && p('kind') === (q.kind || '')); } catch { return false; } };
+  const got = (q, min = 1) => { const c = captured.slice().reverse().find(c => fileMatches(c.url, q) && c.text && c.text.trim().length > min); return c ? c.text : ''; };
   async function captionText(t) {
+    const q = want(t);
     // 1. the player already downloaded it
-    let hit = captured.slice().reverse().find(c => fileMatches(c.url, t) && c.text);
-    if (hit) return hit.text;
-    // 2. plain request
+    let hit = got(q); if (hit) return hit;
+    // 2. a file the player downloaded for this video, with its token, asking for another language (how the English is found)
+    const signed = captured.slice().reverse().find(c => { try { const u = new URL(c.url); return u.searchParams.get('v') === Y.vid && u.searchParams.get('pot'); } catch { return false; } });
+    if (signed) try {
+      const u = new URL(signed.url);
+      if (q.lang) u.searchParams.set('lang', q.lang);
+      if (q.lang) { if (q.kind) u.searchParams.set('kind', q.kind); else u.searchParams.delete('kind'); }
+      if (q.tlang) u.searchParams.set('tlang', q.tlang); else u.searchParams.delete('tlang');
+      u.searchParams.set('fmt', 'json3');
+      const r = await fetch(u.href, { credentials: 'include' }), txt = r.ok ? await r.text() : '';
+      if (txt && txt.trim().length > 20) return txt;
+    } catch {}
+    // 3. plain request
     try {
-      const u = new URL(t.baseUrl, location.href); u.searchParams.set('fmt', 'json3'); if (t.translate) u.searchParams.set('tlang', 'ja');
+      const u = new URL(t.baseUrl, location.href); u.searchParams.set('fmt', 'json3'); if (q.tlang) u.searchParams.set('tlang', q.tlang);
       const r = await fetch(u.href, { credentials: 'include' }); const txt = r.ok ? await r.text() : '';
       if (txt && txt.trim().length > 20) return txt;
     } catch {}
-    // 3. ask the player to load it (it signs its own request), and take what it downloads
-    window.postMessage({ kmgYtCmd: 'load', lang: t.lang, kind: t.kind, translate: !!t.translate }, location.origin);
+    // 4. ask the player to load it (it signs its own request), and take what it downloads
+    window.postMessage({ kmgYtCmd: 'load', lang: t.lang, kind: t.kind, tlang: q.tlang || '' }, location.origin); t.viaPlayer = true;
     for (let i = 0; i < 40; i++) {
-      hit = captured.slice().reverse().find(c => fileMatches(c.url, t) && c.text && c.text.trim().length > 20);
-      if (hit) return hit.text;
+      hit = got(q, 20); if (hit) return hit;
       await new Promise(r => { waiters.push(r); setTimeout(r, 250); });
     }
     return '';
+  }
+  // the English line: English written by a person > YouTube's translation of the Japanese track > English auto-generated
+  function pickEn(list, ja, info) {
+    const en = list.filter(t => /^en\b/i.test(t.lang)), human = en.find(t => t.kind !== 'asr');
+    if (human) return { ...human, how: 'English' };
+    if (!ja.translate && ja.translatable && info.canTranslateEn) return { ...ja, q: { lang: ja.lang, kind: ja.kind || '', tlang: 'en' }, how: 'English (auto-translated)' };
+    const asr = en.find(t => t.kind === 'asr'); if (asr) return { ...asr, how: 'English (auto-generated)' };
+    return null;
   }
   function parseCaptions(txt) {
     let out = [];
@@ -165,14 +190,39 @@
     .tx[hidden] { display: none; }
     .tx .hd { flex: 0 0 auto; padding: 9px 40px 8px 14px; border-bottom: 1px solid #2c2d35; } .tx .tt { font-weight: 700; font-size: 14px; } .tx .sub { color: #a9abb6; font-size: 12px; }
     .tx .x { position: absolute; top: 7px; right: 8px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 6px; } .tx .x:hover { background: rgba(255,255,255,.1); color: #fff; }
-    .tx .rows { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; }
+    .tx .rows { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; position: relative; }
+    .tx .hd .sync { position: absolute; top: 8px; right: 38px; background: none; border: 1px solid #3a3b44; color: #a9abb6; border-radius: 10px; font: 600 11.5px system-ui, sans-serif; padding: 2px 8px; cursor: pointer; }
+    .tx .hd .sync.on { color: #8fc3ff; border-color: #2f5b8f; background: rgba(76,157,255,.12); }
+    .tx .tb { flex: 0 0 auto; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 12px; border-bottom: 1px solid #2c2d35; font-size: 12.5px; }
+    .tx .tb select, .tx .tb input[type=search] { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 12.5px system-ui, sans-serif; padding: 3px 6px; }
+    .tx .tb input[type=search] { flex: 1 1 110px; min-width: 90px; }
+    .tx .op { display: inline-flex; align-items: center; gap: 4px; color: #c9cbd4; cursor: pointer; white-space: nowrap; } .tx .op input { margin: 0; accent-color: #3ea6ff; }
+    .tx .op[hidden], .tx .runw[hidden], .tx .fnote[hidden] { display: none; }
+    .tx .runw { display: inline-flex; align-items: center; gap: 4px; }
+    .tx .runbtn { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 600 12px system-ui, sans-serif; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+    .tx .runbtn.on { background: #1f4e86; border-color: #3a78c2; }
+    .tx .ro summary { list-style: none; cursor: pointer; padding: 1px 7px; border-radius: 6px; color: #a9abb6; font-weight: 700; } .tx .ro summary::-webkit-details-marker { display: none; }
+    .tx .ro summary:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .tx .rm { position: absolute; right: 10px; top: calc(100% - 2px); /* under the tool row, inside the panel */ z-index: 2; width: 230px; background: #26272d; border: 1px solid #3a3b44; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+    .tx .rm label { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #d6d8df; }
+    .tx .rm input[type=number] { width: 46px; background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; padding: 2px 4px; text-align: center; }
+    .tx .rm .op { justify-content: flex-start; }
+    .tx .fnote { flex: 0 0 auto; padding: 6px 12px; color: #a9abb6; font-size: 12px; border-bottom: 1px solid #2c2d35; }
+    .tx.filtered .r.out { display: none; }
+    .tx .b { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    .tx .b .j { width: 100%; }
+    .tx .chk { display: none; background: transparent; border: 1px solid #44464f; color: #a9abb6; border-radius: 10px; font: 11px system-ui, sans-serif; padding: 1px 8px; cursor: pointer; }
+    .tx.testing .chk { display: inline-block; }
+    .tx.testing .r rt { visibility: hidden; } .tx.testing .r:hover rt { visibility: visible; }
+    .tx .cen { color: #9cc7ff; font-size: 13px; line-height: 1.4; }
+    .tx .lk { background: none; border: 0; color: #8fc3ff; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
     .tx .r { display: flex; gap: 8px; align-items: baseline; padding: 5px 12px 5px 10px; border-left: 3px solid transparent; cursor: pointer; }
     .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; }
     .tx .t { flex: 0 0 auto; color: #8b8d99; font-size: 11.5px; font-variant-numeric: tabular-nums; min-width: 34px; }
     .tx .j { flex: 1 1 auto; min-width: 0; font: 600 16px/1.75 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow-wrap: anywhere; }
     .tx .j rt { font-size: .55em; font-weight: 500; }
     .tx .m { flex: 0 0 auto; font-size: 11px; font-weight: 700; min-width: 20px; text-align: right; } .tx .m.ok { color: #3ccf7a; } .tx .m.i1 { color: #4c9dff; }
-    .menu { position: fixed; box-sizing: border-box; pointer-events: auto; width: 300px; max-width: calc(100vw - 12px); overflow-y: auto; overscroll-behavior: contain;
+    .menu { position: fixed; z-index: 4; box-sizing: border-box; pointer-events: auto; width: 300px; max-width: calc(100vw - 12px); overflow-y: auto; overscroll-behavior: contain;
       background: rgba(28,28,30,.96); color: #eee; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 0 8px;
       font: 13px/1.35 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; text-shadow: none; text-align: left; }
     .menu[hidden] { display: none; }
@@ -193,12 +243,23 @@
     .menu .size output { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
     .menu .rg { width: 96px; accent-color: #3ea6ff; margin: 0; }
     .menu .keys { color: #8b8d99; font-size: 11.5px; padding: 6px 14px 0; border-top: 1px solid rgba(255,255,255,.08); margin-top: 6px; }
+    .en { position: fixed; box-sizing: border-box; pointer-events: auto; text-align: center; transform: translateX(-50%); padding: .1em .45em; border-radius: 6px;
+      color: #f3f3f3; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; line-height: 1.35; white-space: pre-line; paint-order: stroke fill; transition: filter .15s; }
+    .en[hidden] { display: none; }
+    .blur { filter: blur(7px); } .blur:hover { filter: none; }
+    .line.prime-hide { visibility: hidden; }
+    .modes { position: fixed; pointer-events: none; padding: 3px 9px; border-radius: 8px; background: rgba(16,16,20,.72); color: #dfe3ea; font: 600 12px/1.3 system-ui, -apple-system, sans-serif;
+      text-shadow: none; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+    .modes[hidden] { display: none; }
+    .modes i { width: 7px; height: 7px; border-radius: 50%; background: #4c9dff; display: inline-block; }
     .note { position: fixed; transform: translateX(-50%); pointer-events: none; padding: 4px 10px; border-radius: 6px; background: rgba(8,8,12,.78); color: #eee;
       font: 13px/1.4 system-ui, -apple-system, sans-serif; transition: opacity .4s; }
     .note[hidden] { display: none; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const lineEl = el('div', 'line'); lineEl.hidden = true; lineEl.setAttribute('lang', 'ja'); layer.appendChild(lineEl);
+  const enEl = el('div', 'en'); enEl.hidden = true; enEl.setAttribute('lang', 'en'); layer.appendChild(enEl);
+  const modesEl = el('div', 'modes'); modesEl.hidden = true; layer.appendChild(modesEl);
   const menu = el('div', 'menu'); menu.hidden = true; layer.appendChild(menu);
   const statsEl = el('div', 'stats'); statsEl.hidden = true; layer.appendChild(statsEl);
   const txEl = el('div', 'tx'); txEl.hidden = true; layer.appendChild(txEl);
@@ -223,8 +284,8 @@
     if (r && !r.error && r.subSize) { const same = JSON.stringify(r) === JSON.stringify(kmStyle); kmStyle = r; if (!same) { place(); if (!menu.hidden) buildMenu(); } }
   }
   function look() {
-    if (S.ytMatchKM !== false && kmStyle) return { size: kmStyle.subSize / 34 * 100, bottom: kmStyle.subBottom, shadow: kmStyle.subShadow, box: kmStyle.subBox, km: true };
-    return { size: +S.ytSize || 100, bottom: S.ytBottom != null ? +S.ytBottom : 7, shadow: S.ytShadow != null ? +S.ytShadow : 4, box: +S.ytBox || 0, km: false };
+    if (S.ytMatchKM !== false && kmStyle) return { size: kmStyle.subSize / 34 * 100, bottom: kmStyle.subBottom, shadow: kmStyle.subShadow, box: kmStyle.subBox, enSize: (kmStyle.subEnSize || 24) / kmStyle.subSize * 100, km: true };
+    return { size: +S.ytSize || 100, bottom: S.ytBottom != null ? +S.ytBottom : 7, shadow: S.ytShadow != null ? +S.ytShadow : 4, box: +S.ytBox || 0, enSize: Math.max(40, Math.min(150, +S.ytEnSize || 70)), km: false };
   }
   // the same shadow / outline Kotoba Mine draws (player.js subShadowVars)
   function shadowCss(L, size) {
@@ -244,12 +305,22 @@
     lineEl.style.background = `rgba(0,0,0,${Math.max(0, Math.min(90, lk.box)) / 100})`;
     lineEl.style.left = (r.left + r.width / 2) + 'px';
     lineEl.style.maxWidth = (r.width * 0.92) + 'px';
-    // height from the bottom of the picture, but always above YouTube's control bar
-    lineEl.style.bottom = Math.max(4, innerHeight - (r.top + r.height) + Math.max(r.height * Math.max(0, Math.min(85, lk.bottom)) / 100, 54)) + 'px';
+    // the English line: the same look, its own size (Kotoba Mine's English size, or yours)
+    const enSize = Math.max(11, size * lk.enSize / 100), L = Math.max(0, Math.min(10, lk.shadow));
+    enEl.style.fontSize = enSize + 'px'; enEl.style.textShadow = sc.sh; enEl.style.webkitTextStroke = (L <= 3 ? 0 : (L - 3) * 0.4 * (enSize / 24)).toFixed(2) + 'px rgba(0,0,0,.92)';
+    enEl.style.background = lineEl.style.background; enEl.style.left = lineEl.style.left; enEl.style.maxWidth = lineEl.style.maxWidth;
+    // height from the bottom of the picture, but always above YouTube's control bar; English below (or above) the Japanese
+    const B = Math.max(4, innerHeight - (r.top + r.height) + Math.max(r.height * Math.max(0, Math.min(85, lk.bottom)) / 100, 54));
+    const jaOn = !lineEl.hidden, enOn = !enEl.hidden;
+    if (jaOn && enOn && S.ytEnPos === 'above') { lineEl.style.bottom = B + 'px'; enEl.style.bottom = (B + lineEl.offsetHeight + 2) + 'px'; }
+    else if (jaOn && enOn) { enEl.style.bottom = B + 'px'; lineEl.style.bottom = (B + enEl.offsetHeight + 2) + 'px'; }
+    else lineEl.style.bottom = enEl.style.bottom = B + 'px';
+    placeModes(r);
     note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (statsEl.hidden ? r.top + 12 : statsEl.getBoundingClientRect().bottom + 6) + 'px';
     if (!bdEl.hidden) { // over the video, just above our line (never on it)
-      const lr = lineEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
-      const top = lineEl.hidden ? r.top + r.height * 0.9 : lr.top;
+      const lr = lineEl.getBoundingClientRect(), er = enEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
+      const tops = [lineEl.hidden ? null : lr.top, enEl.hidden ? null : er.top].filter(x => x != null);
+      const top = tops.length ? Math.min(...tops) : r.top + r.height * 0.9;
       bdEl.style.width = w + 'px'; bdEl.style.left = Math.min(Math.max(r.left + r.width / 2, w / 2 + 6), innerWidth - w / 2 - 6) + 'px';
       bdEl.style.bottom = (innerHeight - top + 8) + 'px'; bdEl.style.maxHeight = Math.max(120, top - Math.max(0, r.top) - 16) + 'px';
     }
@@ -279,13 +350,54 @@
   }
   function render() {
     const i = Y.cur, ws = i >= 0 ? Y.words.get(i) : null;
-    if (i < 0 || !Y.on) { lineEl.hidden = true; lineEl.textContent = ''; return; }
+    if (i < 0 || !Y.on) { lineEl.hidden = true; lineEl.textContent = ''; renderEn(); return; }
     lineEl.textContent = '';
     if (!ws) lineEl.textContent = Y.cues[i].text;
     else {
       lineEl.appendChild(wordsNode(ws, effList(i), Y.pitch.get(i) || []));
     }
-    lineEl.hidden = false; place();
+    // Japanese: show / blur (hover to read) / hide. Prime listening hides it while the English shows first.
+    const pr = Y.prime && Y.prime.i === i ? Y.prime : null;
+    lineEl.hidden = S.ytJa === 'hide' && !(pr && pr.plus);
+    lineEl.classList.toggle('blur', S.ytJa === 'blur' && !(pr && pr.plus));
+    lineEl.classList.toggle('prime-hide', !!pr && !pr.plus);
+    renderEn(); place();
+  }
+  // the English of line i: the English lines that overlap it (YouTube's translation has the same timing; a person's English may not)
+  function enFor(i) {
+    if (Y.enMap.has(i)) return Y.enMap.get(i);
+    const c = Y.cues[i]; if (!c || !Y.en.length) return '';
+    const ov = e => Math.min(e.end, c.end) - Math.max(e.start, c.start);
+    let hits = Y.en.filter(e => { const o = ov(e); return o > 0 && (o >= (e.end - e.start) * 0.5 || o >= (c.end - c.start) * 0.5); });
+    if (!hits.length) { let best = null; for (const e of Y.en) if (ov(e) > 0.15 && (!best || ov(e) > ov(best))) best = e; if (best) hits = [best]; }
+    const txt = hits.map(e => e.text).join(' ').replace(/[ \t]+/g, ' ').trim();
+    Y.enMap.set(i, txt); return txt;
+  }
+  function renderEn() {
+    const i = Y.cur, pr = Y.prime && Y.prime.i === i ? Y.prime : null;
+    const txt = Y.on && i >= 0 && !(pr && pr.plus) ? enFor(i) : '';
+    const mode = pr ? 'show' : S.ytEn || 'show';
+    if (enEl.textContent !== txt) enEl.textContent = txt;
+    enEl.hidden = !txt || mode === 'hide';
+    enEl.classList.toggle('blur', mode === 'blur');
+  }
+  // the small tag top left of the picture: which playback mode is on
+  function modesText() {
+    const out = [];
+    if (S.ytListen === 'prime') out.push('Prime listening'); else if (S.ytListen === 'primePlus') out.push('Prime + i+1');
+    if (S.ytAutoPause) out.push('Pause after each line');
+    if (Y.run) out.push(`In a row ${Y.run.k + 1}/${Y.run.list.length}`);
+    return out.join(' · ');
+  }
+  function placeModes(r) {
+    const t = Y.on && Y.cues.length ? modesText() : '';
+    if (!t) { modesEl.hidden = true; return; }
+    if (modesEl.__t !== t) { modesEl.textContent = ''; modesEl.append(el('i'), t); modesEl.__t = t; }
+    modesEl.hidden = false; modesEl.style.left = (r.left + 10) + 'px'; modesEl.style.top = (r.top + 10) + 'px';
+    if (!statsEl.hidden) { // never on the comprehension bar: under it when they'd meet
+      const a = modesEl.getBoundingClientRect(), b = statsEl.getBoundingClientRect();
+      if (!(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)) modesEl.style.top = (b.bottom + 6) + 'px';
+    }
   }
   async function setCur(i) {
     if (i === Y.cur) return;
@@ -295,6 +407,7 @@
     if (i < 0) { render(); return; }
     render();
     const ws = await wordsFor(i); if (Y.cur !== i || !ws) return;
+    if (Y.video && !Y.video.paused && !trkLines.has(i)) { trkLines.add(i); trk.words += ws.filter(w => w.content).length; } // words heard, for the tracker
     render();
     if (!Y.stats.has(i)) { await statusesFor(i); if (Y.cur === i) render(); }
     if (S.ytPitch !== 'off' && !Y.pitch.has(i)) { await pitchFor(i); if (Y.cur === i) render(); }
@@ -338,7 +451,11 @@
     layer, send,
     onLeave: () => resumeAfterReading(),
     onMarked: async () => { const i = Y.cur; if (i >= 0) { await statusesFor(i); render(); } },
-    avoid: () => { const r = lineEl.getBoundingClientRect(); return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; },
+    avoid: () => { // the Japanese and the English line
+      const rs = [lineEl, enEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
+      const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
+      return { left: l, top: t, width: rr - l, height: b - t };
+    },
     anki: (w, cur) => addCard(hover && hover.w === w ? hover : { w, k: (Y.words.get(Y.cur) || []).indexOf(w), i: Y.cur }, cur),
   });
 
@@ -625,30 +742,83 @@
   }
 
   // ---------- G: the transcript beside the video (or over its right side when there's no room) ----------
-  let txBuilt = false, txUserScroll = 0, txRowsEl = null, txIn = 0;
+  let txBuilt = false, txRowsEl = null, txNoteEl = null, txIn = 0;
   const clock = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
   function lineMark(i) {
     const ws = Y.words.get(i); if (!ws || !Y.stats.has(i)) return '';
     const st = effList(i); let n = 0, unk = 0; ws.forEach((w, k) => { if (w.content && st[k] && st[k] !== 'IGNORED') { n++; if (st[k] !== 'KNOWN') unk++; } });
     return !n ? '' : !unk ? 'ok' : unk === 1 ? 'i1' : '';
   }
+  // the filter (All / Known lines / i+1 lines) and the search: Japanese, its reading in kana, or the English
+  const lineFilter = () => ['known', 'i1'].includes(S.ytLineFilter) ? S.ytLineFilter : 'all';
+  function lineMatches(i, q) {
+    if (!q) return true;
+    const c = Y.cues[i]; if (!c) return false;
+    if (c.text.includes(q)) return true;
+    const ws = Y.words.get(i), h = JA.kataToHira(q);
+    if (ws && ws.map(w => JA.kataToHira(w.reading || w.surface)).join('').includes(h)) return true;
+    const en = enFor(i); return !!en && en.toLowerCase().includes(q.toLowerCase());
+  }
+  function lineKept(i) { const f = lineFilter(), mk = f === 'all' ? '' : lineMark(i); return (f === 'all' || (f === 'known' ? mk === 'ok' : mk === 'i1')) && lineMatches(i, (Y.txQuery || '').trim()); }
   function txRow(i) {
     const r = el('div', 'r'); r.dataset.i = i;
     const j = el('div', 'j'); j.lang = 'ja'; const ws = Y.words.get(i);
     if (ws) j.appendChild(wordsNode(ws, effList(i), Y.pitch.get(i) || [])); else j.textContent = Y.cues[i].text;
     const mk = lineMark(i), m = el('span', 'm' + (mk ? ' ' + mk : ''), mk === 'ok' ? '✓' : mk === 'i1' ? '+1' : '');
     if (mk) m.title = mk === 'ok' ? 'You know every word' : 'One word you don\'t know';
-    r.append(el('span', 't', clock(Y.cues[i].start)), j, m);
+    const body = el('div', 'b'); body.appendChild(j);
+    const chk = el('button', 'chk', 'Check'); chk.type = 'button'; chk.title = 'Show the English for this line'; body.appendChild(chk);
+    r.append(el('span', 't', clock(Y.cues[i].start)), body, m);
     if (i === Y.cur) r.classList.add('cur');
+    if (!lineKept(i)) r.classList.add('out');
     return r;
   }
+  // Test myself (Known lines): furigana hidden until you hover; Check shows the English
+  function lineCheck(i, row) {
+    let box = row.querySelector('.cen'); if (box) { box.remove(); return; }
+    const en = enFor(i) || (Y.bd.get(i) || {}).translation || '';
+    box = el('div', 'cen');
+    if (en) box.textContent = en; else { box.append('No English for this line. '); const b = el('button', 'lk', 'Break it down (B)'); b.type = 'button'; b.dataset.bd = i; box.appendChild(b); }
+    row.querySelector('.b').appendChild(box);
+  }
+  function txOpt(label, node, title) { const l = el('label', 'op'); if (title) l.title = title; l.append(node, ' ' + label); return l; }
   function buildTx() {
     txEl.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (G)'; x.onclick = () => setS({ ytTranscript: false });
-    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Transcript'), el('div', 'sub', `${Y.track ? Y.track.how : ''} · ${Y.cues.length} lines`));
-    txRowsEl = el('div', 'rows'); txRowsEl.addEventListener('scroll', () => { if (!txRowsEl.__auto) txUserScroll = Date.now(); txRowsEl.__auto = false; }, { passive: true });
+    const sync = el('button', 'sync'); sync.type = 'button'; sync.onclick = () => setSync(!Y.sync);
+    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Transcript'), el('div', 'sub', `${Y.track ? Y.track.how : ''} · ${Y.cues.length} lines${Y.enTrack ? ' · ' + Y.enTrack.how : ''}`), sync);
+    // the filter row: like Kotoba Mine's transcript
+    const tb = el('div', 'tb');
+    const sel = el('select', 'flt'); sel.title = 'Show all lines, only lines where you know every word (to test your reading), or i+1 lines';
+    for (const [v, t] of [['all', 'All lines'], ['known', 'Known lines'], ['i1', 'i+1 lines']]) { const o = el('option', null, t); o.value = v; sel.appendChild(o); }
+    sel.value = lineFilter(); sel.onchange = () => { S.ytLineFilter = sel.value; setS({ ytLineFilter: sel.value }); applyFilter(); };
+    const q = el('input', 'q'); q.type = 'search'; q.placeholder = 'Search lines'; q.autocomplete = 'off'; q.value = Y.txQuery || '';
+    q.title = 'Search the transcript: Japanese, kana reading or English. Enter plays the first match, Esc clears.';
+    q.addEventListener('input', () => { clearTimeout(q.__t); q.__t = setTimeout(() => { Y.txQuery = q.value; applyFilter(); }, 120); });
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { q.value = ''; Y.txQuery = ''; applyFilter(); q.blur(); }
+      if (e.key === 'Enter') { const r = txRowsEl.querySelector('.r:not(.out)'); if (r) { r.scrollIntoView({ block: 'center' }); playLine(+r.dataset.i); } }
+    });
+    const skip = el('input'); skip.type = 'checkbox'; skip.className = 'sk'; skip.checked = S.ytNoiseAI !== false; skip.onchange = () => setS({ ytNoiseAI: skip.checked });
+    const test = el('input'); test.type = 'checkbox'; test.className = 'tst'; test.checked = !!S.ytLineTest; test.onchange = () => { S.ytLineTest = test.checked; setS({ ytLineTest: test.checked }); applyFilter(); };
+    const testL = txOpt('Test myself', test, 'Test yourself: furigana hidden until you hover, and Check shows the English'); testL.classList.add('testw');
+    const run = el('button', 'runbtn', '▶ Play in a row'); run.type = 'button'; run.title = 'Play the lines in this list one after another'; run.onclick = () => Y.run ? endRun() : startRun();
+    const opts = el('details', 'ro'), sm = el('summary', null, '⋯'); sm.title = 'Play-in-a-row options'; opts.appendChild(sm);
+    const om = el('div', 'rm'), num = (k, lo, hi, st) => { const n = el('input'); n.type = 'number'; n.min = lo; n.max = hi; n.step = st; n.value = S[k]; n.onchange = () => { const v = Math.min(hi, Math.max(lo, +n.value || 0)); n.value = v; S[k] = v; setS({ [k]: v }); }; return n; };
+    const lp = el('input'); lp.type = 'checkbox'; lp.checked = !!S.ytRunLoop; lp.onchange = () => { S.ytRunLoop = lp.checked; setS({ ytRunLoop: lp.checked }); };
+    const lab = (t, n, t2) => { const l = el('label'); l.append(t + ' ', n); if (t2) l.append(' ' + t2); return l; };
+    om.append(lab('Pause between lines (s)', num('ytRunGap', 0, 10, 0.5)), lab('Play each line', num('ytRunRepeat', 1, 5, 1), 'time(s)'), txOpt('Start over at the end', lp));
+    opts.appendChild(om);
+    const runW = el('span', 'runw'); runW.append(run, opts);
+    tb.append(sel, q, txOpt('Skip names & sounds', skip, 'Names, sound effects and cries (found by AI) are not underlined and don\'t count'), testL, runW);
+    txNoteEl = el('div', 'fnote'); // (not 'fn': that's a function word)
+    txRowsEl = el('div', 'rows');
+    const off = () => { if (Y.sync) setSync(false); }; // you scrolled yourself: stop following
+    txRowsEl.addEventListener('wheel', off, { passive: true }); txRowsEl.addEventListener('touchmove', off, { passive: true });
+    txRowsEl.addEventListener('mousedown', e => { if (e.target === txRowsEl) off(); });
     const f = document.createDocumentFragment(); Y.cues.forEach((c, i) => f.appendChild(txRow(i))); txRowsEl.appendChild(f);
-    txEl.append(x, hd, txRowsEl); txBuilt = true;
+    txEl.append(x, hd, tb, txNoteEl, txRowsEl); txBuilt = true;
+    setSync(Y.sync); applyFilter(); runShow();
     txRowsEl.addEventListener('mouseover', e => {
       const w0 = e.target.closest && e.target.closest('.w'), row = w0 && w0.closest('.r'); if (!row) return;
       const i = +row.dataset.i, k = +w0.dataset.k, w = (Y.words.get(i) || [])[k]; if (!w || !w.content) return;
@@ -656,22 +826,68 @@
       if (!pinned && !(hover && hover.s === w0 && Card.open)) overT = Card.intent(w0, () => openCard({ s: w0, w, k, i, tx: true }), 100, e);
     });
     txRowsEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
-    txRowsEl.addEventListener('click', e => { const row = e.target.closest('.r'); if (!row || !Y.video) return; const c = Y.cues[+row.dataset.i]; Y.video.currentTime = c.start + 0.01; Y.video.play().catch(() => {}); });
+    txRowsEl.addEventListener('click', e => {
+      const row = e.target.closest('.r'); if (!row || !Y.video) return;
+      const i = +row.dataset.i;
+      if (e.target.closest('.chk')) { lineCheck(i, row); return; }
+      if (e.target.closest('[data-bd]')) { showBd(i, null); return; }
+      if (e.target.closest('.cen')) return;
+      setSync(false); // you picked a line: the list stays where it is (Sync follows again)
+      if (Y.run) endRun();
+      if (S.ytTxClick === 'continue') playLine(i, false); else playLine(i);
+    });
   }
-  function txRefresh() { if (txBuilt && !txEl.hidden) { const keep = txRowsEl.scrollTop; txRowsEl.textContent = ''; const f = document.createDocumentFragment(); Y.cues.forEach((c, i) => f.appendChild(txRow(i))); txRowsEl.appendChild(f); txRowsEl.__auto = true; txRowsEl.scrollTop = keep; } else txBuilt = false; }
-  function txFollow(i) {
+  function applyFilter() {
+    if (!txBuilt) return;
+    const f = lineFilter(), q = (Y.txQuery || '').trim(), m = comprehension();
+    txEl.classList.toggle('filtered', f !== 'all' || !!q);
+    txEl.classList.toggle('testing', f === 'known' && !!S.ytLineTest);
+    txEl.querySelector('.testw').hidden = f !== 'known';
+    txEl.querySelector('.runw').hidden = f === 'all' && !q;
+    const sel = txEl.querySelector('.flt'); if (sel.value !== f) sel.value = f;
+    if (Y.run && (Y.run.filter !== S.ytLineFilter || Y.run.q !== Y.txQuery)) endRun();
+    let hits = 0; txRowsEl.querySelectorAll('.r').forEach(r => { const k = lineKept(+r.dataset.i); r.classList.toggle('out', !k); if (k) hits++; });
+    txNoteEl.hidden = f === 'all' && !q;
+    txNoteEl.textContent = q ? `${hits} line${hits === 1 ? '' : 's'} with “${q}”${f === 'known' ? ' (known lines)' : f === 'i1' ? ' (i+1 lines)' : ''}.`
+      : !m.ready ? 'Counting which words you know…'
+      : f === 'known' ? `${m.full} line${m.full === 1 ? '' : 's'} where you know every word.${S.ytLineTest ? ' Read each one, then click Check to see the English.' : ''}`
+      : f === 'i1' ? `${m.i1} line${m.i1 === 1 ? '' : 's'} with exactly one new word.` : '';
+    // a filtered list follows the video only when the line playing is in it
+    txFollow(Y.cur);
+  }
+  function txRefresh() {
+    if (txBuilt && !txEl.hidden) {
+      const keep = txRowsEl.scrollTop; txRowsEl.textContent = ''; const f = document.createDocumentFragment(); Y.cues.forEach((c, i) => f.appendChild(txRow(i))); txRowsEl.appendChild(f);
+      txRowsEl.scrollTop = keep; applyFilter();
+    } else txBuilt = false;
+  }
+  // Sync: keep the line being played near the top (the line before it above). Scrolling or clicking a line turns it off.
+  function setSync(on) {
+    Y.sync = !!on;
+    const b = txEl.querySelector('.sync'); if (b) { b.classList.toggle('on', Y.sync); b.textContent = Y.sync ? '⟳ Synced' : '⟳ Sync'; b.title = Y.sync ? 'Following the video. Scrolling or clicking a line turns this off.' : 'Click to follow the video again'; }
+    if (Y.sync) txFollow(Y.cur, true);
+  }
+  function txFollow(i, now) {
     if (txEl.hidden || !txRowsEl) return;
-    txRowsEl.querySelectorAll('.r.cur').forEach(r => r.classList.remove('cur'));
+    const old = txRowsEl.querySelector('.r.cur');
+    if (old && +old.dataset.i !== i) old.classList.remove('cur');
     const r = i >= 0 && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (!r) return;
     r.classList.add('cur');
-    if (Date.now() - txUserScroll < 4000) return; // you scrolled it yourself: leave it a moment
-    const want = r.offsetTop - txRowsEl.clientHeight / 3;
-    if (Math.abs(txRowsEl.scrollTop - want) > 4) { txRowsEl.__auto = true; txRowsEl.scrollTop = want; }
+    if (!Y.sync || r.classList.contains('out')) return;
+    let t = r.previousElementSibling; while (t && t.classList.contains('out')) t = t.previousElementSibling; t = t || r;
+    const want = Math.max(0, t.offsetTop - 4);
+    if (Math.abs(txRowsEl.scrollTop - want) > 4) txRowsEl.scrollTo({ top: want, behavior: now ? 'auto' : 'smooth' });
   }
   function panels() {
     const show = Y.on && Y.cues.length > 0;
-    if (show && S.ytTranscript) { if (!txBuilt || txEl.hidden) { txEl.hidden = false; buildTx(); txFollow(Y.cur); } }
-    else txEl.hidden = true;
+    if (show && S.ytTranscript) {
+      if (!txBuilt || txEl.hidden) { txEl.hidden = false; Y.sync = txEl.__wasOpen ? Y.sync : true; txEl.__wasOpen = true; buildTx(); txFollow(Y.cur, true); }
+      else { // a setting changed (here or in the popup): the controls follow
+        const set = (sel, prop, v) => { const n = txEl.querySelector(sel); if (n && n[prop] !== v) n[prop] = v; };
+        set('.sk', 'checked', S.ytNoiseAI !== false); set('.tst', 'checked', !!S.ytLineTest);
+        applyFilter();
+      }
+    } else { txEl.hidden = true; txEl.__wasOpen = false; } // opened again later: it follows the video again
     if (show && S.ytStats) showStats(); else statsEl.hidden = true;
     placePanels();
   }
@@ -687,10 +903,168 @@
     // the bar: top middle of the picture (of the part left of the transcript), wrapping when narrow
     if (!statsEl.hidden) { const right = txIn ? txIn - 10 : r.right, w = right - r.left; statsEl.style.left = (r.left + w / 2) + 'px'; statsEl.style.maxWidth = Math.max(160, w - 16) + 'px'; statsEl.style.top = Math.max(4, r.top + 10) + 'px'; }
   }
-  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) { txEl.addEventListener(t, e => e.stopPropagation()); statsEl.addEventListener(t, e => e.stopPropagation()); }
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) for (const x of [txEl, statsEl, enEl]) x.addEventListener(t, e => e.stopPropagation());
+  // typing in the search box (or a number) is not a YouTube shortcut
+  for (const t of ['keydown', 'keyup', 'keypress']) txEl.addEventListener(t, e => { const g = e.composedPath()[0]; if (g && /^(INPUT|SELECT)$/.test(g.tagName) && !(t === 'keydown' && e.key === 'Escape' && g.type !== 'search')) e.stopPropagation(); });
+  document.addEventListener('mousedown', e => { const d = txEl.querySelector('.ro[open]'); if (d && !e.composedPath().includes(d)) d.open = false; }, true);
+
+  // ---------- playback, like Kotoba Mine: a line once, pause after each line, prime listening, play in a row ----------
+  // play line i from its start; once: stop at its end (run: the run goes on after it)
+  function playLine(i, once = true, run = false) {
+    const v = Y.video, c = Y.cues[i]; if (!v || !c) return;
+    Y.stopAt = once ? { i, t: c.end, run } : null;
+    Y.primeOwnSeek = run; // a run's own lines are not "gone back to"
+    v.currentTime = c.start + 0.01; v.play().catch(() => {});
+  }
+  function playTick() {
+    const v = Y.video; if (!v || !Y.cues.length || !Y.on || Y.busy) return;
+    const t = v.currentTime;
+    if (Y.stopAt && !v.paused && t >= Y.stopAt.t) { const sa = Y.stopAt; Y.stopAt = null; v.pause(); if (sa.run) runLineDone(); return; }
+    if (v.paused || v.seeking || Y.prime) return;
+    const i = cueAt(t);
+    // pause after each line (P): just before the next line starts
+    if (S.ytAutoPause && !Y.run && !Y.stopAt) {
+      if (i >= 0 && i !== Y.ap) Y.ap = i;
+      const c = Y.cues[Y.ap];
+      if (c && Y.apDone !== Y.ap && t >= c.end - 0.06 && t < c.end + 1) { Y.apDone = Y.ap; v.pause(); return; }
+    }
+    if (S.ytListen === 'prime' || S.ytListen === 'primePlus') primeTick(i, t);
+  }
+  setInterval(() => { if (!dead) playTick(); }, 40); // also between frames, so a slow frame can't run past a line's end
+
+  // prime listening (Kotoba Mine 0.29.7): each line's English shows first, paused, for a short pause plus reading time;
+  // then the line plays. Prime + i+1: on a line with one word you don't know it stops on the Japanese, that word's card open, until you press play.
+  function primeTick(i, t) {
+    if (i < 0 || i === Y.primeDone || Y.run) return;
+    const c = Y.cues[i];
+    if (t > c.start + Math.min(1.5, Math.max(0.35, (c.end - c.start) * 0.4))) { Y.primeDone = i; return; } // caught late: let it play
+    Y.primeDone = i;
+    const full = Y.primeBack != null && i <= Y.primeBack; // a line you went back to: the full prime
+    if (Y.primeBack != null && i > Y.primeBack) Y.primeBack = null;
+    Y.primeMax = Math.max(Y.primeMax, i);
+    const plus = S.ytListen === 'primePlus' && lineMark(i) === 'i1';
+    const en = plus ? '' : enFor(i);
+    if (!plus && !en) return; // no English for this line: just play it
+    const ms = plus ? 0 : primeWait(i, en, full);
+    if (!plus && !ms) return; // nothing new to read: just play it
+    const v = Y.video; v.pause();
+    Y.prime = { i, plus }; Y.primeOwnSeek = true;
+    v.currentTime = c.start + 0.02;
+    const card = () => { if (plus && Y.prime && Y.prime.i === i) primeCard(i); };
+    if (Y.cur !== i) setCur(i).then(card); else { render(); card(); }
+    if (!plus) Y.primeTimer = setTimeout(() => { if (Y.prime && Y.prime.i === i) endPrime(true); }, ms);
+  }
+  function primeWords(i, full) {
+    const skip = w => !w.content || /感動詞|フィラー/.test(w.pos || '');
+    const isName = w => Y.noise.skip[w.base || w.surface] === 'name';
+    const words = (Y.words.get(i) || []).filter(w => !skip(w));
+    if (full) return { all: words.length, count: words };
+    const N = 40, recent = new Set(), names = new Set(); let n = 0;
+    for (let k = i - 1; k >= 0 && (n < N || k > i - 400); k--) for (const w of (Y.words.get(k) || []).slice().reverse()) {
+      if (skip(w)) continue;
+      if (n < N) { recent.add(w.base || w.surface); n++; }
+      if (isName(w)) names.add(w.base || w.surface);
+    }
+    const seen = new Set(), count = [];
+    for (const w of words) { const b = w.base || w.surface; if (seen.has(b) || recent.has(b) || (isName(w) && names.has(b))) continue; seen.add(b); count.push(w); }
+    return { all: words.length, count };
+  }
+  // the pause: ytPrimeSec + the English words at 200 a minute, scaled to the part of the line that's new; 0 = nothing new
+  function primeWait(i, en, full) {
+    const { all, count } = primeWords(i, full);
+    if (!count.length && !full) return 0;
+    const read = String(en || '').split(/\s+/).filter(Boolean).length * (all ? count.length / all : 1) / 200 * 60000;
+    return Math.round(Math.min(10000, Math.max(0, +S.ytPrimeSec || 0) * 1000 + read));
+  }
+  function primeCard(i) {
+    const st = effList(i), k = st.findIndex(x => x && x !== 'KNOWN' && x !== 'IGNORED'), w = (Y.words.get(i) || [])[k];
+    const s2 = k >= 0 && lineEl.querySelector(`.w[data-k="${k}"]`);
+    if (s2 && w) { pinned = false; openCard({ s: s2, w, k, i }); }
+  }
+  function endPrime(play) {
+    clearTimeout(Y.primeTimer);
+    const was = Y.prime; Y.prime = null;
+    if (was) render();
+    if (play && Y.video) Y.video.play().catch(() => {});
+  }
+
+  // play in a row (transcript): the lines of the list one after another, each ytRunRepeat times, ytRunGap s between them
+  function runList() { return Y.cues.map((c, i) => i).filter(lineKept); }
+  function startRun() {
+    const list = runList();
+    if (!list.length) { say(Y.txQuery || S.ytLineFilter === 'all' ? 'No lines in this list' : 'No lines in this list yet'); return; }
+    const t = Y.video ? Y.video.currentTime : 0;
+    let k = list.findIndex(i => Y.cues[i].end > t + 0.1); if (k < 0) k = 0;
+    Y.run = { list, k, rep: 0, filter: S.ytLineFilter, q: Y.txQuery, timer: 0, waiting: false };
+    if (Y.prime) endPrime(false);
+    runPlay();
+  }
+  function runPlay() { const r = Y.run; if (!r) return; r.waiting = false; playLine(r.list[r.k], true, true); runShow(); }
+  function runLineDone() {
+    const r = Y.run; if (!r) return;
+    r.last = r.list[r.k];
+    if (++r.rep >= Math.max(1, Math.min(5, +S.ytRunRepeat || 1))) {
+      r.rep = 0;
+      if (++r.k >= r.list.length) {
+        if (!S.ytRunLoop) { say(`Played ${r.list.length} line${r.list.length > 1 ? 's' : ''}`, 2500); endRun(); return; }
+        r.list = runList(); r.k = 0; if (!r.list.length) { endRun(); return; }
+      }
+    }
+    r.waiting = true; runShow();
+    r.timer = setTimeout(() => { if (Y.run === r && r.waiting) runPlay(); }, Math.max(0, Math.min(10, +S.ytRunGap || 0)) * 1000);
+  }
+  function endRun() { if (!Y.run) return; clearTimeout(Y.run.timer); if (Y.stopAt) Y.stopAt.run = false; Y.run = null; runShow(); }
+  function runShow() {
+    const b = txEl.querySelector('.runbtn'); if (b) { b.classList.toggle('on', !!Y.run); b.textContent = Y.run ? `■ Stop · ${Y.run.k + 1}/${Y.run.list.length}` : '▶ Play in a row'; }
+    if (Y.video) placeModes(picRect(Y.video));
+  }
+  function hookVideo(v) {
+    if (v.__kmgPlay) return; v.__kmgPlay = true;
+    v.addEventListener('play', () => {
+      if (Y.prime) endPrime(false); // you pressed play: go on
+      if (Y.run && Y.run.waiting) { clearTimeout(Y.run.timer); runPlay(); } // during the pause between lines: the next one now
+    });
+    v.addEventListener('seeking', () => {
+      if (Y.busy) return;
+      const t = v.currentTime, near = i => { const c = Y.cues[i]; return c && t >= c.start - 0.4 && t <= c.end + 0.4; };
+      if (Y.primeOwnSeek) Y.primeOwnSeek = false;
+      else { Y.primeDone = -1; if (Y.primeMax >= 0) Y.primeBack = Math.max(Y.primeBack ?? -1, Y.primeMax); } // you jumped: prime that line again, fully
+      if (Y.prime && !near(Y.prime.i)) endPrime(false);
+      if (Y.stopAt && !near(Y.stopAt.i)) Y.stopAt = null;
+      if (Y.run && !near(Y.run.list[Y.run.k]) && !near(Y.run.last)) endRun(); // you went somewhere else yourself: stop
+      Y.ap = cueAt(t); Y.apDone = -1;
+    });
+  }
+  function setListen(m, announce) {
+    m = ['normal', 'prime', 'primePlus'].includes(m) ? m : 'normal';
+    if (Y.prime) endPrime(false); Y.primeDone = -1;
+    setS({ ytListen: m }); S.ytListen = m;
+    if (announce) say(m === 'normal' ? 'Listening mode: normal' : m === 'prime' ? 'Prime listening: each line\'s English shows first, then the line plays' + (Y.en.length ? '' : ' (no English on this video)') : 'Prime + i+1: English first; on i+1 lines it stops on the Japanese until you press play', 3500);
+    if (Y.video) placeModes(picRect(Y.video));
+  }
+
+  // ---------- immersion tracker (Kotoba Mine 0.40+): time watched with these subtitles, words of the lines that played ----------
+  // A visible tab counts as watching, a tab in the background as listening. Sent every ~30 s through Kotoba Manga → Kotoba Mine.
+  const trk = { act: 0, pas: 0, words: 0, last: 0, playing: false }, trkLines = new Set();
+  function trkTick() {
+    const now = Date.now(), v = Y.video, on = !!(v && !v.paused && !v.ended && Y.on && Y.cues.length && !Y.busy && !dead);
+    if (on && trk.playing && trk.last) { const dt = Math.min(70, (now - trk.last) / 1000); if (document.hidden) trk.pas += dt; else trk.act += dt; }
+    trk.playing = on; trk.last = now;
+    if (trk.act + trk.pas >= 30 || trk.words >= 300) trkFlush();
+  }
+  function trkFlush() {
+    const add = {}, a = Math.floor(trk.act), p = Math.floor(trk.pas);
+    if (a) add['yt.activeSec'] = a; if (p) add['yt.passiveSec'] = p; if (trk.words) add['yt.words'] = trk.words;
+    if (!Object.keys(add).length || !alive()) return;
+    trk.act -= a; trk.pas -= p; trk.words = 0;
+    send({ type: 'mm-track', add });
+  }
+  setInterval(trkTick, 1000);
+  document.addEventListener('visibilitychange', () => { trkTick(); trkFlush(); });
+  addEventListener('pagehide', () => { trkTick(); trkFlush(); });
 
   // ---------- keys: Q card · A / D previous / next line · S replay ----------
-  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbg]$/i.test(e.key)) || (e.shiftKey && /^x$/i.test(e.key)));
+  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbgenp]$/i.test(e.key)) || (e.shiftKey && /^[xj]$/i.test(e.key)));
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.composedPath()[0] || e.target;
@@ -707,6 +1081,10 @@
     else if (k === 'escape' && !bdEl.hidden) fn = () => closeBd();
     else if (k === 'g' && !e.shiftKey) fn = () => setS({ ytTranscript: !S.ytTranscript });
     else if (k === 'x' && e.shiftKey) fn = () => setS({ ytStats: !S.ytStats });
+    else if (k === 'e' && !e.shiftKey) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytEn || 'show') + 1) % 3]; S.ytEn = m; setS({ ytEn: m }); render(); say('English subtitles: ' + m + (Y.en.length ? '' : ' (no English on this video)'), 1800); };
+    else if (k === 'j' && e.shiftKey) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytJa || 'show') + 1) % 3]; S.ytJa = m; setS({ ytJa: m }); render(); say('Japanese subtitles: ' + m, 1800); };
+    else if (k === 'n' && !e.shiftKey) fn = () => { const o = ['normal', 'prime', 'primePlus']; setListen(o[(o.indexOf(S.ytListen || 'normal') + 1) % 3], true); };
+    else if (k === 'p' && !e.shiftKey) fn = () => { S.ytAutoPause = !S.ytAutoPause; Y.ap = cueAt(v.currentTime); Y.apDone = -1; setS({ ytAutoPause: S.ytAutoPause }); say('Pause after each line: ' + (S.ytAutoPause ? 'on' : 'off'), 1800); placeModes(picRect(v)); };
     else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
@@ -732,12 +1110,25 @@
     ['ytTranscript', 'Transcript (G)', 'sw'],
     ['ytStats', 'Comprehension bar (Shift+X)', 'sw'],
     ['ytNoiseAI', 'AI skips names, sounds and fillers', 'sw'],
+    ['sec', 'Subtitles'],
+    ['ytJa', 'Japanese (Shift+J)', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']]],
+    ['ytEn', 'English (E)', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']]],
+    ['ytEnPos', 'English goes', [['below', 'Below'], ['above', 'Above']]],
+    ['sec', 'Playback'],
+    ['ytListen', 'Listening mode (N)', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']]],
+    ['ytPrimeSec', 'Prime: extra pause (s)', 'num', [0, 5, 0.5]],
+    ['ytAutoPause', 'Pause after each line (P)', 'sw'],
+    ['ytTxClick', 'Click a transcript line', [['once', 'Play it once'], ['continue', 'Play on']]],
+    ['ytRunGap', 'Play in a row: pause between (s)', 'num', [0, 10, 0.5]],
+    ['ytRunRepeat', 'Play in a row: times per line', 'num', [1, 5, 1]],
+    ['ytRunLoop', 'Play in a row: start over at the end', 'sw'],
     ['sec', 'Which subtitles'],
     ['ytAuto', 'Auto-generated Japanese when there are no others', 'sw'],
     ['ytTranslate', "Auto-translated Japanese when there's no Japanese", 'sw'],
     ['sec', 'Look'],
     ['ytMatchKM', 'Same as Kotoba Mine', 'sw'],
     ['ytSize', 'Size', 'size'],
+    ['ytEnSize', 'English size (of the Japanese)', 'size'],
     ['ytBottom', 'Height on screen', 'size'],
     ['ytShadow', 'Shadow / outline', 'range'],
     ['ytBox', 'Dark box behind', 'range'],
@@ -751,7 +1142,7 @@
     ['ctx', 'Lines before / after', 'ctx'],
   ];
   // leaving "Same as Kotoba Mine": your own values start from Kotoba Mine's
-  const ownFromKM = () => { const lk = look(); return { ytSize: Math.round(lk.size), ytBottom: Math.round(lk.bottom), ytShadow: Math.round(lk.shadow), ytBox: Math.round(lk.box), ytMatchKM: false }; };
+  const ownFromKM = () => { const lk = look(); return { ytSize: Math.round(lk.size), ytBottom: Math.round(lk.bottom), ytShadow: Math.round(lk.shadow), ytBox: Math.round(lk.box), ytEnSize: Math.round(lk.enSize), ytMatchKM: false }; };
   function setS(patch) { return chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ...patch } })).catch(() => {}); }
   function buildMenu() {
     const keep = menu.scrollTop; menu.textContent = '';
@@ -760,12 +1151,12 @@
     menu.appendChild(hd);
     for (const [key, label, kind] of MENU) {
       if (key === 'sec') { menu.appendChild(el('div', 'sec', label)); continue; }
-      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
+      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
       if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
       else if (kind === 'size') {
         // Size % / Height %: show Kotoba Mine's value while "Same as Kotoba Mine" is on; a change switches to your own values
-        const isSize = key === 'ytSize', lim = isSize ? [50, 250, 10] : [0, 85, 1];
-        const v = () => Math.round(isSize ? look().size : look().bottom), box = el('span', 'size'), out = el('output', null, v() + '%');
+        const lim = { ytSize: [50, 250, 10], ytEnSize: [40, 150, 5], ytBottom: [0, 85, 1] }[key], prop = { ytSize: 'size', ytEnSize: 'enSize', ytBottom: 'bottom' }[key];
+        const v = () => Math.round(look()[prop]), box = el('span', 'size'), out = el('output', null, v() + '%');
         const step = d => { const n = Math.min(lim[1], Math.max(lim[0], v() + d * lim[2])); const patch = look().km ? { ...ownFromKM(), [key]: n } : { [key]: n }; Object.assign(S, patch); out.textContent = n + '%'; place(); setS(patch); };
         const m = el('button', null, '−'), p = el('button', null, '+'); m.type = p.type = 'button'; m.title = 'Smaller'; p.title = 'Bigger';
         m.onclick = e => { e.preventDefault(); step(-1); }; p.onclick = e => { e.preventDefault(); step(1); };
@@ -777,6 +1168,9 @@
         rg.oninput = () => { const patch = look().km ? { ...ownFromKM(), [key]: +rg.value } : { [key]: +rg.value }; Object.assign(S, patch); out.textContent = rg.value + (k === 'box' ? '%' : ''); place(); };
         rg.onchange = () => setS({ ytMatchKM: S.ytMatchKM, ytSize: S.ytSize, ytBottom: S.ytBottom, ytShadow: S.ytShadow, ytBox: S.ytBox });
         box.append(rg, out); row.appendChild(box);
+      } else if (kind === 'num') {
+        const [lo, hi, st] = MENU.find(m => m[0] === key)[3], n = el('input'); n.type = 'number'; n.min = lo; n.max = hi; n.step = st; n.value = S[key];
+        n.onchange = () => { const x = Math.min(hi, Math.max(lo, +n.value || 0)); n.value = x; S[key] = x; setS({ [key]: x }); }; row.appendChild(n);
       } else if (kind === 'ctx') {
         const box = el('span', 'size');
         for (const k of ['vnCtxBefore', 'vnCtxAfter']) { const n = el('input'); n.type = 'number'; n.min = 0; n.max = 3; n.value = +S[k] || 0; n.title = k === 'vnCtxBefore' ? 'Lines before' : 'Lines after'; n.onchange = () => setS({ [k]: Math.min(3, Math.max(0, +n.value || 0)) }); box.append(n); if (k === 'vnCtxBefore') box.append(el('span', null, '/')); }
@@ -784,7 +1178,7 @@
       } else { const sel = el('select'); for (const [v, t] of kind) { const o = el('option', null, t); o.value = v; sel.appendChild(o); } sel.value = S[key]; sel.onchange = () => setS({ [key]: sel.value }); row.appendChild(sel); }
       menu.appendChild(row);
     }
-    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay · G transcript · Shift+X comprehension'));
+    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay · G transcript · Shift+X comprehension · E English · Shift+J Japanese · N listening mode · P pause after each line'));
     menu.scrollTop = keep;
   }
   function placeMenu() {
@@ -805,7 +1199,7 @@
   addEventListener('resize', placeMenu);
   document.addEventListener('fullscreenchange', () => setTimeout(placeMenu, 200));
 
-  function apply() { panels(); showYT(!(Y.on && Y.cues.length)); if (!Y.on) { Y.cur = -2; lineEl.hidden = true; if (Card) Card.hide(); } else { Y.cur = -2; } button(); }
+  function apply() { panels(); showYT(!(Y.on && Y.cues.length)); if (!Y.on) { Y.cur = -2; lineEl.hidden = true; enEl.hidden = true; modesEl.hidden = true; endRun(); if (Y.prime) endPrime(false); if (Card) Card.hide(); } button(); } // (on: the line stays; a setting change must not blink it away)
 
   // ---------- a new video ----------
   let loading = 0;
@@ -818,6 +1212,8 @@
     if (my !== loading || !info) return;
     if (info.videoId === Y.vid && Y.cues.length) return;
     Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = info.channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
+    Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear();
+    hookVideo(v);
     recStop();
     const t = pickTrack(info.tracks || [], info.canTranslate);
     if (!t) { apply(); return; }
@@ -829,10 +1225,21 @@
     apply();
     say(`Kotoba: ${t.how} subtitles · ${cues.length} lines`);
     prepAll(my);
+    loadEn(my, info, t);
     v.addEventListener('play', recStart);
     if (!v.paused) recStart();
   }
-  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; statsEl.hidden = true; txEl.hidden = true; showYT(true); if (Card) Card.hide(); recStop(); host.remove(); }
+  // the English line (after the Japanese is up): a person's English, else YouTube's translation of the Japanese track
+  async function loadEn(my, info, ja) {
+    const e = pickEn(info.tracks || [], ja, info); if (!e) return;
+    const txt = await captionText(e); if (my !== loading) return;
+    let cues = []; try { cues = parseCaptions(txt); } catch {}
+    if (e.viaPlayer) window.postMessage({ kmgYtCmd: 'load', lang: ja.lang, kind: ja.kind, tlang: ja.translate ? 'ja' : '' }, location.origin); // the player back on the Japanese
+    if (!cues.length) return;
+    Y.en = cues; Y.enTrack = e; Y.enMap.clear(); host.dataset.en = e.how;
+    render(); if (txBuilt && !txEl.hidden) { const sub = txEl.querySelector('.hd .sub'); if (sub) sub.textContent = `${Y.track.how} · ${Y.cues.length} lines · ${e.how}`; applyFilter(); }
+  }
+  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; enEl.hidden = true; modesEl.hidden = true; endRun(); statsEl.hidden = true; txEl.hidden = true; showYT(true); if (Card) Card.hide(); recStop(); host.remove(); }
   async function start() {
     S = await send({ type: 'mm-settings' }); if (S.error) return;
     Y.on = S.ytOn !== false;
@@ -843,7 +1250,8 @@
   document.addEventListener('yt-navigate-finish', () => { if (S) load(); });
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
+  let setSeq = 0; // quick changes (E E E): only the newest read counts, an older answer arriving late must not undo it
+  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();

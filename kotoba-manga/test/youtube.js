@@ -31,6 +31,8 @@ const LINES = [[1.0, 3.6, '先輩、何してるの？'], [4.0, 6.6, '猫が好�
 // auto-generated captions as YouTube sends them (json3, an "append" event in between)
 const JSON3 = JSON.stringify({ events: [{ tStartMs: 0, dDurationMs: 12000, id: 1, wpWinPosId: 1, wsWinStyleId: 1 },
   ...LINES.flatMap(([a, b, t], i) => [{ tStartMs: a * 1000, dDurationMs: (b - a) * 1000 + 800, wWinId: 1, segs: [{ utf8: t.slice(0, 2) }, { utf8: t.slice(2), tOffsetMs: 300 }] }, { tStartMs: b * 1000, dDurationMs: 50, wWinId: 1, aAppend: 1, segs: [{ utf8: '\n' }] }])] });
+const EN = ['Senpai, what are you doing?', 'I like cats.', 'Rain tomorrow, I wonder.'];
+const JSON3_EN = JSON.stringify({ events: LINES.map(([a, b], i) => ({ tStartMs: a * 1000, dDurationMs: (b - a) * 1000, segs: [{ utf8: EN[i] }] })) });
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>テスト動画 - YouTube</title><style>body{margin:0;background:#0f0f0f}#movie_player{position:relative;width:960px;height:540px;margin:20px}
 video{width:100%;height:100%;background:#000}.ytp-right-controls{position:absolute;right:8px;bottom:6px;height:40px;display:flex}.ytp-button{width:40px;height:40px;background:none;border:0}
 .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:60px;text-align:center;color:#fff;font:24px sans-serif}</style></head><body>
@@ -58,7 +60,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
       const a = +m[1], b = m[2] ? +m[2] : all.length - 1;
       return r.fulfill({ status: 206, contentType: 'video/webm', body: all.subarray(a, b + 1), headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${all.length}` } });
     }
-    if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: JSON3 }); }
+    if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: u.searchParams.get('lang') === 'en' || u.searchParams.get('tlang') === 'en' ? JSON3_EN : JSON3 }); }
     return r.fulfill({ status: 404, body: '' });
   });
   const bdAsked = [];
@@ -223,6 +225,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(tq && tq.r.left > 400, 'no room beside the player: over the right side of the video', tq && JSON.stringify(tq.r));
   const ovl = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, t = r.querySelector('.tx').getBoundingClientRect(); const hit = el => { const b = el.getBoundingClientRect(); return b.width && !(b.right <= t.left || t.right <= b.left || b.bottom <= t.top || t.bottom <= b.top); }; return { stats: hit(r.querySelector('.stats')), line: !r.querySelector('.line').hidden && hit(r.querySelector('.line')) }; });
   ok(!ovl.stats && !ovl.line, 'the bar and the subtitle move left of it (nothing overlaps)', JSON.stringify(ovl));
+  ok(!(await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, t = r.querySelector('.tx').getBoundingClientRect(), e = r.querySelector('.en'); if (e.hidden) return false; const b = e.getBoundingClientRect(); return !(b.right <= t.left || t.right <= b.left || b.bottom <= t.top || t.bottom <= b.top); })), 'the English line moves left of it too');
   ok(tq && tq.r.left >= 0 && tq.r.right <= tq.vw && tq.r.bottom <= tq.vh, 'transcript fully on screen', tq && JSON.stringify(tq.r));
   await yt.screenshot({ path: T + 'shot_yt_tx.png' });
   // hover a word in the transcript → card
@@ -259,6 +262,11 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(mq && /auto-generated\) · 3 lines/.test(mq.sub), 'it says which subtitles are used', mq && mq.sub);
   ok(mq && mq.r.left >= 0 && mq.r.top >= 0 && mq.r.right <= mq.vw && mq.r.bottom <= mq.vh && !mq.bad.length, 'menu fully on screen, nothing overlaps in it', mq && JSON.stringify({ r: mq.r, bad: mq.bad }));
   await yt.screenshot({ path: T + 'shot_yt_menu.png' });
+  const menuTop = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, m = r.querySelector('.menu').getBoundingClientRect(), st = r.querySelector('.stats'); if (st.hidden) return 'no bar'; const e = document.elementFromPoint ? null : null; const s2 = st.getBoundingClientRect(); const x = Math.max(m.left, s2.left) + 4, y = Math.max(m.top, s2.top) + 4; const hit = r.elementFromPoint(x, y); return hit && hit.closest('.menu') ? 'menu' : hit ? hit.className : 'none'; });
+  ok(menuTop === 'menu' || menuTop === 'no bar', 'the menu is on top of the comprehension bar where they meet', menuTop);
+  await yt.evaluate(() => { const m = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu'); m.scrollTop = m.querySelector('[data-key=ytListen]').offsetTop - 40; }); await sleep(200);
+  await yt.screenshot({ path: T + 'shot_yt_menu_play.png' });
+  await yt.evaluate(() => { document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu').scrollTop = 0; });
   // looks like Kotoba Mine: its shadow / dark box / height settings carry over ("Same as Kotoba Mine", on by default)
   const lineLook = () => yt.evaluate(() => { const l = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line'); return { bg: l.style.background, sh: l.style.textShadow, bottom: parseFloat(l.style.bottom) }; });
   let lk0 = await lineLook();
@@ -296,6 +304,143 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(mq && mq.r.left >= 0 && mq.r.top >= 0 && mq.r.right <= mq.vw && mq.r.bottom <= mq.vh && !mq.bad.length, 'small window: menu on screen (scrolls when needed)', mq && JSON.stringify({ r: mq.r, scroll: mq.scroll, bad: mq.bad }));
   await yt.screenshot({ path: T + 'shot_yt_menu_small.png' });
   await mgSW.evaluate(async () => { const s = (await chrome.storage.sync.get('settings')).settings; await chrome.storage.sync.set({ settings: { ...s, ytPitch: 'all', ytSize: 100, ytMatchKM: true } }); });
+
+  // ---------- 1.12.0: the English line, playback modes (pause after each line, prime), transcript tools, tracker ----------
+  await yt.keyboard.press('Escape'); await yt.setViewportSize({ width: 1100, height: 700 }); await yt.mouse.move(5, 5); await sleep(500);
+  const Q = () => yt.evaluate(() => { const h = document.getElementById('kotoba-manga-yt'), r = h.shadowRoot, l = r.querySelector('.line'), e = r.querySelector('.en'), m = r.querySelector('.modes'), c = r.querySelector('.card'), v = document.querySelector('video');
+    return { ja: l.hidden ? '' : l.textContent, jaCls: l.className, jr: l.getBoundingClientRect().toJSON(), en: e.hidden ? '' : e.textContent, enCls: e.className, er: e.getBoundingClientRect().toJSON(), modes: m.hidden ? '' : m.textContent, mr: m.getBoundingClientRect().toJSON(),
+      card: c && !c.hidden ? c.innerText.split('\n')[0] : '', t: v.currentTime, paused: v.paused, enHow: h.dataset.en || '' }; });
+  const until = async (f, ms = 4000) => { let q; for (let i = 0; i < ms / 100; i++) { q = await Q(); if (f(q)) return q; await sleep(100); } return q; };
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 1.5; });
+  let q = await until(x => /Senpai/.test(x.en));
+  ok(q.enHow === 'English' && /Senpai, what are you doing\?/.test(q.en), "English line: the video's English shows with the Japanese line", q.enHow + ' · ' + q.en);
+  ok(q.er.top >= q.jr.bottom - 1 && q.ja, 'English below the Japanese (default), both on screen', JSON.stringify({ ja: q.jr.bottom, en: q.er.top }));
+  ok(await yt.evaluate(() => __loads.length) === 1, "the English came with the player's own token (no extra load, YouTube's track unchanged)");
+  await yt.screenshot({ path: T + 'shot_yt_dual.png' });
+  await setYt({ ytEnPos: 'above' }); q = await until(x => x.er.bottom <= x.jr.top + 1, 2000);
+  ok(q.er.bottom <= q.jr.top + 1, 'English goes: above → over the Japanese', JSON.stringify({ en: q.er.bottom, ja: q.jr.top }));
+  await setYt({ ytEnPos: 'below' }); await sleep(400);
+  await yt.keyboard.press('e'); q = await until(x => /blur/.test(x.enCls), 1500);
+  ok(/blur/.test(q.enCls) && q.en, 'E → English blurred (hover to read it)', q.enCls);
+  await yt.keyboard.press('e'); q = await until(x => !x.en, 1500);
+  ok(!q.en && q.ja, 'E again → English hidden', q.en);
+  await yt.keyboard.press('e'); q = await until(x => x.en && !/blur/.test(x.enCls), 1500);
+  ok(q.en && !/blur/.test(q.enCls), 'E again → shown', q.enCls);
+  ok((await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.ytEn)) === 'show', 'saved like the popup setting');
+  await yt.keyboard.press('Shift+J'); q = await until(x => /blur/.test(x.jaCls), 1500);
+  ok(/blur/.test(q.jaCls), 'Shift+J → Japanese blurred', q.jaCls);
+  await yt.keyboard.press('Shift+J'); q = await until(x => !x.ja, 1500);
+  ok(!q.ja && q.en, 'Shift+J again → Japanese hidden, English stays', JSON.stringify({ ja: q.ja, en: q.en, cls: q.jaCls }));
+  await yt.keyboard.press('Shift+J'); q = await until(x => x.ja && !/blur/.test(x.jaCls), 1500);
+  ok(q.ja && !/blur/.test(q.jaCls), 'and shown again');
+
+  // P: pause after each line
+  await yt.keyboard.press('p'); await sleep(200);
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 6.2; v.play(); });
+  q = await until(x => x.paused, 3000);
+  ok(q.paused && q.t > 7.1 && q.t < 7.6, 'P: the video pauses at the end of the line', q.t.toFixed(2));
+  ok(/Pause after each line/.test(q.modes), 'a small tag on the video says so', q.modes);
+  await yt.screenshot({ path: T + 'shot_yt_pause.png' });
+  await yt.keyboard.press('p'); await sleep(300);
+  ok(!(await Q()).modes, 'P again → off, tag gone');
+
+  // N: prime listening — the English first (Japanese hidden), then the line plays
+  await yt.keyboard.press('n'); await sleep(300);
+  ok(/Prime listening/.test((await Q()).modes), 'N → prime listening (tag says so)', (await Q()).modes);
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 3.3; v.play(); });
+  q = await until(x => /prime-hide/.test(x.jaCls), 3000);
+  ok(/prime-hide/.test(q.jaCls) && q.paused && /I like cats/.test(q.en) && q.t >= 3.95 && q.t < 4.3, 'line 2: paused at its start, its English shows first, the Japanese waits', JSON.stringify({ t: q.t.toFixed(2), en: q.en, cls: q.jaCls }));
+  await yt.screenshot({ path: T + 'shot_yt_prime.png' });
+  q = await until(x => !x.paused, 4000);
+  ok(!q.paused && !/prime-hide/.test(q.jaCls) && /猫/.test(q.ja), 'then the Japanese shows and the line plays', JSON.stringify({ t: q.t.toFixed(2), cls: q.jaCls }));
+  await yt.evaluate(() => document.querySelector('video').pause());
+  // prime + i+1: on line 2 (one word you don't know: 好き; 猫 is a name) it stops on the Japanese, that word's card open
+  await yt.keyboard.press('n'); await sleep(300);
+  ok(/Prime \+ i\+1/.test((await Q()).modes), 'N again → prime + i+1', (await Q()).modes);
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 3.3; v.play(); });
+  q = await until(x => x.paused && x.t > 3.9, 3000);
+  await sleep(300); q = await Q();
+  ok(q.paused && /猫/.test(q.ja) && !/prime-hide/.test(q.jaCls) && !q.en && /好/.test(q.card), "i+1 line: it stops on the Japanese with the new word's card open (no English)", JSON.stringify({ t: q.t.toFixed(2), en: q.en, card: q.card }));
+  await yt.screenshot({ path: T + 'shot_yt_primeplus.png' });
+  await sleep(1500);
+  ok((await Q()).paused, 'and waits until you press play');
+  await yt.evaluate(() => document.querySelector('video').play()); await sleep(400);
+  ok(!(await Q()).paused, 'play → it goes on');
+  await yt.keyboard.press('n'); await sleep(300);
+  ok(!(await Q()).modes, 'N again → normal');
+  await yt.evaluate(() => document.querySelector('video').pause()); await yt.mouse.click(1050, 680); await yt.mouse.move(5, 5); await sleep(300);
+
+  // the transcript, like Kotoba Mine's: filter, search, Play in a row, Test myself + Check, Sync
+  await yt.keyboard.press('g'); await sleep(700);
+  const TX = () => yt.evaluate(() => { const t = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx'); if (!t || t.hidden) return null;
+    const vis = [...t.querySelectorAll('.r')].filter(r => r.offsetParent); return { shown: vis.map(r => r.querySelector('.j').textContent), note: t.querySelector('.fnote').hidden ? '' : t.querySelector('.fnote').textContent,
+      run: t.querySelector('.runw').hidden ? '' : t.querySelector('.runbtn').textContent, test: !t.querySelector('.testw').hidden, testing: t.classList.contains('testing'), chk: vis.map(r => getComputedStyle(r.querySelector('.chk')).display), sync: t.querySelector('.sync').textContent, cen: [...t.querySelectorAll('.cen')].map(x => x.textContent) }; });
+  const txDo = (sel, fn) => yt.evaluate(([sel, fn]) => { const n = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx ' + sel); (new Function('n', fn))(n); }, [sel, fn]);
+  const setFilter = v => txDo('.flt', `n.value = '${v}'; n.dispatchEvent(new Event('change'));`);
+  let x0 = await TX();
+  ok(x0 && x0.shown.length === 3 && !x0.note && !x0.run && /Synced/.test(x0.sync), 'transcript: all lines, Sync on, no filter note', JSON.stringify(x0));
+  await setFilter('i1'); await sleep(400); x0 = await TX();
+  ok(x0.shown.length === 1 && /猫/.test(x0.shown[0]) && /^1 line with exactly one new word/.test(x0.note) && /Play in a row/.test(x0.run), 'i+1 lines: only line 2, a note, ▶ Play in a row', JSON.stringify(x0));
+  await setFilter('all'); await sleep(300);
+  // search: typing is not a shortcut (D would jump)
+  const tBefore = (await Q()).t;
+  await txDo('.q', 'n.focus();'); await yt.keyboard.type('doing'); await sleep(500); x0 = await TX();
+  ok(x0.shown.length === 1 && /先輩/.test(x0.shown[0]) && /1 line with “doing”/.test(x0.note), 'search finds the English', JSON.stringify(x0));
+  ok(Math.abs((await Q()).t - tBefore) < 0.05, 'typing in the search box fires no keys (no D jump)');
+  await yt.keyboard.press('Enter'); await sleep(500); q = await Q();
+  ok(!q.paused && q.t > 1 && q.t < 2, 'Enter plays the first match', q.t.toFixed(2));
+  q = await until(x => x.paused, 4000);
+  ok(q.paused && q.t > 3.8 && q.t < 4.3, 'once: it stops at the end of that line', q.t.toFixed(2));
+  await txDo('.q', "n.value = ''; n.dispatchEvent(new Event('input'));"); await sleep(300);
+  await txDo('.q', 'n.focus();'); await yt.keyboard.type('あめ'); await sleep(500); x0 = await TX();
+  ok(x0.shown.length === 1 && /雨/.test(x0.shown[0]), 'search by kana reading (あめ → 雨)', JSON.stringify(x0.shown));
+  await yt.keyboard.press('Escape'); await sleep(300); x0 = await TX();
+  ok(x0.shown.length === 3 && !x0.note, 'Esc clears the search', JSON.stringify(x0));
+  // Play in a row: the two lines with 。, a 0.5 s pause between them
+  await mgSW.evaluate(async () => { const s = (await chrome.storage.sync.get('settings')).settings; await chrome.storage.sync.set({ settings: { ...s, ytRunGap: 0.5 } }); });
+  await txDo('.q', "n.value = '。'; n.dispatchEvent(new Event('input'));"); await sleep(400);
+  await yt.evaluate(() => { document.querySelector('video').currentTime = 0.2; }); await sleep(300);
+  await txDo('.runbtn', 'n.click();'); await sleep(600);
+  x0 = await TX(); q = await Q();
+  ok(/Stop · 1\/2/.test(x0.run) && /In a row 1\/2/.test(q.modes) && !q.paused && q.t >= 4 && q.t < 5, 'Play in a row: line 2 plays first, the button and the tag count', JSON.stringify({ run: x0.run, modes: q.modes, t: q.t.toFixed(2) }));
+  q = await until(x => x.t > 8.05 && !x.paused, 6000);
+  ok(q.t > 8 && q.t < 9.5 && /2\/2/.test(q.modes), 'then line 3', JSON.stringify({ t: q.t.toFixed(2), modes: q.modes }));
+  q = await until(x => x.paused && !x.modes, 6000); x0 = await TX();
+  ok(q.paused && q.t > 11 && q.t < 11.6 && /▶ Play in a row/.test(x0.run), 'it stops after the last line', JSON.stringify({ t: q.t.toFixed(2), run: x0.run }));
+  await txDo('.q', "n.value = ''; n.dispatchEvent(new Event('input'));"); await sleep(300);
+  // Known lines + Test myself: you learn 好き → line 2 is known
+  await mgSW.evaluate(async () => { await km({ type: 'km-mark', word: '好き', status: 'KNOWN' }); knownP = null; broadcast({ type: 'mm-known-changed' }); });
+  await setFilter('known');
+  for (let i = 0; i < 30; i++) { x0 = await TX(); if (x0.shown.length === 1) break; await sleep(200); }
+  ok(x0.shown.length === 1 && /猫/.test(x0.shown[0]) && /1 line where you know every word/.test(x0.note) && x0.test, 'Known lines: the line you know every word of, Test myself offered', JSON.stringify(x0));
+  await txDo('.tst', 'n.click();'); await sleep(300);
+  await txDo('.r:not(.out) .chk', 'n.click();'); await sleep(300); x0 = await TX();
+  ok(x0.testing && x0.chk[0] !== 'none' && /I like cats/.test(x0.cen[0] || ''), 'Test myself: Check shows the English of the line', JSON.stringify(x0));
+  await yt.screenshot({ path: T + 'shot_yt_tx_test.png' });
+  await txDo('.ro summary', 'n.click();'); await sleep(300);
+  await yt.screenshot({ path: T + 'shot_yt_tx_tools.png' });
+  const txOv = await yt.evaluate(() => { const t = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx'), bad = [];
+    const els = [...t.querySelectorAll('.tb > *, .tb .runw > *, .rm > *')].filter(e => e.offsetParent);
+    const r = t.getBoundingClientRect(); for (const e of els) { const b = e.getBoundingClientRect(); if (b.right > r.right + 0.5 || b.left < r.left - 0.5) bad.push('out ' + e.className); }
+    const tb = [...t.querySelectorAll('.tb > *')].filter(e => e.offsetParent).map(e => [e.className || e.tagName, e.getBoundingClientRect()]);
+    for (let i = 0; i < tb.length; i++) for (let j = i + 1; j < tb.length; j++) { const a = tb[i][1], b = tb[j][1]; if (a.right > b.left + 0.5 && b.right > a.left + 0.5 && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5) bad.push(tb[i][0] + ' × ' + tb[j][0]); }
+    return bad; });
+  ok(!txOv.length, 'transcript tools: nothing overlaps, nothing sticks out', txOv.join(', '));
+  await txDo('.ro summary', 'n.click();'); await sleep(200);
+  await txDo('.tst', 'n.click();'); await setFilter('all'); await sleep(300);
+  await txDo('.sync', 'n.click();'); await sleep(200);
+  ok(!/Synced/.test((await TX()).sync), 'Sync button turns following off');
+  await txDo('.sync', 'n.click();'); await sleep(200);
+  ok(/Synced/.test((await TX()).sync), 'and on again');
+  await yt.keyboard.press('g'); await sleep(300);
+
+  // tracker: time watched with these subtitles, words of the lines that played, lookups and cards → Kotoba Mine's tracker
+  await yt.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await sleep(500); // (as when the tab goes behind) it sends what it counted
+  await mgSW.evaluate(async () => { clearTimeout(trackT); trackT = null; const add = { ...tracked }; for (const k in tracked) delete tracked[k]; await km({ type: 'km-track', add }, 5000); }); // Kotoba Manga's 10 s batch, now
+  const tr = await kmSW.evaluate(async () => { await Tracker.flush(); return ((await chrome.storage.local.get('track')).track || {})[Tracker.day()] || {}; });
+  const y = tr.yt || {};
+  ok(y.activeSec >= 5 && y.words > 0, "YouTube time and words reach Kotoba Mine's tracker", JSON.stringify(y));
+  ok(y.lookups > 0 && y.cards >= 2 && !(tr.manga && tr.manga.cards), 'lookups and cards count as YouTube (not manga)', JSON.stringify({ yt: y, manga: tr.manga }));
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); hubSrv.close(); ankiSrv.close();

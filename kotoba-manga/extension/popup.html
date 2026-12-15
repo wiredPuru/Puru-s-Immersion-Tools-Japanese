@@ -113,18 +113,29 @@
   <label class="row">AI skips names, sounds and fillers in the numbers <input type="checkbox" id="ytNoiseAI"></label>
   <label class="row">Use auto-generated Japanese when there are no others <input type="checkbox" id="ytAuto"></label>
   <label class="row">Use auto-translated Japanese when there's no Japanese at all <input type="checkbox" id="ytTranslate"></label>
+  <label class="row">Japanese line (Shift+J) <select id="ytJa"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
+  <label class="row">English line (E) <select id="ytEn"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
+  <label class="row">English goes <select id="ytEnPos"><option value="below">Below the Japanese</option><option value="above">Above the Japanese</option></select></label>
+  <label class="row">Listening mode (N) <select id="ytListen"><option value="normal">Normal</option><option value="prime">Prime: English first</option><option value="primePlus">Prime + i+1</option></select></label>
+  <label class="row">Prime: pause before reading time <span><input type="number" id="ytPrimeSec" min="0" max="5" step="0.5"> s</span></label>
+  <label class="row">Pause after each line (P) <input type="checkbox" id="ytAutoPause"></label>
+  <label class="row">Clicking a transcript line <select id="ytTxClick"><option value="once">Plays it once</option><option value="continue">Plays on from it</option></select></label>
+  <label class="row">Play in a row: pause between lines <span><input type="number" id="ytRunGap" min="0" max="10" step="0.5"> s</span></label>
+  <label class="row">Play in a row: times each line <input type="number" id="ytRunRepeat" min="1" max="5" step="1"></label>
+  <label class="row">Play in a row: start over at the end <input type="checkbox" id="ytRunLoop"></label>
   <label class="row">Furigana <select id="ytFuri"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
   <label class="row">Underline new / learning words <input type="checkbox" id="ytUnderline"></label>
   <label class="row">Pitch colours <select id="ytPitch"><option value="all">All words</option><option value="new">Words you don't know</option><option value="off">Off</option></select></label>
   <label class="row">Pause while the mouse is on the subtitles <input type="checkbox" id="ytPause"></label>
   <label class="row">Look the same as Kotoba Mine's subtitles <input type="checkbox" id="ytMatchKM"></label>
   <label class="row">Subtitle size <span><input type="number" id="ytSize" min="50" max="250" step="10"> %</span></label>
+  <label class="row">English size (of the Japanese) <span><input type="number" id="ytEnSize" min="40" max="150" step="5"> %</span></label>
   <label class="row">Height on screen <span><input type="number" id="ytBottom" min="0" max="85" step="1"> %</span></label>
   <label class="row">Shadow / outline (0–10) <input type="number" id="ytShadow" min="0" max="10" step="1"></label>
   <label class="row">Dark box behind <span><input type="number" id="ytBox" min="0" max="90" step="5"> %</span></label>
   <label class="row">Line audio on cards <select id="ytAudio"><option value="line">The line</option><option value="off">Off</option></select></label>
   <label class="row">Card picture <select id="ytPic"><option value="frame">The video frame</option><option value="none">None</option></select></label>
-  <p class="hint">On a YouTube video: 字 in the player bar has all of these · hover a word for the dictionary · B breakdown of the line (the word you are on is marked) · Q card · A / D previous / next line · S replay the line · G transcript · Shift+X comprehension bar. Lines before / after on cards: as in Game window.</p>
+  <p class="hint">On a YouTube video: 字 in the player bar has all of these · hover a word for the dictionary · B breakdown of the line (the word you are on is marked) · Q card · A / D previous / next line · S replay the line · G transcript (filters, search, Test myself, Play in a row) · Shift+X comprehension bar · E English show / blur / hide · Shift+J Japanese · N listening mode · P pause after each line. Time watched counts in Kotoba Mine's tracker. Lines before / after on cards: as in Game window.</p>
 </fieldset>
 
 <fieldset id="cards"><legend>CARDS (KOTOBA MINE)</legend>

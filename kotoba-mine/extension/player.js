@@ -5751,8 +5751,8 @@ const fmtMin = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}
 const fmtClock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 async function trackToday() {
   const st = await chrome.storage.local.get(['track', 'trackLogs', 'trackRemote']);
-  const d = Tracker.day(), t = (st.track || {})[d] || {}, km = t.km || {}, A = S.trk.acc;
-  const sec = (km.activeSec || 0) + (km.passiveSec || 0) + (km.freeSec || 0) + A.active + A.passive + A.free;
+  const d = Tracker.day(), t = (st.track || {})[d] || {}, km = t.km || {}, yt = t.yt || {}, A = S.trk.acc;
+  const sec = (km.activeSec || 0) + (km.passiveSec || 0) + (km.freeSec || 0) + A.active + A.passive + A.free + (yt.activeSec || 0) + (yt.passiveSec || 0); // + YouTube with Kotoba Manga
   const rem = st.trackRemote && st.trackRemote.day === d ? st.trackRemote : null;
   const local = (st.trackLogs || []).filter(l => l.day === d).reduce((a, l) => a + l.min, 0);
   return { day: d, t, km, min: sec / 60 + local + (rem ? rem.logMin || 0 : 0), goal: (rem && rem.goalMin) || (st.trackRemote && st.trackRemote.goalMin) || 120 };
@@ -5777,7 +5777,7 @@ function renderTrackPanel(x) {
     <div class="tk-log"><span class="hint">Log</span><input id="tkMin" type="number" min="1" max="720" step="5" value="30" aria-label="Minutes"><span class="hint">min of</span>
       <select id="tkType" aria-label="Type">${Object.entries(TRACK_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
     <div class="tk-log"><input id="tkNote" placeholder="Note (optional)" maxlength="80"><button type="button" class="btn small" data-tk="log">Log</button></div>
-    <div class="tk-nums"><span><b>${num(km.words)}</b> words read</span><span><b>${num(km.lookups)}</b> looked up</span><span><b>${num(km.cards)}</b> cards</span>${x.t.anki ? `<span><b>${num(x.t.anki.reviews)}</b> Anki reviews</span>` : ''}</div>
+    <div class="tk-nums"><span><b>${num(km.words)}</b> words read</span><span><b>${num(km.lookups)}</b> looked up</span><span><b>${num(km.cards)}</b> cards</span>${x.t.anki ? `<span><b>${num(x.t.anki.reviews)}</b> Anki reviews</span>` : ''}${x.t.yt && (x.t.yt.activeSec || x.t.yt.passiveSec) ? `<span><b>${fmtMin(((x.t.yt.activeSec || 0) + (x.t.yt.passiveSec || 0)) / 60)}</b> on YouTube</span>` : ''}</div>
     <div class="tk-row"><button type="button" class="btn small ghost" data-tk="open">Open tracker ↗</button><span class="hint tk-st" id="tkSt"></span></div>`;
   if (keep) { $('#tkMin').value = keep.min; $('#tkType').value = keep.type; $('#tkNote').value = keep.note; if (keep.focus && $('#' + keep.focus)) $('#' + keep.focus).focus(); }
 }

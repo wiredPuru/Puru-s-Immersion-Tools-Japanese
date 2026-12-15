@@ -106,6 +106,16 @@ const overlaps = pg => pg.evaluate(() => {
   await comp.waitForTimeout(300);
   check('tracker page shows today', /3\dm/.test(await comp.textContent('#tTime')) && /reading/.test(await comp.textContent('#tSplit')), await comp.textContent('#tTime') + ' / ' + await comp.textContent('#tSplit'));
   check('tiles: words read, Anki, pages', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /Words read/.test(t) && /Anki reviews/.test(t) && /42/.test(t) && /Words on pages/.test(t); }));
+  // YouTube with Kotoba Manga's subtitles (0.40.0): 10 minutes watched, 50 words, a card → watching time on the tracker page
+  await sw.evaluate(async () => { await KMExt.handle({ type: 'km-track', add: { 'yt.activeSec': 600, 'yt.words': 50, 'yt.lookups': 2, 'yt.cards': 9 } }); await Tracker.flush(); });
+  t = await today();
+  check('YouTube counts accepted (cards only through km-add-card)', t.yt && t.yt.activeSec === 600 && t.yt.words === 50 && t.yt.lookups === 2 && !t.yt.cards, JSON.stringify(t.yt));
+  await v(() => renderTrackChip()); await page.waitForTimeout(200);
+  check('chip adds the YouTube time', /4\dm/.test(await page.textContent('#trackChip')), await page.textContent('#trackChip'));
+  const r2 = await v(() => new Promise(res => chrome.runtime.sendMessage({ type: 'km-track-push' }, res))); await comp.waitForTimeout(1500);
+  check('YouTube day sent', r2 && r2.ok, JSON.stringify(r2));
+  check('tracker page: YouTube time counts as watching', /4\dm/.test(await comp.textContent('#tTime')) && /10m watching/.test(await comp.textContent('#tSplit')), await comp.textContent('#tTime') + ' / ' + await comp.textContent('#tSplit'));
+  check('tracker page: an On YouTube tile, its words in Words read', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /10mOn YouTube/.test(t) && /50 on YouTube/.test(t); }), await comp.textContent('#tiles'));
   await comp.waitForTimeout(3500);
   const sm = await comp.evaluate(() => JSON.parse(localStorage.getItem('fake-db'))['data/users/u-test/summary']);
   check('summary for the iPhone widget', sm && sm.todayMin >= 30 && sm.goalMin === 120 && sm.week.length === 7 && sm.weeks18.length === 126 && sm.reviews === 42, JSON.stringify(sm).slice(0, 200));

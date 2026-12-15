@@ -9,7 +9,8 @@ const Tracker = (() => {
   const DAY_START_H = 4;
   const day = (t = Date.now()) => new Date(t - DAY_START_H * 3600e3).toLocaleDateString('en-CA');
   // keys other extensions may add to (see external.js)
-  const EXTERNAL = new Set(['ke.shown', 'ke.hovered', 'manga.lines', 'manga.lookups']);
+  // yt.*: YouTube with Kotoba Manga's subtitles (0.40.0): seconds watched (tab in front) / listened (tab behind), words of lines played, lookups
+  const EXTERNAL = new Set(['ke.shown', 'ke.hovered', 'manga.lines', 'manga.lookups', 'yt.activeSec', 'yt.passiveSec', 'yt.words', 'yt.lookups']);
   let pend = {}, timer = null;
 
   function add(path, n = 1) {

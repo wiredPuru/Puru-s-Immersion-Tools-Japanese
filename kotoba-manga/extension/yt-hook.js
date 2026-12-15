@@ -36,6 +36,7 @@
       channel: pr && pr.videoDetails ? pr.videoDetails.author || '' : '',
       tracks: ((r && r.captionTracks) || []).map(t => ({ baseUrl: t.baseUrl, lang: t.languageCode, kind: t.kind || '', name: (t.name && (t.name.simpleText || (t.name.runs || []).map(x => x.text).join(''))) || t.languageCode, vssId: t.vssId || '', translatable: !!t.isTranslatable })),
       canTranslate: !!(r && (r.translationLanguages || []).some(l => l.languageCode === 'ja')),
+      canTranslateEn: !!(r && (r.translationLanguages || []).some(l => /^en\b/.test(l.languageCode))),
     };
   }
   window.addEventListener('message', e => {
@@ -47,7 +48,7 @@
         const p = player(); if (!p) return;
         if (p.loadModule) p.loadModule('captions');
         const t = { languageCode: d.lang }; if (d.kind) t.kind = d.kind;
-        if (d.translate) t.translationLanguage = { languageCode: 'ja' };
+        if (d.translate || d.tlang) t.translationLanguage = { languageCode: d.tlang || 'ja' };
         p.setOption('captions', 'track', t);
       } catch {}
     }
