@@ -13,7 +13,7 @@ const DEFAULTS = {
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
   ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
-  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
+  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -273,11 +273,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null), anki: msg.words.map(([b]) => !!m.get('a:' + b)) })).catch(e => ({ statuses: null, error: e.message })));
+    case 'mm-freq': return go(km({ type: 'km-freq', words: (msg.words || []).slice(0, 5000) }, 30000).catch(e => ({ error: e.message }))); // Mine tab: frequency ranks (Kotoba Mine 0.41+)
     case 'mm-noise': return go(noiseAI(msg));
     case 'mm-sub-style': return go(km({ type: 'km-sub-style' }, 4000).catch(e => ({ error: e.message })));
     case 'mm-pitch': return go(km({ type: 'km-pitch', words: msg.words }).catch(e => ({ patterns: null, error: e.message })));
     case 'mm-track': { for (const [k, n] of Object.entries(msg.add || {})) track(k, n); reply({ ok: true }); return false; }
-    case 'mm-lookup': track(tab && /^https:\/\/(www\.|m\.)?youtube\.com\//.test(tab.url || '') ? 'yt.lookups' : 'manga.lookups', 1, msg.word); return go(km({ type: 'km-lookup', word: msg.word, reading: msg.reading, verbOrAdj: msg.verbOrAdj }));
+    case 'mm-lookup': if (!msg.quiet) track(tab && /^https:\/\/(www\.|m\.)?youtube\.com\//.test(tab.url || '') ? 'yt.lookups' : 'manga.lookups', 1, msg.word); return go(km({ type: 'km-lookup', word: msg.word, reading: msg.reading, verbOrAdj: msg.verbOrAdj }));
     case 'mm-audio': return go(km({ type: 'km-audio', word: msg.word, reading: msg.reading, accent: msg.accent }).then(async r => { if (r.url) await off({ type: 'mo-play', url: r.url }); return r.url ? { ok: true, source: r.source } : { none: true }; }));
     case 'mm-mark': return go(km({ type: 'km-mark', word: msg.word, status: msg.status }).then(r => { knownP = null; return r; }));
     case 'mm-km-status': return go((async () => {

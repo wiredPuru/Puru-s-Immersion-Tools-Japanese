@@ -131,6 +131,19 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## YouTube: Mine and Queue tabs, breakdown replay, line timing, word-mark keys, 1.13.0
+
+His asks: "add the Mine and Queue tab from Kotoba Mine", a replay button in the breakdown, a way to adjust line timing ("sometimes the time can be a little off"), and hotkeys on a hovered word for known / unknown / learning / ignore.
+
+- **Tabs** in the transcript panel (G): Transcript · Mine · Queue (N). The chosen tab is remembered (`ytTxTab`).
+- **Mine**: words known %, new words, i+1 lines; filters like Kotoba Mine's (Sentences ★ Recommended / i+1 / i+2 / i+3+, Word type and Level chips: once = only, twice = hide, three times = off, Katakana, Sort, Clear filters, Recommended preset; saved in `ytMineF`). Each new word shows its best line with the word marked, a short English gloss (quiet lookup, not counted in the tracker), i+N, type, rank/level, ×N; "+ Queue" and "Card". "Queue N" queues up to 50. Levels need a frequency list in Kotoba Mine (0.41 `km-freq` → `mm-freq`).
+- **Queue** (saved per video in storage.local `ytQueue`): Make all cards (one after another, each line plays while its audio is recorded), Stop, ▶ Listen (the queued lines in a row), Clear; "Cards: types, decks, context" = Kotoba Mine's card types (lib/cardtypes.js, now also a content script) and context lines; per word: Lines (n) to pick another line (Use), Make anyway for words already in Anki, ×; Recently made (`ytQueueHist`) with Queue again.
+- **Keys** on a hovered word: W queue, K known, L learning, U unknown, I ignore (again = unmark, via Kotoba Mine marks). K / L / I stay YouTube's when you aren't pointing at a word.
+- **Breakdown**: ▶ Replay button, and S replays the line while it's open. A line played once stays the line (subtitle, breakdown) while paused at its end (`Y.hold`), so the breakdown no longer jumps to the next line.
+- **Line timing** (字 menu › Line timing, popup): `[` / `]` move this video's subtitles 0.1 s earlier / later (saved per video, storage.local `ytShift`, Reset in the menu); "Lines start earlier by" / "Lines end later by" (`ytStartPad` / `ytStopPad`, −1…2 s) for playing a line and for card audio.
+
+Test: `test/youtube.js`.
+
 ## Learning words / Words in Anki filters, Sync, 1.12.2
 
 His asks: filter the transcript to lines with words he is reviewing, and "Sync should jump to that part of the transcript at once, and something should always be highlighted". The YouTube transcript filter (G) now also has **Learning words** (a word with Learning status, blue underline) and **Words in Anki** (a word with a card in Anki, from Kotoba Mine 0.40.2's Anki sync: `km-known` returns `anki`, `mm-status` returns `anki` per word, kept in `Y.inAnki`). Play in a row works on them like the other filters. Sync now jumps straight to the line (no smooth scroll) and a line is always highlighted: the one playing, between lines the one just said (lighter, `.r.cur.gap`), before the first line line 1, and in a filtered list the nearest line shown before it (`txHere`). Test: `test/youtube.js`.

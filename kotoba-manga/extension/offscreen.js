@@ -136,7 +136,7 @@ async function words(texts) {
   const tk = await tokenizer();
   return texts.map(t => JP.groupTokens(tk.tokenize(t)).map(w => ({
     surface: w.surface, reading: JP.kataToHira(w.reading), base: w.base,
-    baseReading: w.baseReading ? JP.kataToHira(w.baseReading) : '', pos: w.pos, content: w.isContent,
+    baseReading: w.baseReading ? JP.kataToHira(w.baseReading) : '', pos: w.pos, pd: (w.tokens[0] && w.tokens[0].pos_detail_1) || '', content: w.isContent,
     furi: w.tokens.map(x => [x.surface_form, x.reading && x.reading !== '*' ? JP.kataToHira(x.reading) : '']),
   })));
 }

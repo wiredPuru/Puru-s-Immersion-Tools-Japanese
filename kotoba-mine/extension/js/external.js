@@ -259,6 +259,12 @@ const KMExt = (() => {
     switch (msg && msg.type) {
       case 'km-hello': return { ok: true, version: chrome.runtime.getManifest().version };
       case 'km-known': return known();
+      case 'km-freq': { // 0.41: frequency ranks of words (first rank-based frequency list) for Kotoba Manga's YouTube Mine tab levels
+        const fd = (await DictDB.freqDicts().catch(() => [])).find(d => d.mode !== 'occurrence-based');
+        if (!fd) return { ranks: null, dict: '' };
+        const words = (msg.words || []).map(String).slice(0, 5000), m = await DictDB.freqRanks(fd.title, words).catch(() => new Map());
+        return { ranks: words.map(w => m.get(w) ?? null), dict: fd.title };
+      }
       case 'km-sub-style': { // Kotoba Manga's YouTube subtitles look like the player's: size, height, shadow, dark box
         const s = (await chrome.storage.local.get('settings')).settings || {};
         return { subSize: +s.subSize || 34, subEnSize: +s.subEnSize || 24, subBottom: s.subBottom != null ? +s.subBottom : 7, subShadow: s.subShadow != null ? +s.subShadow : 4, subBox: +s.subBox || 0 };

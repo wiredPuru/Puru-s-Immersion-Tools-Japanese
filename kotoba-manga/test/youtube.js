@@ -185,6 +185,16 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), 'it asks with the next line as context', bdAsked.length + '');
   ok(await yt.evaluate(() => document.querySelector('video').paused), 'the video waits while the breakdown is open');
   await yt.screenshot({ path: T + 'shot_yt_bd.png' });
+  // ▶ Replay in the breakdown (and S): the line plays once, the breakdown stays open
+  const vq = () => yt.evaluate(() => { const v = document.querySelector('video'); return { t: v.currentTime, paused: v.paused }; });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd .rp').click()); await sleep(400);
+  let rq = await vq();
+  ok(!rq.paused && rq.t >= 1 && rq.t < 2 && !!(await bdq()), 'Replay: the line plays from its start, the breakdown stays open', JSON.stringify(rq));
+  for (let i = 0; i < 40; i++) { await sleep(150); rq = await vq(); if (rq.paused) break; }
+  ok(rq.paused && rq.t > 3.5 && rq.t < 4.4 && !!(await bdq()), 'it stops at the end of the line', JSON.stringify(rq));
+  await yt.keyboard.press('s'); await sleep(400); rq = await vq();
+  ok(!rq.paused && rq.t >= 1 && rq.t < 2 && !!(await bdq()), 'S replays it too while the breakdown is open', JSON.stringify(rq));
+  for (let i = 0; i < 40; i++) { await sleep(150); rq = await vq(); if (rq.paused) break; }
   await yt.keyboard.press('b'); await sleep(300);
   ok(!(await bdq()), 'B again closes it');
   await yt.mouse.move(5, 5); await sleep(500);
@@ -219,7 +229,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   let sq = null;
   for (let i = 0; i < 40 && !(sq && /Ignored\s*1/.test(sq.text)); i++) { await sleep(250); sq = await statsQ(); }
   ok(sq && /Words known \d+%/.test(sq.text) && /Lines known \d+%/.test(sq.text) && /i\+1 lines \d+/.test(sq.text) && /New words \d+/.test(sq.text), 'comprehension bar shows words known, lines known, i+1, new words', sq && sq.text);
-  ok(sq && /Ignored\s*1/.test(sq.text) && /猫/.test(sq.titles) && noiseAsked.length === 1 && /テストch/.test(noiseAsked[0]), 'AI found the name (猫 here): ignored, not counted', sq && sq.text + ' / ' + noiseAsked.length);
+  ok(sq && /Ignored\s*1/.test(sq.text) && /猫/.test(sq.titles) && noiseAsked.length === 1 && /テストch/.test(noiseAsked[0]), 'AI found the name (猫 here): ignored, not counted', sq && sq.text + ' / ' + noiseAsked.length + ' ' + noiseAsked.join(' || ').slice(0, 300));
   const st0 = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => s.textContent + ':' + s.className).join(' '));
   const yNoise = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytNoise')).ytNoise);
   ok(yNoise && yNoise['yt:テストch'] && yNoise['yt:テストch'].skip['猫'] === 'name', 'kept per channel (asked once)', JSON.stringify(yNoise));
@@ -471,6 +481,86 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await setFilter('known'); await sleep(300); hl = await HL();
   ok(hl.cur.length === 1 && hl.cur[0] === 1, 'filtered list: the nearest line shown before it is highlighted', JSON.stringify(hl));
   await setFilter('all'); await txDo('.rows', "n.style.maxHeight = '';"); await sleep(200);
+
+  // Mine and Queue tabs, like Kotoba Mine's (1.13)
+  const tabDo = id => txDo(`.tab[data-tab="${id}"]`, 'n.click();');
+  const PANE = () => yt.evaluate(() => { const t = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx'), p = t.querySelector('.pane.' + t.dataset.tab);
+    return { tab: t.dataset.tab, rows: p ? [...p.querySelectorAll('.pl > .mrow')].map(r => ({ w: r.querySelector('.mw').firstChild.textContent, line: r.querySelector('.mline').textContent, tgt: (() => { const t = r.querySelector('.tgt'); if (!t) return ''; const c = t.cloneNode(true); c.querySelectorAll('rt').forEach(x => x.remove()); return c.textContent; })(), mean: (r.querySelector('.mean') || {}).textContent || '', btn: [...r.querySelectorAll('.mbtn button')].map(b => b.textContent) })) : [],
+      head: p ? p.querySelector('.ph').innerText : '', qn: t.querySelector('.tab .qn').textContent, rowsShown: !!t.querySelector('.rows').offsetParent }; });
+  await tabDo('mine'); await sleep(900); let pm = await PANE();
+  ok(pm.tab === 'mine' && !pm.rowsShown && /of words known/.test(pm.head) && /Filters/.test(pm.head), 'Mine tab: the summary and the filters, the transcript lines hidden', JSON.stringify(pm).slice(0, 300));
+  await txDo('.pane.mine .lk', 'n.click();'); await sleep(900); pm = await PANE(); // Clear filters
+  ok(pm.rows.length >= 2 && pm.rows.every(r => r.tgt && r.line.includes(r.tgt)), 'Clear filters: every new word, each with its line and the word marked', JSON.stringify(pm.rows));
+  ok(!pm.rows.some(r => /先輩|好き/.test(r.w)), 'known words are not in the list', pm.rows.map(r => r.w).join(','));
+  await yt.screenshot({ path: T + 'shot_yt_mine.png' });
+  const mineW = pm.rows.map(r => r.w), mineTgt = pm.rows.map(r => r.tgt);
+  await txDo('.pane.mine .pl > .mrow .mbtn .sb:not(.pri)', 'n.click();'); await sleep(300); pm = await PANE();
+  ok(pm.rows[0].btn[0] === '✓ Queued' && pm.qn === '(1)', '+ Queue: the word goes to the Queue (count on its tab)', JSON.stringify({ b: pm.rows[0].btn, qn: pm.qn }));
+  // W on a hovered word queues it
+  const wq = await yt.evaluate(() => { const s = document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.pane.mine .pl > .mrow')[1].querySelector('.tgt'); s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await yt.mouse.move(wq.x - 3, wq.y); await yt.mouse.move(wq.x, wq.y); await sleep(500);
+  await yt.keyboard.press('w'); await sleep(400); pm = await PANE();
+  ok(pm.qn === '(2)', 'W on a hovered word queues it', pm.qn);
+  // K / L / U / I on a hovered word mark it (again = unmark); the mark shows at once
+  await yt.keyboard.press('k'); await sleep(1200);
+  const markedK = await kmSW.evaluate(async () => { const st = (await chrome.storage.local.get('wordMarks')).wordMarks || {}; return JSON.stringify(st); });
+  ok(new RegExp(mineW[1] + '[^,]*KNOWN').test(markedK), 'K on a hovered word: marked known in Kotoba Mine', markedK.slice(0, 200));
+  pm = await PANE();
+  ok(!pm.rows.some(r => r.w === mineW[1]), 'and it leaves the Mine list (you know it now)', pm.rows.map(r => r.w).join(','));
+  // the word left the list: K again on it in the transcript
+  await tabDo('transcript'); await sleep(400);
+  const tw2 = await yt.evaluate(t => { const s = [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.tx .r .w.content')].find(x => { const c = x.cloneNode(true); c.querySelectorAll('rt').forEach(y => y.remove()); return c.textContent === t; }); if (!s) return null; const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, mineTgt[1]);
+  ok(!!tw2, 'the word in the transcript', mineTgt[1]);
+  if (tw2) { await yt.mouse.move(tw2.x - 3, tw2.y); await yt.mouse.move(tw2.x, tw2.y); await sleep(500); await yt.keyboard.press('k'); await sleep(1200); }
+  const markedK2 = await kmSW.evaluate(async () => JSON.stringify((await chrome.storage.local.get('wordMarks')).wordMarks || {}));
+  ok(!new RegExp(mineW[1] + '[^,]*KNOWN').test(markedK2), 'K again: the mark is removed', markedK2.slice(0, 200));
+  await yt.mouse.move(5, 5); await sleep(300);
+  // Queue tab: the words, Make all cards → Anki, Recently made, ▶ Listen
+  await tabDo('queue'); await sleep(700); pm = await PANE();
+  ok(pm.tab === 'queue' && pm.rows.length === 2 && /2 words queued/.test(pm.head) && /Make all cards/.test(pm.head) && /Cards: types, decks, context/.test(pm.head), 'Queue tab: the 2 words, Make all cards, card types', JSON.stringify(pm).slice(0, 400));
+  await txDo('.pane.queue details.qd summary', 'n.click();'); await sleep(1500);
+  const cts = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.pane.queue .ct-row')].length);
+  ok(cts >= 3, "Cards: Kotoba Mine's card types and decks, changeable here", String(cts));
+  await yt.screenshot({ path: T + 'shot_yt_queue.png' });
+  await txDo('.pane.queue details.qd summary', 'n.click();'); await sleep(200);
+  const notes0 = anki.notes.length;
+  await txDo('.pane.queue .qtop .sb.pri', 'n.click();');
+  for (let i = 0; i < 120; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
+  ok(/Done: 2 cards made/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
+  ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
+  await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(200);
+  await txDo('.pane.queue details.qd[open] > .sb', 'n.click();'); await sleep(400); pm = await PANE();
+  ok(pm.rows.length === 2 && pm.qn === '(2)', 'Queue all again', JSON.stringify({ n: pm.rows.length, qn: pm.qn }));
+  await txDo('.pane.queue .qlisten', 'n.click();'); await sleep(600); q = await Q();
+  ok(!q.paused && /In a row 1\/2/.test(q.modes), '▶ Listen plays the queued lines one after another', JSON.stringify({ t: q.t, modes: q.modes }));
+  await txDo('.pane.queue .qlisten', 'n.click();'); await sleep(300); q = await Q();
+  ok(!/In a row/.test(q.modes), 'and stops', q.modes);
+  await txDo('.pane.queue .qtop .sb:last-child', 'n.click();'); await sleep(200); // Clear
+  await yt.evaluate(() => document.querySelector('video').pause());
+  await tabDo('transcript'); await sleep(300);
+
+  // line timing: [ / ] move this video's subtitles, saved per video; start earlier / end later for playing a line
+  const firstT = () => yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .r .t').textContent);
+  await yt.keyboard.press(']'); await yt.keyboard.press(']'); await sleep(300);
+  let shift = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytShift')).ytShift);
+  ok(shift && Math.abs(shift.abc123 - 0.2) < 1e-6, '] ] → subtitles 0.2 s later, saved for this video', JSON.stringify(shift));
+  await txDo('.r[data-i="1"] .j', 'n.click();'); await sleep(250); q = await Q();
+  ok(q.t >= 4.2 && q.t < 4.8, 'a line now plays from its moved start', q.t.toFixed(2));
+  await yt.keyboard.press('['); await yt.keyboard.press('['); await sleep(300);
+  shift = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytShift')).ytShift);
+  ok(shift && shift.abc123 == null, '[ [ → back to YouTube\'s timing', JSON.stringify(shift));
+  await setYt({ ytStartPad: 0.5, ytStopPad: 0.4 }); await sleep(400);
+  await txDo('.r[data-i="1"] .j', 'n.click();'); await sleep(200); q = await Q();
+  ok(q.t >= 3.5 && q.t < 3.9, 'start earlier by 0.5 s', q.t.toFixed(2));
+  q = await until(x => x.paused, 5000);
+  ok(q.paused && q.t > 7.7 && q.t < 8.1, 'end later by 0.4 s (line ends 7.4)', q.t.toFixed(2));
+  await setYt({ ytStartPad: 0, ytStopPad: 0 }); await sleep(300);
+  await yt.evaluate(() => document.querySelector('.kmg-yt-btn').click()); await sleep(400);
+  await yt.screenshot({ path: T + 'shot_yt_timing_menu.png' });
+  const tmenu = await yt.evaluate(() => { const m = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu'); const r = m.querySelector('[data-key="ytShift"]'); r.scrollIntoView({ block: 'center' }); return r ? r.innerText.replace(/\n/g, ' ') : ''; });
+  ok(/Subtitles on this video/.test(tmenu) && /0\.0 s/.test(tmenu) && /Reset/.test(tmenu), '字 menu: line timing section', tmenu);
+  await yt.screenshot({ path: T + 'shot_yt_timing_menu.png' });
+  await yt.keyboard.press('Escape'); await sleep(200);
   await yt.keyboard.press('g'); await sleep(300);
 
   // tracker: time watched with these subtitles, words of the lines that played, lookups and cards → Kotoba Mine's tracker
