@@ -10,12 +10,16 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 
 - **Scene**: e.g. "Valorant match, my teammate". Kept until you change it. You can also just say the scene in the same breath: "in a Valorant match, how would I say there's a guy behind you".
 - **Auto / Casual / Polite / Keigo**: how polite the answer should be (Auto = what fits the scene).
-- **Talk**: 🎙 or the mic key (default `` ` ``, change it in ⚙); `\` / the small 🎙 by Scene talks into the Scene. Press again to stop; it sends by itself. Esc stops without sending. Or type and press Enter.
+- **Talk**: 🎙 or the mic key (default `` ` ``, change it in ⚙); `\` / the small 🎙 by Scene talks into the Scene. Each press starts that box from scratch. Press again to stop; it sends by itself. Esc stops without sending. Or type and press Enter.
 - **Answer**: the Japanese with furigana, read aloud by itself (🔊 again, 🐢 slow, Copy), why it's said that way, breakdown (chunk / meaning / short note, Kotoba Mine style), literal + feel, 1–2 other ways with their own 🔊.
 - **Ask about it**: follow-up on the current answer ("what if it's a stranger in ranked?"), sent with the earlier answer as context.
 - **Earlier**: your last 50 answers, saved in this browser; click one to reopen it (no new request).
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
+
+## 0.3.1 — each mic press starts from scratch
+
+- Pressing `` ` `` (or 🎙) clears what you say before listening; `\` (or the Scene 🎙) clears the Scene the same way. No separate clear key needed (his ask).
 
 ## 0.3.0 — faster: sentence first, details after
 

@@ -56,17 +56,18 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.fill('#scene', 'Valorant match');
     await p.keyboard.press('Backslash');                       // scene mic on
     await p.waitForFunction(() => document.querySelector('#sceneMic').classList.contains('rec'));
-    ok(await p.inputValue('#scene') === "Valorant match there's a guy behind you", 'scene key adds what you say to the scene');
+    ok(await p.inputValue('#scene') === "there's a guy behind you", 'scene key starts the scene from scratch with what you say');
     await p.keyboard.press('Backslash');                       // scene mic off: nothing sent
     await p.waitForFunction(() => !document.querySelector('#sceneMic').classList.contains('rec'));
     await p.waitForTimeout(300);
     ok(await p.evaluate(() => window.__log.sample.length) === 0, 'stopping the scene mic sends nothing');
     await p.fill('#scene', 'Valorant match, my teammate');
     await p.click('#regs [data-r=casual]');
+    await p.fill('#say', 'old text from before');
     await p.keyboard.press('Backquote');                       // mic on
     await p.waitForFunction(() => document.querySelector('#mic').classList.contains('rec'));
     await p.screenshot({ path: T + `shot_listening_${tag}.png` }); shots.push(T + `shot_listening_${tag}.png`);
-    ok(await p.inputValue('#say') === "there's a guy behind you", 'dictation text lands in the box');
+    ok(await p.inputValue('#say') === "there's a guy behind you", 'mic replaces the old text (starts from scratch)');
     await p.keyboard.press('Backquote');                       // mic off → sends
     await p.waitForSelector('#bestJp ruby');
     ok(await p.$('#pendingRow') !== null, 'sentence shows first, breakdown still coming');
