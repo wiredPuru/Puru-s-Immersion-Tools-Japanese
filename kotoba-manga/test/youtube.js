@@ -195,6 +195,21 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.keyboard.press('s'); await sleep(400); rq = await vq();
   ok(!rq.paused && rq.t >= 1 && rq.t < 2 && !!(await bdq()), 'S replays it too while the breakdown is open', JSON.stringify(rq));
   for (let i = 0; i < 40; i++) { await sleep(150); rq = await vq(); if (rq.paused) break; }
+  // this line's own timing: Start − (0.2 s earlier), End + (0.3 s later); saved for this video, the line plays again
+  const bdClick = sel => yt.evaluate(sel => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.bd .ltb'); ({ sm: b[0], sp: b[1], em: b[2], ep: b[3], rs: b[4] })[sel].click(); }, sel);
+  await bdClick('sm'); await bdClick('sm'); await bdClick('ep'); await bdClick('ep'); await bdClick('ep');
+  const lt = await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd .lt').innerText.replace(/\n/g, ' '));
+  const lfix = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytLineFix')).ytLineFix);
+  ok(/−0\.2 s/.test(lt) && /\+0\.3 s/.test(lt) && /Reset/.test(lt) && lfix && JSON.stringify(lfix.abc123) === '{"0":[-0.2,0.3]}', 'line timing in the breakdown: start −0.2 s, end +0.3 s, saved for this video', lt + ' ' + JSON.stringify(lfix));
+  await sleep(700); rq = await vq();
+  ok(!rq.paused && rq.t >= 0.8 && rq.t < 1.5, 'the line plays again from its new start (0.8 s)', JSON.stringify(rq));
+  for (let i = 0; i < 40; i++) { await sleep(150); rq = await vq(); if (rq.paused) break; }
+  ok(rq.paused && rq.t > 4.2 && rq.t < 4.6, 'and stops at its new end (4.3 s)', JSON.stringify(rq));
+  await yt.screenshot({ path: T + 'shot_yt_bd_timing.png' });
+  await bdClick('rs'); await sleep(900); // (it plays the line again)
+  const lfix2 = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytLineFix')).ytLineFix);
+  ok(lfix2 && lfix2.abc123 == null, 'Reset: back to YouTube\'s timing', JSON.stringify(lfix2));
+  for (let i = 0; i < 40; i++) { await sleep(150); rq = await vq(); if (rq.paused) break; }
   await yt.keyboard.press('b'); await sleep(300);
   ok(!(await bdq()), 'B again closes it');
   await yt.mouse.move(5, 5); await sleep(500);
@@ -203,7 +218,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   // D / A / S
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.play(); }); await sleep(300);
   await yt.keyboard.press('d'); await sleep(500);
-  ok(/猫/.test(await line()), 'D → next line', await line());
+  { const dd = await yt.evaluate(() => { const v = document.querySelector('video'); return v.currentTime.toFixed(2) + (v.paused ? ' paused' : ' playing'); }); ok(/猫/.test(await line()), 'D → next line', (await line()) + ' @ ' + dd); }
   await yt.keyboard.press('a'); await sleep(200); await yt.keyboard.press('a'); await sleep(500);
   ok(/先輩/.test(await line()), 'A → previous line', await line());
   await sleep(1300); const ts = await yt.evaluate(() => document.querySelector('video').currentTime); await yt.keyboard.press('s'); await sleep(200);

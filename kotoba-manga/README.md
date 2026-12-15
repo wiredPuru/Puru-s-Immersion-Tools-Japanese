@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Per-line timing in the breakdown, 1.13.1
+
+His ask: line timing per sentence in the breakdown ("-0.2 earlier or later"). Under ▶ Replay: Start −/+ and End −/+ (0.1 s steps, up to ±3 s) and Reset, for that line only; it plays again after a change. Saved per video (storage.local `ytLineFix` {vid: {line: [start, end]}}), applied on top of the whole-video shift; used for playing the line, card audio, the subtitle and the transcript time. D / A / S now cancel a line that was playing once (so they never stop at its old end). Test: `test/youtube.js`.
+
 ## YouTube: Mine and Queue tabs, breakdown replay, line timing, word-mark keys, 1.13.0
 
 His asks: "add the Mine and Queue tab from Kotoba Mine", a replay button in the breakdown, a way to adjust line timing ("sometimes the time can be a little off"), and hotkeys on a hovered word for known / unknown / learning / ignore.

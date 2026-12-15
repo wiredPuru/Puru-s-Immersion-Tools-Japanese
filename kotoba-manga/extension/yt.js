@@ -23,7 +23,7 @@
     en: [], enTrack: null, enMap: new Map(),            // the English line (1.12.0)
     stopAt: null, ap: -1, apDone: -1,                   // stop at a line's end · pause after each line
     prime: null, primeDone: -1, primeMax: -1, primeBack: null, primeOwnSeek: false, // prime listening
-    run: null, txQuery: '', sync: true, inAnki: new Set(), off: 0,
+    run: null, txQuery: '', sync: true, inAnki: new Set(), off: 0, fix: {},
     queue: [], hist: [], qBusy: null, qMsg: '', rank: new Map(), rankOk: null, gloss: new Map() }; // Mine / Queue tabs (1.13)               // transcript: play in a row, search, follow the video
   window.__kmgYt = Y;      // for tests
 
@@ -175,6 +175,12 @@
     .bd .x { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; }
     .bd .rp { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px; background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 600 12px system-ui, sans-serif; padding: 2px 9px; cursor: pointer; }
     .bd .rp:hover { background: #3a3b44; } .bd .rp.on { background: #1f4e86; border-color: #3a78c2; }
+    .bd .bdtop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 4px; } .bd .bdtop .rp { margin: 0; }
+    .bd .lt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: #a9abb6; font: 12px system-ui, sans-serif; }
+    .bd .ltg { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .bd .ltl { margin-right: 2px; }
+    .bd .lt output { min-width: 42px; text-align: center; color: #e9e9ee; font-variant-numeric: tabular-nums; }
+    .bd .ltb { width: 22px; height: 20px; border-radius: 5px; border: 1px solid #44464f; background: #2c2d33; color: #eee; cursor: pointer; font: 13px/1 system-ui, sans-serif; padding: 0; }
+    .bd .ltb:hover { background: #3a3b44; } .bd .ltb.rs { width: auto; padding: 0 6px; font-size: 11.5px; }
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
@@ -627,7 +633,7 @@
   }
 
   // ---------- B: breakdown of the line (Kotoba Mine's AI breakdown), the chunk with your word marked ----------
-  let bdFor = -1, bdWord = null, bdPaused = false;
+  let bdFor = -1, bdWord = null, bdPaused = false, fixT = 0;
   async function askStatuses(ws) {
     const ask = [], at = [], out = ws.map(() => null);
     ws.forEach((w, k) => { if (w.content) { ask.push([w.base, w.baseReading || '']); at.push(k); } });
@@ -642,6 +648,7 @@
     return out;
   }
   function closeBd() {
+    clearTimeout(fixT);
     if (bdEl.hidden) return;
     bdEl.hidden = true; bdEl.textContent = ''; bdFor = -1; bdWord = null;
     if (bdPaused) { bdPaused = false; const v = Y.video; if (v && v.paused && !Y.busy) v.play().catch(() => {}); }
@@ -651,6 +658,40 @@
     const b = el('button', 'rp', '▶ Replay'); b.type = 'button'; b.title = 'Play this line again (S)';
     b.onclick = e => { e.stopPropagation(); bdReplay(i); };
     return b;
+  }
+  // per-line timing (his ask): this line's start / end earlier or later by 0.1 s, saved per video (storage.local ytLineFix {vid: {i: [start, end]}})
+  const fmtD = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1) + ' s';
+  function bdTop(i) {
+    const top = el('div', 'bdtop'); top.appendChild(bdReplayBtn(i));
+    const lt = el('span', 'lt'); lt.title = 'This line only: start / end earlier (−) or later (+). Saved for this video; the line plays again after a change.';
+    const part = (lab, w) => {
+      const g = el('span', 'ltg'), out = el('output', null, fmtD((Y.fix[i] || [0, 0])[w]));
+      const m = el('button', 'ltb', '−'), p = el('button', 'ltb', '+'); m.type = p.type = 'button';
+      m.title = lab + ' 0.1 s earlier'; p.title = lab + ' 0.1 s later';
+      m.onclick = e => { e.stopPropagation(); lineFix(i, w, -0.1); }; p.onclick = e => { e.stopPropagation(); lineFix(i, w, 0.1); };
+      g.append(el('span', 'ltl', lab), m, out, p); return g;
+    };
+    lt.append(part('Start', 0), part('End', 1));
+    const f = Y.fix[i]; if (f && (f[0] || f[1])) { const z = el('button', 'ltb rs', 'Reset'); z.type = 'button'; z.title = "Back to YouTube's timing for this line"; z.onclick = e => { e.stopPropagation(); lineFix(i, 0, -f[0]); lineFix(i, 1, -(Y.fix[i] || [0, 0])[1]); }; lt.appendChild(z); }
+    top.appendChild(lt);
+    return top;
+  }
+  function lineFix(i, w, d, quiet) {
+    const c = Y.cues[i]; if (!c) return;
+    const f = Y.fix[i] = (Y.fix[i] || [0, 0]).slice();
+    const want = Math.round(Math.max(-3, Math.min(3, f[w] + d)) * 10) / 10; let dd = want - f[w];
+    if (!dd) return;
+    if (w === 0) { const prev = Y.cues[i - 1], lo = prev ? prev.start + 0.05 : 0; const ns = Math.min(c.end - 0.2, Math.max(lo, c.start + dd)); dd = Math.round((ns - c.start) * 100) / 100; c.start = ns; }
+    else { const ne = Math.max(c.start + 0.2, c.end + dd); dd = Math.round((ne - c.end) * 100) / 100; c.end = ne; }
+    f[w] = Math.round((f[w] + dd) * 10) / 10;
+    if (!f[0] && !f[1]) delete Y.fix[i];
+    Y.enMap.delete(i); Y.cur = -2;
+    if (quiet) return;
+    const vid = Y.vid, mine = Y.fix;
+    chrome.storage.local.get('ytLineFix').then(({ ytLineFix: all = {} }) => { delete all[vid]; if (Object.keys(mine).length) all[vid] = mine; const ks = Object.keys(all); while (ks.length > 300) delete all[ks.shift()]; return chrome.storage.local.set({ ytLineFix: all }); }).catch(() => {});
+    if (!bdEl.hidden && bdFor === i) { const old = bdEl.querySelector('.bdtop'); if (old) old.replaceWith(bdTop(i)); place(); }
+    if (txBuilt && !txEl.hidden) txRefresh();
+    clearTimeout(fixT); fixT = setTimeout(() => bdReplay(i), 450); // hear the change
   }
   function bdReplay(i) {
     if (i < 0 || !Y.cues[i]) return;
@@ -662,19 +703,19 @@
     const v = Y.video; if (v && !v.paused) { v.pause(); bdPaused = true; } else if (Y.pausedByUs) { Y.pausedByUs = false; bdPaused = true; } // the video waits while it's open
     bdFor = i; bdWord = word || null; bdEl.hidden = false; bdEl.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
-    bdEl.append(x, bdReplayBtn(i));
+    bdEl.append(x, bdTop(i));
     if (!Y.bd.has(i)) {
       bdEl.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); place();
       const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
       const r = await send({ type: 'mm-breakdown', sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
       if (bdFor !== i) return;
-      if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdEl.textContent = ''; bdEl.append(x, bdReplayBtn(i), el('div', 'err', r.error || 'No breakdown.')); place(); return; }
+      if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdEl.textContent = ''; bdEl.append(x, bdTop(i), el('div', 'err', r.error || 'No breakdown.')); place(); return; }
       Y.bd.set(i, r);
     }
     drawBd(i, x);
   }
   async function drawBd(i, x) {
-    const d = Y.bd.get(i); bdEl.textContent = ''; bdEl.append(x, bdReplayBtn(i));
+    const d = Y.bd.get(i); bdEl.textContent = ''; bdEl.append(x, bdTop(i));
     const row = (lab, val) => { if (!val) return; const e = el('div', 'row'); e.appendChild(el('span', 'lab', lab)); e.appendChild(document.createTextNode(val)); bdEl.appendChild(e); };
     row('T', d.translation); row('L', d.literal);
     const cells = [];
@@ -1524,7 +1565,7 @@
       const now = v.currentTime; let j = -1;
       if (k === 'd') j = Y.cues.findIndex(c => c.start > now + 0.05);
       else Y.cues.forEach((c, n) => { if (c.start < now - 1) j = n; }); // back to the start of this line, or the one before when you're just in
-      if (j < 0) return; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {});
+      if (j < 0) return; Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {});
     };
     else if (MARK_KEYS[k] && !e.shiftKey && hoveredWord()) fn = () => markHovered(MARK_KEYS[k]);
     else if (k === 'w' && !e.shiftKey) fn = () => { if (!(hover && hover.w && hover.w.content && hover.s.isConnected)) { say('Point at a word first, then W queues it', 1800); return; } queueAdd(wkey(hover.w), hover.i, hover.k); if (curTab() === 'mine') renderMine(); };
@@ -1538,7 +1579,7 @@
     else if (k === 'n' && !e.shiftKey) fn = () => { const o = ['normal', 'prime', 'primePlus']; setListen(o[(o.indexOf(S.ytListen || 'normal') + 1) % 3], true); };
     else if (k === 'p' && !e.shiftKey) fn = () => { S.ytAutoPause = !S.ytAutoPause; Y.ap = cueAt(v.currentTime); Y.apDone = -1; setS({ ytAutoPause: S.ytAutoPause }); say('Pause after each line: ' + (S.ytAutoPause ? 'on' : 'off'), 1800); placeModes(picRect(v)); };
     else if (k === 's' && !bdEl.hidden) fn = () => bdReplay(bdFor);
-    else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
+    else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
 
@@ -1677,7 +1718,7 @@
     if (info.videoId === Y.vid && Y.cues.length) return;
     Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = info.channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
     Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear(); Y.inAnki.clear();
-    Y.off = 0; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
+    Y.off = 0; Y.fix = {}; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
     hookVideo(v);
     recStop();
     const t = pickTrack(info.tracks || [], info.canTranslate);
@@ -1687,7 +1728,9 @@
     let cues = []; try { cues = parseCaptions(txt); } catch (e) { console.warn('Kotoba Manga: captions', e); }
     if (!cues.length) { apply(); say('Kotoba: could not read this video\'s Japanese subtitles.'); return; }
     Y.track = t; Y.cues = cues; host.dataset.track = t.how; loadKmStyle(true); loadQueue(Y.vid);
-    { const vid = Y.vid, sh = ((await chrome.storage.local.get('ytShift')).ytShift || {})[vid]; if (sh && vid === Y.vid && my === loading) setShift(+sh, true); }
+    { const vid = Y.vid, sh = ((await chrome.storage.local.get('ytShift')).ytShift || {})[vid]; if (sh && vid === Y.vid && my === loading) setShift(+sh, true);
+      const lf = ((await chrome.storage.local.get('ytLineFix')).ytLineFix || {})[vid];
+      if (lf && vid === Y.vid && my === loading) for (const [k, v] of Object.entries(lf)) { const n = +k; if (Y.cues[n] && Array.isArray(v)) { lineFix(n, 0, +v[0] || 0, true); lineFix(n, 1, +v[1] || 0, true); } } }
     apply();
     say(`Kotoba: ${t.how} subtitles · ${cues.length} lines`);
     prepAll(my);
