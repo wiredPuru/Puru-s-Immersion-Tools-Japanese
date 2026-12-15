@@ -17,6 +17,12 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.3.0 — faster: sentence first, details after
+
+- Two steps: a fast model gives just the sentence (furigana + English), shown and spoken right away; then a stronger model adds why / breakdown / other ways ("Adding the breakdown…"). If it finds the fast sentence wrong or unnatural it swaps in a better one, marked "refined" (not re-spoken).
+- ⚙ Speed: Fastest (quick + quick), Balanced (quick + default, default), Best (default + complex, slower). Follow-ups use the details model in one step.
+- You can send the next line while the details are still coming; late answers for an older line are dropped.
+
 ## 0.2.1 — Claude voice only for auto-read, furigana in the breakdown
 
 - Auto-read plays ONLY the Claude voice (his rule). If it can't play, it stays quiet; it never falls back to the computer voice, and the computer voice never plays on top of it. 🔊 taps fall back to the computer voice only where there is no Claude voice at all (e.g. some phones).

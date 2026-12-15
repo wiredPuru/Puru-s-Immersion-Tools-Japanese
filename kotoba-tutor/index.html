@@ -73,6 +73,7 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 .set.names{grid-template-columns:minmax(0,1fr)}
 .set input[type=checkbox]{width:22px;height:22px}
 .err{color:var(--rec)}
+.loading{animation:fade 1.2s ease-in-out infinite alternate}@keyframes fade{to{opacity:.4}}@media(prefers-reduced-motion:reduce){.loading{animation:none}}
 </style>
 </head>
 <body class="furi-on">
@@ -105,6 +106,7 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 <dialog id="dlgSet">
   <button class="dlg-x" aria-label="Close">✕</button>
   <h3>Settings</h3>
+  <div class="set"><span>Speed</span><select id="sSpeed"><option value="fastest">Fastest</option><option value="balanced">Balanced</option><option value="best">Best (slower)</option></select></div>
   <div class="set"><span>Mic key (what to say)</span><button class="ghost" data-cap="key" id="keyBtn"></button></div>
   <div class="set"><span>Scene mic key</span><button class="ghost" data-cap="sceneKey" id="sceneKeyBtn"></button></div>
   <div class="set"><span>Furigana</span><select id="sFuri"><option value="on">On</option><option value="hover">On hover</option><option value="off">Off</option></select></div>
@@ -121,7 +123,7 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'kotobaTutor.v1';
-const DEF = { scene: '', reg: 'auto', key: 'Backquote', sceneKey: 'Backslash', furi: 'on', voice: 'claude', names: '', sysVoice: '', rate: 1, autoSpeak: true, sendOnStop: true, hist: [] };
+const DEF = { scene: '', reg: 'auto', key: 'Backquote', sceneKey: 'Backslash', furi: 'on', voice: 'claude', speed: 'balanced', names: '', sysVoice: '', rate: 1, autoSpeak: true, sendOnStop: true, hist: [] };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -157,6 +159,22 @@ Reply with ONLY a JSON object, no code fence:
 Names and titles: speech-to-text often garbles romanized Japanese names (a title said as "Tsui no Sora" may arrive as "Sui no Sora"). Match them to the real name or title you know (games, visual novels, anime, people, places) and write it the official way, with its real reading in "r". If you are not sure of the spelling, keep your best guess and say so in "why".
 Keep every English field short.`;
 
+// Step 1 (fast model): just the sentence, so it is on screen and spoken within a second or two.
+const QUICK_RULES = `You are a Japanese speaking tutor. The learner says (by voice, so expect speech-to-text slips, or typed; English, broken Japanese or mixed) what they want to say in Japanese, maybe describing the situation first. Give the ONE way a native speaker would most naturally say it in that situation (not word-for-word).
+
+Reply with ONLY a JSON object, no code fence:
+{"scene": "the situation you assumed, a few English words", "best": {"parts": [...], "en": "natural English meaning of your Japanese", "register": "casual | polite | keigo"}}
+
+"parts" splits the sentence for furigana: an array of {"t": text} or {"t": text, "r": reading}. Joining every t gives the sentence exactly. Each part containing kanji is its own short word with "r" = its reading in hiragana as said here; kana and punctuation parts have no "r".
+Names and titles: speech-to-text garbles romanized Japanese names; match them to the real name or title you know and write it the official way, with its real reading.`;
+function context(scene, reg) {
+  const regTxt = { auto: 'Pick the politeness that fits the scene.', casual: 'Use casual speech (friends, family).', polite: 'Use polite desu/masu speech.', keigo: 'Use respectful keigo (customers, superiors).' }[reg] || '';
+  const names = (S.names || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return `${names.length ? 'Names and titles this learner uses (always write them exactly like this, with these readings):\n' + names.join('\n') + '\n\n' : ''}${scene ? 'Scene given by the learner: ' + scene + '\n' : ''}Politeness: ${regTxt}`;
+}
+const quickPrompt = (say, scene, reg) => `${QUICK_RULES}\n\n${context(scene, reg)}\n\nWhat the learner said:\n${say}`;
+// Step 2: the details, for the sentence step 1 gave (it may correct it).
+const detailPrompt = (say, scene, reg, draft) => `${firstPrompt(say, scene, reg)}\n\nA quick draft already shown to the learner: ${plain(draft.parts)} (${draft.en || ''})\nKeep exactly that sentence in "best" (same parts) unless it is wrong or clearly unnatural for the scene; only then give a better one.`;
 function firstPrompt(say, scene, reg) {
   const regTxt = { auto: 'Pick the politeness that fits the scene.', casual: 'Use casual speech (friends, family).', polite: 'Use polite desu/masu speech.', keigo: 'Use respectful keigo (customers, superiors).' }[reg] || '';
   const names = (S.names || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -191,7 +209,7 @@ function render() {
   const r = cur.res, b = r.best || {};
   const regLbl = { casual: 'Casual', polite: 'Polite', keigo: 'Keigo' }[String(b.register || '').trim().toLowerCase()] || '';
   o.innerHTML = `<div class="card">
-    <p class="meta">${esc([r.scene, regLbl].filter(Boolean).join(' · '))}</p>
+    <p class="meta">${esc([r.scene, regLbl, r.refined ? 'refined' : ''].filter(Boolean).join(' · '))}</p>
     <p class="best jp" id="bestJp" data-kt-ja data-kt-s="best">${ruby(b.parts)}</p>
     <p class="en">${esc(b.en)}</p>
     <div class="row">
@@ -200,13 +218,13 @@ function render() {
       <button class="ghost" id="copyBtn">Copy</button>
     </div>
     ${r.why ? `<p class="why">${esc(r.why)}</p>` : ''}
-    <h2>Breakdown</h2>
+    ${cur.pending ? '<h2>Breakdown</h2><p class="meta loading" id="pendingRow">Adding the breakdown…</p>' : `<h2>Breakdown</h2>
     <div class="chunks">${(pos => (r.chunks || []).map(c => `<div class="ch"><span class="jp" data-kt-ja data-kt-s="best">${chunkRuby(String(c.jp ?? ''), b.parts || [], pos)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>`).join(''))({ at: 0 })}</div>
     ${r.literal ? `<p class="meta" style="margin-top:10px">Literally: ${esc(r.literal)}</p>` : ''}
     ${r.nuance ? `<p class="meta">Feel: ${esc(r.nuance)}</p>` : ''}
     ${(r.alts || []).length ? `<h2>Other ways</h2>${r.alts.map((a, i) => `<div class="alt"><div class="alt-top"><div><div class="jp" data-kt-ja data-kt-s="alt${i}">${ruby(a.parts)}</div><div>${esc(a.en)}</div><div class="when">${esc(a.when)}</div></div><button class="ghost icon" data-say="alt" data-i="${i}" aria-label="Listen">🔊</button></div></div>`).join('')}` : ''}
     <h2>Ask about it</h2>
-    <form class="row" id="askF" style="margin-top:0"><input type="text" id="ask" placeholder="What if I'm talking to my boss?" style="flex:1;min-width:180px"><button>Ask</button></form>
+    <form class="row" id="askF" style="margin-top:0"><input type="text" id="ask" placeholder="What if I'm talking to my boss?" style="flex:1;min-width:180px"><button>Ask</button></form>`}
   </div><script type="application/json" id="ktData"><\/script>`;
   // For Kotoba Manga (pop-up dictionary + ＋ Anki on the Japanese above): the sentences, English and breakdown.
   $('#ktData').textContent = JSON.stringify({
@@ -282,44 +300,68 @@ function speak(text, slow, fromTap) {
 }
 
 // ---------- ask Claude ----------
-function clean(res) {
+function clean(res, quick) {
   if (!res || typeof res !== 'object' || !res.best || !Array.isArray(res.best.parts) || !plain(res.best.parts)) throw { code: 'bad_answer' };
+  if (quick) { res.chunks = null; res.alts = null; return res; } // null = still coming
   res.chunks = Array.isArray(res.chunks) ? res.chunks.filter(c => c && c.jp) : [];
   res.alts = Array.isArray(res.alts) ? res.alts.filter(a => a && plain(a.parts)).slice(0, 3) : [];
   return res;
 }
-async function askClaude(msgs) {
+// model tier for each step, by the Speed setting: [sentence, details]
+const TIERS = { fastest: ['quick', 'quick'], balanced: ['quick', 'default'], best: ['default', 'complex'] };
+async function askClaude(msgs, tier, quick) {
   if (!sample) throw { code: 'no_sample' };
-  const v = await sample.json(msgs, { cache: false });
-  return clean(typeof v === 'string' ? JSON.parse(v) : v);
+  const v = await sample.json(msgs, { cache: false, modelTier: tier });
+  return clean(typeof v === 'string' ? JSON.parse(v) : v, quick);
 }
 function errText(e) {
   return { no_sample: 'Open this page on claude.ai to use Claude', not_granted: 'Claude access is off for this page', rate_limited: 'Claude limit reached, try again soon', bad_answer: 'Odd answer, try again' }[e?.code] || ('Error: ' + (e?.message || e?.code || e));
 }
 
+let job = 0; // newest request; older answers that arrive late are dropped
 async function teach(followup) {
   if (busy) return;
+  const [t1, t2] = TIERS[S.speed] || TIERS.balanced;
   let msgs, say, scene, reg;
-  if (followup) {
-    if (!cur?.msgs) return;
-    say = cur.say; scene = cur.scene; reg = cur.reg;
-    msgs = [...cur.msgs, { role: 'assistant', content: JSON.stringify(cur.res) }, { role: 'user', content: `Follow-up from the learner: ${followup}\n\nAnswer by giving a NEW JSON object in exactly the same shape, changing the Japanese if the follow-up calls for it, and putting the direct answer to their question in "why".` }];
-  } else {
-    say = $('#say').value.trim(); scene = S.scene.trim(); reg = S.reg;
-    if (!say) { status('Say or type something first'); return; }
-    msgs = [{ role: 'user', content: firstPrompt(say, scene, reg) }];
-  }
+  const my = ++job;
   busy = true; $('#send').disabled = true; status('Thinking…');
   try {
-    const res = await askClaude(msgs);
-    cur = { say: followup ? say + ' → ' + followup : say, scene, reg, res, msgs };
-    S.hist.unshift({ at: Date.now(), say: cur.say, scene, reg, res, msgs });
-    S.hist = S.hist.slice(0, 50); save();
-    render(); renderHist();
-    status('Ready');
-    if (S.autoSpeak) speak(spoken(res.best.parts));
-  } catch (e) { status(errText(e), 'err'); }
-  finally { busy = false; $('#send').disabled = false; }
+    if (followup) {
+      if (!cur?.msgs) return;
+      say = cur.say; scene = cur.scene; reg = cur.reg;
+      msgs = [...cur.msgs, { role: 'assistant', content: JSON.stringify(cur.res) }, { role: 'user', content: `Follow-up from the learner: ${followup}\n\nAnswer by giving a NEW JSON object in exactly the same shape, changing the Japanese if the follow-up calls for it, and putting the direct answer to their question in "why".` }];
+      const res = await askClaude(msgs, t2);
+      if (my !== job) return;
+      cur = { say: say + ' → ' + followup, scene, reg, res, msgs };
+      keep(); render(); status('Ready');
+      if (S.autoSpeak) speak(spoken(res.best.parts));
+      return;
+    }
+    say = $('#say').value.trim(); scene = S.scene.trim(); reg = S.reg;
+    if (!say) { status('Say or type something first'); return; }
+    // 1) the sentence, fast: on screen and spoken right away
+    const draft = await askClaude([{ role: 'user', content: quickPrompt(say, scene, reg) }], t1, true);
+    if (my !== job) return;
+    cur = { say, scene, reg, res: draft, msgs: null, pending: true };
+    render(); status('Adding the breakdown…');
+    if (S.autoSpeak) speak(spoken(draft.best.parts));
+    busy = false; $('#send').disabled = false; // you can ask the next one while the details come
+    // 2) the details (and a correction if the fast sentence was off)
+    msgs = [{ role: 'user', content: detailPrompt(say, scene, reg, draft.best) }];
+    let res;
+    try { res = await askClaude(msgs, t2); }
+    catch (e) { if (my !== job) return; cur.pending = false; cur.msgs = [{ role: 'user', content: firstPrompt(say, scene, reg) }]; keep(); render(); status('Breakdown failed: ' + errText(e), 'err'); return; }
+    if (my !== job) return;
+    const changed = plain(res.best.parts) !== plain(draft.best.parts);
+    res.refined = changed;
+    cur = { say, scene, reg, res, msgs };
+    keep(); render(); status(changed ? 'Refined the sentence' : 'Ready');
+  } catch (e) { if (my === job) status(errText(e), 'err'); }
+  finally { if (my === job) { busy = false; $('#send').disabled = false; } }
+}
+function keep() {
+  S.hist.unshift({ at: Date.now(), say: cur.say, scene: cur.scene, reg: cur.reg, res: cur.res, msgs: cur.msgs });
+  S.hist = S.hist.slice(0, 50); save(); renderHist();
 }
 
 // ---------- mic ----------
@@ -370,6 +412,7 @@ function applySettings() {
   $('#sceneMic').title = 'Talk into the scene (' + keyName(S.sceneKey) + ')';
   $('#sFuri').value = S.furi; $('#sVoice').value = S.voice; $('#sRate').value = S.rate; $('#rateV').textContent = (+S.rate).toFixed(2) + '×';
   if (document.activeElement !== $('#sNames')) $('#sNames').value = S.names || '';
+  $('#sSpeed').value = S.speed;
   $('#sAuto').checked = S.autoSpeak; $('#sSend').checked = S.sendOnStop;
   for (const b of document.querySelectorAll('#regs button')) b.setAttribute('aria-pressed', b.dataset.r === S.reg);
   $('#mic').title = 'Talk (' + keyName(S.key) + ')';
@@ -407,6 +450,7 @@ $('#sSysVoice').addEventListener('change', e => { S.sysVoice = e.target.value; S
 $('#sRate').addEventListener('input', e => { S.rate = +e.target.value; save(); applySettings(); });
 $('#sAuto').addEventListener('change', e => { S.autoSpeak = e.target.checked; save(); });
 $('#sSend').addEventListener('change', e => { S.sendOnStop = e.target.checked; save(); });
+$('#sSpeed').addEventListener('change', e => { S.speed = e.target.value; save(); });
 $('#sNames').addEventListener('input', e => { S.names = e.target.value; save(); });
 
 window.addEventListener('keydown', e => {
