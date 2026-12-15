@@ -646,6 +646,16 @@
       if (jpOnly()) { /* Japanese only: no translation */ }
       else if (S.mode === 'breakdown') {
         let failed = null;
+        // 1.16: one quick-model translation of every box first, so the English is there in seconds; each
+        // breakdown then replaces its box's line as it comes in
+        if (S.bdBy === 'kmai') {
+          const todo = ok.filter(s => !s.res.en && !s.res.breakdown);
+          if (todo.length) send({ type: 'mm-translate', lines: todo.map(s => s.res.text), provider: 'kmai' }).then(r => {
+            if (!r || !r.lines) return;
+            todo.forEach((s, k) => { if (!s.res.en && !s.res.breakdown && r.lines[k]) s.res.en = r.lines[k]; });
+            renderAll();
+          });
+        }
         for (let i = 0; i < ok.length; i++) {
           const s = ok[i]; const at = all.indexOf(s);
           prog.set(`Breaking down ${i + 1} of ${ok.length} with Kotoba Mine…`, (i + 1) / ok.length);
@@ -789,9 +799,16 @@
     const box = modal.bd; if (!box || modal.s !== s) return;
     box.textContent = '';
     if (!s.res.breakdown) {
-      box.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); placeModal();
+      const wait = el('div', 'hint', 'Asking Kotoba Mine…'); box.appendChild(wait); placeModal();
       const all = readingOrder(state.shapes).filter(q => q.res && q.res.text); const at = all.indexOf(s);
-      const r = await send({ type: 'mm-breakdown', sentence: s.res.text, before: all.slice(Math.max(0, at - 2), at).map(q => q.res.text), after: all.slice(at + 1, at + 3).map(q => q.res.text) });
+      const ask = { sentence: s.res.text, before: all.slice(Math.max(0, at - 2), at).map(q => q.res.text), after: all.slice(at + 1, at + 3).map(q => q.res.text) };
+      let got = false; // 1.16: the translation from a quick model shows first (when the pop-up has no English yet)
+      if (!s.res.en) send({ type: 'mm-quick', ...ask }).then(q => {
+        if (got || modal.bd !== box || !q || !q.translation || !wait.isConnected) return;
+        const r = el('div', 'row'); r.appendChild(el('span', 'lab', 'T')); r.appendChild(document.createTextNode(q.translation));
+        wait.replaceWith(r); r.after(el('div', 'hint', 'Adding the word by word…')); placeModal();
+      });
+      const r = await send({ type: 'mm-breakdown', ...ask }); got = true;
       if (modal.bd !== box) return;
       box.textContent = '';
       if (r.error) { box.appendChild(el('div', 'merr', r.error)); placeModal(); return; }

@@ -43,6 +43,12 @@ async function init() {
   }).catch(() => {});
   const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });
   $('bdBy').addEventListener('change', bdShow); $('bdFallback').addEventListener('change', bdShow); bdShow();
+  // AI speed = Kotoba Mine's Settings › AI › Speed (one setting for both): read it, change it there
+  const spShow = ok => { $('aiSpeedRow').hidden = !ok || ![$('bdBy').value, $('bdFallback').value, $('translator').value].includes('kmai'); };
+  let spOk = false; spShow(false);
+  send({ type: 'mm-ai-speed' }).then(r => { if (r && r.speed) { $('aiSpeed').value = r.speed; spOk = true; } spShow(spOk); }).catch(() => {});
+  for (const id of ['bdBy', 'bdFallback', 'translator']) $(id).addEventListener('change', () => spShow(spOk));
+  $('aiSpeed').onchange = () => send({ type: 'mm-ai-speed', set: $('aiSpeed').value }).then(r => { if (r && r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } });
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
     const r = await send({ type: 'mm-popup-cmd', cmd: b.dataset.cmd });
     if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; return; }

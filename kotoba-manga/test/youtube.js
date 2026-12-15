@@ -67,9 +67,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: u.searchParams.get('lang') === 'en' || u.searchParams.get('tlang') === 'en' ? JSON3_EN : JSON3 }); }
     return r.fulfill({ status: 404, body: '' });
   });
-  const bdAsked = []; let aiDown = false;
+  const bdAsked = []; let aiDown = false, bdSlow = 0; const quickAsked = [];
   const noiseAsked = [];
-  await ctx.route('https://api.anthropic.com/**', r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+  await ctx.route('https://api.anthropic.com/**', async r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (/Translate the Japanese TARGET line/.test(pd)) { quickAsked.push(JSON.parse(pd).model); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: 'T: QUICK ' + ((/TARGET: ([^"\\]*)/.exec(pd) || [])[1] || '') }], stop_reason: 'end_turn' }) }); } if (bdSlow) await sleep(bdSlow); if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
@@ -216,6 +216,21 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(!(await bdq()), 'B again closes it');
   await yt.mouse.move(5, 5); await sleep(500);
   ok(!(await yt.evaluate(() => document.querySelector('video').paused)), 'video plays on when you move away');
+  // 1.16 (his ask: faster): B on a line with no breakdown yet: the quick translation shows first, the word by word after
+  bdSlow = 3000; quickAsked.length = 0;
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 8.6; v.pause(); }); await sleep(700);
+  const tB = Date.now(); await yt.keyboard.press('b');
+  let qv = null; for (let i = 0; i < 40; i++) { await sleep(100); qv = await bdq(); if (qv && /QUICK/.test(qv.text)) break; }
+  ok(qv && /QUICK 明日は雨かな/.test(qv.text) && /Adding the word by word/.test(qv.text), 'B on a new line: translation first, word by word still coming', (Date.now() - tB) + ' ms ' + (qv && qv.text.replace(/\n/g, ' ').slice(0, 120)));
+  ok(quickAsked.length === 1 && /haiku/.test(quickAsked[0]), 'the quick step asks the quick model (Balanced)', quickAsked.join());
+  await yt.screenshot({ path: T + 'shot_yt_bd_quick.png' });
+  // (the full breakdown fails here, so line 3 stays without one for the AI-down checks below; Kotoba Mine's quickbd test checks the replace)
+  aiDown = true;
+  for (let i = 0; i < 60; i++) { await sleep(150); qv = await bdq(); if (qv && !/Adding the word/.test(qv.text)) break; }
+  ok(qv && /AI down|failed/i.test(qv.text) && !/Adding the word/.test(qv.text), 'when the breakdown then fails, the waiting note goes', qv && qv.text.replace(/\n/g, ' ').slice(-120));
+  aiDown = false; bdSlow = 0;
+  await yt.keyboard.press('b'); await sleep(300);
+
 
   // hotkeys off on this site (popup / 字 menu): D is YouTube's again, our line stays; back on → D works
   const host = await yt.evaluate(() => location.hostname);
@@ -232,6 +247,16 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   { const pp = await ctx.newPage(); await pp.setViewportSize({ width: 380, height: 420 }); await pp.goto(`chrome-extension://${KMG_ID}/popup.html`); await sleep(600);
     await pp.evaluate(() => { document.getElementById('siteHost').textContent = 'www.youtube.com'; document.getElementById('siteRow').hidden = false; });
     await pp.screenshot({ path: T + 'shot_popup_sitekeys.png' }); await pp.close(); }
+  { // 1.16: AI speed in the popup = Kotoba Mine's Settings › AI › Speed (one setting)
+    const pp = await ctx.newPage(); await pp.setViewportSize({ width: 380, height: 700 }); await pp.goto(`chrome-extension://${KMG_ID}/popup.html?full=1`); await sleep(900);
+    const row = await pp.evaluate(() => ({ shown: !document.getElementById('aiSpeedRow').hidden, v: document.getElementById('aiSpeed').value }));
+    ok(row.shown && row.v === 'balanced', 'popup shows AI speed (from Kotoba Mine)', JSON.stringify(row));
+    await pp.selectOption('#aiSpeed', 'fastest'); await sleep(600);
+    const kmSp = await kmSW.evaluate(async () => (await chrome.storage.local.get('settings')).settings.aiSpeed);
+    ok(kmSp === 'fastest', "changing it changes Kotoba Mine's setting", kmSp);
+    await pp.evaluate(() => document.getElementById('aiSpeedRow').scrollIntoView({ block: 'center' }));
+    await pp.screenshot({ path: T + 'shot_popup_speed.png' });
+    await pp.selectOption('#aiSpeed', 'balanced'); await sleep(400); await pp.close(); }
 
   // D / A / S
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.play(); }); await sleep(300);
@@ -271,6 +296,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     const back = await yt.evaluate(() => document.querySelector('video').currentTime);
     ok(Math.abs(back - 8.4) < 0.3, 'and the video goes back to where you were', back.toFixed(2));
   }
+
 
   // Shift+X comprehension bar (on by default): words known, lines known, i+1, new words; AI says 猫 is a name → ignored
   const statsQ = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, s = r.querySelector('.stats'); if (!s || s.hidden) return null; return { text: s.innerText.replace(/\n/g, ' '), titles: [...s.querySelectorAll('[title]')].map(x => x.title).join(' | '), r: s.getBoundingClientRect().toJSON(), line: r.querySelector('.line').getBoundingClientRect().toJSON() }; });

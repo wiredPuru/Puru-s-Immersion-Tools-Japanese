@@ -754,9 +754,16 @@
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
     bdEl.append(x, bdTop(i));
     if (!Y.bd.has(i)) {
-      bdEl.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); place();
+      const wait = el('div', 'hint', 'Asking Kotoba Mine…'); bdEl.appendChild(wait); place();
       const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
-      const r = await send({ type: 'mm-breakdown', sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
+      const ask = { sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) };
+      let got = false; // 1.16: the translation from a quick model shows first, the word by word fills in after it
+      send({ type: 'mm-quick', ...ask }).then(q => {
+        if (got || bdFor !== i || !q || !q.translation || !wait.isConnected) return;
+        const r = el('div', 'row'); r.appendChild(el('span', 'lab', 'T')); r.appendChild(document.createTextNode(q.translation));
+        wait.replaceWith(r); r.after(el('div', 'hint', 'Adding the word by word…')); place();
+      });
+      const r = await send({ type: 'mm-breakdown', ...ask }); got = true;
       if (bdFor !== i) return;
       if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdEl.textContent = ''; bdEl.append(x, bdTop(i), el('div', 'err', r.error || 'No breakdown.')); place(); return; }
       Y.bd.set(i, r);

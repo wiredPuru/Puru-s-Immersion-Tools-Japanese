@@ -88,8 +88,15 @@ const AI = (() => {
     if (tab.windowId != null) await chrome.windows.update(tab.windowId, { focused: true });
   }
 
-  async function askCompanion(prompt, json) {
-    const st = await ensureCompanion(true);
+  // Speed (0.42, his ask): which Claude model each step uses. [quick translation, full breakdown]
+  // The quick translation shows in a second or two; the word-by-word breakdown fills in after it.
+  const TIERS = { fastest: ['quick', 'quick'], balanced: ['quick', 'default'], best: ['default', 'complex'] };
+  function tiers(speed) { return TIERS[speed || (settings && settings.aiSpeed)] || TIERS.balanced; }
+
+  async function askCompanion(prompt, json, tier, light) {
+    // light = the quick translation step: never opens or reloads the tab (the breakdown asked at the same time does
+    // that), one try, a short wait, and a failure doesn't mark the companion as failing
+    const st = await ensureCompanion(!light, light ? 4000 : 25000);
     if (!st.connected) {
       const e = new Error('Open the Claude companion tab once and press "Connect" so it may ask Claude for you.');
       e.needsConnect = true;
@@ -97,7 +104,7 @@ const AI = (() => {
     }
     const once = async tab => {
       const id = Math.random().toString(36).slice(2);
-      const r = await sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json }, settings.aiTimeoutMs || 120000);
+      const r = await sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json, tier: tier || 'default' }, light ? 45000 : settings.aiTimeoutMs || 120000);
       if (!r.ok) { const e = new Error(r.error || 'The companion could not get an answer.'); e.fromClaude = /rate limit|declined|not_granted|Press Connect/i.test(r.error || ''); throw e; }
       return json ? r.value : r.text;
     };
@@ -105,6 +112,7 @@ const AI = (() => {
       const out = await once(st.tab);
       health.lastOk = Date.now(); return out;
     } catch (e) {
+      if (light) throw e;
       if (e.fromClaude) { health.lastErr = Date.now(); health.err = e.message; throw e; }
       // the page went quiet (sleep, lost its connection to Claude, stuck): reload it and try once more
       try {
@@ -121,15 +129,17 @@ const AI = (() => {
     }
   }
 
-  async function askApi(prompt, json) {
+  async function askApi(prompt, json, tier) {
     const key = (settings.apiKey || '').trim();
     if (!key) throw new Error('No API key set in Settings.');
-    const model = settings.apiModel || 'claude-opus-5-5';
+    // quick step: the small fast model; complex: your model with more effort
+    const model = tier === 'quick' ? 'claude-haiku-5-5' : (settings.apiModel || 'claude-opus-5-5');
     const withFallback = !/haiku/.test(model);
+    const effort = tier === 'complex' && (settings.apiEffort || 'low') === 'low' ? 'medium' : (settings.apiEffort || 'low');
     const body = {
       model,
-      max_tokens: 16000,
-      output_config: { effort: settings.apiEffort || 'low' },
+      max_tokens: tier === 'quick' ? 1000 : 16000,
+      ...(/haiku/.test(model) ? {} : { output_config: { effort } }),
       ...(withFallback ? { fallbacks: 'default' } : {}),
       messages: [{ role: 'user', content: prompt + (json ? '\n\nReply with only the JSON object, no code fence.' : '') }]
     };
@@ -157,11 +167,11 @@ const AI = (() => {
     return JSON.parse(m ? m[0] : text);
   }
 
-  async function ask(prompt, { json = false } = {}) {
+  async function ask(prompt, { json = false, tier = 'default', light = false } = {}) {
     const mode = settings.aiMode || 'companion';
     if (mode === 'off') throw new Error('AI is turned off in Settings.');
-    if (mode === 'apikey') return askApi(prompt, json);
-    const out = await askCompanion(prompt, json);
+    if (mode === 'apikey') return askApi(prompt, json, tier);
+    const out = await askCompanion(prompt, json, tier, light);
     return json ? (typeof out === 'string' ? parseJSON(out) : out) : out;
   }
 
@@ -198,6 +208,23 @@ Apart from the chunks themselves, ONLY output English.`;
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
     return `${BREAKDOWN_RULES}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
+  }
+
+  // The fast first step: only the translation, so it can show while the breakdown is still coming.
+  function quickPrompt(sentence, before = [], after = []) {
+    const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
+    return `Translate the Japanese TARGET line into natural English.${ctx ? ' The context is only there to get the meaning right; do not translate it.\n\n' + ctx : ''}\n\nReply with exactly one line and nothing else:\nT: the English translation\n\nTARGET: ${sentence}`;
+  }
+  // Quick translation of one line: {translation}. Errors are thrown; callers just keep waiting for the breakdown.
+  async function quick(sentence, before, after, speed) {
+    const txt = await ask(quickPrompt(sentence, before, after), { tier: tiers(speed)[0], light: true });
+    const translation = parseQuick(txt);
+    if (!translation) throw new Error('No translation in the answer.');
+    return { translation };
+  }
+  function parseQuick(text) {
+    const src = String(text || '').trim(), m = src.match(/^\s*T\s*[:：]\s*(.+)$/m);
+    return (m ? m[1] : src.split('\n')[0] || '').trim();
   }
 
   // Parse T:/L:/N: lines and "#1 chunk / #2 meaning / #3 note" groups.
@@ -240,5 +267,5 @@ Return a JSON object:
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, ensureCompanion, focusCompanion, reconnect, status, breakdownPrompt, parseBreakdown, cardPrompt, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, cardPrompt, translateDefPrompt };
 })();

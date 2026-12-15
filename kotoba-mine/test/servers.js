@@ -57,9 +57,12 @@ const FDB = (() => {
   return { doc, collection };
 })();
 const FUSER = { id: async () => 'u-test', isOwner: async () => true, canEdit: async () => true, can: async () => true };
-window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(async (input) => {
+window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(async (input, opts) => {
   const p = typeof input === 'string' ? input : input[input.length-1].content;
+  (window.__tiers = window.__tiers || []).push([(opts && opts.modelTier) || '', p.slice(0, 40)]); localStorage.setItem('km-test-tiers', JSON.stringify(window.__tiers.slice(-40)));
   await new Promise(r => setTimeout(r, 300));
+  if (/^Translate the Japanese TARGET line/.test(p)) return { text: 'T: QUICK ' + (p.match(/TARGET: (.*)/) || [])[1] };
+  if (/TARGET:/.test(p) && localStorage.getItem('km-test-slowbd')) await new Promise(r => setTimeout(r, +localStorage.getItem('km-test-slowbd')));
   if (window.__hang || localStorage.getItem('km-test-hang')) await new Promise(() => {});
   if (/TARGET: 唯/.test(p)) return { text: ['T: Yui is the type who never reads the manual.', 'L: Yui, even buying a game, manual not-read type', '#1 唯は', '#2 as for Yui', '#3', '#1 ゲーム買っても', '#2 even when she buys a game', '#3', '#1 説明書読まない', '#2 does not read the manual', '#3', '#1 タイプなんだよ', '#2 is that type, you see', '#3', 'N: Teasing.', 'R: 唯=ゆい(name), 説明書=せつめいしょ'].join('\\n') };
   if (/List every person/.test(p)) return { text: '唯|ゆい|Yui (Hirasawa Yui)\\n澪|みお|Mio (Akiyama Mio)\\n東京|とうきょう|Tokyo' };

@@ -825,3 +825,5 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 .cw-row .btn{margin-left:auto}
 .cw-empty{text-align:left;margin:14px auto 4px;max-width:420px}.cw-empty h4{margin:0 0 6px;color:var(--ink);font-size:14px}
 .toast.next-ep{border-color:var(--accent)}
+/* 0.42: the quick translation, while the word by word is still coming */
+.bd-ai .bd-more{margin-top:10px;font-size:13px;display:flex;align-items:center}

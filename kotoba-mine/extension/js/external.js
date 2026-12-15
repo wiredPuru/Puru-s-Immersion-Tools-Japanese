@@ -279,13 +279,24 @@ const KMExt = (() => {
       case 'km-ai': { // Kotoba Manga only: plain prompt through your Kotoba Mine AI route
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000)) };
+        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000), { tier: msg.step === 'translate' ? AI.tiers()[0] : ['quick', 'default', 'complex'].includes(msg.tier) ? msg.tier : 'default' }) };
       }
       case 'km-breakdown': {
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)));
+        const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)), { tier: AI.tiers()[1] });
         return AI.parseBreakdown(text);
+      }
+      case 'km-quick': { // 0.42: just the translation, from a quick model, while the breakdown is still coming
+        if (!msg.fromManga) return { error: 'not allowed' };
+        AI.configure(await aiSettings());
+        return AI.quick(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
+      }
+      case 'km-ai-speed': { // 0.42: Settings › AI › Speed, also changed from Kotoba Manga's popup (one setting for both)
+        if (!msg.fromManga) return { error: 'not allowed' };
+        if (['fastest', 'balanced', 'best'].includes(msg.set)) await oneAtATime(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; s.aiSpeed = msg.set; await chrome.storage.local.set({ settings: s }); });
+        const s = await aiSettings();
+        return { speed: ['fastest', 'balanced', 'best'].includes(s.aiSpeed) ? s.aiSpeed : 'balanced', mode: s.aiMode };
       }
       case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add(/^YouTube/.test(msg.source || '') ? 'yt.cards' : 'manga.cards', 1); return r; }
       case 'km-track': { // immersion tracker counts from Kotoba Everywhere / Kotoba Manga

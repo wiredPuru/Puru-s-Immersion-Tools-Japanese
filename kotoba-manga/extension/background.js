@@ -131,7 +131,7 @@ function aiPrompt(lines) {
   return `These are speech bubbles and captions from one manga page, in reading order. Translate each into natural, casual English that fits manga dialogue. Use the other bubbles as context. Keep names as they are. Reply with exactly one line per bubble, formatted "N: English", and nothing else.\n\n${lines.map((l, i) => `${i + 1}: ${l}`).join('\n')}`;
 }
 async function kmAi(lines) {
-  const r = await km({ type: 'km-ai', prompt: aiPrompt(lines) }, 200000);
+  const r = await km({ type: 'km-ai', prompt: aiPrompt(lines), step: 'translate' }, 200000); // Kotoba Mine 0.42: its Speed setting's quick model
   const out = lines.map(() => '');
   for (const ln of String(r.text || '').split(/\n/)) { const m = ln.match(/^\s*(\d+)\s*[:.)：]\s*(.*)$/); if (m && +m[1] >= 1 && +m[1] <= lines.length) out[+m[1] - 1] = m[2].trim(); }
   return out;
@@ -162,12 +162,12 @@ async function noiseAI(msg) {
 }
 
 // ---------------- breakdown: Kotoba Mine AI, your own API key, or Google word by word ----------------
-async function bdAnthropic(prompt, s) {
+async function bdAnthropic(prompt, s, model) {
   if (!s.bdAnthropicKey) throw new Error('No Anthropic API key in Kotoba Manga settings.');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': s.bdAnthropicKey.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: s.bdAnthropicModel || 'claude-haiku-5-5', max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }),
+    body: JSON.stringify({ model: model || s.bdAnthropicModel || 'claude-haiku-5-5', max_tokens: 4000, messages: [{ role: 'user', content: prompt }] }),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error('Anthropic: ' + ((j.error && j.error.message) || res.status));
@@ -214,6 +214,17 @@ async function breakdown(msg) {
     } catch (e) { errors.push(e.message); }
   }
   throw new Error(errors.join(' · ') || 'Breakdown is turned off.');
+}
+
+// 1.16 (his ask: breakdowns felt slow): the translation alone from a quick model, asked at the same time as the
+// breakdown, so it shows in a second or two. Only for the AI routes (Google word by word is already quick and has it).
+// Kotoba Mine's Settings › AI › Speed picks the models (shared with this popup through km-ai-speed).
+async function quickTr(msg) {
+  const s = await getSettings();
+  const sentence = String(msg.sentence || ''), before = (msg.before || []).slice(-3), after = (msg.after || []).slice(0, 3);
+  if (s.bdBy === 'kmai') { const r = await km({ type: 'km-quick', sentence, before, after }, 60000); if (r.error || !r.translation) throw new Error(r.error || 'No translation.'); return { translation: r.translation }; }
+  if (s.bdBy === 'anthropic') { const t = Breakdown.parseQuick(await bdAnthropic(Breakdown.quickPrompt(sentence, before, after), s, 'claude-haiku-5-5')); if (!t) throw new Error('No translation.'); return { translation: t }; }
+  return { none: true };
 }
 
 // ---------------- messages ----------------
@@ -272,6 +283,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-words': return go(off({ type: 'mo-words', texts: msg.texts }));
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
+    case 'mm-quick': return go(quickTr(msg));
+    case 'mm-ai-speed': return go(km({ type: 'km-ai-speed', set: msg.set }, 5000).then(r => { if (r.error) throw new Error(/unknown request/.test(r.error) ? 'Update Kotoba Mine to 0.42 or newer.' : r.error); return r; }));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null), anki: msg.words.map(([b]) => !!m.get('a:' + b)) })).catch(e => ({ statuses: null, error: e.message })));
     case 'mm-freq': return go(km({ type: 'km-freq', words: (msg.words || []).slice(0, 5000) }, 30000).catch(e => ({ error: e.message }))); // Mine tab: frequency ranks (Kotoba Mine 0.41+)
     case 'mm-noise': return go(noiseAI(msg));

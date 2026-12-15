@@ -655,8 +655,16 @@ async function renderBreakdown(L = W.view, si) {
   L.bdSi = si;
   if (BDC.has(x.text)) { L.bd = BDC.get(x.text); autoFix(L); renderHits(); renderPanel(); return; }
   const box = $('#bd');
-  box.textContent = ''; box.appendChild(el('div', 'hint', 'Asking Kotoba Mine…'));
-  const r = await fetchBd(L, si);
+  const wait = el('div', 'hint', 'Asking Kotoba Mine…');
+  box.textContent = ''; box.appendChild(wait);
+  // 1.16: the translation from a quick model shows first, the word by word fills in after it
+  let got = false; const n = sentNeighbors(L, si, 1, 1);
+  send({ type: 'mm-quick', sentence: x.text, before: n.before.map(f => f.s.text), after: n.after.map(f => f.s.text) }).then(q => {
+    if (got || W.view !== L || L.bdSi !== si || !q || !q.translation || !wait.isConnected) return;
+    const r = el('div', 'row'); r.appendChild(el('span', 'lab', 'T')); r.appendChild(document.createTextNode(q.translation));
+    wait.replaceWith(r); r.after(el('div', 'hint', 'Adding the word by word…'));
+  });
+  const r = await fetchBd(L, si); got = true;
   if (W.view !== L || L.bdSi !== si) return;
   if (r.error) { box.textContent = ''; box.appendChild(el('div', 'merr', r.error)); return; }
   L.bd = r; autoFix(L); renderHits(); renderPanel();
