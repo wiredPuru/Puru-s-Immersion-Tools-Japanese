@@ -70,7 +70,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   const bdAsked = []; let aiDown = false, bdSlow = 0; const quickAsked = [];
   const noiseAsked = [];
   await ctx.route('https://api.anthropic.com/**', async r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (/Translate the Japanese TARGET line/.test(pd)) { quickAsked.push(JSON.parse(pd).model); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: 'T: QUICK ' + ((/TARGET: ([^"\\]*)/.exec(pd) || [])[1] || '') }], stop_reason: 'end_turn' }) }); } if (bdSlow) await sleep(bdSlow); if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\n#4 し = する (to do), te-form ; てる = ている (be doing), contraction ; の (question)\n#5 doing what?\n#6 〜てる | casual short form of 〜ている: an action going on now | polite: 〜ています | 今、何してる？ = What are you doing right now?\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -186,6 +186,11 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(bdv && bdv.r.bottom <= bdv.line.top + 1, 'the breakdown sits above the line, not on it', bdv && (bdv.r.bottom + ' / ' + bdv.line.top));
   ok(bdAsked.length === 0, 'B shows the breakdown already made for the card (no second ask)', bdAsked.length + '');
   ok(await yt.evaluate(() => document.querySelector('video').paused), 'the video waits while the breakdown is open');
+  const tg = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.bd tr.tg details')].map(d => d.querySelector('summary').textContent + (d.open ? ' open' : '')));
+  ok(tg.length === 2 && tg[0] === 'Parts' && tg[1] === 'Pattern: 〜てる', '1.17: a grammar chunk gets Parts + Pattern toggles, closed', JSON.stringify(tg));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.bd tr.tg details').forEach(d => { d.open = true; })); await sleep(200);
+  await yt.screenshot({ path: T + 'shot_yt_bd_grammar.png' });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.bd tr.tg details').forEach(d => { d.open = false; })); await sleep(100);
   await yt.screenshot({ path: T + 'shot_yt_bd.png' });
   // ▶ Replay in the breakdown (and S): the line plays once, the breakdown stays open
   const vq = () => yt.evaluate(() => { const v = document.querySelector('video'); return { t: v.currentTime, paused: v.paused }; });

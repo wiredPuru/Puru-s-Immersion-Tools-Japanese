@@ -87,3 +87,7 @@ svg.shapes .numbg { fill: #bc002d; }
   padding: 10px 0 0; margin-top: 10px; text-align: left; background: transparent; }
 .modal td.c rt { font-size: 9px; }
 .modal td.c { line-height: 1.9; }
+
+/* 1.17: the AI's Parts / Pattern toggles in a full-width row under a breakdown chunk */
+tr.tg td { border-top: 0 !important; padding-top: 0 !important; }
+.bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }

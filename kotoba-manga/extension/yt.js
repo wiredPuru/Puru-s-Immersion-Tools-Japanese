@@ -187,7 +187,7 @@
     .ask button { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 7px; font: 600 12.5px system-ui, sans-serif; padding: 5px 12px; cursor: pointer; } .ask button.yes { background: #1f4e86; border-color: #3a78c2; }
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
-    .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
+    .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
     .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }
     .stats { position: fixed; transform: translateX(-50%); pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px 7px; border-radius: 10px;
@@ -770,6 +770,9 @@
     }
     drawBd(i, x);
   }
+  // the note, then the AI's Parts / Pattern toggles for a grammar chunk (1.17, his ask; lib/forms.js Forms.deep)
+  // (in a full-width row under the chunk, so they don't squeeze into the narrow note column)
+  function deepRow(t, c, cols) { const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (!h) return; const tr = el('tr', 'tg'), td = el('td'); td.colSpan = cols; td.innerHTML = h; tr.appendChild(td); t.appendChild(tr); return tr; }
   async function drawBd(i, x) {
     const d = Y.bd.get(i); bdEl.textContent = ''; bdEl.append(x, bdTop(i));
     const row = (lab, val) => { if (!val) return; const e = el('div', 'row'); e.appendChild(el('span', 'lab', lab)); e.appendChild(document.createTextNode(val)); bdEl.appendChild(e); };
@@ -781,7 +784,7 @@
       for (const c of d.chunks) {
         const tr = el('tr'), cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]);
         if (!hit && want.some(w => c.chunk && c.chunk.includes(w))) { tr.classList.add('hit'); hit = true; }
-        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr);
+        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr); { const g = deepRow(t, c, 3); if (g && tr.classList.contains('hit')) g.classList.add('hit'); }
       }
       bdEl.appendChild(t);
     }

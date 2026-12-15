@@ -821,7 +821,7 @@
     let cells = [];
     if (d.chunks && d.chunks.length) {
       const t = el('table');
-      for (const c of d.chunks) { const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]); tr.append(cc, el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); }
+      for (const c of d.chunks) { const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]); tr.append(cc, el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 3; td.innerHTML = h; g.appendChild(td); t.appendChild(g); } }
       box.appendChild(t);
     }
     row('N', d.nuance);

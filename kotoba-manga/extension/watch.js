@@ -682,11 +682,12 @@ async function drawBreakdown(L) {
     for (const c of d.chunks) {
       const tr = el('tr'); const cc = el('td', 'c', c.chunk); cells.push([cc, c.chunk]);
       const note = el('td', 'n', c.explanation || '');
-      if (c.explanation && typeof Forms !== 'undefined') note.insertAdjacentHTML('beforeend', Forms.html(c.explanation, 'bd-form'));
+      
       const add = el('button', 'mk', '＋'); add.title = 'Card for this chunk (its meaning goes in the brackets)';
       add.onclick = async () => { add.disabled = true; add.textContent = '…'; const r = await addCard({ kind: 'chunk', chunk: c }, L); add.disabled = false; add.textContent = r.error ? '!' : '✓'; add.title = r.error || 'Card added'; };
       const ac = el('td', 'a'); ac.appendChild(add);
       tr.append(cc, el('td', null, c.meaning), note, ac); t.appendChild(tr);
+      { const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 4; td.innerHTML = h; g.appendChild(td); t.appendChild(g); } } // named forms; 1.17 the AI's Parts + Pattern, full width
     }
     box.appendChild(t);
   }

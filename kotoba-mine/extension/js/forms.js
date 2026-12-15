@@ -127,6 +127,17 @@ const Forms = (() => {
   function html(note, cls = 'km-form') {
     return find(note).map(f => `<details class="${cls}"><summary>${esc(f.name)}</summary><div><b>What it means:</b> ${esc(f.what)}</div><div><b>How it's made:</b> ${esc(f.how)}</div><div class="${cls}-ex">${esc(f.ex)}</div></details>`).join('');
   }
-  return { LIST, find, html };
+  // 0.43 (his ask): the AI breakdown's own Parts (#4, #5) and Pattern (#6) for a grammar chunk, as closed toggles.
+  // fmt turns Japanese text into HTML (furigana); the fixed list above only shows when the AI gave no pattern.
+  function deep(c, fmt = esc, cls = 'km-form') {
+    if (!c) return '';
+    let h = '';
+    if (c.parts && c.parts.length) h += `<details class="${cls} ${cls}-parts"><summary>Parts</summary>${c.parts.map(p => `<div>• ${fmt(p)}</div>`).join('')}${c.lit ? `<div class="${cls}-ex">Literally: ${fmt(c.lit)}</div>` : ''}</details>`;
+    const p = c.pattern;
+    if (p && p.name) h += `<details class="${cls} ${cls}-pat"><summary>Pattern: ${fmt(p.name)}</summary>${p.use ? `<div>${fmt(p.use)}</div>` : ''}${(p.variants || []).map(v => `<div>• ${fmt(v)}</div>`).join('')}${p.example ? `<div class="${cls}-ex">${fmt(p.example)}</div>` : ''}</details>`;
+    if (!(p && p.name) && c.explanation) h += html(c.explanation, cls);
+    return h;
+  }
+  return { LIST, find, html, deep };
 })();
 if (typeof self !== 'undefined') self.Forms = Forms;

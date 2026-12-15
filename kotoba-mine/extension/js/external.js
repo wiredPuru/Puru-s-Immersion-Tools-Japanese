@@ -110,7 +110,7 @@ const KMExt = (() => {
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
       [msg.meaning, bd && bd.nuance, ...ja.map(jaText)].forEach(collect);
-      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); });
+      if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
         const list = [...jpRuns];
         const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list }).catch(() => null);
@@ -175,10 +175,10 @@ const KMExt = (() => {
     }
     let bdHTML = '';
     if (bd) {
-      const forms = note => typeof Forms !== 'undefined' ? Forms.html(note) : '';
+      const forms = c => typeof Forms !== 'undefined' ? Forms.deep(c, furiText) : ''; // named forms + the AI's Parts / Pattern (0.43)
       const hi = c => kind === 'chunk' ? c.chunk === word : c.chunk && c.chunk.includes(msg.surface || word || '\u0000');
       if (bd.literal) bdHTML += `<div class="km-bd-lit">${esc(bd.literal)}</div>`;
-      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${hi(c) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>${forms(c.explanation)}` : ''}</li>`).join('') + '</ol>';
+      if (bd.chunks && bd.chunks.length) bdHTML += '<ol class="km-bd">' + bd.chunks.map(c => `<li${hi(c) ? ' class="km-bd-target"' : ''}><b>${furiText(c.chunk)}</b> <span class="km-bd-m">${furiText(c.meaning)}</span>${c.explanation ? `<div class="km-bd-x">${furiText(c.explanation)}</div>` : ''}${forms(c)}</li>`).join('') + '</ol>';
       if (bd.nuance) bdHTML += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
     }
     const freq = word ? await DictDB.freqOf(lookFor, reading).catch(() => []) : [];

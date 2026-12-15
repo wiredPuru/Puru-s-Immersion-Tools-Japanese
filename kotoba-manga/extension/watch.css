@@ -98,3 +98,5 @@ body.nopic #lens { display: none; }
 #askBox[hidden] { display: none; } #askBox .tt { font-weight: 700; font-size: 14.5px; color: #ffb4b4; margin-bottom: 6px; } #askBox .dt { color: #c9cbd4; white-space: pre-line; overflow-wrap: anywhere; }
 #askBox .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #askBox button { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 7px; font: 600 12.5px system-ui, sans-serif; padding: 5px 12px; cursor: pointer; } #askBox button.yes { background: #1f4e86; border-color: #3a78c2; }
+
+tr.tg td { border-top: 0 !important; padding-top: 0 !important; }

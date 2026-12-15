@@ -22,13 +22,19 @@ Usually one chunk is one word with its particle. When several words work togethe
 'Chunk' MUST be in its original language, copied exactly from the sentence.
 'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
 'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise.
-Do NOT give parts of speech, grammar lessons, or grammar labels.
-ALWAYS count like so: #1 ... #2 ... #3 ... DO NOT count higher.
+Outside #4 to #6, do NOT give parts of speech, grammar lessons, or grammar labels.
+ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... #5 ... #6 ... only for grammar chunks. DO NOT count higher than #6.
+
+Extra lines for a chunk whose meaning depends on grammar (a conjugation, or a pattern such as 〜てもらえますか, 〜わけじゃない, 〜ばかり), right after its #3:
+#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name. Example: 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
+#5 a word-for-word literal English of the chunk. Example: can I receive the favor of you speaking?
+#6 the pattern as: pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one short natural example = its English. Example: 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 写真を撮ってもらえますか？ = Could you take a picture for me?
+Leave #4 to #6 out for plain words, names and simple particles.
 DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
-DO NOT OUTPUT readings, brackets, or romaji/furigana/pronunciations anywhere except the R: line.
+DO NOT OUTPUT readings or romaji/furigana/pronunciations anywhere except the R: line. Brackets only in #4.
 DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
-Apart from the chunks themselves, ONLY output English.`;
+Apart from the chunks themselves and the Japanese pieces in #4 and #6, ONLY output English.`;
 
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
@@ -46,13 +52,17 @@ Apart from the chunks themselves, ONLY output English.`;
     }
     const body = src.replace(/^\s*[TLNR]\s*[:：].*$/gm, '');
     let cur = null;
-    for (const part of body.split(/(?=#[123][\s.:)])/)) {
-      const m = part.match(/^#([123])[\s.:)]*([\s\S]*)$/);
+    for (const part of body.split(/(?=#[1-6][\s.:)])/)) {
+      const m = part.match(/^#([1-6])[\s.:)]*([\s\S]*)$/);
       if (!m) continue;
       const val = m[2].trim().replace(/[,，]\s*$/, '');
       if (m[1] === '1') { cur = { chunk: val.replace(/["“”「」]/g, ''), meaning: '', explanation: '' }; res.chunks.push(cur); }
       else if (cur && m[1] === '2') cur.meaning = val.replace(/["“”]/g, '');
       else if (cur && m[1] === '3') cur.explanation = val;
+      // 0.43: grammar chunks: #4 parts, #5 literal, #6 pattern | use | variants | example
+      else if (cur && m[1] === '4' && val) cur.parts = val.split(/\s*[;；]\s*/).map(x => x.trim()).filter(Boolean).slice(0, 8);
+      else if (cur && m[1] === '5' && val) cur.lit = val;
+      else if (cur && m[1] === '6' && val) { const f = val.split(/\s*[|｜]\s*/); if (f[0]) cur.pattern = { name: f[0], use: f[1] || '', variants: (f[2] || '').split(/\s*[;；]\s*/).filter(Boolean).slice(0, 5), example: f.slice(3).join(' | ') }; }
     }
     res.chunks = res.chunks.filter(c => c.chunk);
     return res;

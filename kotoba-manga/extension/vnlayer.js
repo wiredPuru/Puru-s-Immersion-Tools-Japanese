@@ -39,7 +39,7 @@
     .bd .x { position: absolute; top: 4px; right: 6px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; }
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 4px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 2px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
-    .bd td.c { font-size: 16px; white-space: nowrap; } .bd td.n { color: #a9abb6; font-size: 12px; }
+    .bd td.c { font-size: 16px; white-space: nowrap; } .bd td.n { color: #a9abb6; font-size: 12px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
     .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; } .bd .sent { font-size: 15px; margin-bottom: 4px; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
@@ -229,7 +229,7 @@
     row('T', d.translation); row('L', d.literal);
     if (d.chunks && d.chunks.length) {
       const t = el('table');
-      for (const c of d.chunks) { const tr = el('tr'); tr.append(el('td', 'c', c.chunk), el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); }
+      for (const c of d.chunks) { const tr = el('tr'); tr.append(el('td', 'c', c.chunk), el('td', null, c.meaning), el('td', 'n', c.explanation || '')); t.appendChild(tr); const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 3; td.innerHTML = h; g.appendChild(td); t.appendChild(g); } }
       bd.appendChild(t);
     }
     row('N', d.nuance);
