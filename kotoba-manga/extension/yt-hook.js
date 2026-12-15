@@ -33,6 +33,7 @@
     return {
       videoId: pr && pr.videoDetails ? pr.videoDetails.videoId : '',
       title: pr && pr.videoDetails ? pr.videoDetails.title : document.title,
+      channel: pr && pr.videoDetails ? pr.videoDetails.author || '' : '',
       tracks: ((r && r.captionTracks) || []).map(t => ({ baseUrl: t.baseUrl, lang: t.languageCode, kind: t.kind || '', name: (t.name && (t.name.simpleText || (t.name.runs || []).map(x => x.text).join(''))) || t.languageCode, vssId: t.vssId || '', translatable: !!t.isTranslatable })),
       canTranslate: !!(r && (r.translationLanguages || []).some(l => l.languageCode === 'ja')),
     };

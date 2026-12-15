@@ -23,7 +23,7 @@ async function init() {
   for (const [id, lo, hi, def] of [['ytSize', 50, 250, 100], ['ytBottom', 0, 85, 7], ['ytShadow', 0, 10, 4], ['ytBox', 0, 90, 0]]) { $(id).value = S[id] != null ? S[id] : def; $(id).onchange = () => { const v = Math.max(lo, Math.min(hi, +$(id).value || 0)); $('ytMatchKM').checked = false; save({ [id]: v, ytMatchKM: false }); }; }
   for (const id of ['fontMax', 'maxPages', 'vnSeg', 'vnHistory']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   $('jpOnly').checked = !!S.jpOnly; $('jpOnly').onchange = () => save({ jpOnly: $('jpOnly').checked });
-  for (const id of ['underline', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay', 'ytOn', 'ytAuto', 'ytTranslate', 'ytUnderline', 'ytPause', 'ytMatchKM']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
+  for (const id of ['underline', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay', 'ytOn', 'ytAuto', 'ytTranslate', 'ytUnderline', 'ytPause', 'ytMatchKM', 'ytTranscript', 'ytStats', 'ytNoiseAI']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
   $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
   if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
   drawKeys();

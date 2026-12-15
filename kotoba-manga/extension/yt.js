@@ -19,7 +19,7 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   let S = null;            // settings
-  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), cur: -1, on: true, video: null, pausedByUs: false, busy: false };
+  const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), noise: { skip: {}, asked: [] }, channel: '', prepping: false, cur: -1, on: true, video: null, pausedByUs: false, busy: false };
   window.__kmgYt = Y;      // for tests
 
   // ---------- captions ----------
@@ -152,6 +152,26 @@
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
     .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }
+    .stats { position: fixed; transform: translateX(-50%); pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px 7px; border-radius: 10px;
+      background: rgba(16,16,20,.78); color: #eee; font: 12.5px/1.3 system-ui, -apple-system, "Hiragino Sans", sans-serif; text-shadow: none; max-width: 96vw; box-sizing: border-box; }
+    .stats .nums > span { white-space: nowrap; }
+    .stats[hidden] { display: none; }
+    .stats .nums { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+    .stats b { font-weight: 700; font-variant-numeric: tabular-nums; } .stats .lab { color: #a9abb6; }
+    .stats .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.12); }
+    .stats .bar i { display: block; height: 100%; } .stats .k { background: #3ccf7a; } .stats .l { background: #4c9dff; } .stats .n { background: #f2a93b; }
+    .tx { position: fixed; box-sizing: border-box; pointer-events: auto; display: flex; flex-direction: column; background: rgba(20,20,24,.94); color: #e9e9ee;
+      border: 1px solid #34353d; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.45); font: 13px/1.4 system-ui, -apple-system, sans-serif; text-shadow: none; overflow: hidden; }
+    .tx[hidden] { display: none; }
+    .tx .hd { flex: 0 0 auto; padding: 9px 40px 8px 14px; border-bottom: 1px solid #2c2d35; } .tx .tt { font-weight: 700; font-size: 14px; } .tx .sub { color: #a9abb6; font-size: 12px; }
+    .tx .x { position: absolute; top: 7px; right: 8px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 6px; } .tx .x:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .tx .rows { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px 0; }
+    .tx .r { display: flex; gap: 8px; align-items: baseline; padding: 5px 12px 5px 10px; border-left: 3px solid transparent; cursor: pointer; }
+    .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; }
+    .tx .t { flex: 0 0 auto; color: #8b8d99; font-size: 11.5px; font-variant-numeric: tabular-nums; min-width: 34px; }
+    .tx .j { flex: 1 1 auto; min-width: 0; font: 600 16px/1.75 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow-wrap: anywhere; }
+    .tx .j rt { font-size: .55em; font-weight: 500; }
+    .tx .m { flex: 0 0 auto; font-size: 11px; font-weight: 700; min-width: 20px; text-align: right; } .tx .m.ok { color: #3ccf7a; } .tx .m.i1 { color: #4c9dff; }
     .menu { position: fixed; box-sizing: border-box; pointer-events: auto; width: 300px; max-width: calc(100vw - 12px); overflow-y: auto; overscroll-behavior: contain;
       background: rgba(28,28,30,.96); color: #eee; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 0 8px;
       font: 13px/1.35 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; text-shadow: none; text-align: left; }
@@ -180,6 +200,8 @@
   const layer = el('div'); root.appendChild(layer);
   const lineEl = el('div', 'line'); lineEl.hidden = true; lineEl.setAttribute('lang', 'ja'); layer.appendChild(lineEl);
   const menu = el('div', 'menu'); menu.hidden = true; layer.appendChild(menu);
+  const statsEl = el('div', 'stats'); statsEl.hidden = true; layer.appendChild(statsEl);
+  const txEl = el('div', 'tx'); txEl.hidden = true; layer.appendChild(txEl);
   const bdEl = el('div', 'bd'); bdEl.hidden = true; bdEl.setAttribute('lang', 'ja'); layer.appendChild(bdEl);
   const note = el('div', 'note'); note.hidden = true; layer.appendChild(note);
   let noteT = 0;
@@ -190,7 +212,7 @@
     const r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
     if (!vw || !vh || !r.width || !r.height) return r;
     const k = Math.min(r.width / vw, r.height / vh), w = vw * k, h = vh * k;
-    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h, bottom: r.top + (r.height + h) / 2 };
+    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h, bottom: r.top + (r.height + h) / 2, right: r.left + (r.width + w) / 2 };
   }
   // how the line looks: Kotoba Mine's subtitle settings (size, height, shadow / outline, dark box), or our own (ytMatchKM off)
   let kmStyle = null, kmStyleAt = 0;
@@ -212,7 +234,10 @@
   }
   function place() {
     const v = Y.video; if (!v) return;
-    const lk = look(), r = picRect(v), size = Math.max(16, Math.min(46, r.height * 0.052)) * (lk.size / 100);
+    placePanels();
+    // the part of the picture we can use: left of the transcript when it sits over the video
+    const lk = look(), r0 = picRect(v), size = Math.max(16, Math.min(46, r0.height * 0.052)) * (lk.size / 100);
+    const r = txIn ? { ...r0, width: Math.max(160, txIn - 10 - r0.left), right: txIn - 10 } : r0;
     const sc = shadowCss(lk.shadow, size);
     lineEl.style.fontSize = size + 'px';
     lineEl.style.textShadow = sc.sh; lineEl.style.webkitTextStroke = sc.stroke + ' rgba(0,0,0,.92)';
@@ -221,7 +246,7 @@
     lineEl.style.maxWidth = (r.width * 0.92) + 'px';
     // height from the bottom of the picture, but always above YouTube's control bar
     lineEl.style.bottom = Math.max(4, innerHeight - (r.top + r.height) + Math.max(r.height * Math.max(0, Math.min(85, lk.bottom)) / 100, 54)) + 'px';
-    note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (r.top + 12) + 'px';
+    note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (statsEl.hidden ? r.top + 12 : statsEl.getBoundingClientRect().bottom + 6) + 'px';
     if (!bdEl.hidden) { // over the video, just above our line (never on it)
       const lr = lineEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
       const top = lineEl.hidden ? r.top + r.height * 0.9 : lr.top;
@@ -258,13 +283,13 @@
     lineEl.textContent = '';
     if (!ws) lineEl.textContent = Y.cues[i].text;
     else {
-      lineEl.appendChild(wordsNode(ws, Y.stats.get(i) || [], Y.pitch.get(i) || []));
+      lineEl.appendChild(wordsNode(ws, effList(i), Y.pitch.get(i) || []));
     }
     lineEl.hidden = false; place();
   }
   async function setCur(i) {
     if (i === Y.cur) return;
-    Y.cur = i; hover = null;
+    Y.cur = i; hover = null; txFollow(i);
     if (!bdEl.hidden && i >= 0 && i !== bdFor) showBd(i, null);
     if (!(Card && Card.open && (Card.hovered || pinned))) { Card && Card.hide(); pinned = false; }
     if (i < 0) { render(); return; }
@@ -288,7 +313,7 @@
   const wordAt = t => { const s = t && t.closest ? t.closest('.w') : null; if (!s || !lineEl.contains(s)) return null; const ws = Y.words.get(Y.cur); const w = ws && ws[+s.dataset.k]; return w ? { s, w, k: +s.dataset.k, i: Y.cur } : null; };
   function openCard(h, click) {
     if (!h || !h.w.content) return;
-    hover = h; lineEl.querySelectorAll('.hot').forEach(x => x.classList.remove('hot')); h.s.classList.add('hot');
+    hover = h; root.querySelectorAll('.hot').forEach(x => x.classList.remove('hot')); h.s.classList.add('hot');
     Card.show(h.s, h.w, (Y.stats.get(h.i) || [])[h.k], click);
     if (click) pinned = true;
   }
@@ -499,22 +524,189 @@
   bdEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel']) bdEl.addEventListener(t, e => e.stopPropagation(), { passive: true }); // not YouTube's play / pause
 
+  // ---------- every line at once: words, statuses, and which unknown words are really names / sounds / fillers ----------
+  // a word counts as ignored: IGNORED in Migaku / Kotoba Mine, an interjection or filler (part of speech), or the AI said name / sound / cry
+  function effSt(w, st) {
+    if (!w || !w.content) return null;
+    if (st === 'IGNORED') return 'IGNORED';
+    if (/感動詞|フィラー/.test(w.pos || '') || Y.noise.skip[w.base || w.surface] || Y.noise.skip[w.surface]) return 'IGNORED';
+    return st || null;
+  }
+  const effList = i => { const ws = Y.words.get(i) || [], st = Y.stats.get(i) || []; return ws.map((w, k) => effSt(w, st[k])); };
+  const noiseKey = () => 'yt:' + (Y.channel || Y.vid);
+  async function prepAll(my) {
+    if (Y.prepping) { Y.prepAgain = true; return; }
+    Y.prepping = true;
+    try {
+      do {
+        Y.prepAgain = false;
+        // 1. words of every line, 60 lines at a time
+        for (let from = 0; from < Y.cues.length; from += 60) {
+          if (my !== loading) return;
+          const idx = []; for (let k = from; k < Math.min(Y.cues.length, from + 60); k++) if (!Y.words.get(k)) idx.push(k);
+          if (!idx.length) continue;
+          const r = await send({ type: 'mm-words', texts: idx.map(k => Y.cues[k].text) });
+          if (r.words) idx.forEach((k, n) => Y.words.set(k, r.words[n]));
+          else return;
+        }
+        // 2. statuses, one ask for every word of the video
+        const need = [], keys = new Map();
+        Y.cues.forEach((c, i) => { if (Y.stats.has(i)) return; need.push(i); (Y.words.get(i) || []).forEach(w => { if (w.content) { const key = w.base + '|' + (w.baseReading || ''); if (!keys.has(key)) keys.set(key, [w.base, w.baseReading || '']); } }); });
+        if (need.length) {
+          const list = [...keys.values()], r = list.length ? await send({ type: 'mm-status', words: list }) : { statuses: [] };
+          if (my !== loading || !r.statuses) return;
+          const st = new Map(list.map((x, n) => [x[0] + '|' + x[1], r.statuses[n] || 'NEW']));
+          for (const i of need) Y.stats.set(i, (Y.words.get(i) || []).map(w => w.content ? st.get(w.base + '|' + (w.baseReading || '')) || 'NEW' : null));
+        }
+        if (S.ytPitch !== 'off') { const miss = Y.cues.findIndex((c, i) => Y.words.get(i) && !Y.pitch.has(i)); if (miss >= 0) await pitchFor(miss); }
+        showStats(); txRefresh(); if (Y.cur >= 0) render();
+        // 3. names / sound effects / fillers (AI through Kotoba Mine, once per word per channel)
+        if (S.ytNoiseAI !== false) await noiseAsk(my);
+      } while (Y.prepAgain && my === loading);
+    } finally { Y.prepping = false; }
+  }
+  async function noiseAsk(my) {
+    const key = noiseKey(), all = (await chrome.storage.local.get('ytNoise')).ytNoise || {};
+    const saved = all[key] || { skip: {}, asked: [] };
+    Y.noise = { skip: { ...saved.skip }, asked: saved.asked.slice() };
+    const asked = new Set(Y.noise.asked), ask = new Map();
+    Y.cues.forEach((c, i) => { const ws = Y.words.get(i) || [], st = Y.stats.get(i) || []; ws.forEach((w, k) => { const b = w.base || w.surface; if (w.content && st[k] === 'NEW' && !asked.has(b) && !ask.has(b) && !/感動詞|フィラー/.test(w.pos || '')) ask.set(b, c.text); }); });
+    if (Object.keys(Y.noise.skip).length) { showStats(); txRefresh(); if (Y.cur >= 0) render(); }
+    if (!ask.size || Y.noiseFail && Date.now() - Y.noiseFail < 300000) return;
+    Y.noiseBusy = true; showStats();
+    try {
+      const list = [...ask].slice(0, 400);
+      const r = await send({ type: 'mm-noise', words: list, title: Y.title, channel: Y.channel });
+      if (r.error || !r.skip) { Y.noiseFail = Date.now(); Y.noiseErr = r.error || 'no answer'; return; }
+      if (my !== loading) return;
+      Object.assign(Y.noise.skip, r.skip); Y.noise.asked.push(...list.map(x => x[0]));
+      const all2 = (await chrome.storage.local.get('ytNoise')).ytNoise || {};
+      all2[key] = { skip: Y.noise.skip, asked: Y.noise.asked.slice(-5000) };
+      const ks = Object.keys(all2); if (ks.length > 300) delete all2[ks[0]];
+      await chrome.storage.local.set({ ytNoise: all2 });
+      Y.noiseErr = '';
+    } finally { Y.noiseBusy = false; showStats(); txRefresh(); if (Y.cur >= 0) render(); }
+  }
+  // the numbers: words known (each time a word is said), lines you know every word of, i+1 lines, new words
+  function comprehension() {
+    let tot = 0, known = 0, learning = 0, lines = 0, full = 0, i1 = 0, done = 0;
+    const fresh = new Set(), ign = new Set();
+    Y.cues.forEach((c, i) => {
+      if (!Y.stats.has(i)) return; done++;
+      const ws = Y.words.get(i) || [], st = effList(i); let n = 0, unk = 0;
+      ws.forEach((w, k) => {
+        const e = st[k]; if (!w.content || e == null) return;
+        if (e === 'IGNORED') { ign.add(w.base || w.surface); return; }
+        n++; tot++;
+        if (e === 'KNOWN') known++; else { unk++; if (e === 'LEARNING') learning++; else fresh.add(w.base || w.surface); }
+      });
+      if (n) { lines++; if (!unk) full++; else if (unk === 1) i1++; }
+    });
+    return { tot, known, learning, lines, full, i1, fresh: fresh.size, ign, ready: done === Y.cues.length };
+  }
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  function showStats() {
+    if (!(S.ytStats && Y.on && Y.cues.length)) { statsEl.hidden = true; return; }
+    const c = comprehension(); statsEl.textContent = '';
+    const nums = el('div', 'nums');
+    const item = (lab, val, title) => { const d = el('span'); d.append(el('span', 'lab', lab + ' '), el('b', null, val)); if (title) d.title = title; nums.appendChild(d); };
+    if (!c.ready && !c.tot) item('Counting', '…');
+    else {
+      item('Words known', pct(c.known, c.tot) + '%', `${c.known} of ${c.tot} words said (names, sounds and fillers not counted)`);
+      item('Learning', pct(c.learning, c.tot) + '%');
+      item('Lines known', pct(c.full, c.lines) + '%', `${c.full} of ${c.lines} lines have no word you don't know`);
+      item('i+1 lines', String(c.i1), 'Lines with exactly one word you don\'t know');
+      item('New words', String(c.fresh));
+      item('Ignored', Y.noiseBusy ? '…' : String(c.ign.size), Y.noiseBusy ? 'Asking AI which words are names, sounds or fillers…' : (c.ign.size ? 'Not counted: ' + [...c.ign].slice(0, 40).join('、') : 'Nothing ignored') + (Y.noiseErr ? '\nAI: ' + Y.noiseErr : ''));
+    }
+    const bar = el('div', 'bar'); const seg = (cls, n) => { const i = el('i', cls); i.style.width = pct(n, c.tot) + '%'; bar.appendChild(i); };
+    seg('k', c.known); seg('l', c.learning); seg('n', c.tot - c.known - c.learning);
+    statsEl.append(nums, bar); statsEl.hidden = false; placePanels();
+  }
+
+  // ---------- G: the transcript beside the video (or over its right side when there's no room) ----------
+  let txBuilt = false, txUserScroll = 0, txRowsEl = null, txIn = 0;
+  const clock = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s2).padStart(2, '0'); };
+  function lineMark(i) {
+    const ws = Y.words.get(i); if (!ws || !Y.stats.has(i)) return '';
+    const st = effList(i); let n = 0, unk = 0; ws.forEach((w, k) => { if (w.content && st[k] && st[k] !== 'IGNORED') { n++; if (st[k] !== 'KNOWN') unk++; } });
+    return !n ? '' : !unk ? 'ok' : unk === 1 ? 'i1' : '';
+  }
+  function txRow(i) {
+    const r = el('div', 'r'); r.dataset.i = i;
+    const j = el('div', 'j'); j.lang = 'ja'; const ws = Y.words.get(i);
+    if (ws) j.appendChild(wordsNode(ws, effList(i), Y.pitch.get(i) || [])); else j.textContent = Y.cues[i].text;
+    const mk = lineMark(i), m = el('span', 'm' + (mk ? ' ' + mk : ''), mk === 'ok' ? '✓' : mk === 'i1' ? '+1' : '');
+    if (mk) m.title = mk === 'ok' ? 'You know every word' : 'One word you don\'t know';
+    r.append(el('span', 't', clock(Y.cues[i].start)), j, m);
+    if (i === Y.cur) r.classList.add('cur');
+    return r;
+  }
+  function buildTx() {
+    txEl.textContent = '';
+    const x = el('button', 'x', '✕'); x.title = 'Close (G)'; x.onclick = () => setS({ ytTranscript: false });
+    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Transcript'), el('div', 'sub', `${Y.track ? Y.track.how : ''} · ${Y.cues.length} lines`));
+    txRowsEl = el('div', 'rows'); txRowsEl.addEventListener('scroll', () => { if (!txRowsEl.__auto) txUserScroll = Date.now(); txRowsEl.__auto = false; }, { passive: true });
+    const f = document.createDocumentFragment(); Y.cues.forEach((c, i) => f.appendChild(txRow(i))); txRowsEl.appendChild(f);
+    txEl.append(x, hd, txRowsEl); txBuilt = true;
+    txRowsEl.addEventListener('mouseover', e => {
+      const w0 = e.target.closest && e.target.closest('.w'), row = w0 && w0.closest('.r'); if (!row) return;
+      const i = +row.dataset.i, k = +w0.dataset.k, w = (Y.words.get(i) || [])[k]; if (!w || !w.content) return;
+      clearTimeout(overT); Card.cancelHide();
+      if (!pinned && !(hover && hover.s === w0 && Card.open)) overT = Card.intent(w0, () => openCard({ s: w0, w, k, i, tx: true }), 100, e);
+    });
+    txRowsEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
+    txRowsEl.addEventListener('click', e => { const row = e.target.closest('.r'); if (!row || !Y.video) return; const c = Y.cues[+row.dataset.i]; Y.video.currentTime = c.start + 0.01; Y.video.play().catch(() => {}); });
+  }
+  function txRefresh() { if (txBuilt && !txEl.hidden) { const keep = txRowsEl.scrollTop; txRowsEl.textContent = ''; const f = document.createDocumentFragment(); Y.cues.forEach((c, i) => f.appendChild(txRow(i))); txRowsEl.appendChild(f); txRowsEl.__auto = true; txRowsEl.scrollTop = keep; } else txBuilt = false; }
+  function txFollow(i) {
+    if (txEl.hidden || !txRowsEl) return;
+    txRowsEl.querySelectorAll('.r.cur').forEach(r => r.classList.remove('cur'));
+    const r = i >= 0 && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (!r) return;
+    r.classList.add('cur');
+    if (Date.now() - txUserScroll < 4000) return; // you scrolled it yourself: leave it a moment
+    const want = r.offsetTop - txRowsEl.clientHeight / 3;
+    if (Math.abs(txRowsEl.scrollTop - want) > 4) { txRowsEl.__auto = true; txRowsEl.scrollTop = want; }
+  }
+  function panels() {
+    const show = Y.on && Y.cues.length > 0;
+    if (show && S.ytTranscript) { if (!txBuilt || txEl.hidden) { txEl.hidden = false; buildTx(); txFollow(Y.cur); } }
+    else txEl.hidden = true;
+    if (show && S.ytStats) showStats(); else statsEl.hidden = true;
+    placePanels();
+  }
+  function placePanels() {
+    const v = Y.video; if (!v) return;
+    const r = picRect(v), pl = document.getElementById('movie_player'), pr = pl && !document.fullscreenElement ? pl.getBoundingClientRect() : r;
+    txIn = 0;
+    if (!txEl.hidden) {
+      const room = innerWidth - pr.right - 12;
+      if (room >= 320 && !document.fullscreenElement) { const w = Math.min(440, room - 8); Object.assign(txEl.style, { left: (pr.right + 10) + 'px', width: w + 'px', top: Math.max(4, pr.top) + 'px', height: Math.max(260, Math.min(innerHeight - Math.max(4, pr.top) - 8, pr.height)) + 'px' }); }
+      else { const w = Math.min(400, r.width * 0.45); txIn = r.right - w - 10; Object.assign(txEl.style, { left: txIn + 'px', width: w + 'px', top: (r.top + 10) + 'px', height: Math.max(180, r.height - 80) + 'px' }); }
+    }
+    // the bar: top middle of the picture (of the part left of the transcript), wrapping when narrow
+    if (!statsEl.hidden) { const right = txIn ? txIn - 10 : r.right, w = right - r.left; statsEl.style.left = (r.left + w / 2) + 'px'; statsEl.style.maxWidth = Math.max(160, w - 16) + 'px'; statsEl.style.top = Math.max(4, r.top + 10) + 'px'; }
+  }
+  for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) { txEl.addEventListener(t, e => e.stopPropagation()); statsEl.addEventListener(t, e => e.stopPropagation()); }
+
   // ---------- keys: Q card · A / D previous / next line · S replay ----------
-  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^[qadsb]$/i.test(e.key);
+  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbg]$/i.test(e.key)) || (e.shiftKey && /^x$/i.test(e.key)));
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase(), v = Y.video; let fn = null;
-    if (k === 'q' && hover && hover.i === Y.cur) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); };
+    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); };
     else if (k === 'a' || k === 'd') fn = () => {
       const now = v.currentTime; let j = -1;
       if (k === 'd') j = Y.cues.findIndex(c => c.start > now + 0.05);
       else Y.cues.forEach((c, n) => { if (c.start < now - 1) j = n; }); // back to the start of this line, or the one before when you're just in
       if (j < 0) return; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {});
     };
-    else if (k === 'b') fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && hover.i === Y.cur && hover.s.matches(':hover') ? hover : null; showBd(Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
+    else if (k === 'b') fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && (hover.i === Y.cur || hover.tx) && hover.s.matches(':hover') ? hover : null; showBd(h ? h.i : Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
     else if (k === 'escape' && !bdEl.hidden) fn = () => closeBd();
+    else if (k === 'g' && !e.shiftKey) fn = () => setS({ ytTranscript: !S.ytTranscript });
+    else if (k === 'x' && e.shiftKey) fn = () => setS({ ytStats: !S.ytStats });
     else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
@@ -537,6 +729,9 @@
   // ---------- 字: the subtitle settings, on the video (the same settings as the popup's YOUTUBE part) ----------
   const MENU = [
     ['ytOn', 'Show Kotoba subtitles', 'sw'],
+    ['ytTranscript', 'Transcript (G)', 'sw'],
+    ['ytStats', 'Comprehension bar (Shift+X)', 'sw'],
+    ['ytNoiseAI', 'AI skips names, sounds and fillers', 'sw'],
     ['sec', 'Which subtitles'],
     ['ytAuto', 'Auto-generated Japanese when there are no others', 'sw'],
     ['ytTranslate', "Auto-translated Japanese when there's no Japanese", 'sw'],
@@ -589,7 +784,7 @@
       } else { const sel = el('select'); for (const [v, t] of kind) { const o = el('option', null, t); o.value = v; sel.appendChild(o); } sel.value = S[key]; sel.onchange = () => setS({ [key]: sel.value }); row.appendChild(sel); }
       menu.appendChild(row);
     }
-    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay'));
+    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay · G transcript · Shift+X comprehension'));
     menu.scrollTop = keep;
   }
   function placeMenu() {
@@ -610,7 +805,7 @@
   addEventListener('resize', placeMenu);
   document.addEventListener('fullscreenchange', () => setTimeout(placeMenu, 200));
 
-  function apply() { showYT(!(Y.on && Y.cues.length)); if (!Y.on) { Y.cur = -2; lineEl.hidden = true; if (Card) Card.hide(); } else { Y.cur = -2; } button(); }
+  function apply() { panels(); showYT(!(Y.on && Y.cues.length)); if (!Y.on) { Y.cur = -2; lineEl.hidden = true; if (Card) Card.hide(); } else { Y.cur = -2; } button(); }
 
   // ---------- a new video ----------
   let loading = 0;
@@ -622,7 +817,7 @@
     for (let i = 0; i < 20 && my === loading; i++) { info = await askTracks(); if (info && info.videoId && location.href.includes(info.videoId)) break; await sleep(500); }
     if (my !== loading || !info) return;
     if (info.videoId === Y.vid && Y.cues.length) return;
-    Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null;
+    Y.vid = info.videoId; Y.title = info.title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = info.channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
     recStop();
     const t = pickTrack(info.tracks || [], info.canTranslate);
     if (!t) { apply(); return; }
@@ -633,10 +828,11 @@
     Y.track = t; Y.cues = cues; host.dataset.track = t.how; loadKmStyle(true);
     apply();
     say(`Kotoba: ${t.how} subtitles · ${cues.length} lines`);
+    prepAll(my);
     v.addEventListener('play', recStart);
     if (!v.paused) recStart();
   }
-  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; showYT(true); if (Card) Card.hide(); recStop(); host.remove(); }
+  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; statsEl.hidden = true; txEl.hidden = true; showYT(true); if (Card) Card.hide(); recStop(); host.remove(); }
   async function start() {
     S = await send({ type: 'mm-settings' }); if (S.error) return;
     Y.on = S.ytOn !== false;
@@ -648,6 +844,6 @@
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
   chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
-  chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cur >= 0) { Y.stats.clear(); statusesFor(Y.cur).then(render); } });
+  chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();

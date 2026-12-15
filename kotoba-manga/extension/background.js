@@ -12,7 +12,7 @@ const DEFAULTS = {
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
-  ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
+  ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
@@ -141,6 +141,24 @@ async function translate(lines, provider, s) {
   throw new Error('Unknown translator ' + provider);
 }
 
+// ---------------- YouTube: which unknown words are names / sound effects / fillers (not vocabulary) ----------------
+// same question Kotoba Mine asks for episodes (player.js noiseAuto); words [[word, a line it's in]]
+async function noiseAI(msg) {
+  const list = (msg.words || []).slice(0, 400);
+  if (!list.length) return { skip: {} };
+  const prompt = `Words from the Japanese subtitles of one YouTube video ("${String(msg.title || '').slice(0, 120)}"${msg.channel ? ', channel ' + String(msg.channel).slice(0, 60) : ''}), each with a line it appears in:\n` +
+    list.map(([w, l]) => `${w} ← ${String(l).replace(/\n/g, ' ').slice(0, 120)}`).join('\n') +
+    `\n\nWhich of these are NOT vocabulary a learner needs to count as unknown words? Pick only:\n- name: a person, character, pet, place, school, shop, channel or group name (also a nickname or a name split oddly by the parser)\n- sound: a sound effect or onomatopoeia used as a noise (ドン, ガタッ, ピンポーン), not mimetic words used as normal adverbs or verbs (ゆっくり, ドキドキする stay)\n- cry: an interjection, scream, laugh, filler or stretched cry (ええっ, うわあ, ふふ, あー, えーと, まあ used as a filler)\nReply one per line as: word | name|sound|cry. Copy the word exactly. Reply NONE if there are none.`;
+  const r = await km({ type: 'km-ai', prompt }, 200000);
+  if (r.error) throw new Error(r.error);
+  const want = new Set(list.map(x => x[0])), skip = {};
+  for (const line of String(r.text || '').split('\n')) {
+    const m = line.replace(/^[\s\-*•\d.)]+/, '').split('|').map(x => x.trim());
+    if (m.length >= 2 && want.has(m[0]) && /^(name|sound|cry)$/i.test(m[1])) skip[m[0]] = m[1].toLowerCase();
+  }
+  return { skip };
+}
+
 // ---------------- breakdown: Kotoba Mine AI, your own API key, or Google word by word ----------------
 async function bdAnthropic(prompt, s) {
   if (!s.bdAnthropicKey) throw new Error('No Anthropic API key in Kotoba Manga settings.');
@@ -253,6 +271,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null) })).catch(e => ({ statuses: null, error: e.message })));
+    case 'mm-noise': return go(noiseAI(msg));
     case 'mm-sub-style': return go(km({ type: 'km-sub-style' }, 4000).catch(e => ({ error: e.message })));
     case 'mm-pitch': return go(km({ type: 'km-pitch', words: msg.words }).catch(e => ({ patterns: null, error: e.message })));
     case 'mm-track': { for (const [k, n] of Object.entries(msg.add || {})) track(k, n); reply({ ok: true }); return false; }

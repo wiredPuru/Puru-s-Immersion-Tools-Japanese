@@ -36,7 +36,7 @@ video{width:100%;height:100%;background:#000}.ytp-right-controls{position:absolu
 .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:60px;text-align:center;color:#fff;font:24px sans-serif}</style></head><body>
 <div id="movie_player"><video class="html5-main-video" src="/fake.webm" autoplay></video><div class="ytp-caption-window-container">YT caption</div><div class="ytp-right-controls"><button class="ytp-button">⚙</button></div></div>
 <script>
-window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc123', title: 'テスト動画' }, captions: { playerCaptionsTracklistRenderer: {
+window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc123', title: 'テスト動画', author: 'テストch' }, captions: { playerCaptionsTracklistRenderer: {
   captionTracks: [{ baseUrl: '/api/timedtext?v=abc123&lang=en', languageCode: 'en', name: { simpleText: 'English' }, isTranslatable: true },
                   { baseUrl: '/api/timedtext?v=abc123&lang=ja&kind=asr', languageCode: 'ja', kind: 'asr', name: { simpleText: 'Japanese (auto-generated)' }, isTranslatable: true }],
   translationLanguages: [{ languageCode: 'ja' }] } } };
@@ -62,7 +62,8 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     return r.fulfill({ status: 404, body: '' });
   });
   const bdAsked = [];
-  await ctx.route('https://api.anthropic.com/**', r => { try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+  const noiseAsked = [];
+  await ctx.route('https://api.anthropic.com/**', r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
@@ -198,6 +199,51 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     const back = await yt.evaluate(() => document.querySelector('video').currentTime);
     ok(Math.abs(back - 8.4) < 0.3, 'and the video goes back to where you were', back.toFixed(2));
   }
+
+  // Shift+X comprehension bar (on by default): words known, lines known, i+1, new words; AI says 猫 is a name → ignored
+  const statsQ = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, s = r.querySelector('.stats'); if (!s || s.hidden) return null; return { text: s.innerText.replace(/\n/g, ' '), titles: [...s.querySelectorAll('[title]')].map(x => x.title).join(' | '), r: s.getBoundingClientRect().toJSON(), line: r.querySelector('.line').getBoundingClientRect().toJSON() }; });
+  let sq = null;
+  for (let i = 0; i < 40 && !(sq && /Ignored\s*1/.test(sq.text)); i++) { await sleep(250); sq = await statsQ(); }
+  ok(sq && /Words known \d+%/.test(sq.text) && /Lines known \d+%/.test(sq.text) && /i\+1 lines \d+/.test(sq.text) && /New words \d+/.test(sq.text), 'comprehension bar shows words known, lines known, i+1, new words', sq && sq.text);
+  ok(sq && /Ignored\s*1/.test(sq.text) && /猫/.test(sq.titles) && noiseAsked.length === 1 && /テストch/.test(noiseAsked[0]), 'AI found the name (猫 here): ignored, not counted', sq && sq.text + ' / ' + noiseAsked.length);
+  const st0 = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => s.textContent + ':' + s.className).join(' '));
+  const yNoise = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytNoise')).ytNoise);
+  ok(yNoise && yNoise['yt:テストch'] && yNoise['yt:テストch'].skip['猫'] === 'name', 'kept per channel (asked once)', JSON.stringify(yNoise));
+  await yt.keyboard.press('Shift+X'); await sleep(500);
+  ok(!(await statsQ()), 'Shift+X hides the bar');
+  await yt.keyboard.press('Shift+X'); await sleep(500);
+  ok(!!(await statsQ()), 'Shift+X shows it again');
+  // G: transcript (no room beside this player: over the video's right side)
+  await yt.keyboard.press('g'); await sleep(700);
+  const txQ = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, t = r.querySelector('.tx'); if (!t || t.hidden) return null; return { rows: [...t.querySelectorAll('.r')].map(x => x.innerText.replace(/\n/g, ' ')), cur: (t.querySelector('.r.cur') || {}).dataset ? t.querySelector('.r.cur') && t.querySelector('.r.cur').dataset.i : null, marks: [...t.querySelectorAll('.m')].map(m => m.textContent), r: t.getBoundingClientRect().toJSON(), vw: innerWidth, vh: innerHeight }; });
+  let tq = await txQ();
+  ok(tq && tq.rows.length === 3 && /猫/.test(tq.rows[1]) && /0:04/.test(tq.rows[1]), 'G opens the transcript: every line with its time', tq && JSON.stringify(tq.rows));
+  const curI = await yt.evaluate(t => { const v = document.querySelector('video').currentTime; return String(t.findIndex(([a, b]) => v >= a && v < b + 0.85)); }, LINES);
+  ok(tq && tq.cur === curI, 'the line you are on is marked', tq && tq.cur + ' / ' + curI);
+  ok(tq && tq.r.left > 400, 'no room beside the player: over the right side of the video', tq && JSON.stringify(tq.r));
+  const ovl = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, t = r.querySelector('.tx').getBoundingClientRect(); const hit = el => { const b = el.getBoundingClientRect(); return b.width && !(b.right <= t.left || t.right <= b.left || b.bottom <= t.top || t.bottom <= b.top); }; return { stats: hit(r.querySelector('.stats')), line: !r.querySelector('.line').hidden && hit(r.querySelector('.line')) }; });
+  ok(!ovl.stats && !ovl.line, 'the bar and the subtitle move left of it (nothing overlaps)', JSON.stringify(ovl));
+  ok(tq && tq.r.left >= 0 && tq.r.right <= tq.vw && tq.r.bottom <= tq.vh, 'transcript fully on screen', tq && JSON.stringify(tq.r));
+  await yt.screenshot({ path: T + 'shot_yt_tx.png' });
+  // hover a word in the transcript → card
+  const tw = await yt.evaluate(() => { const s = [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.tx .r .w.content')].find(x => /雨/.test(x.textContent)); const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await yt.mouse.move(tw.x - 3, tw.y); await yt.mouse.move(tw.x, tw.y); await sleep(900);
+  const tcard = await yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return c && !c.hidden ? c.innerText.split('\n')[0] : ''; });
+  ok(/雨/.test(tcard), 'hover a word in the transcript → card', tcard);
+  // click a line → the video goes there
+  await yt.evaluate(() => { [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.tx .r .t')][2].click(); }); await sleep(600);
+  const tnow = await yt.evaluate(() => document.querySelector('video').currentTime);
+  tq = await txQ();
+  ok(tnow >= 8 && tnow < 9.5 && tq.cur === '2', 'click a line → the video jumps there and it follows', tnow.toFixed(2) + ' cur ' + (tq && tq.cur));
+  await yt.mouse.move(5, 5); await yt.evaluate(() => document.querySelector('video').pause());
+  // a wide window: the transcript sits beside the player
+  await yt.setViewportSize({ width: 1500, height: 700 }); await sleep(600);
+  tq = await txQ();
+  ok(tq && tq.r.left >= 980 && tq.r.right <= 1500, 'wide window: transcript beside the player', tq && JSON.stringify(tq.r));
+  await yt.screenshot({ path: T + 'shot_yt_tx_wide.png' });
+  await yt.keyboard.press('g'); await sleep(500);
+  ok(!(await txQ()), 'G closes it');
+  await yt.setViewportSize({ width: 1100, height: 700 }); await sleep(400);
 
   // 字: the subtitle settings menu on the video
   await yt.mouse.move(5, 5); await sleep(300);

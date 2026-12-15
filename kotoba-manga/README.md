@@ -131,6 +131,14 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## YouTube: transcript (G) and comprehension bar (Shift+X), 1.11.3
+
+- **G** opens the transcript: beside the player when there's room, else over the right side of the video (the subtitle line and the bar then move left of it). Every line with its time, furigana / pitch colours / underlines, ✓ for lines you know every word of and +1 for i+1 lines. The line you're on is marked and kept in view (not for 4 s after you scroll it yourself). Click a line to jump there; hover words for the dictionary (Q / B work on them too). ✕ or G closes it.
+- **Shift+X** shows / hides the comprehension bar at the top of the video (on by default): words known % (each time a word is said), learning %, lines known % (no unknown word), i+1 lines, new words, ignored. A coloured bar shows known / learning / new.
+- **Ignored, not counted**: words IGNORED in Kotoba Mine / Migaku, interjections and fillers (part of speech), and what the AI calls a name, sound effect or cry/filler (background `mm-noise` → Kotoba Mine `km-ai`, the same question Kotoba Mine asks for episodes). Asked once per word per channel, kept in `storage.local ytNoise['yt:<channel>']`. Ignored words get no underline. Setting ytNoiseAI.
+- All lines are split into words and checked at once after the video loads (`prepAll`: 60 lines per ask, one status ask for the whole video, pitch for all).
+- Both switches are in the 字 menu and the popup (ytTranscript, ytStats). Test: `test/youtube.js`.
+
 ## YouTube: 字 settings menu, Kotoba Mine look, pop-up that stays, 1.11.2
 
 - **字** in YouTube's player bar opens a settings menu on the video with every YOUTUBE setting: show / hide, which subtitles, look, furigana, pitch colours, underlines, pause, card audio / picture, lines before / after. Saved in the same place as the popup (both stay in sync). ✕, Esc or a click outside closes it; clicks in it never play / pause the video.
