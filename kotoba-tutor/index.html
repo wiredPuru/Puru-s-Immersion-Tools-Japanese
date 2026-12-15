@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kotoba-tutor" content="1">
 <title>Kotoba Tutor</title>
 <meta name="claude:search" content="A side-panel Japanese speaking tutor. Say or type what you want to say, optionally describe the scene, and it shows the natural Japanese with furigana, a word-by-word breakdown and other ways to say it, and reads it aloud. Warm paper card on an ink ground with an amber mic button; like a phrasebook that answers back.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,6 +27,9 @@ button:disabled{opacity:.5;cursor:default}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 label.lb,.lb{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 textarea,input[type=text]{width:100%;font:16px/1.45 Inter,"Zen Kaku Gothic New",sans-serif;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.scene-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}.scene-row .lb{margin:0;flex:1}
+button.mini{width:32px;height:32px;min-height:32px;font-size:14px;border-radius:50%}
+#sceneMic.rec{background:var(--rec);color:#fff;border-color:var(--rec)}
 .regs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .regs button{min-height:34px;padding:5px 12px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .regs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -66,6 +70,7 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 .set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .set select,.set input[type=range]{font:15px Inter;min-height:36px;max-width:170px}
 .set select{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 8px}
+.set.names{grid-template-columns:minmax(0,1fr)}
 .set input[type=checkbox]{width:22px;height:22px}
 .err{color:var(--rec)}
 </style>
@@ -79,7 +84,7 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
   </header>
 
   <div class="card">
-    <label class="lb" for="scene">Scene</label>
+    <div class="scene-row"><label class="lb" for="scene">Scene</label><button class="ghost icon mini" id="sceneMic" aria-label="Talk into the scene">🎙</button></div>
     <textarea id="scene" rows="1" placeholder="e.g. at a ramen shop, talking to the staff"></textarea>
     <div class="regs" id="regs" role="group" aria-label="How polite">
       <button data-r="auto">Auto</button><button data-r="casual">Casual</button><button data-r="polite">Polite</button><button data-r="keigo">Keigo</button>
@@ -100,12 +105,15 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 <dialog id="dlgSet">
   <button class="dlg-x" aria-label="Close">✕</button>
   <h3>Settings</h3>
-  <div class="set"><span>Mic key</span><button class="ghost" id="keyBtn"></button></div>
+  <div class="set"><span>Mic key (what to say)</span><button class="ghost" data-cap="key" id="keyBtn"></button></div>
+  <div class="set"><span>Scene mic key</span><button class="ghost" data-cap="sceneKey" id="sceneKeyBtn"></button></div>
   <div class="set"><span>Furigana</span><select id="sFuri"><option value="on">On</option><option value="hover">On hover</option><option value="off">Off</option></select></div>
   <div class="set"><span>Voice</span><select id="sVoice"><option value="claude">Claude voice</option><option value="system">Computer voice</option></select></div>
+  <div class="set"><span>Computer voice</span><select id="sSysVoice"><option value="">Best available</option></select></div>
   <div class="set"><span>Speed <b id="rateV"></b></span><input type="range" id="sRate" min="0.7" max="1.3" step="0.05"></div>
   <div class="set"><span>Read answers aloud by itself</span><input type="checkbox" id="sAuto"></div>
   <div class="set"><span>Send when I stop the mic</span><input type="checkbox" id="sSend"></div>
+  <div class="set names"><label for="sNames">Names &amp; titles, one per line</label><textarea id="sNames" class="jp" rows="3" placeholder="終ノ空 = Tsui no Sora (visual novel)"></textarea></div>
 </dialog>
 
 <script>
@@ -113,18 +121,18 @@ dialog h3{margin:0 0 12px;font-size:18px;padding-right:40px}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'kotobaTutor.v1';
-const DEF = { scene: '', reg: 'auto', key: 'Backquote', furi: 'on', voice: 'claude', rate: 1, autoSpeak: true, sendOnStop: true, hist: [] };
+const DEF = { scene: '', reg: 'auto', key: 'Backquote', sceneKey: 'Backslash', furi: 'on', voice: 'claude', names: '', sysVoice: '', rate: 1, autoSpeak: true, sendOnStop: true, hist: [] };
 let S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 let sample = null, dict = null, tts = null;
-let listening = false, wantSend = false, base = '', finals = '';
+let listening = false, wantSend = false, base = '', finals = '', target = 'say';
 let cur = null;          // { say, scene, reg, res, msgs }
 let busy = false;
 
 const status = (t, cls) => { const s = $('#status'); s.textContent = t; s.className = cls || ''; };
-const keyName = c => ({ Backquote: '`', Space: 'Space', Escape: 'Esc' }[c] || c.replace(/^Key|^Digit/, ''));
+const keyName = c => ({ Backquote: '`', Backslash: '\\', Space: 'Space', Escape: 'Esc' }[c] || c.replace(/^Key|^Digit/, ''));
 
 // ---------- prompt ----------
 const RULES = `You are a friendly Japanese speaking tutor for an English-speaking learner. The learner tells you, by voice (so expect speech-to-text slips) or by typing, something they want to say in Japanese. It may be in English, broken Japanese, or a mix. They may describe the situation before saying the line ("I'm at a bar with coworkers, I want to say..."); if so, separate the situation from the line.
@@ -146,11 +154,13 @@ Reply with ONLY a JSON object, no code fence:
 "parts" splits a Japanese sentence so furigana can be shown: an array of {"t": text} or {"t": text, "r": reading}. Joining every t must give the sentence exactly, punctuation included. Every part that contains kanji is its own short word and has "r": its reading in hiragana as said in this sentence. Kana and punctuation parts have no "r".
 "chunks" is the word-by-word breakdown of the best sentence, in order, covering all of it: usually one word with its particle; keep set phrases together. "jp" is copied exactly from the sentence. "meaning" is English and reworded (not a romaji copy). "note" is optional, at most 12 English words (e.g. what a particle or conjugation is doing; name forms plainly: te-form, past, potential, volitional, polite masu form...); use "" when it adds nothing. No parts of speech, no grammar lessons.
 "alts": 1 or 2 other natural ways (a different politeness, or a shorter/more native option). Use [] if there is truly no other good way.
+Names and titles: speech-to-text often garbles romanized Japanese names (a title said as "Tsui no Sora" may arrive as "Sui no Sora"). Match them to the real name or title you know (games, visual novels, anime, people, places) and write it the official way, with its real reading in "r". If you are not sure of the spelling, keep your best guess and say so in "why".
 Keep every English field short.`;
 
 function firstPrompt(say, scene, reg) {
   const regTxt = { auto: 'Pick the politeness that fits the scene.', casual: 'Use casual speech (friends, family).', polite: 'Use polite desu/masu speech.', keigo: 'Use respectful keigo (customers, superiors).' }[reg] || '';
-  return `${RULES}\n\n${scene ? 'Scene given by the learner: ' + scene + '\n' : ''}Politeness: ${regTxt}\n\nWhat the learner said:\n${say}`;
+  const names = (S.names || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return `${RULES}\n\n${names.length ? 'Names and titles this learner uses (always write them exactly like this, with these readings):\n' + names.join('\n') + '\n\n' : ''}${scene ? 'Scene given by the learner: ' + scene + '\n' : ''}Politeness: ${regTxt}\n\nWhat the learner said:\n${say}`;
 }
 
 // ---------- render ----------
@@ -158,6 +168,8 @@ const ruby = parts => (Array.isArray(parts) ? parts : []).map(p => {
   const t = String(p?.t ?? ''), r = String(p?.r ?? '');
   return r && /[㐀-鿿々〆ヶ]/.test(t) ? `<ruby>${esc(t)}<rt>${esc(r)}</rt></ruby>` : esc(t);
 }).join('');
+// what the voice reads: the furigana for kanji words (so 水 read as すい is said すい, not guessed by the voice)
+const spoken = parts => (Array.isArray(parts) ? parts : []).map(p => { const t = String(p?.t ?? ''), r = String(p?.r ?? ''); return r && /[\u3400-\u9fff々〆ヶ]/.test(t) ? r : t; }).join('');
 const plain = parts => (Array.isArray(parts) ? parts : []).map(p => String(p?.t ?? '')).join('');
 
 function render() {
@@ -167,7 +179,7 @@ function render() {
   const regLbl = { casual: 'Casual', polite: 'Polite', keigo: 'Keigo' }[String(b.register || '').trim().toLowerCase()] || '';
   o.innerHTML = `<div class="card">
     <p class="meta">${esc([r.scene, regLbl].filter(Boolean).join(' · '))}</p>
-    <p class="best jp" id="bestJp">${ruby(b.parts)}</p>
+    <p class="best jp" id="bestJp" data-kt-ja data-kt-s="best">${ruby(b.parts)}</p>
     <p class="en">${esc(b.en)}</p>
     <div class="row">
       <button class="icon" data-say="best" aria-label="Listen">🔊</button>
@@ -176,13 +188,19 @@ function render() {
     </div>
     ${r.why ? `<p class="why">${esc(r.why)}</p>` : ''}
     <h2>Breakdown</h2>
-    <div class="chunks">${(r.chunks || []).map(c => `<div class="ch"><span class="jp">${esc(c.jp)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>`).join('')}</div>
+    <div class="chunks">${(r.chunks || []).map(c => `<div class="ch"><span class="jp" data-kt-ja data-kt-s="best">${esc(c.jp)}</span><span>${esc(c.meaning)}</span>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>`).join('')}</div>
     ${r.literal ? `<p class="meta" style="margin-top:10px">Literally: ${esc(r.literal)}</p>` : ''}
     ${r.nuance ? `<p class="meta">Feel: ${esc(r.nuance)}</p>` : ''}
-    ${(r.alts || []).length ? `<h2>Other ways</h2>${r.alts.map((a, i) => `<div class="alt"><div class="alt-top"><div><div class="jp">${ruby(a.parts)}</div><div>${esc(a.en)}</div><div class="when">${esc(a.when)}</div></div><button class="ghost icon" data-say="alt" data-i="${i}" aria-label="Listen">🔊</button></div></div>`).join('')}` : ''}
+    ${(r.alts || []).length ? `<h2>Other ways</h2>${r.alts.map((a, i) => `<div class="alt"><div class="alt-top"><div><div class="jp" data-kt-ja data-kt-s="alt${i}">${ruby(a.parts)}</div><div>${esc(a.en)}</div><div class="when">${esc(a.when)}</div></div><button class="ghost icon" data-say="alt" data-i="${i}" aria-label="Listen">🔊</button></div></div>`).join('')}` : ''}
     <h2>Ask about it</h2>
     <form class="row" id="askF" style="margin-top:0"><input type="text" id="ask" placeholder="What if I'm talking to my boss?" style="flex:1;min-width:180px"><button>Ask</button></form>
-  </div>`;
+  </div><script type="application/json" id="ktData"><\/script>`;
+  // For Kotoba Manga (pop-up dictionary + ＋ Anki on the Japanese above): the sentences, English and breakdown.
+  $('#ktData').textContent = JSON.stringify({
+    scene: r.scene || cur.scene || '',
+    best: { text: plain(b.parts), en: b.en || '', breakdown: { translation: b.en || '', literal: r.literal || '', nuance: r.nuance || '', chunks: (r.chunks || []).map(c => ({ chunk: c.jp, meaning: c.meaning || '', explanation: c.note || '' })) } },
+    alts: (r.alts || []).map(a => ({ text: plain(a.parts), en: a.en || '' })),
+  });
 }
 
 function renderHist() {
@@ -193,18 +211,30 @@ function renderHist() {
 // ---------- audio ----------
 function textFor(btn) {
   const r = cur?.res; if (!r) return '';
-  return btn.dataset.say === 'alt' ? plain(r.alts?.[+btn.dataset.i]?.parts) : plain(r.best?.parts);
+  return btn.dataset.say === 'alt' ? spoken(r.alts?.[+btn.dataset.i]?.parts) : spoken(r.best?.parts);
 }
 function systemSpeak(text, rate) {
   if (!('speechSynthesis' in window)) { status('No voice on this device', 'err'); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP'; u.rate = rate;
-  const vs = speechSynthesis.getVoices(), v = vs.find(v => /^ja/i.test(v.lang));
+  const vs = speechSynthesis.getVoices(), v = jaVoices().find(v => v.voiceURI === S.sysVoice) || jaVoices()[0];
   if (v) u.voice = v; else if (vs.length) status('No Japanese voice on this device', 'err');
   u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') status('Voice failed: ' + e.error, 'err'); };
   speechSynthesis.speak(u);
 }
+// Japanese voices, best first: Premium / Enhanced / Siri sound far less robotic than the basic ones
+function jaVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  const score = v => (/premium/i.test(v.name) ? 3 : /enhanced|siri|natural|neural/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  return speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+}
+function fillVoices() {
+  const sel = $('#sSysVoice'); if (!sel) return;
+  sel.innerHTML = '<option value="">Best available</option>' + jaVoices().map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join('');
+  sel.value = jaVoices().some(v => v.voiceURI === S.sysVoice) ? S.sysVoice : '';
+}
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
 // iPhone/iPad only let the computer voice start inside a tap. Speaking a silent line during the tap
 // unlocks it, so the fallback still plays if the Claude voice fails a moment later.
 function unlockSystemVoice() {
@@ -261,15 +291,16 @@ async function teach(followup) {
     S.hist = S.hist.slice(0, 50); save();
     render(); renderHist();
     status('Ready');
-    if (S.autoSpeak) speak(plain(res.best.parts));
+    if (S.autoSpeak) speak(spoken(res.best.parts));
   } catch (e) { status(errText(e), 'err'); }
   finally { busy = false; $('#send').disabled = false; }
 }
 
 // ---------- mic ----------
-function micStart() {
-  if (!dict) { status('Mic works on claude.ai in Chrome or the Claude app. Type instead.'); $('#say').focus(); return; }
-  base = $('#say').value.trim(); finals = ''; wantSend = false;
+const box = () => target === 'scene' ? $('#scene') : $('#say');
+function micStart(where) {
+  if (!dict) { status('Mic works on claude.ai in Chrome or the Claude app. Type instead.'); (where === 'scene' ? $('#scene') : $('#say')).focus(); return; }
+  target = where; base = box().value.trim(); finals = ''; wantSend = false;
   if (tts) try { tts.stop(); } catch {}
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   dict.start().catch(e => {
@@ -278,23 +309,26 @@ function micStart() {
   });
 }
 async function micStop(send) {
-  wantSend = send;
+  wantSend = send && target === 'say';
   try { await dict.stop(); } catch {}
   if (!listening && wantSend) { wantSend = false; if ($('#say').value.trim()) teach(); }
 }
-function micToggle() { listening ? micStop(S.sendOnStop) : micStart(); }
+// main key / 🎙 = what to say; scene key / small 🎙 = add to the scene. Either key stops the mic.
+function micToggle(where) { listening ? micStop(S.sendOnStop) : micStart(where); }
 const joinTxt = (...a) => a.map(s => s.trim()).filter(Boolean).join(' ');
+function setText(v) { const b = box(); b.value = v; if (target === 'scene') { S.scene = v; save(); } }
 
 function hookDict() {
-  dict.onPartial(({ text }) => { $('#say').value = joinTxt(base, finals, text); });
-  dict.onFinal(({ text }) => { finals = joinTxt(finals, text); $('#say').value = joinTxt(base, finals); });
+  dict.onPartial(({ text }) => setText(joinTxt(base, finals, text)));
+  dict.onFinal(({ text }) => { finals = joinTxt(finals, text); setText(joinTxt(base, finals)); });
   dict.onState(({ state, reason }) => {
     listening = state === 'listening';
-    $('#mic').classList.toggle('rec', listening);
+    $('#mic').classList.toggle('rec', listening && target === 'say');
+    $('#sceneMic').classList.toggle('rec', listening && target === 'scene');
     $('#mic').setAttribute('aria-label', listening ? 'Stop' : 'Talk');
-    if (listening) status('Listening… press ' + keyName(S.key) + ' to stop');
+    if (listening) status(target === 'scene' ? 'Adding to the scene… ' + keyName(S.sceneKey) + ' to stop' : 'Listening… ' + keyName(S.key) + ' to stop');
     else {
-      if (reason === 'viewer_stopped' && S.sendOnStop) wantSend = true;
+      if (reason === 'viewer_stopped' && S.sendOnStop && target === 'say') wantSend = true;
       status('Ready');
       if (wantSend) { wantSend = false; if ($('#say').value.trim()) teach(); }
     }
@@ -302,11 +336,14 @@ function hookDict() {
 }
 
 // ---------- settings ----------
-let capKey = false;
+let capKey = false; // false | 'key' | 'sceneKey'
 function applySettings() {
   document.body.className = 'furi-' + S.furi;
-  $('#keyBtn').textContent = capKey ? 'Press a key…' : keyName(S.key);
+  $('#keyBtn').textContent = capKey === 'key' ? 'Press a key…' : keyName(S.key);
+  $('#sceneKeyBtn').textContent = capKey === 'sceneKey' ? 'Press a key…' : keyName(S.sceneKey);
+  $('#sceneMic').title = 'Talk into the scene (' + keyName(S.sceneKey) + ')';
   $('#sFuri').value = S.furi; $('#sVoice').value = S.voice; $('#sRate').value = S.rate; $('#rateV').textContent = (+S.rate).toFixed(2) + '×';
+  if (document.activeElement !== $('#sNames')) $('#sNames').value = S.names || '';
   $('#sAuto').checked = S.autoSpeak; $('#sSend').checked = S.sendOnStop;
   for (const b of document.querySelectorAll('#regs button')) b.setAttribute('aria-pressed', b.dataset.r === S.reg);
   $('#mic').title = 'Talk (' + keyName(S.key) + ')';
@@ -316,7 +353,8 @@ function applySettings() {
 $('#scene').value = S.scene;
 $('#scene').addEventListener('input', e => { S.scene = e.target.value; save(); });
 $('#regs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.reg = b.dataset.r; save(); applySettings(); });
-$('#mic').addEventListener('click', micToggle);
+$('#mic').addEventListener('click', () => micToggle('say'));
+$('#sceneMic').addEventListener('click', () => micToggle('scene'));
 $('#send').addEventListener('click', () => { if (listening) micStop(true); else teach(); });
 $('#say').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); teach(); } });
 $('#out').addEventListener('click', e => {
@@ -332,25 +370,28 @@ $('#hist').addEventListener('click', e => {
 });
 
 const dlg = $('#dlgSet');
-$('#setBtn').addEventListener('click', () => { applySettings(); dlg.showModal(); });
+$('#setBtn').addEventListener('click', () => { fillVoices(); applySettings(); dlg.showModal(); });
 dlg.querySelector('.dlg-x').addEventListener('click', () => dlg.close());
 dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close(); } });
 dlg.addEventListener('close', () => { capKey = false; applySettings(); });
-$('#keyBtn').addEventListener('click', () => { capKey = true; applySettings(); });
+for (const b of document.querySelectorAll('[data-cap]')) b.addEventListener('click', () => { capKey = b.dataset.cap; applySettings(); });
 $('#sFuri').addEventListener('change', e => { S.furi = e.target.value; save(); applySettings(); });
 $('#sVoice').addEventListener('change', e => { S.voice = e.target.value; save(); });
+$('#sSysVoice').addEventListener('change', e => { S.sysVoice = e.target.value; S.voice = 'system'; save(); applySettings(); systemSpeak('こんにちは、よろしくお願いします。', S.rate); });
 $('#sRate').addEventListener('input', e => { S.rate = +e.target.value; save(); applySettings(); });
 $('#sAuto').addEventListener('change', e => { S.autoSpeak = e.target.checked; save(); });
 $('#sSend').addEventListener('change', e => { S.sendOnStop = e.target.checked; save(); });
+$('#sNames').addEventListener('input', e => { S.names = e.target.value; save(); });
 
 window.addEventListener('keydown', e => {
   if (capKey) {
     e.preventDefault(); e.stopPropagation();
-    if (e.code !== 'Escape' && !/^(Shift|Control|Alt|Meta)/.test(e.code)) S.key = e.code;
+    const other = capKey === 'key' ? 'sceneKey' : 'key';
+    if (e.code !== 'Escape' && !/^(Shift|Control|Alt|Meta)/.test(e.code)) { if (S[other] === e.code) S[other] = S[capKey]; S[capKey] = e.code; }
     capKey = false; save(); applySettings(); return;
   }
-  if (e.code === S.key && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !dlg.open) {
-    e.preventDefault(); micToggle(); return;
+  if ((e.code === S.key || e.code === S.sceneKey) && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !dlg.open) {
+    e.preventDefault(); micToggle(e.code === S.key ? 'say' : 'scene'); return;
   }
   if (e.key === 'Escape' && listening) { e.preventDefault(); micStop(false); }
 }, true);

@@ -10,12 +10,21 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 
 - **Scene**: e.g. "Valorant match, my teammate". Kept until you change it. You can also just say the scene in the same breath: "in a Valorant match, how would I say there's a guy behind you".
 - **Auto / Casual / Polite / Keigo**: how polite the answer should be (Auto = what fits the scene).
-- **Talk**: 🎙 or the mic key (default `` ` ``, change it in ⚙). Press again to stop; it sends by itself. Esc stops without sending. Or type and press Enter.
+- **Talk**: 🎙 or the mic key (default `` ` ``, change it in ⚙); `\` / the small 🎙 by Scene talks into the Scene. Press again to stop; it sends by itself. Esc stops without sending. Or type and press Enter.
 - **Answer**: the Japanese with furigana, read aloud by itself (🔊 again, 🐢 slow, Copy), why it's said that way, breakdown (chunk / meaning / short note, Kotoba Mine style), literal + feel, 1–2 other ways with their own 🔊.
 - **Ask about it**: follow-up on the current answer ("what if it's a stranger in ranked?"), sent with the earlier answer as context.
 - **Earlier**: your last 50 answers, saved in this browser; click one to reopen it (no new request).
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
+
+## 0.2.0 — scene mic key, voice reads the furigana, names list, Kotoba Manga dictionary
+
+- **Two mic keys**: `` ` `` (what to say, sends when you stop) and `\` (adds what you say to the Scene, sends nothing). Small 🎙 by Scene does the same. Both keys change in ⚙; picking a key the other one uses swaps them.
+- **Voice reads the furigana**: 🔊 / auto-read speak the readings shown (すいのそら), so the voice can't misread kanji (it said みず for 水 before).
+- **Names & titles** (⚙): one per line, e.g. `終ノ空 = Tsui no Sora (visual novel)`; sent with every request so they're always spelled right. Claude is also told the mic garbles romaji names, to match them to real titles and say when it isn't sure.
+- **Computer voice** picker (⚙): your Mac's Japanese voices, best first. Download Kyoko (Premium) / Otoya (Enhanced): System Settings → Accessibility → Spoken Content → System voice → Manage Voices → Japanese.
+- **Pop-up dictionary + ＋ Anki** come from Kotoba Manga 1.15 (hover any word in the sentence, the other ways or the breakdown). The page marks its Japanese `[data-kt-ja]` and keeps sentence/English/breakdown in `#ktData` for it.
+- Tested: `test/run.js` (scene key, key swap, spoken kana, Kotoba Manga hooks) and `kotoba-manga/test/tutor.js`.
 
 ## 0.1.1 — 🔊 on phones
 
@@ -30,4 +39,4 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - Tested (`node kotoba-tutor/test/run.js`) with a stub Claude: mic key → text → answer, furigana, breakdown, alternatives, auto-read + slow, follow-up context, history, settings, reload, no sideways spill at 420/720 px, light + dark, and the no-Claude message.
 - Not tested yet: real Claude answers, the real mic and the Claude voice speaking Japanese (only work on claude.ai).
 - Mic key only works while the page has focus. A Mac-wide hotkey needs the page installed as a desktop app from the Claude app; next step.
-- Not yet: pop-up dictionary and Add to Anki (plan: reuse Kotoba Manga inside this page).
+- Pop-up dictionary and Add to Anki: done in 0.2.0 via Kotoba Manga.

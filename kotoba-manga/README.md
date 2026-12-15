@@ -131,6 +131,12 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Kotoba Tutor: dictionary + Anki, 1.15.0
+
+- Hover any word of Japanese in **Kotoba Tutor** (the claude.ai speaking tutor, `kotoba-tutor/`) → the Kotoba Mine dictionary card (pitch, 🔊, Known / Learning), with **＋ Anki**: a Kotoba Mine word card whose sentence, English and breakdown are the tutor's own (source "Kotoba Tutor · scene"). No sentence audio or picture on these cards yet.
+- `tutor.js` runs in every frame (the tutor is a sandboxed frame on claude.ai) but does nothing unless the page is the tutor (`<meta name="kotoba-tutor">`). It never changes the tutor page; it draws its highlight and card in its own layer, and loads the card code into that frame only (`mm-tutor-libs`). Scrolling, Esc or a click elsewhere closes the card.
+- Test: `node kotoba-manga/test/tutor.js` (tutor in an opaque-origin sandboxed frame, stub Claude, mock AnkiConnect). Not tested on the real claude.ai page.
+
 ## Cards always carry the AI breakdown, 1.14.1
 
 Every card (YouTube Q, Mine Card, Queue Make all cards, Game window cards) now gets the line's AI breakdown first, even if you never pressed B on that line. If the AI can't make it (Kotoba Mine's AI companion not connected), a box asks: **Unable to create the AI breakdown** with the reason, then **Make the card anyway** (Enter; the card gets Google's word-by-word breakdown) or **Cancel** (Esc; no card). Make all cards asks once for the whole batch; Cancel stops it and the rest stay queued. The breakdown panel also shows why the AI failed when it fell back to Google.
@@ -223,6 +229,6 @@ Japanese subtitles you can mine, right on YouTube (his ask: mine YouTube videos 
 
 ## Files
 `extension/` (manifest, background.js, offscreen.js/html, content.js, overlay.css, card.css from Kotoba Everywhere, popup, lib/, dict/),
-`watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by content.js and watch.js),
+`watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by content.js, watch.js and tutor.js), `tutor.js` (Kotoba Tutor frames),
 `test/run.js` (Playwright end-to-end with a tiny fake model; real model checked only for file names and inputs),
 `test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 34 checks), `yt.js` + `yt-hook.js` + `test/youtube.js` (YouTube subtitles), `test/env.js` (paths, fake model server).

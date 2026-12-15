@@ -49,6 +49,14 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     const tag = `${w}_${scheme}`;
     await p.screenshot({ path: T + `shot_empty_${tag}.png`, fullPage: true }); shots.push(T + `shot_empty_${tag}.png`);
 
+    await p.fill('#scene', 'Valorant match');
+    await p.keyboard.press('Backslash');                       // scene mic on
+    await p.waitForFunction(() => document.querySelector('#sceneMic').classList.contains('rec'));
+    ok(await p.inputValue('#scene') === "Valorant match there's a guy behind you", 'scene key adds what you say to the scene');
+    await p.keyboard.press('Backslash');                       // scene mic off: nothing sent
+    await p.waitForFunction(() => !document.querySelector('#sceneMic').classList.contains('rec'));
+    await p.waitForTimeout(300);
+    ok(await p.evaluate(() => window.__log.sample.length) === 0, 'stopping the scene mic sends nothing');
     await p.fill('#scene', 'Valorant match, my teammate');
     await p.click('#regs [data-r=casual]');
     await p.keyboard.press('Backquote');                       // mic on
@@ -63,7 +71,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(await p.$$eval('.ch', e => e.length) === 3, 'breakdown has 3 chunks');
     ok(await p.$$eval('.alt', e => e.length) === 2, 'two other ways');
     await p.waitForFunction(() => window.__log.spoken.length === 1);
-    ok(await p.evaluate(() => window.__log.spoken[0][0]) === '後ろ！一人いる！', 'answer read aloud by itself');
+    ok(await p.evaluate(() => window.__log.spoken[0][0]) === 'うしろ！ひとりいる！', 'answer read aloud by its furigana (kana)');
     await p.click('[data-slow="1"]');
     ok(await p.evaluate(() => window.__log.spoken[1][1]) === 0.75, 'slow button plays at 0.75×');
     await p.screenshot({ path: T + `shot_answer_${tag}.png`, fullPage: true }); shots.push(T + `shot_answer_${tag}.png`);
@@ -79,6 +87,9 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(await p.$eval('rt', e => getComputedStyle(e).display) === 'none', 'furigana off hides readings');
     await p.click('#keyBtn'); await p.keyboard.press('KeyM');
     ok(await p.$eval('#keyBtn', e => e.textContent) === 'M', 'mic key can be changed');
+    await p.click('#sceneKeyBtn'); await p.keyboard.press('KeyM');
+    ok(await p.$eval('#sceneKeyBtn', e => e.textContent) === 'M' && await p.$eval('#keyBtn', e => e.textContent) === '\\', 'picking the other key swaps them');
+    ok(await p.$eval('#bestJp', e => e.hasAttribute('data-kt-ja')) && JSON.parse(await p.textContent('#ktData')).best.breakdown.chunks.length === 3, 'Japanese marked + data for Kotoba Manga');
     await p.screenshot({ path: T + `shot_settings_${tag}.png` }); shots.push(T + `shot_settings_${tag}.png`);
     await p.mouse.click(5, 5);
     ok(!(await p.$eval('#dlgSet', d => d.open)), 'outside click closes settings');
@@ -99,7 +110,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.waitForSelector('#bestJp ruby');
     await p.evaluate(() => window.__sys.length = 0);
     await p.click('[data-say=best]:not([data-slow])');
-    await p.waitForFunction(() => window.__sys.some(x => x[0] === '後ろ！一人いる！'));
+    await p.waitForFunction(() => window.__sys.some(x => x[0] === 'うしろ！ひとりいる！'));
     const sys = await p.evaluate(() => window.__sys);
     ok(sys[0][1] === 0 && sys.at(-1)[2] === 'ja-JP', 'tap unlocks the device voice first, then plays the line in Japanese');
     ok(/device voice/.test(await p.textContent('#status')), 'status says it fell back to the device voice');
