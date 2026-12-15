@@ -22,7 +22,11 @@ const stub = `(() => {
   const log = window.__log = { sample: [], spoken: [], dict: [] };
   let st = () => {}, fin = () => {}, part = () => {};
   const sample = async () => ({ text: '' });
-  sample.json = async (msgs) => { log.sample.push(msgs); await new Promise(r => setTimeout(r, 150)); return msgs.length > 1 ? ${JSON.stringify(FOLLOW)} : ${JSON.stringify(ANSWER)}; };
+  sample.json = async (msgs, opts) => { log.sample.push(msgs); (log.tiers = log.tiers || []).push(opts && opts.modelTier);
+    const detail = /A quick draft/.test(msgs[0].content);
+    await new Promise(r => setTimeout(r, detail ? 900 : 150));
+    if (msgs.length > 1) return ${JSON.stringify(FOLLOW)};
+    return detail ? ${JSON.stringify(ANSWER)} : { scene: ${JSON.stringify(ANSWER.scene)}, best: ${JSON.stringify(ANSWER.best)} }; };
   const dictation = {
     start: async () => { log.dict.push('start'); setTimeout(() => { st({ state: 'listening' }); part({ text: 'there\\'s a guy' }); fin({ text: "there's a guy behind you" }); }, 50); },
     stop: async () => { log.dict.push('stop'); st({ state: 'idle', reason: 'stopped' }); },
@@ -65,6 +69,13 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     ok(await p.inputValue('#say') === "there's a guy behind you", 'dictation text lands in the box');
     await p.keyboard.press('Backquote');                       // mic off → sends
     await p.waitForSelector('#bestJp ruby');
+    ok(await p.$('#pendingRow') !== null, 'sentence shows first, breakdown still coming');
+    await p.screenshot({ path: T + `shot_pending_${tag}.png` }); shots.push(T + `shot_pending_${tag}.png`);
+    await p.waitForFunction(() => window.__log.spoken.length === 1);
+    ok(true, 'and it is spoken before the breakdown arrives');
+    await p.waitForSelector('.ch');
+    ok(await p.$('#pendingRow') === null && /Ready/.test(await p.textContent('#status')), 'breakdown fills in, same sentence (no refine)');
+    ok(JSON.stringify(await p.evaluate(() => window.__log.tiers)) === '["quick","default"]', 'Balanced: quick model for the sentence, default for details');
     const prompt = await p.evaluate(() => window.__log.sample[0][0].content);
     ok(/Valorant match, my teammate/.test(prompt) && /casual speech/.test(prompt) && /guy behind you/.test(prompt), 'prompt carries scene, politeness and the line');
     ok(await p.$eval('#bestJp', e => e.querySelector('rt').textContent) === 'うし', 'furigana on 後');
@@ -80,7 +91,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails
     await p.fill('#ask', 'what if it is a stranger in ranked?');
     await p.click('#askF button');
     await p.waitForFunction(() => /ろにいます/.test(document.querySelector('#bestJp').textContent));
-    ok(await p.evaluate(() => window.__log.sample[1].length) === 3, 'follow-up sends the earlier answer as context');
+    ok(await p.evaluate(() => window.__log.sample[2].length) === 3, 'follow-up sends the earlier answer as context');
     ok(await p.$$eval('#hist .h', e => e.length) === 2, 'history has both');
 
     await p.click('#setBtn');
