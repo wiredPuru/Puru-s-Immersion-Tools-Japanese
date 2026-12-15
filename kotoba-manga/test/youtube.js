@@ -215,6 +215,22 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.mouse.move(5, 5); await sleep(500);
   ok(!(await yt.evaluate(() => document.querySelector('video').paused)), 'video plays on when you move away');
 
+  // hotkeys off on this site (popup / 字 menu): D is YouTube's again, our line stays; back on → D works
+  const host = await yt.evaluate(() => location.hostname);
+  await setYt({ offSites: [host] }); await sleep(500);
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.play(); }); await sleep(300);
+  await yt.keyboard.press('d'); await sleep(500);
+  ok(/先輩/.test(await line()), 'hotkeys off on this site: D does nothing of ours', await line());
+  await yt.evaluate(() => document.querySelector('.kmg-yt-btn').click()); await sleep(400);
+  const skRow = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key="siteKeys"]'); return r ? { text: r.innerText, on: r.querySelector('input').checked } : null; });
+  ok(skRow && /hotkeys on YouTube/.test(skRow.text) && skRow.on === false, '字 menu shows the switch, off', JSON.stringify(skRow));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key="siteKeys"] input').click()); await sleep(600);
+  ok(!(await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.offSites)).length, 'switching it on removes the site from the list');
+  await yt.keyboard.press('Escape'); await sleep(200);
+  { const pp = await ctx.newPage(); await pp.setViewportSize({ width: 380, height: 420 }); await pp.goto(`chrome-extension://${KMG_ID}/popup.html`); await sleep(600);
+    await pp.evaluate(() => { document.getElementById('siteHost').textContent = 'www.youtube.com'; document.getElementById('siteRow').hidden = false; });
+    await pp.screenshot({ path: T + 'shot_popup_sitekeys.png' }); await pp.close(); }
+
   // D / A / S
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.play(); }); await sleep(300);
   await yt.keyboard.press('d'); await sleep(500);

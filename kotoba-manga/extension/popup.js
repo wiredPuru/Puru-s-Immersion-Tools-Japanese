@@ -29,6 +29,18 @@ async function init() {
   $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
   if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
   drawKeys();
+  // hotkeys off on a site (they can clash with the site's own keys); the list below lets you turn them back on
+  const setOff = async (host, on) => { const l = (S.offSites || []).filter(x => x !== host); if (!on) l.push(host); S.offSites = l; await save({ offSites: l }); offList(); if (host === $('siteHost').textContent) $('siteKeys').checked = on; };
+  const offList = () => { const box = $('offList'); box.textContent = ''; const l = S.offSites || [];
+    if (l.length) { const h = document.createElement('p'); h.className = 'hint'; h.textContent = 'Hotkeys off on:'; box.appendChild(h); }
+    for (const host of l) { const r = document.createElement('div'); r.className = 'offsite'; const s = document.createElement('span'); s.textContent = host; const b = document.createElement('button'); b.textContent = 'Turn on'; b.onclick = () => setOff(host, true); r.append(s, b); box.appendChild(r); } };
+  offList();
+  chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
+    let host = ''; try { const u = new URL(t && t.url || ''); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch {}
+    if (!host || document.body.classList.contains('full')) return;
+    $('siteHost').textContent = host; $('siteKeys').checked = !(S.offSites || []).includes(host); $('siteRow').hidden = false;
+    $('siteKeys').onchange = () => setOff(host, $('siteKeys').checked);
+  }).catch(() => {});
   const bdShow = () => document.querySelectorAll('[data-bd]').forEach(d => { d.hidden = ![$('bdBy').value, $('bdFallback').value].includes(d.dataset.bd); });
   $('bdBy').addEventListener('change', bdShow); $('bdFallback').addEventListener('change', bdShow); bdShow();
   document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {

@@ -1554,9 +1554,10 @@
     if (h.s.isConnected && Card && Card.open) openCard(h);
     prepAll(loading);
   }
-  globalThis.__kmgYtOwns = e => !dead && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbgenpw]$/i.test(e.key)) || (e.shiftKey && /^[xj]$/i.test(e.key)) || (!e.shiftKey && /^[\[\]]$/.test(e.key)) || (!e.shiftKey && MARK_KEYS[e.key.toLowerCase()] && !!hoveredWord()));
+  globalThis.__kmgYtOwns = e => !dead && !KMSiteKeys.off() && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbgenpw]$/i.test(e.key)) || (e.shiftKey && /^[xj]$/i.test(e.key)) || (!e.shiftKey && /^[\[\]]$/.test(e.key)) || (!e.shiftKey && MARK_KEYS[e.key.toLowerCase()] && !!hoveredWord()));
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (KMSiteKeys.off() && e.key !== 'Escape') return; // hotkeys off on YouTube (字 menu / popup): only Esc closes our panels
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     const k = e.key.toLowerCase(), v = Y.video; let fn = null;
@@ -1616,6 +1617,7 @@
     ['ytRunGap', 'Play in a row: pause between (s)', 'num', [0, 10, 0.5]],
     ['ytRunRepeat', 'Play in a row: times per line', 'num', [1, 5, 1]],
     ['ytRunLoop', 'Play in a row: start over at the end', 'sw'],
+    ['siteKeys', 'Kotoba Manga hotkeys on YouTube', 'sitekeys'],
     ['sec', 'Line timing'],
     ['ytShift', 'Subtitles on this video ( [ / ] )', 'shift'],
     ['ytStartPad', 'Lines start earlier by (s)', 'num', [-1, 2, 0.1]],
@@ -1641,6 +1643,8 @@
   ];
   // leaving "Same as Kotoba Mine": your own values start from Kotoba Mine's
   const ownFromKM = () => { const lk = look(); return { ytSize: Math.round(lk.size), ytBottom: Math.round(lk.bottom), ytShadow: Math.round(lk.shadow), ytBox: Math.round(lk.box), ytEnSize: Math.round(lk.enSize), ytMatchKM: false }; };
+  // hotkeys on / off for this site (settings.offSites, also in the popup)
+  function setSiteKeys(on) { const h = location.hostname; return chrome.storage.sync.get('settings').then(({ settings = {} }) => { const l = (settings.offSites || []).filter(x => x !== h); if (!on) l.push(h); return chrome.storage.sync.set({ settings: { ...settings, offSites: l } }); }).then(() => say('Kotoba Manga hotkeys ' + (on ? 'on' : 'off') + ' on this site', 1800)).catch(() => {}); }
   function setS(patch) { return chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ...patch } })).catch(() => {}); }
   function buildMenu() {
     const keep = menu.scrollTop; menu.textContent = '';
@@ -1650,7 +1654,8 @@
     for (const [key, label, kind] of MENU) {
       if (key === 'sec') { menu.appendChild(el('div', 'sec', label)); continue; }
       const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
-      if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
+      if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: Q, A, D, S, K… stay YouTube\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
+      else if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
       else if (kind === 'size') {
         // Size % / Height %: show Kotoba Mine's value while "Same as Kotoba Mine" is on; a change switches to your own values
         const lim = { ytSize: [50, 250, 10], ytEnSize: [40, 150, 5], ytBottom: [0, 85, 1] }[key], prop = { ytSize: 'size', ytEnSize: 'enSize', ytBottom: 'bottom' }[key];

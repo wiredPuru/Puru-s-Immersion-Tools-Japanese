@@ -13,7 +13,7 @@ const DEFAULTS = {
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
   ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
-  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
+  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   keys: {
     draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
     undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },

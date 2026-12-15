@@ -131,6 +131,10 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## Hotkeys off on a site, 1.14.0
+
+His ask: turn Kotoba Manga off for a site, because hotkeys can clash with the site's own. Popup: "Hotkeys on <site>" switch under the buttons (the HOTKEYS section lists the sites where they're off, with Turn on). On YouTube the same switch is in the 字 menu. Off = none of Kotoba Manga's keys (drawing, game layer, YouTube Q/A/D/S/K/W…) are taken on that site, so the site's own keys work; buttons, menus and the subtitles still work, and Esc still closes our panels. `settings.offSites` (hostnames), read by `lib/sitekeys.js` (`KMSiteKeys.off()`, first content script). Test: `test/youtube.js`.
+
 ## Per-line timing in the breakdown, 1.13.1
 
 His ask: line timing per sentence in the breakdown ("-0.2 earlier or later"). Under ▶ Replay: Start −/+ and End −/+ (0.1 s steps, up to ±3 s) and Reset, for that line only; it plays again after a change. Saved per video (storage.local `ytLineFix` {vid: {line: [start, end]}}), applied on top of the whole-video shift; used for playing the line, card audio, the subtitle and the transcript time. D / A / S now cancel a line that was playing once (so they never stop at its old end). Test: `test/youtube.js`.

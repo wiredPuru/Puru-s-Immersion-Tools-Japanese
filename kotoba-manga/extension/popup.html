@@ -27,6 +27,9 @@
   .ct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; } .ct-lab { flex: 1; min-width: 0; }
   .ct-deck { width: 150px; } .ct-hint { color: #8b8d99; font-size: 11px; } .ct-err { color: #ff8a8a; font-size: 12px; }
   .hint { color: #8b8d99; font-size: 11px; margin: 4px 0 0; }
+  label.site[hidden] { display: none; }
+  label.site { margin: 0 14px 8px; padding: 6px 10px; background: #1f2026; border: 1px solid #2c2d35; border-radius: 8px; } label.site span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .offsite { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 12px; } .offsite button { padding: 1px 8px; font-size: 12px; }
 </style></head>
 <body>
 <header><img src="icons/icon32.png" alt=""><b>Kotoba Manga</b><span id="ver"></span></header>
@@ -38,6 +41,7 @@
   <button data-cmd="clear">Clear this page</button>
   <button id="openWatch" class="wide">🎮 Game window (visual novels)</button>
 </div>
+<label class="row site" id="siteRow" hidden><span>Hotkeys on <b id="siteHost"></b></span><input type="checkbox" id="siteKeys"></label>
 <div class="cmdErr" id="cmdErr" hidden></div>
 <div class="status" id="status"><div>Checking…</div></div>
 
@@ -148,6 +152,7 @@
 <fieldset><legend>HOTKEYS</legend>
   <div class="keys" id="keys"></div>
   <p class="hint">Click a key, then press the new one. Esc leaves drawing; Delete removes the selected shape.</p>
+  <div id="offList"></div>
 </fieldset>
 
 <fieldset><legend>OCR AND MEMORY</legend>

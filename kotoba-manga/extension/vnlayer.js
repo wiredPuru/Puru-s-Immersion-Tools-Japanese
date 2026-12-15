@@ -238,7 +238,7 @@
 
   // ---------------- keys (only while the layer is on) ----------------
   addEventListener('keydown', e => {
-    if (!on || !line) return;
+    if (!on || !line || KMSiteKeys.off()) return;
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift' && overLast && overLast.s.matches(':hover') && !pinned) open(overLast); return; }
