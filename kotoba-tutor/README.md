@@ -17,6 +17,12 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.2.1 — Claude voice only for auto-read, furigana in the breakdown
+
+- Auto-read plays ONLY the Claude voice (his rule). If it can't play, it stays quiet; it never falls back to the computer voice, and the computer voice never plays on top of it. 🔊 taps fall back to the computer voice only where there is no Claude voice at all (e.g. some phones).
+- Breakdown chunks get furigana, taken from the sentence's own readings.
+- The tutor talks to Claude by itself; it does not need the Kotoba Mine companion artifact.
+
 ## 0.2.0 — scene mic key, voice reads the furigana, names list, Kotoba Manga dictionary
 
 - **Two mic keys**: `` ` `` (what to say, sends when you stop) and `\` (adds what you say to the Scene, sends nothing). Small 🎙 by Scene does the same. Both keys change in ⚙; picking a key the other one uses swaps them.
