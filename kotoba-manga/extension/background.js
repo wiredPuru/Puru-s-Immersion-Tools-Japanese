@@ -290,6 +290,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-anki-find': return go(km({ type: 'km-anki-find', word: msg.word }, 15000).catch(e => ({ error: e.message })));
     case 'mm-anki-open': return go(km({ type: 'km-anki-open', word: msg.word }, 15000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.40.1 or newer.' : e.message); }));
     case 'mm-anki': return go(km({ type: 'km-add-card', ...msg.card }, 180000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
+    case 'mm-tutor-libs': { // Kotoba Tutor frame (tutor.js): the dictionary card code, into that frame only
+      const files = [msg.need && msg.need[0] ? 'lib/japanese.js' : null, msg.need && msg.need[1] ? 'lib/card.js' : null].filter(Boolean);
+      if (!tab || !files.length) { reply({ ok: true }); return false; }
+      return go(chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [sender.frameId || 0] }, files }).then(() => ({ ok: true })));
+    }
     case 'mm-open-watch': return go(openWatch());
     case 'mm-km': { // Game window ↔ Kotoba Mine: card types, undo, open in Anki, reading fixes
       const ok = ['km-card-types', 'km-card-types-set', 'km-undo-card', 'km-open-note', 'km-fixes', 'km-fix-save'];
