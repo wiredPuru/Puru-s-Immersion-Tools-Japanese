@@ -20,6 +20,11 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Space keeps working after mining, 1.20.7 (his ask, 2026-12-16)
+
+- After clicking one of our buttons (Make all cards, tabs, toggles, the dictionary card), the keyboard focus stayed on that button inside our panel. The site's player never saw Space (and Space pressed our button again) until a transcript line was clicked. Now a click on our buttons hands the focus back to the page, and Space while the focus is still in our panel plays / pauses the video itself.
+- Test: youtube.js. Not tried on real YouTube / bettermelon.
+
 ## Breakdown readings fix the card, names & sounds without AI, 1.20.6 (his asks, 2026-12-16)
 
 - Like Kotoba Mine: when the AI breakdown reads a word differently from the parser (its R: line, or a chunk read on its own; 何 なに → なん, names), that reading is fixed for the line BEFORE the card goes to Anki: the sentence furigana, the pitch and the breakdown field on the card all use it. Works for YouTube / bettermelon, web page cards and the Game window (background `mm-anki` → `cardFixed`).
