@@ -650,6 +650,18 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
   ok(/Done: 2 cards made in \d+ s/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
+  // 1.20.7 (his ask): after clicking our buttons, Space still plays / pauses the video (focus goes back to the page)
+  await yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .tab[data-tab="queue"]'); b.focus(); b.click(); });
+  await sleep(200);
+  const foc = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; return r.activeElement ? r.activeElement.tagName : 'none'; });
+  ok(foc === 'none', 'a click on our tab gives the focus back to the page', foc);
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .tab[data-tab="queue"]').focus());
+  const sp0 = await yt.evaluate(() => document.querySelector('video').paused);
+  await yt.keyboard.press(' '); await sleep(400);
+  const sp1 = await yt.evaluate(() => document.querySelector('video').paused);
+  const foc2 = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; return r.activeElement ? r.activeElement.tagName : 'none'; });
+  ok(sp1 !== sp0 && foc2 === 'none', 'Space with the focus on our panel plays / pauses the video (and the next Space goes to the site)', JSON.stringify([sp0, sp1, foc2]));
+  await yt.evaluate(() => document.querySelector('video').pause());
   // 1.20.4 (his ask): a word in Recently made opens the dictionary card (Open in Anki ↗ / 🗑 there); click keeps it open
   await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(1200);
   const hk = await yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.pane.queue .hrow .hk'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: b.textContent }; });

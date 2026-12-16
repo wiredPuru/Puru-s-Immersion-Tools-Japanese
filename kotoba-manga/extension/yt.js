@@ -1929,12 +1929,32 @@
     prepAll(loading);
   }
   // keys: settings.keys (lib/hotkeys.js), Shift+letter by default, two combos each (popup › HOTKEYS)
+  // a click on our buttons / tabs / toggles leaves the focus on the page again, so the site's keys (Space, arrows) keep working
+  // (back to what had it before, usually the site's player, so its own keys work again)
+  let pageFocus = null;
+  document.addEventListener('focusin', e => { if (!e.composedPath().includes(host)) pageFocus = e.target; }, true);
+  function giveBackFocus() {
+    const a = root.activeElement; if (a && a.blur) a.blur();
+    const v = Y.video, to = pageFocus && pageFocus.isConnected && pageFocus !== document.body ? pageFocus : v && v.closest('media-player, #movie_player, [tabindex]');
+    if (to && to.focus) try { to.focus({ preventScroll: true }); } catch {}
+  }
+  root.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, summary, input[type=checkbox], select'); if (b && !(askEl.contains(b)) && !(b.tagName === 'SELECT')) setTimeout(giveBackFocus, 0); }, true);
   const MARK_IDS = { known: 'KNOWN', learning: 'LEARNING', unknown: 'UNKNOWN', ignore: 'IGNORED' };
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length) return;
-    if (KMSiteKeys.off() && e.key !== 'Escape') return; // hotkeys off on YouTube (字 menu / popup): only Esc closes our panels
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    // 1.20.7 (his ask: Space stopped working after mining): after you click one of our buttons the focus stays on it, so
+    // the site's player never sees Space (and Space would press our button again). Space = play / pause here instead.
+    // On bettermelon the player (Vidstack) only takes Space while it has the focus: a Space nobody handled (focus on the
+    // page itself) plays / pauses too. YouTube and the player handle theirs first and mark it handled.
+    const inHost = e.composedPath().includes(host), onPage = t === document.body || t === document.documentElement || t === document;
+    if (e.key === ' ' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && Y.video && (inHost || (onPage && !e.defaultPrevented))) {
+      e.preventDefault(); e.stopPropagation(); giveBackFocus();
+      if (Y.video.paused) Y.video.play().catch(() => {}); else Y.video.pause();
+      return;
+    }
+    if (KMSiteKeys.off() && e.key !== 'Escape') return; // hotkeys off on YouTube (字 menu / popup): only Esc closes our panels
     const k = e.key.toLowerCase(), v = Y.video, K = S.keys, is = id => KMKeys.match(e, K, id); let fn = null;
     const markId = Object.keys(MARK_IDS).find(is);
     if (is('card') && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.cancelled ? 'No card made' : r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
