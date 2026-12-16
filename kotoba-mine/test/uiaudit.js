@@ -74,6 +74,11 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1024, 600]];
     await v(() => { document.getElementById('statusPanel').hidden = true; document.getElementById('trackPanel').hidden = false; renderTrackChip(); });
     await page.waitForTimeout(300); note(tag + ' tracker panel', await audit('#trackPanel'));
     await v(() => { document.getElementById('trackPanel').hidden = true; S.settings.aiMode = 'off'; });
+    // 0.45.0 shadowing waveforms panel (on the video)
+    await v(() => { waveOpen(0); const pcm = new Float32Array(48000).map((_, k) => Math.sin(k / 9) * (k % 16000 < 11000 ? 0.5 : 0.01)); S.wave.nat = Wave.analyse(pcm, 24000); S.wave.you = Wave.analyse(pcm.slice(0, 40000), 24000); waveDraw(); });
+    await page.waitForTimeout(150); note(tag + ' wave panel', await audit('#wavePanel'));
+    await page.locator('#wavePanel').screenshot({ path: out + `shot_wave_${W}.png` });
+    await v(() => waveClose());
     // Subs ▾ menu
     await page.click('#btnSubs').catch(() => {}); await page.waitForTimeout(200);
     note(tag + ' Subs menu', await audit('#subMenu')); await v(() => { document.getElementById('subMenu').hidden = true; });

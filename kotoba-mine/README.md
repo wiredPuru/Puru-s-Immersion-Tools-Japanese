@@ -393,6 +393,15 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.45.0 — See your shadowing: waveforms of the line and of you
+His ask: hear the native line and himself back and forth, and see how the waves differ.
+- **Shadowing (H) with recording** now opens a panel (top right of the video) while it waits for you: the line's waveform (gold, read from the episode audio) on top, yours (pink) under it after you speak. Both start where the voice starts (silence trimmed) and share one time scale, so you can see where your loud parts, pauses and length differ. Each voice is scaled to its own loudest part, so a quieter mic doesn't count against you. Under it: "2.2 s vs 2.6 s · you slower".
+- After your try it plays **the line, then you, again and again** (a white line moves across the wave that's playing) until you press Space. **▶ Native** / **▶ You** play only that one on repeat, **⇄ Both** goes back and forth, **↻ Again** records another try. The pick is remembered.
+- Settings → Player: "Shadowing: show the waveforms" (on) and "Shadowing: after my try, play" (the line then me / only me / only the line). Off = the old playback of you on repeat. With "go to the next line: by itself", you see the waves and it plays you once, then moves on.
+- Waveforms, not pitch: they show loudness over time (rhythm, pauses, stressed parts, length). Background music in the episode shows up in the native wave.
+- `js/wave.js` (`Wave.analyse` / `draw` / `play`), panel `#wavePanel`, `waveOpen` / `waveLoop` / `wavePlay` in player.js.
+- Test: `node test/run-tests.js shadowwave` (fake mic plays `pitch_you.wav`; screens `shot_wave_rec.png`, `shot_wave_nat.png`, `shot_wave_you.png`); the panel is in `uiaudit.js` at all 4 sizes. Not tested with real anime audio or a real mic.
+
 ## 0.44.0 — Parts & pattern load only when you open them
 He found breakdowns still slow. Timing the extension's own steps (fake Claude answering in 0.3 s) showed about 4 ms of overhead: the wait is Claude writing the answer, which grows with its length. So the breakdown now only names a grammar chunk's pattern (#4, a few characters), and its Parts + Pattern are asked when you open **Parts & pattern: …** under the chunk (`AI.deep` → `deepPrompt`, Speed's breakdown model). The answer is kept with the breakdown (`bdCache`) and shows both toggles open; opening it again asks nothing. Cards: an unopened pattern is named on the card; once opened, Parts + Pattern go on cards too (`Forms.deep(..., card)`). `km-deep` does the same for Kotoba Manga. 0.43 breakdowns (with #4–#6 already in them) still show as they were.
 Test: `node test/run-tests.js quickbd` (screens `shot_grammar_closed.png`, `shot_grammar_loading.png`, `shot_grammar_open.png`).
