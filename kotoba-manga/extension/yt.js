@@ -808,7 +808,7 @@
 
   // ---------- cards (through Kotoba Mine) ----------
   const forced = new Set();
-  const plainWords = ws => (ws || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: false }));
+  const plainWords = ws => (ws || []).map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: !!x.fix }));
   // every card carries the line's AI breakdown (his rule). No AI breakdown (AI not connected, error, only Google word by word):
   // ask before making the card; in a batch ask once, and "make them anyway" covers the rest
   async function cardBd(i, job) {
@@ -837,11 +837,24 @@
   }
   // one AI breakdown request per line; a batch asks for the next lines ahead of time (prefetchBd), so cards don't wait one by one
   const BD_LIMIT = 90;
+  // 1.20.6 (his ask): a breakdown that reads a word differently fixes that word in the line, the transcript and the card
+  const rfDone = new Set();
+  async function fixReadings(i) {
+    const bd = Y.bd.get(i), c = Y.cues[i];
+    if (!bd || !c || bd.source === 'google' || rfDone.has(c.text)) return;
+    rfDone.add(c.text);
+    const r = await send({ type: 'mm-readfix', text: c.text, bd });
+    if (r.error || !r.words || !Object.keys(r.fixes || {}).length || !Y.cues[i] || Y.cues[i].text !== c.text) return;
+    Y.words.set(i, r.words); Y.pitch.delete(i);
+    if (S.ytPitch !== 'off') await pitchFor(i).catch(() => {});
+    const row = txRowsEl && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (row) row.replaceWith(txRow(i));
+    if (Y.cur === i) render();
+  }
   function bdAsk(i) {
     if (Y.bdP.has(i)) return Y.bdP.get(i);
     const txt = k => (Y.cues[k] ? Y.cues[k].text : null), line = Y.cues[i] && Y.cues[i].text;
     const p = send({ type: 'mm-breakdown', sentence: line, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) }).then(r => {
-      if (!r.error && (r.translation || (r.chunks && r.chunks.length)) && Y.cues[i] && Y.cues[i].text === line) Y.bd.set(i, r);
+      if (!r.error && (r.translation || (r.chunks && r.chunks.length)) && Y.cues[i] && Y.cues[i].text === line) { Y.bd.set(i, r); fixReadings(i); }
       Y.bdP.delete(i); // a good answer now lives in Y.bd; a failed one is asked again next time
       return r;
     });
@@ -865,9 +878,10 @@
   function jobStep(job, step) { if (!job) return; job.step = step; job.stepAt = Date.now(); tickJob(); }
   async function addCard(h, cur, opt = {}) {
     const i = h.i; if (i < 0 || !Y.cues[i]) return { error: 'No line.' };
-    const ws = await wordsFor(i); if (!ws) return { error: 'No words.' };
+    let ws = await wordsFor(i); if (!ws) return { error: 'No words.' };
     jobStep(opt.job, 'bd');
     const B = await cardBd(i, opt.job); if (B.skipped) return { error: 'Skipped (it was stuck)', skipped: true }; if (B.cancel) return { error: 'Cancelled', cancelled: true };
+    if (B.bd) { await fixReadings(i); ws = Y.words.get(i) || ws; } // the right readings before it goes to Anki
     const w = h.w; cur = cur || { word: w.base || w.surface, reading: w.baseReading || '' };
     const target = ws.map((x, k) => x.content && (x.base || x.surface) === (w.base || w.surface) ? k : -1).filter(k => k >= 0);
     const ctx = async (from, to) => { const out = []; for (let k = from; k < to; k++) if (Y.cues[k]) { const x = await wordsFor(k); if (x && x.length) out.push(plainWords(x)); } return out; };
@@ -1006,6 +1020,7 @@
       if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdEl.textContent = ''; bdEl.append(x, bdTop(i), el('div', 'err', r.error || 'No breakdown.')); place(); return; }
       Y.bd.set(i, r);
     }
+    fixReadings(i);
     drawBd(i, x);
   }
   // the note, then the AI's Parts / Pattern toggles for a grammar chunk (1.17, his ask; lib/forms.js Forms.deep)
@@ -1055,9 +1070,12 @@
   function effSt(w, st) {
     if (!w || !w.content) return null;
     if (st === 'IGNORED') return 'IGNORED';
-    if (/感動詞|フィラー/.test(w.pos || '') || Y.noise.skip[w.base || w.surface] || Y.noise.skip[w.surface]) return 'IGNORED';
+    if (/感動詞|フィラー/.test(w.pos || '')) return 'IGNORED';
+    if (S.ytNoiseSkip !== false && st !== 'KNOWN' && st !== 'LEARNING' && (Y.noise.skip[w.base || w.surface] || Y.noise.skip[w.surface] || localNoise(w))) return 'IGNORED';
     return st || null;
   }
+  const localNoise = w => KMNoise.local(w); // lib/noise.js: names and sounds found without AI
+  const noiseOf = w => Y.noise.skip[w.base || w.surface] || Y.noise.skip[w.surface] || localNoise(w);
   const effList = i => { const ws = Y.words.get(i) || [], st = Y.stats.get(i) || []; return ws.map((w, k) => effSt(w, st[k])); };
   const noiseKey = () => 'yt:' + (Y.channel || Y.vid);
   async function prepAll(my) {
@@ -1088,17 +1106,18 @@
         if (S.ytPitch !== 'off') { const miss = Y.cues.findIndex((c, i) => Y.words.get(i) && !Y.pitch.has(i)); if (miss >= 0) await pitchFor(miss); }
         showStats(); txRefresh(); if (Y.cur >= 0) render();
         // 3. names / sound effects / fillers (AI through Kotoba Mine, once per word per channel)
-        if (S.ytNoiseAI !== false) await noiseAsk(my);
+        if (S.ytNoiseSkip !== false) await noiseAsk(my, S.ytNoiseAI === true);
       } while (Y.prepAgain && my === loading);
     } finally { Y.prepping = false; }
   }
-  async function noiseAsk(my) {
+  async function noiseAsk(my, useAI) {
     const key = noiseKey(), all = (await chrome.storage.local.get('ytNoise')).ytNoise || {};
     const saved = all[key] || { skip: {}, asked: [] };
     Y.noise = { skip: { ...saved.skip }, asked: saved.asked.slice() };
     const asked = new Set(Y.noise.asked), ask = new Map();
-    Y.cues.forEach((c, i) => { const ws = Y.words.get(i) || [], st = Y.stats.get(i) || []; ws.forEach((w, k) => { const b = w.base || w.surface; if (w.content && st[k] === 'NEW' && !asked.has(b) && !ask.has(b) && !/感動詞|フィラー/.test(w.pos || '')) ask.set(b, c.text); }); });
-    if (Object.keys(Y.noise.skip).length) { showStats(); txRefresh(); if (Y.cur >= 0) render(); }
+    Y.cues.forEach((c, i) => { const ws = Y.words.get(i) || [], st = Y.stats.get(i) || []; ws.forEach((w, k) => { const b = w.base || w.surface; if (w.content && st[k] === 'NEW' && !asked.has(b) && !ask.has(b) && !/感動詞|フィラー/.test(w.pos || '') && !localNoise(w)) ask.set(b, c.text); }); });
+    showStats(); txRefresh(); if (Y.cur >= 0) render(); // the free scan (and what the AI said before) shows at once
+    if (!useAI) return;
     if (!ask.size || Y.noiseFail && Date.now() - Y.noiseFail < 300000) return;
     Y.noiseBusy = true; showStats();
     try {
@@ -1223,7 +1242,7 @@
       if (e.key === 'Escape') { q.value = ''; Y.txQuery = ''; applyFilter(); q.blur(); }
       if (e.key === 'Enter') { const r = txRowsEl.querySelector('.r:not(.out)'); if (r) { r.scrollIntoView({ block: 'center' }); playLine(+r.dataset.i); } }
     });
-    const skip = el('input'); skip.type = 'checkbox'; skip.className = 'sk'; skip.checked = S.ytNoiseAI !== false; skip.onchange = () => setS({ ytNoiseAI: skip.checked });
+    const skip = el('input'); skip.type = 'checkbox'; skip.className = 'sk'; skip.checked = S.ytNoiseSkip !== false; skip.onchange = () => setS({ ytNoiseSkip: skip.checked });
     const test = el('input'); test.type = 'checkbox'; test.className = 'tst'; test.checked = !!S.ytLineTest; test.onchange = () => { S.ytLineTest = test.checked; setS({ ytLineTest: test.checked }); applyFilter(); };
     const testL = txOpt('Test myself', test, 'Test yourself: furigana hidden until you hover, and Check shows the English'); testL.classList.add('testw');
     const run = el('button', 'runbtn', '▶ Play in a row'); run.type = 'button'; run.title = 'Play the lines in this list one after another'; run.onclick = () => Y.run ? endRun() : startRun();
@@ -1234,7 +1253,7 @@
     om.append(lab('Pause between lines (s)', num('ytRunGap', 0, 10, 0.5)), lab('Play each line', num('ytRunRepeat', 1, 5, 1), 'time(s)'), txOpt('Start over at the end', lp));
     opts.appendChild(om);
     const runW = el('span', 'runw'); runW.append(run, opts);
-    tb.append(sel, q, txOpt('Skip names & sounds', skip, 'Names, sound effects and cries (found by AI) are not underlined and don\'t count'), testL, runW);
+    tb.append(sel, q, txOpt('Skip names & sounds', skip, 'Names, sound effects and cries are not underlined and don\'t count. Found without AI; turn on "Also ask AI" in the 字 menu for the rest.'), testL, runW);
     txNoteEl = el('div', 'fnote'); // (not 'fn': that's a function word)
     txRowsEl = el('div', 'rows');
     const off = () => { if (Y.sync) setSync(false); }; // you scrolled yourself: stop following
@@ -1695,7 +1714,7 @@
       if (!txBuilt || txEl.hidden) { txEl.hidden = false; Y.sync = txEl.__wasOpen ? Y.sync : true; txEl.__wasOpen = true; buildTx(); txFollow(true); }
       else { // a setting changed (here or in the popup): the controls follow
         const set = (sel, prop, v) => { const n = txEl.querySelector(sel); if (n && n[prop] !== v) n[prop] = v; };
-        set('.sk', 'checked', S.ytNoiseAI !== false); set('.tst', 'checked', !!S.ytLineTest);
+        set('.sk', 'checked', S.ytNoiseSkip !== false); set('.tst', 'checked', !!S.ytLineTest);
         applyFilter(); if (txEl.dataset.tab !== curTab()) showTab();
       }
     } else { txEl.hidden = true; txEl.__wasOpen = false; } // opened again later: it follows the video again
@@ -1787,7 +1806,7 @@
   }
   function primeWords(i, full) {
     const skip = w => !w.content || /感動詞|フィラー/.test(w.pos || '');
-    const isName = w => Y.noise.skip[w.base || w.surface] === 'name';
+    const isName = w => S.ytNoiseSkip !== false && noiseOf(w) === 'name';
     const words = (Y.words.get(i) || []).filter(w => !skip(w));
     if (full) return { all: words.length, count: words };
     const N = 40, recent = new Set(), names = new Set(); let n = 0;
@@ -1976,7 +1995,8 @@
     ['ytOn', 'Show Kotoba subtitles', 'sw'],
     ['ytTranscript', 'Transcript', 'sw', null, 'ytTx'],
     ['ytStats', 'Comprehension bar', 'sw', null, 'ytStats'],
-    ['ytNoiseAI', "AI finds names, sounds and fillers (they don't count)", 'sw'],
+    ['ytNoiseSkip', "Skip names & sounds (they don't count, no AI)", 'sw'],
+    ['ytNoiseAI', 'Also ask AI about names & sounds', 'sw'],
     ['sec', 'Subtitles'],
     ['ytNoNames', 'Hide （names） and ［sounds］ in brackets', 'sw'],
     ['ytJa', 'Japanese', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']], null, 'ytJa'],
@@ -2262,7 +2282,7 @@
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
   let setSeq = 0; // quick changes (E E E): only the newest read counts, an older answer arriving late must not undo it
-  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate || s.ytNoNames !== S.ytNoNames); S = s; Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
+  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate || s.ytNoNames !== S.ytNoNames), renoise = S && (s.ytNoiseSkip !== S.ytNoiseSkip || s.ytNoiseAI !== S.ytNoiseAI); S = s; if (renoise && !reload && Y.cues.length) prepAll(loading); Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); Y.inAnki.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();

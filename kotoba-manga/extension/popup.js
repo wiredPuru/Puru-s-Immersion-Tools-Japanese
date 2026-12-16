@@ -22,7 +22,7 @@ async function init() {
   // playback numbers (not part of the look)
   for (const [id, lo, hi, def] of [['ytPrimeSec', 0, 5, 1], ['ytRunGap', 0, 10, 1], ['ytRunRepeat', 1, 5, 1], ['ytStartPad', -1, 2, 0], ['ytStopPad', -1, 2, 0]]) { $(id).value = S[id] != null ? S[id] : def; $(id).onchange = () => { const v = Math.max(lo, Math.min(hi, +$(id).value || 0)); $(id).value = v; save({ [id]: v }); }; }
   for (const id of ['vnSeg', 'vnHistory']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
-  for (const id of ['webUnderline', 'ytNoNames', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay', 'ytOn', 'ytAuto', 'ytTranslate', 'ytUnderline', 'ytPause', 'ytMatchKM', 'ytTranscript', 'ytStats', 'ytNoiseAI', 'ytAutoPause', 'ytRunLoop']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
+  for (const id of ['webUnderline', 'ytNoNames', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay', 'ytOn', 'ytAuto', 'ytTranslate', 'ytUnderline', 'ytPause', 'ytMatchKM', 'ytTranscript', 'ytStats', 'ytNoiseSkip', 'ytNoiseAI', 'ytAutoPause', 'ytRunLoop']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
   $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
   if (location.hash) { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
   drawKeys();

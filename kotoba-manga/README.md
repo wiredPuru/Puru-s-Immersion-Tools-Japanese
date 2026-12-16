@@ -20,6 +20,13 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Breakdown readings fix the card, names & sounds without AI, 1.20.6 (his asks, 2026-12-16)
+
+- Like Kotoba Mine: when the AI breakdown reads a word differently from the parser (its R: line, or a chunk read on its own; 何 なに → なん, names), that reading is fixed for the line BEFORE the card goes to Anki: the sentence furigana, the pitch and the breakdown field on the card all use it. Works for YouTube / bettermelon, web page cards and the Game window (background `mm-anki` → `cardFixed`).
+- The fix is saved per line (storage.local `readFix`), so the subtitle line and the transcript show it at once and every later card of that line has it (`mm-words` answers carry it).
+- Names & sounds: "Skip names & sounds" (`ytNoiseSkip`, on) now uses a free scan without AI (`lib/noise.js`): names the parser knows (固有名詞, not countries like 日本), sound effects (ガタッ) and stretched cries (うわあああ). "Also ask AI about names & sounds" (`ytNoiseAI`) is now OFF by default and only asks about the words the scan can't tell. Both in the 字 menu and the popup.
+- Test: youtube.js (card furigana fixed, saved fix, free scan). melon, web, watch, layout pass.
+
 ## Smoother while watching and making cards, 1.20.5 (his ask, 2026-12-16)
 
 - Line audio is recorded on the browser's audio thread (AudioWorklet, `rec-worklet.js`), so a busy page no longer drops pieces of it. The old recorder is the fallback.
