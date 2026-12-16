@@ -23,6 +23,7 @@ the new one; Delete clears; a key already used by something that runs at the sam
 ## Space keeps working after mining, 1.20.7 (his ask, 2026-12-16)
 
 - After clicking one of our buttons (Make all cards, tabs, toggles, the dictionary card), the keyboard focus stayed on that button inside our panel. The site's player never saw Space (and Space pressed our button again) until a transcript line was clicked. Now a click on our buttons hands the focus back to the page, and Space while the focus is still in our panel plays / pauses the video itself.
+- bettermelon (his site): its player only takes Space while it has the focus, so the focus goes back to whatever had it before (the player), and a Space nobody handled (focus on the page) plays / pauses too.
 - Test: youtube.js. Not tried on real YouTube / bettermelon.
 
 ## Breakdown readings fix the card, names & sounds without AI, 1.20.6 (his asks, 2026-12-16)
