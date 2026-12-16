@@ -17,6 +17,8 @@ Each rule says where it came from, so nobody "fixes" it back.
 - No how-to badges or tooltips sitting on the video or page. Hotkeys are listed in the hotkey editor (?) instead.
 - Every option reachable from a right-click menu is also in Settings. Options never live in only one place.
 - Subtitles sit above the video controls; you drag them aside (no "hide controls" button).
+- Hotkeys are Shift+letter by default, and every action takes two key combinations (Kotoba Web `lib/hotkeys.js`, edited in the popup). New hotkeys go in that list, never hard-coded. _Why: Anthony, 2026-12-16._
+- A pop-up (dictionary card) never covers an open breakdown or the panel it came from: it goes beside it. Breakdown panels can be dragged and stay put until closed; a click outside closes them. _Why: Anthony, 2026-12-16._
 - Keep the top bar slim: new things go into an existing menu before they get a new button.
   _Why: his asks in Kotoba Mine 0.15.1, 0.16.4, 0.17.1, 0.20.1._
 

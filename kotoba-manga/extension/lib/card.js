@@ -1,5 +1,5 @@
 // Kotoba Mine dictionary card: pitch, audio, your dictionaries, Known / Learning, and (when the page
-// gives an `anki` function) Add to Anki. Shared by content.js (manga pages) and watch.js (game window).
+// gives an `anki` function) Add to Anki. Shared by web.js (web pages), yt.js (subtitles) and watch.js (game window).
 // KMCard.create(o) → { show, hide, hideLater, cancelHide, place, open, sticky, inModal, hovered, contains }
 //   o.layer       element the floating card lives in
 //   o.send        message to the background
@@ -192,9 +192,18 @@ const KMCard = {
       const view = box.ownerDocument.defaultView || window; // the card can live in a floating window
       const r = curEl.getBoundingClientRect(); const bw = box.offsetWidth, bh = box.offsetHeight;
       const left = Math.min(Math.max(6, r.left + r.width / 2 - bw / 2), view.innerWidth - bw - 6);
-      const av = o.avoid && o.avoid(), a = av ? { top: Math.min(r.top, av.top), bottom: Math.max(r.bottom, av.top + av.height) } : r;
-      let top = a.bottom + 8; if (top + bh > view.innerHeight - 6 && a.top - bh - 8 > 6) top = a.top - bh - 8;
-      box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
+      const av = o.avoid && o.avoid(), a = av ? { top: Math.min(r.top, av.top), bottom: Math.max(r.bottom, av.top + av.height), left: Math.min(r.left, av.left), right: Math.max(r.right, av.left + av.width) } : r;
+      let top = a.bottom + 8, x = left;
+      if (top + bh > view.innerHeight - 6) {
+        if (a.top - bh - 8 > 6) top = a.top - bh - 8;
+        else if (av) { // no room above or below what it must not cover (e.g. the line + an open breakdown): beside it
+          const t = Math.min(Math.max(6, r.top + r.height / 2 - bh / 2), view.innerHeight - bh - 6);
+          if (a.right + 8 + bw <= view.innerWidth - 6) { x = a.right + 8; top = t; }
+          else if (a.left - 8 - bw >= 6) { x = a.left - 8 - bw; top = t; }
+          else top = Math.min(top, view.innerHeight - bh - 6); // nowhere free: at least fully on screen
+        } else top = Math.min(top, view.innerHeight - bh - 6);
+      }
+      box.style.left = x + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
     function hide() { if (box) box.hidden = true; cur = null; curEl = null; sticky = false; seq++; }
     // a card was just made for the open word (Q): show "Open in Anki ↗"

@@ -1,27 +1,25 @@
-// Kotoba Manga background:
+// Kotoba Web background (was Kotoba Manga):
 //  - takes the screenshot the shapes are cut from (works on any image, canvas or site)
 //  - runs the offscreen page (manga-ocr + kuromoji + audio)
 //  - translates (built-in Chrome translation runs in the page; DeepL, Google and Kotoba Mine AI here)
 //  - talks to Kotoba Mine for the dictionary, pitch, audio, known words and breakdowns
 'use strict';
-importScripts('lib/breakdown.js');
+importScripts('lib/breakdown.js', 'lib/hotkeys.js');
 
 const DEFAULTS = {
-  translator: 'auto', deeplKey: '', quality: 'fast', mode: 'plain', jpOnly: false, show: 'en', modal: 'both', modalFuri: 'on', theme: 'light',
-  order: 'rtl', maxPages: 50,
+  translator: 'auto', deeplKey: '', quality: 'fast', modalFuri: 'on',
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
-  bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', fontMax: 26, furigana: 'new', underline: true, kmId: '',
+  bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
-  ytOn: true, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
+  ytOn: true, ytNoNames: true, ytX: 50, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
   ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
-  keys: {
-    draw: { key: 's' }, run: { key: 's', shift: true }, rect: { key: 'r' }, circle: { key: 'c' }, free: { key: 'f' },
-    undo: { key: 'z' }, view: { key: 'j' }, hide: { key: 'h' }, jpOnly: { key: 'k' },
-  },
+  // Kotoba Web pages (1.20.0): Translate the page / Read the page
+  webShow: 'en', webHover: 'hover', webFuri: 'new', webPitch: 'all', webUnderline: true, webAutoSites: [],
+  keys: KMKeys.defaults(),
 };
 async function getSettings() {
   const { settings = {} } = await chrome.storage.sync.get('settings');
-  return { ...DEFAULTS, ...settings, keys: { ...DEFAULTS.keys, ...(settings.keys || {}) } };
+  return { ...DEFAULTS, ...settings, keys: KMKeys.merge(settings.keys) };
 }
 
 // ---------------- offscreen ----------------
@@ -116,19 +114,33 @@ async function deepl(lines, key, context) {
   if (!res.ok) throw new Error('DeepL: ' + (j.message || res.status));
   return j.translations.map(t => t.text);
 }
-async function google(lines) {
-  const out = [];
-  for (const q of lines) {
-    const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=en&dt=t&q=' + encodeURIComponent(q);
-    const res = await fetch(u);
-    if (!res.ok) throw new Error('Google Translate: ' + res.status);
-    const j = await res.json();
-    out.push((j[0] || []).map(x => x[0]).join(''));
-  }
+async function google1(q) {
+  const u = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=en&dt=t&q=' + encodeURIComponent(q);
+  const res = await fetch(u);
+  if (!res.ok) throw new Error('Google Translate: ' + res.status);
+  const j = await res.json();
+  return (j[0] || []).map(x => x[0]).join('');
+}
+// many short pieces (a whole web page): one POST per ~1500 characters, pieces joined by new lines
+async function googleMany(lines) {
+  const res = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=en&dt=t', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(lines.join('\n')) });
+  if (!res.ok) throw new Error('Google Translate: ' + res.status);
+  const j = await res.json();
+  const out = (j[0] || []).map(x => x[0] || '').join('').split('\n').map(x => x.trim());
+  if (out.length !== lines.length) { const one = []; for (const q of lines) one.push(await google1(q)); return one; } // pieces didn't line up: one by one
+  return out;
+}
+async function google(lines, many) {
+  if (!many) { const out = []; for (const q of lines) out.push(await google1(q)); return out; }
+  const out = [], groups = []; let g = [], n = 0;
+  for (const q of lines) { const t = String(q).replace(/\n/g, ' '); if (g.length && n + t.length > 1500) { groups.push(g); g = []; n = 0; } g.push(t); n += t.length + 1; }
+  if (g.length) groups.push(g);
+  for (const gr of groups) out.push(...await googleMany(gr));
   return out;
 }
 function aiPrompt(lines) {
-  return `These are speech bubbles and captions from one manga page, in reading order. Translate each into natural, casual English that fits manga dialogue. Use the other bubbles as context. Keep names as they are. Reply with exactly one line per bubble, formatted "N: English", and nothing else.\n\n${lines.map((l, i) => `${i + 1}: ${l}`).join('\n')}`;
+  return `These are pieces of Japanese text from one page, game or scene, in order. Translate each into natural English that fits its tone. Use the other pieces as context. Keep names as they are. Reply with exactly one line per piece, formatted "N: English", and nothing else.\n\n${lines.map((l, i) => `${i + 1}: ${l}`).join('\n')}`;
 }
 async function kmAi(lines) {
   const r = await km({ type: 'km-ai', prompt: aiPrompt(lines), step: 'translate' }, 200000); // Kotoba Mine 0.42: its Speed setting's quick model
@@ -136,9 +148,22 @@ async function kmAi(lines) {
   for (const ln of String(r.text || '').split(/\n/)) { const m = ln.match(/^\s*(\d+)\s*[:.)：]\s*(.*)$/); if (m && +m[1] >= 1 && +m[1] <= lines.length) out[+m[1] - 1] = m[2].trim(); }
   return out;
 }
-async function translate(lines, provider, s) {
-  if (provider === 'deepl') { if (!s.deeplKey) throw new Error('Add your DeepL key in Kotoba Manga settings.'); return deepl(lines, s.deeplKey, lines.join('\n')); }
-  if (provider === 'google') return google(lines);
+// answers kept while the browser runs (a page you translate twice, or the same menu text on every page)
+const trCache = new Map();
+async function translate(lines, provider, s, many) {
+  if (many && provider !== 'kmai') {
+    const key = q => provider + '|' + q, todo = [...new Set(lines.filter(q => !trCache.has(key(q))))];
+    if (todo.length) {
+      let got = [];
+      if (provider === 'google') got = await google(todo, true);
+      else if (provider === 'deepl') { if (!s.deeplKey) throw new Error('Add your DeepL key in Kotoba Web settings.'); for (let i = 0; i < todo.length; i += 50) got.push(...await deepl(todo.slice(i, i + 50), s.deeplKey, '')); }
+      else got = await translate(todo, provider, s, false); todo.forEach((q, i) => { trCache.set(key(q), got[i] || ''); });
+    }
+    if (trCache.size > 20000) for (const k of [...trCache.keys()].slice(0, 5000)) trCache.delete(k);
+    return lines.map(q => trCache.get(key(q)) || '');
+  }
+  if (provider === 'deepl') { if (!s.deeplKey) throw new Error('Add your DeepL key in Kotoba Web settings.'); return deepl(lines, s.deeplKey, lines.join('\n')); }
+  if (provider === 'google') return google(lines, lines.length > 3);
   if (provider === 'kmai') return kmAi(lines);
   throw new Error('Unknown translator ' + provider);
 }
@@ -163,7 +188,7 @@ async function noiseAI(msg) {
 
 // ---------------- breakdown: Kotoba Mine AI, your own API key, or Google word by word ----------------
 async function bdAnthropic(prompt, s, model) {
-  if (!s.bdAnthropicKey) throw new Error('No Anthropic API key in Kotoba Manga settings.');
+  if (!s.bdAnthropicKey) throw new Error('No Anthropic API key in Kotoba Web settings.');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': s.bdAnthropicKey.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
@@ -174,7 +199,7 @@ async function bdAnthropic(prompt, s, model) {
   return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
 }
 async function bdOpenai(prompt, s) {
-  if (!s.bdOpenaiModel) throw new Error('Set the model name for your OpenAI-compatible API in Kotoba Manga settings.');
+  if (!s.bdOpenaiModel) throw new Error('Set the model name for your OpenAI-compatible API in Kotoba Web settings.');
   const base = (s.bdOpenaiBase || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const headers = { 'content-type': 'application/json' };
   if (s.bdOpenaiKey) headers.authorization = 'Bearer ' + s.bdOpenaiKey.trim();
@@ -234,24 +259,24 @@ async function deepBd(msg) {
   if (s.bdBy === 'kmai') return km({ type: 'km-deep', chunk, sentence, name }, 120000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.44 or newer.' : e.message); });
   if (s.bdBy === 'anthropic') { const d = Breakdown.parseDeep(chunk, await bdAnthropic(Breakdown.deepPrompt(chunk, sentence, name), s)); if (!d.parts.length && !d.pattern) throw new Error('No details in the answer.'); return d; }
   if (s.bdBy === 'openai') { const d = Breakdown.parseDeep(chunk, await bdOpenai(Breakdown.deepPrompt(chunk, sentence, name), s)); if (!d.parts.length && !d.pattern) throw new Error('No details in the answer.'); return d; }
-  throw new Error('Parts & pattern need an AI breakdown (Kotoba Manga settings).');
+  throw new Error('Parts & pattern need an AI breakdown (Kotoba Web settings).');
 }
 
 // ---------------- messages ----------------
 let ocrTab = null;
 // Toolbar buttons → the page. Tabs opened before the extension was installed or reloaded have no
 // working page script (hotkeys may still seem to work in the old copy), so inject one and retry.
-async function popupCmd(cmd) {
-  const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function popupCmd(cmd, tab) {
+  const [t] = tab ? [tab] : await chrome.tabs.query({ active: true, currentWindow: true });
   if (!t) throw new Error('No tab.');
   const msg = { type: 'mm-cmd', cmd };
   const ping = () => chrome.tabs.sendMessage(t.id, { type: 'mm-ping' }).then(r => !!(r && r.ok), () => false);
   if (!(await ping())) {
     try {
-      const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
-      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'content.js'].filter(Boolean) });
+      const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined', typeof KMKeys !== 'undefined', typeof KMSiteKeys !== 'undefined'] });
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: [has[3] ? null : 'lib/sitekeys.js', has[2] ? null : 'lib/hotkeys.js', has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'web.js'].filter(Boolean) });
     } catch (e) {
-      throw new Error("Kotoba Manga can't run on this page (browser pages, the extension store and some PDF viewers are off limits).");
+      throw new Error("Kotoba Web can't run on this page (browser pages, the extension store and some PDF viewers are off limits).");
     }
     let ok = false;
     for (let i = 0; i < 20 && !(ok = await ping()); i++) await new Promise(r => setTimeout(r, 100));
@@ -260,6 +285,23 @@ async function popupCmd(cmd) {
   await chrome.tabs.sendMessage(t.id, msg).catch(() => {});
   return { ok: true };
 }
+
+// Right-click menu (his ask: "like Google's right-click Translate"): the same two page commands as the popup and hotkeys
+function menus() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: 'kw-translate', title: 'Translate this page (Kotoba Web)', contexts: ['page', 'selection', 'link', 'image'] });
+    chrome.contextMenus.create({ id: 'kw-parse', title: 'Read this page with Kotoba Web (parse words)', contexts: ['page', 'selection', 'link', 'image'] });
+  });
+}
+chrome.runtime.onInstalled.addListener(() => {
+  menus();
+  // 1.20.0: the drawn shapes are gone (Kotoba Manga → Kotoba Web); drop their saved pages
+  chrome.storage.local.get(null).then(all => { const old = Object.keys(all).filter(k => k.startsWith('p:')).concat('pageIndex'); if (old.length) chrome.storage.local.remove(old); }).catch(() => {});
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  const cmd = { 'kw-translate': 'translate', 'kw-parse': 'parse' }[info.menuItemId];
+  if (cmd && tab) popupCmd(cmd, tab).catch(() => {});
+});
 
 // Game window page (visual novels): one tab, reused
 async function openWatch() {
@@ -291,7 +333,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-model-state': return go(getSettings().then(s => off({ type: 'mo-model-state', hub: s.hub })));
     case 'mm-clear-models': return go(off({ type: 'mo-clear-models' }));
     case 'mm-words': return go(off({ type: 'mo-words', texts: msg.texts }));
-    case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s)).then(lines => ({ lines })));
+    case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s, !!msg.page)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-quick': return go(quickTr(msg));
     case 'mm-deep': return go(deepBd(msg));

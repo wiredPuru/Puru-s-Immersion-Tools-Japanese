@@ -1,4 +1,4 @@
-// Kotoba Manga · text layer on the page you share with the Game window (e.g. a YouTube playthrough).
+// Kotoba Web · text layer on the page you share with the Game window (e.g. a YouTube playthrough).
 // The Game window reads the text box; this script puts invisible characters, each sized and placed
 // over a character in the video, so you hover the game's own text. The dictionary card and the
 // breakdown open beside the text box (never on top of it). The characters are plain page text,
@@ -11,7 +11,7 @@
   const alive = () => !dead && !!(globalThis.chrome && chrome.runtime && chrome.runtime.id);
   const send = msg => new Promise(res => {
     try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: chrome.runtime.lastError.message } : (r || {}))); }
-    catch { res({ error: 'Kotoba Manga was reloaded: refresh this page.' }); }
+    catch { res({ error: 'Kotoba Web was reloaded: refresh this page.' }); }
   });
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -184,15 +184,21 @@
   Card = KMCard.create({
     layer, send,
     onMarked: () => send({ type: 'vnl-refresh' }),
-    avoid: () => { // the text box (a big box: just the row of the word) and the strip
+    avoid: () => { // + the breakdown while it's open (the card never covers it, 1.20.0)
+      const a = avoidBox(); if (!a || bd.hidden) return a;
+      const q = bd.getBoundingClientRect(); if (!q.width) return a;
+      const l = Math.min(a.left, q.left), t = Math.min(a.top, q.top);
+      return { left: l, top: t, width: Math.max(a.left + a.width, q.right) - l, height: Math.max(a.top + a.height, q.bottom) - t };
+    },
+    anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
+  });
+  function avoidBox() { // the text box (a big box: just the row of the word) and the strip
       let r = boxRect(); if (!r) return null;
       if (r.height > innerHeight * 0.3 && curRow) return curRow();
       if (strip.style.display === 'none') return r;
       const q = strip.getBoundingClientRect(), top = Math.min(r.top, q.top), bottom = Math.max(r.top + r.height, q.bottom);
       return { left: r.left, top, width: r.width, height: bottom - top };
-    },
-    anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
-  });
+  }
 
   // ---------------- breakdown beside the box ----------------
   function placeBd() {
@@ -242,9 +248,8 @@
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift' && overLast && overLast.s.matches(':hover') && !pinned) open(overLast); return; }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
     let fn = null;
-    if (e.key.toLowerCase() === 'b') fn = () => (bdOpen ? closeBd() : showBd());
+    if (S && KMKeys.match(e, S.keys, 'vnBd')) fn = () => (bdOpen ? closeBd() : showBd());
     else if (e.key === 'Escape' && (Card.open || bdOpen)) fn = () => { Card.hide(); pinned = false; hot(null); closeBd(); };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);

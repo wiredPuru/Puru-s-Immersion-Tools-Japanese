@@ -1,30 +1,57 @@
-# Kotoba Manga
+# Kotoba Web (was Kotoba Manga)
 
-Read Japanese that only exists as pictures (manga pages, scans, screenshots, canvas readers).
-Draw shapes around the text, press one key, and every shape is read with manga-ocr on your own
-computer and covered with a readable translation. Hover the Japanese for the Kotoba Mine dictionary.
+Japanese on any web page, with your Kotoba Mine dictionary and known words:
+- **Translate the page** (Shift+T): the page's Japanese becomes English in place, like Chrome's "Translate this page". Hover a
+  translated part for the original Japanese, split into words you can hover for the dictionary.
+- **Read the page** (Shift+R): the Japanese stays and is split into words like Migaku: new / learning underline, furigana,
+  pitch colours, hover (click to pin) for the Kotoba Mine card with ＋ Anki, Known, Learning. Can run by itself on sites you pick.
+- **YouTube and bettermelon.ru**: Japanese subtitles over the video (see the YouTube sections below).
+- **Game window**: visual novels and games (see Game window below).
+
+The folder is still `kotoba-manga/` and the extension ID is unchanged (fixed key), so nothing moves on your Mac: just reload it.
 
 ## Install (Helium / Chrome)
-1. Unzip `kotoba-manga.zip`, open `chrome://extensions`, turn on Developer mode, **Load unpacked** → the `extension` folder.
-2. Update Kotoba Mine to **0.19.0** (`kotoba-mine.zip`): it now answers Kotoba Manga too (dictionary, audio, known words, AI breakdown).
-3. The first run downloads manga-ocr once from Hugging Face (117 MB, kept by the browser). After that OCR works offline.
+1. `chrome://extensions`, Developer mode, **Load unpacked** → `kotoba-manga/extension` (already loaded on his Mac: just reload).
+2. Kotoba Mine must be installed in the same browser (dictionary, audio, known words, cards, AI breakdown).
 
 ## Use
-| Key | What it does |
-|---|---|
-| S | start / stop drawing |
-| R / C / F | rectangle / circle (ellipse) / freehand, while drawing |
-| Z | undo the last unread shape · click a shape to select it: drag its handles to resize, drag inside to move, Delete removes it · Esc stops drawing |
-| Shift+S | read + translate every new shape, in manga order (right → left, top → bottom) |
-| J | English → Japanese → both, on every overlay |
-| H | hide / show overlays |
+Toolbar popup: **Translate page** / **Read page**, "Hotkeys on this site", "Read this site automatically", and every setting.
+Right-click any page: **Translate this page (Kotoba Web)** / **Read this page with Kotoba Web**.
+Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
+the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
-All keys can be changed in the toolbar popup. Hover an overlay for: あ (switch language), Breakdown (Kotoba Mine T/L/chunks/N),
-⧉ copy Japanese, ↻ read again, ✕ delete. In Japanese view each word is hoverable (click to pin) with pitch, audio,
-your dictionaries and Known / Learning buttons; new words get a blue dotted underline, learning words yellow.
-
-Shapes stick to the image they were drawn on (so they survive scrolling, resizing and inner scroll boxes) and are saved
-per page for the last 50 pages (setting).
+## Kotoba Web, 1.20.0 (his asks, 2026-12-16)
+- Renamed Kotoba Manga → **Kotoba Web** (popup, right-click menu, messages). Folder and extension ID unchanged.
+- **Removed the manga tools**: drawing boxes / circles / freehand, manga OCR of pages, the overlay boxes, Japanese-only mode
+  and saved shapes per page (their storage is cleared on update). manga-ocr is still used by the Game window.
+- **Translate the page** (`web.js`): text near the screen first, the rest as you scroll, and text the page adds later.
+  A paragraph's pieces (`<b>`, `<span>`) are translated as one sentence; links and buttons are their own piece and stay links.
+  Skips code, inputs, editable text, our own subtitle / game layers, and `translate="no"`. Google gets the pieces in batches
+  (one POST per ~1500 characters), answers are cached while the browser runs. Setting "Translate page shows": English instead
+  of the Japanese (default) or Japanese with English under it. "Original Japanese pop-up": on hover / only while holding Shift / off.
+  The page's own furigana is hidden while its word is English. Shift+T again puts the page back exactly as it was.
+- **Read the page**: kuromoji words (the same splitter as the subtitles), Kotoba Mine statuses and pitch. Settings: furigana
+  (words you don't know / all / off), pitch colours (all / words you don't know / off), underline. The page's own `<ruby>`
+  furigana isn't doubled. Shift+Q on a hovered word = Kotoba Mine card for its sentence (with the AI breakdown; if there's no
+  AI breakdown the button says so, a second click makes it anyway), Shift+K / L / U / I = Known / Learning / Unknown / Ignored.
+  Clicking a word pins the card, except inside a link (the link still works). Popup: "Read <site> automatically".
+- **Hotkeys**: one list for everything (`lib/hotkeys.js`): page (Shift+T, Shift+R), words (Shift+Q/K/L/U/I/W), YouTube /
+  bettermelon (Shift+B breakdown, Shift+A / Shift+D line, Shift+S replay, Shift+G transcript, Shift+X bar, Shift+E English,
+  Shift+J Japanese, Shift+N listening mode, Shift+P pause after each line, [ / ] timing), Game window (Shift+B or ↑ breakdown,
+  ← / →, Shift+A hear, Shift+M record, Shift+I picture, Shift+R read again, Shift+P pause). Two combos each; letters also
+  match by key position (Option on a Mac, Japanese keyboard input on). Labels in menus and tips follow your keys.
+  Note: on YouTube with our subtitles on, Shift+N / Shift+P are ours (YouTube's next / previous video); change them if you miss those.
+- **Subtitles (YouTube, bettermelon)**: drag the line anywhere on the video (height and side are saved, like Kotoba Mine);
+  right-click the line for the subtitle settings menu (字); "Position: Reset" puts it back in the middle. New setting
+  **Hide （names） and ［sounds］ in brackets** (on by default): speaker names like （花子） and notes like ［拍手］ are removed from
+  the lines. "AI finds names, sounds and fillers (they don't count)" is in the same menu.
+- **Breakdown never hidden**: the dictionary card avoids the open breakdown (goes beside it when there's no room above or below),
+  on subtitles and on the game layer. Drag the breakdown by its top row; it stays there until it closes; double-click puts it back.
+  A click outside closes it (also B / Esc / ✕).
+- Tests: `test/web.js` (new: translate, read, cards, marks, right-click path, auto-read, popup hotkeys, contact sheet
+  `sheet_web.png`), `test/youtube.js` (+ name filter, drag, right-click menu, breakdown vs card, drag the breakdown, click outside),
+  `test/melon.js`, `test/watch.js`, `test/layout.js`, `test/tutor.js` all pass. Not tested on real sites from the cloud
+  (YouTube, bettermelon, real Japanese news sites are blocked here); the built-in translator path isn't in the tests.
 
 ## Game window (visual novels), 1.7.0
 For games and other apps outside the browser. Toolbar popup → **🎮 Game window** opens a page in a tab:
@@ -265,7 +292,7 @@ Japanese subtitles you can mine, right on YouTube (his ask: mine YouTube videos 
 - **Words**: kuromoji + Kotoba Mine's word grouping, bundled.
 
 ## Files
-`extension/` (manifest, background.js, offscreen.js/html, content.js, overlay.css, card.css from Kotoba Everywhere, popup, lib/, dict/),
-`watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by content.js, watch.js and tutor.js), `tutor.js` (Kotoba Tutor frames),
-`test/run.js` (Playwright end-to-end with a tiny fake model; real model checked only for file names and inputs),
+`extension/` (manifest, background.js, offscreen.js/html, web.js (Translate / Read the page), lib/hotkeys.js (every hotkey), overlay.css, card.css, popup, lib/, dict/),
+`watch.html/js/css` + `ticker.js` (Game window), `lib/card.js` (dictionary card, shared by web.js, yt.js, watch.js and tutor.js), `tutor.js` (Kotoba Tutor frames),
+`test/web.js` (web pages),
 `test/watch.js` (Game window, with a canvas game and a mock AnkiConnect; 34 checks), `yt.js` + `yt-hook.js` + `test/youtube.js` (YouTube subtitles), `test/env.js` (paths, fake model server).

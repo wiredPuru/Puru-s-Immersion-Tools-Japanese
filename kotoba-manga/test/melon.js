@@ -147,7 +147,7 @@ ep(1);
   const card = await pg.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return c && !c.hidden ? c.innerText : ''; });
   ok(/何/.test(card), 'hover a word → Kotoba Mine card', card.slice(0, 60).replace(/\n/g, ' '));
   await pg.screenshot({ path: T + 'shot_bm_card.png' });
-  await pg.keyboard.press('q');
+  await pg.keyboard.press('Shift+Q');
   for (let i = 0; i < 60 && !anki.notes.length; i++) await sleep(250);
   const n = anki.notes[0];
   ok(!!n, 'Q → a card in Anki', n ? Object.keys(n.fields).join(',') : '');
@@ -155,16 +155,16 @@ ep(1);
 
   // B breakdown, G transcript
   await pg.mouse.move(1200, 700); await sleep(300);
-  await pg.keyboard.press('b'); await sleep(1500);
+  await pg.keyboard.press('Shift+B'); await sleep(1500);
   const bd = await pg.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd'); return b && !b.hidden ? b.innerText : ''; });
   ok(/Senpai/.test(bd), 'B → breakdown of the line', bd.slice(0, 60).replace(/\n/g, ' '));
   await pg.screenshot({ path: T + 'shot_bm_breakdown.png' });
-  await pg.keyboard.press('b'); await sleep(200);
-  await pg.keyboard.press('g'); await sleep(800);
+  await pg.keyboard.press('Shift+B'); await sleep(200);
+  await pg.keyboard.press('Shift+G'); await sleep(800);
   const tx = await pg.evaluate(() => { const x = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx'); if (!x || x.hidden) return ''; const c = x.cloneNode(true); c.querySelectorAll('rt').forEach(r => r.remove()); return c.textContent; });
   ok(/猫が好き/.test(tx) && /明日は雨/.test(tx), 'G → transcript of every line', tx.slice(0, 80).replace(/\n/g, ' '));
   await pg.screenshot({ path: T + 'shot_bm_transcript.png' });
-  await pg.keyboard.press('g'); await sleep(300);
+  await pg.keyboard.press('Shift+G'); await sleep(300);
 
   // next episode without a page reload: a new .ass file
   await pg.evaluate(() => window.next());

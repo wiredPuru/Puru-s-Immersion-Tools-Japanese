@@ -176,7 +176,7 @@ const gapY = (a, b) => Math.max(0, a.top - b.bottom, b.top - a.bottom);
     }
     // breakdown
     await vp.mouse.move(2, 2); await vp.keyboard.press('Escape'); await sleep(200);
-    await vp.keyboard.press('b'); await sleep(900);
+    await vp.keyboard.press('Shift+B'); await sleep(900);
     const gb = await vp.evaluate(PROBE);
     ok(!!gb.bd, `${c.name}: B opens the breakdown`);
     if (gb.bd) {

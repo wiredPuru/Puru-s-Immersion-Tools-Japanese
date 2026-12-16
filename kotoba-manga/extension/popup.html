@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Kotoba Manga</title>
+<html><head><meta charset="utf-8"><title>Kotoba Web</title>
 <style>
   body { margin: 0; width: 360px; background: #17181c; color: #e9e9ee; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", sans-serif; }
   body.full { width: auto; max-width: 560px; margin: 24px auto; }
@@ -17,11 +17,13 @@
   label.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 5px 0; }
   select, input[type=text], input[type=password], input[type=number] { font: inherit; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 6px; padding: 4px 6px; }
   input[type=number] { width: 70px; } input[type=password], input[type=text] { width: 180px; }
-  .keys { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
-  .keys button { min-width: 84px; }
+  .keys { display: grid; grid-template-columns: 1fr 84px 84px; gap: 4px 6px; align-items: center; }
+  .keys button { width: 84px; padding: 4px 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .keys button.empty { color: #6d6f7a; }
+  .keys .grp { grid-column: 1 / -1; color: #8b8d99; font-size: 11px; margin-top: 6px; }
+  .keys .kerr { grid-column: 1 / -1; color: #ff8a8a; font-size: 12px; }
+  .wideBtn { width: 100%; margin: 2px 0 6px; }
   .keys button.rec { background: #bc002d; color: #fff; }
-  .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; grid-column: 1 / -1; }
-  .shapes button { white-space: nowrap; padding-left: 4px; padding-right: 4px; font-size: 12px; }
   .cmdErr { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #3a1018; color: #ffb3c0; font-size: 12px; }
   .acts .wide { grid-column: 1 / -1; }
   .ct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; } .ct-lab { flex: 1; min-width: 0; }
@@ -32,22 +34,26 @@
   .offsite { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 12px; } .offsite button { padding: 1px 8px; font-size: 12px; }
 </style></head>
 <body>
-<header><img src="icons/icon32.png" alt=""><b>Kotoba Manga</b><span id="ver"></span></header>
+<header><img src="icons/icon32.png" alt=""><b>Kotoba Web</b><span id="ver"></span></header>
 <div class="acts">
-  <div class="shapes"><button data-cmd="draw:rect">▭ Box<kbd id="kRect"></kbd></button><button data-cmd="draw:ellipse">◯ Circle<kbd id="kCircle"></kbd></button><button data-cmd="draw:free">✎ Freehand<kbd id="kFree"></kbd></button></div>
-  <button class="main" data-cmd="draw">Draw shapes<kbd id="kDraw"></kbd></button>
-  <button class="main" data-cmd="run">Read &amp; translate<kbd id="kRun"></kbd></button>
-  <button data-cmd="hide">Hide / show overlays<kbd id="kHide"></kbd></button>
-  <button data-cmd="clear">Clear this page</button>
-  <button id="openWatch" class="wide">🎮 Game window (visual novels)</button>
+  <button class="main" data-cmd="translate">Translate page<kbd id="kTranslate"></kbd></button>
+  <button class="main" data-cmd="parse">Read page<kbd id="kParse"></kbd></button>
 </div>
 <label class="row site" id="siteRow" hidden><span>Hotkeys on <b id="siteHost"></b></span><input type="checkbox" id="siteKeys"></label>
+<label class="row site" id="autoRow" hidden><span>Read <b id="autoHost"></b> automatically</span><input type="checkbox" id="siteAuto"></label>
 <div class="cmdErr" id="cmdErr" hidden></div>
 <div class="status" id="status"><div>Checking…</div></div>
 
+<fieldset id="web"><legend>WEB PAGES</legend>
+  <label class="row">Translate page shows <select id="webShow"><option value="en">English instead of the Japanese</option><option value="both">Japanese with English under it</option></select></label>
+  <label class="row">Original Japanese pop-up <select id="webHover"><option value="hover">On hover</option><option value="shift">Only while holding Shift</option><option value="off">Off</option></select></label>
+  <label class="row">Read page: furigana <select id="webFuri"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
+  <label class="row">Read page: pitch colours <select id="webPitch"><option value="all">All words</option><option value="new">Words you don't know</option><option value="off">Off</option></select></label>
+  <label class="row">Read page: underline new / learning words <input type="checkbox" id="webUnderline"></label>
+  <div id="autoList"></div>
+</fieldset>
+
 <fieldset><legend>TRANSLATION</legend>
-  <label class="row">Japanese only: no translation, plain page text for Migaku / Yomitan <input type="checkbox" id="jpOnly"></label>
-  <label class="row">Output <select id="mode"><option value="plain">Plain translation</option><option value="breakdown">Breakdown for every box</option></select></label>
   <label class="row">Translator <select id="translator">
     <option value="auto">Auto (built-in → DeepL → Google)</option>
     <option value="builtin">Browser built-in (on-device)</option>
@@ -85,18 +91,8 @@
   <p class="hint">OpenAI-compatible also covers OpenRouter, Gemini's OpenAI endpoint, and local Ollama / LM Studio (http://localhost:11434/v1).</p>
 </fieldset>
 
-<fieldset><legend>OVERLAY</legend>
-  <label class="row">Pop-up when you hover a box <select id="modal"><option value="both">Japanese + English</option><option value="en">English</option><option value="ja">Japanese</option><option value="off">Off</option></select></label>
-  <label class="row">Furigana in the pop-up <select id="modalFuri"><option value="on">All kanji</option><option value="new">Words you don't know</option><option value="off">Off</option></select></label>
-  <label class="row">Boxes show <select id="show"><option value="en">English</option><option value="ja">Japanese</option><option value="both">Japanese + English</option></select></label>
-  <label class="row">Style <select id="theme"><option value="light">Light box, dark text</option><option value="dark">Dark box, light text</option></select></label>
-  <label class="row">Furigana (Japanese view) <select id="furigana"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
-  <label class="row">Underline new / learning words <input type="checkbox" id="underline"></label>
-  <label class="row">Largest text size (px) <input type="number" id="fontMax" min="10" max="60"></label>
-  <label class="row">Reading order <select id="order"><option value="rtl">Manga (right → left)</option><option value="ltr">Left → right</option></select></label>
-</fieldset>
-
-<fieldset id="game"><legend>GAME WINDOW</legend>
+<fieldset id="game"><legend>GAME WINDOW (VISUAL NOVELS)</legend>
+  <button id="openWatch" class="wideBtn">🎮 Open the Game window</button>
   <label class="row">Find lines of text <select id="vnLines"><option value="auto">Auto (each line on its own)</option><option value="one">All as one line</option><option value="off">Off: read the whole box at once</option></select></label>
   <label class="row">Read lines in pieces of about <span><input type="number" id="vnSeg" min="3" max="40"> characters</span></label>
   <label class="row">Keep the last <span><input type="number" id="vnHistory" min="1" max="200"> lines (← / →)</span></label>
@@ -111,22 +107,22 @@
   <label class="row">Line audio on cards <select id="vnAudio"><option value="voice">Voice only (trimmed)</option><option value="all">Whole stretch</option><option value="off">Off</option></select></label>
   <label class="row">Lines before / after on cards <span><input type="number" id="vnCtxBefore" min="0" max="3"> / <input type="number" id="vnCtxAfter" min="0" max="3"></span></label>
   <label class="row">Card picture <select id="vnPic"><option value="window">Whole game window</option><option value="box">Just the text box</option><option value="none">None</option></select></label>
-  <p class="hint">Keys on the Game window page: ← / → older / newer line · ↑ or B breakdown · A hear the line · M record / stop (Manual) · I hide / show the picture · R read again · P pause. On a shared tab: B breakdown beside the text.</p>
 </fieldset>
 
 <fieldset id="youtube"><legend>YOUTUBE · BETTERMELON</legend>
   <label class="row">Japanese subtitles over YouTube and bettermelon.ru videos <input type="checkbox" id="ytOn"></label>
-  <label class="row">Transcript beside the video (G) <input type="checkbox" id="ytTranscript"></label>
-  <label class="row">Comprehension bar on the video (Shift+X) <input type="checkbox" id="ytStats"></label>
-  <label class="row">AI skips names, sounds and fillers in the numbers <input type="checkbox" id="ytNoiseAI"></label>
+  <label class="row">Hide （names） and ［sounds］ in brackets <input type="checkbox" id="ytNoNames"></label>
+  <label class="row">Transcript beside the video <input type="checkbox" id="ytTranscript"></label>
+  <label class="row">Comprehension bar on the video <input type="checkbox" id="ytStats"></label>
+  <label class="row">AI finds names, sounds and fillers (they don't count) <input type="checkbox" id="ytNoiseAI"></label>
   <label class="row">Use auto-generated Japanese when there are no others <input type="checkbox" id="ytAuto"></label>
   <label class="row">Use auto-translated Japanese when there's no Japanese at all <input type="checkbox" id="ytTranslate"></label>
-  <label class="row">Japanese line (Shift+J) <select id="ytJa"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
-  <label class="row">English line (E) <select id="ytEn"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
+  <label class="row">Japanese line <select id="ytJa"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
+  <label class="row">English line <select id="ytEn"><option value="show">Show</option><option value="blur">Blur</option><option value="hide">Hide</option></select></label>
   <label class="row">English goes <select id="ytEnPos"><option value="below">Below the Japanese</option><option value="above">Above the Japanese</option></select></label>
-  <label class="row">Listening mode (N) <select id="ytListen"><option value="normal">Normal</option><option value="prime">Prime: English first</option><option value="primePlus">Prime + i+1</option></select></label>
+  <label class="row">Listening mode <select id="ytListen"><option value="normal">Normal</option><option value="prime">Prime: English first</option><option value="primePlus">Prime + i+1</option></select></label>
   <label class="row">Prime: pause before reading time <span><input type="number" id="ytPrimeSec" min="0" max="5" step="0.5"> s</span></label>
-  <label class="row">Pause after each line (P) <input type="checkbox" id="ytAutoPause"></label>
+  <label class="row">Pause after each line <input type="checkbox" id="ytAutoPause"></label>
   <label class="row">Clicking a transcript line <select id="ytTxClick"><option value="once">Plays it once</option><option value="continue">Plays on from it</option></select></label>
   <label class="row">Play in a row: pause between lines <span><input type="number" id="ytRunGap" min="0" max="10" step="0.5"> s</span></label>
   <label class="row">Play in a row: times each line <input type="number" id="ytRunRepeat" min="1" max="5" step="1"></label>
@@ -145,29 +141,28 @@
   <label class="row">Dark box behind <span><input type="number" id="ytBox" min="0" max="90" step="5"> %</span></label>
   <label class="row">Line audio on cards <select id="ytAudio"><option value="line">The line</option><option value="off">Off</option></select></label>
   <label class="row">Card picture <select id="ytPic"><option value="frame">The video frame</option><option value="none">None</option></select></label>
-  <p class="hint">On a YouTube video: 字 in the player bar has all of these (on bettermelon.ru: 字 at the video's top right corner) · hover a word for the dictionary · B breakdown of the line (the word you are on is marked) · Q card · A / D previous / next line · S replay the line · G transcript (filters, search, Test myself, Play in a row) · Shift+X comprehension bar · E English show / blur / hide · Shift+J Japanese · N listening mode · P pause after each line. Time watched counts in Kotoba Mine's tracker. Lines before / after on cards: as in Game window.</p>
-</fieldset>
+  <p class="hint">On the video: 字 in the player bar (bettermelon.ru: at the video's top right) or right-click the line for these settings · drag the line to move it · hover a word for the dictionary. Keys: HOTKEYS below. Time watched counts in Kotoba Mine's tracker. Lines before / after on cards: as in Game window.</p></fieldset>
 
 <fieldset id="cards"><legend>CARDS (KOTOBA MINE)</legend>
   <div id="cardTypes" class="ct"></div>
   <p class="hint">Which cards each add makes, and their decks. Same setting as Kotoba Mine › Settings › Cards. 🎧 = only when the line has voice (share a Chrome tab with its audio).</p>
 </fieldset>
 
-<fieldset><legend>HOTKEYS</legend>
+<fieldset id="hotkeys"><legend>HOTKEYS</legend>
   <div class="keys" id="keys"></div>
-  <p class="hint">Click a key, then press the new one. Esc leaves drawing; Delete removes the selected shape.</p>
+  <p class="hint">Each action can have two keys. Click one, then press the new key (Esc cancels, Delete clears it). Esc closes pop-ups.</p>
+  <div class="acts" style="padding:4px 0 0"><button id="resetKeys" class="wide">Reset all keys to Shift+letter</button></div>
   <div id="offList"></div>
 </fieldset>
 
-<fieldset><legend>OCR AND MEMORY</legend>
+<fieldset><legend>GAME WINDOW TEXT READER</legend>
   <label class="row">manga-ocr model <select id="quality"><option value="fast">Standard (8-bit, 117 MB)</option><option value="best">Full precision (460 MB)</option></select></label>
-  <label class="row">Remember the last <span><input type="number" id="maxPages" min="1" max="500"> pages</span></label>
   <div class="acts" style="padding:4px 0 0">
-    <button id="preload">Download model now</button>
-    <button id="forgetPages">Forget saved pages</button>
+    <button id="preload" class="wide">Download model now</button>
   </div>
   <label class="row">Kotoba Mine ID (only if not found) <input type="text" id="kmId" placeholder="auto"></label>
 </fieldset>
+<script src="lib/hotkeys.js"></script>
 <script src="lib/cardtypes.js"></script>
 <script src="popup.js"></script>
 </body></html>

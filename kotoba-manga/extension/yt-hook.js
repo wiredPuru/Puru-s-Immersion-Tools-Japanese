@@ -1,4 +1,4 @@
-// Kotoba Manga · YouTube subtitles, page side (runs in YouTube's own page, not the extension).
+// Kotoba Web · YouTube subtitles, page side (runs in YouTube's own page, not the extension).
 // 1. Tells yt.js which caption tracks the video has (from the player's data).
 // 2. Passes on every caption file the YouTube player downloads: YouTube signs those requests itself
 //    (a "pot" token), and plain requests for the same file often come back empty.

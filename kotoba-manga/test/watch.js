@@ -148,7 +148,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   await vp.mouse.click(vb.x + vb.width / 2, vb.y + vb.height / 2); await sleep(300);
   ok(await vp.evaluate(() => window.__clicks === 0), 'clicking a character does not reach the player');
   // B: breakdown beside the box
-  await vp.keyboard.press('b');
+  await vp.keyboard.press('Shift+B');
   let vbd = null;
   for (let i = 0; i < 30; i++) { await sleep(300); vbd = await vp.evaluate(() => { const b = document.querySelector('#kotoba-manga-vn-ui').shadowRoot.querySelector('.bd'); return b && !b.hidden ? { t: b.innerText, r: b.getBoundingClientRect().toJSON() } : null; }); if (vbd && /Senpai/.test(vbd.t)) break; }
   ok(vbd && /Senpai, what are you doing/.test(vbd.t) && (vbd.r.bottom <= 505 || vbd.r.top >= 685), 'B shows the breakdown on the page, beside the box', vbd && vbd.t.slice(0, 40));
@@ -186,7 +186,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   ok(/Already in Anki/.test(await page.$eval('#dict .btn.anki', b => b.textContent)), 'second add warns it is a duplicate');
 
   // breakdown (B)
-  await page.mouse.move(5, 5); await page.keyboard.press('b');
+  await page.mouse.move(5, 5); await page.keyboard.press('Shift+B');
   for (let i = 0; i < 30; i++) { await sleep(300); if (/Senpai/.test(await page.$eval('#bd', e => e.innerText))) break; }
   ok(/Senpai, what are you doing/.test(await page.$eval('#bd', e => e.innerText)), 'breakdown shows');
   ok(await page.$$eval('#bd details.bd-form', d => d.length === 1 && /Te-form/.test(d[0].textContent) && !d[0].open), 'grammar form dropdown (closed) under the note');
@@ -240,7 +240,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   // breakdown of this line says 先輩 is read differently → fix bar; Fix this line saves it in Kotoba Mine
   bdR = '先輩=せんばい';
   await page.evaluate(() => BDC.clear()); // breakdowns are kept per sentence; ask again
-  await page.mouse.move(5, 5); await page.keyboard.press('b');
+  await page.mouse.move(5, 5); await page.keyboard.press('Shift+B');
   for (let i = 0; i < 30; i++) { await sleep(300); if (await page.$('#bd .fixbar')) break; }
   { const q = (bdAsked[bdAsked.length - 1] || '').replace(/\\n/g, '\n'), tgt = (q.match(/TARGET: ([^"\n]*)/) || [])[1];
     ok(tgt === '先輩、何してるの？' && /Previous lines: 先輩、何してるの？/.test(q), 'breakdown is for the one sentence, the one before as context', tgt); }
@@ -287,7 +287,7 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 900 }); await sleep(300);
   // hide the picture (I / button): the line text below is what you hover then
-  await page.mouse.move(5, 5); await page.keyboard.press('i'); await sleep(600);
+  await page.mouse.move(5, 5); await page.keyboard.press('Shift+I'); await sleep(600);
   const hp = await page.evaluate(() => ({ lens: getComputedStyle($('#lens')).display, btn: $('#btnPic').textContent, words: document.querySelectorAll('#line .w').length }));
   const hs = await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.vnShowPic);
   ok(hp.lens === 'none' && hp.btn === 'Show picture' && hp.words > 0 && hs === false, 'I hides the picture (saved), line words still hoverable', JSON.stringify(hp));
@@ -341,9 +341,9 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   await page.selectOption('#recMode', 'manual'); await sleep(300);
   ok(await page.$eval('#btnRec', b => !b.hidden && b.textContent === '● Rec') && await page.$eval('#btnAudio', b => /not recorded/.test(b.textContent)), 'Manual: Rec button, no audio until you record');
   await page.mouse.move(5, 5);
-  await page.evaluate(() => __voice(1.2)); await page.keyboard.press('m'); await sleep(1500);
+  await page.evaluate(() => __voice(1.2)); await page.keyboard.press('Shift+M'); await sleep(1500);
   ok(/■ Stop/.test(await page.$eval('#btnRec', b => b.textContent)), 'M starts recording');
-  await page.keyboard.press('m'); await sleep(300);
+  await page.keyboard.press('Shift+M'); await sleep(300);
   const man = await page.$eval('#btnAudio', b => b.textContent);
   const mSecs = parseFloat((man.match(/([\d.]+) s/) || [])[1]);
   ok(mSecs > 1.2 && mSecs < 2.2, 'M again stops: that recording is the line\'s audio', man);

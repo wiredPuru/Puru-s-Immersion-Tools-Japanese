@@ -1,4 +1,4 @@
-// Kotoba Manga · subtitles on other video sites (bettermelon.ru), page side (runs in the site's own page).
+// Kotoba Web · subtitles on other video sites (bettermelon.ru), page side (runs in the site's own page).
 // Passes every subtitle file the site downloads on to yt.js: .vtt / .srt / .ass files, and JSON that
 // holds timed Japanese lines. yt.js turns them into the same hoverable line as on YouTube.
 (() => {
