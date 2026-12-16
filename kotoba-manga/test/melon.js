@@ -42,6 +42,12 @@ const LINES3 = [[1.0, 3.0, '（エレン）<ruby>今<rp>(</rp><rt>いま</rt><rp
 const JA3 = zlib.gzipSync(Buffer.from(JSON.stringify(LINES3.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: c, tokens: [{ word_id: 1, surface_form: c.slice(0, 2), pos: '名詞' }] })))));
 const RSC_JA = Buffer.concat([Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n2:o' + JA3.length.toString(16) + ','), JA3, Buffer.from('1:"$2"\n')]);
 const RSC_EN = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES3.map(([a, b], i) => ({ transcription: 'english', from: a + 2, to: b + 2, content: ['From now on, let\'s go', 'The wall was broken!', 'Everyone, run'][i] }))) + '\n');
+// 2026-12-16 the real site changed (it also fetches a thumbnail .vtt of picture addresses): Japanese now comes as a PLAIN row 1:[…] (no gzip), the big one with ruby content,
+// original_content and a token list per line (first a plain one without ruby). Episode 4 is like that.
+const LINES4 = LINES3.map(([a, b, c], i) => [a, b, i === 0 ? '（ナレーション）<ruby>富<rp>(</rp><rt>とみ</rt><rp>)</rp></ruby> <ruby>名声<rp>(</rp><rt>めいせい</rt><rp>)</rp></ruby>' : c]);
+const plain4 = c => c.replace(/<rt>.*?<\/rt>|<rp>.*?<\/rp>|<[^>]+>/g, '');
+const RSC_JA4A = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES4.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: plain4(c) }))) + '\n');
+const RSC_JA4 = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES4.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: c, tokens: [{ word_id: 90130, word_type: 'KNOWN', word_position: 1, surface_form: c.slice(0, 1), pos: '記号', basic_form: '*' }], original_content: plain4(c) }))) + '\n');
 const ASS = `[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n` +
   LINES2.map(([a, b, x]) => `Dialogue: 0,${t(a).slice(1, -1)},${t(b).slice(1, -1)},Default,,0,0,0,,{\\an2}${x.slice(0, 3)}\\N${x.slice(3)}`).join('\n') + '\n';
 
@@ -59,7 +65,7 @@ async function ep(n) {
   if (n === 1) { cues = parseVtt(await (await fetch('/api/subs/1/ja.vtt')).text()); const x = new XMLHttpRequest(); x.open('GET', '/api/episode/1/translation'); x.responseType = 'json'; x.send(); }
   else if (n === 2) { const r = await fetch('/api/subs/2/ja.ass'); await r.text(); cues = []; }
   else { const act = a => fetch(location.pathname, { method: 'POST', headers: { Accept: 'text/x-component', 'next-action': 'abc' }, body: JSON.stringify(['subtitle:file:' + a]) }).then(r => r.arrayBuffer());
-    await act('ja'); await act('en'); cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
+    if (n === 4) { await (await fetch('/api/thumbs.vtt')).text(); await act('en'); await act('ja4a'); await act('ja4'); } else { await act('ja'); await act('en'); } cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
   document.getElementById('tr').innerHTML = cues.map(c => '<p>' + c.t + '</p>').join('');
 }
 const v = document.getElementById('v'), sub = document.getElementById('sub');
@@ -76,7 +82,7 @@ ep(1);
   const asked = [];
   await ctx.route('https://bettermelon.ru/**', r => {
     const u = new URL(r.request().url()); asked.push(u.pathname);
-    if (u.pathname.startsWith('/watch/') && r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'text/x-component', body: /"subtitle:file:ja"/.test(r.request().postData() || '') ? RSC_JA : RSC_EN });
+    if (u.pathname.startsWith('/watch/') && r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'text/x-component', body: (pd => /"subtitle:file:ja4a"/.test(pd) ? RSC_JA4A : /"subtitle:file:ja4"/.test(pd) ? RSC_JA4 : /"subtitle:file:ja"/.test(pd) ? RSC_JA : RSC_EN)(r.request().postData() || '') });
     if (u.pathname.startsWith('/watch/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE });
     if (u.pathname === '/media/ep.webm') {
       const all = fs.readFileSync(VID), m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
@@ -84,6 +90,7 @@ ep(1);
       const a = +m[1], b = m[2] ? +m[2] : all.length - 1;
       return r.fulfill({ status: 206, contentType: 'video/webm', body: all.subarray(a, b + 1), headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${all.length}` } });
     }
+    if (u.pathname === '/api/thumbs.vtt') return r.fulfill({ status: 200, contentType: 'text/vtt', body: 'WEBVTT\n\n' + [0, 5, 10, 15].map(a => `${t(a)} --> ${t(a + 5)}\n/proxy?url=https%3A%2F%2Fx.example%2Fsprite.jpg#xywh=0,0,160,90`).join('\n\n') + '\n' });
     if (u.pathname === '/api/subs/1/ja.vtt') return r.fulfill({ status: 200, contentType: 'text/vtt; charset=utf-8', body: VTT });
     if (u.pathname === '/api/episode/1/translation') return r.fulfill({ status: 200, contentType: 'application/json', body: EN_JSON });
     if (u.pathname === '/api/subs/2/ja.ass') return r.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: ASS });
@@ -191,6 +198,17 @@ ep(1);
   ok(/壁が壊された/.test(txt.replace(/かべ|こわ/g, '')) && !/[()]/.test(txt), 'at 6.5 s our line is the one the site shows (furigana tags gone)', txt);
   ok(await pg.evaluate(() => getComputedStyle(document.querySelector('[class*="group/subtitles"]')).visibility === 'hidden'), "the site's own line is hidden");
   await pg.screenshot({ path: T + 'shot_bm_ep3.png' });
+
+  // episode 4: the site's format since 2026-12-16 (plain 1:[…] rows, English first, then plain Japanese, then ruby + tokens)
+  await pg.evaluate(() => window.next(4));
+  let n4 = '';
+  for (let i = 0; i < 60; i++) { await sleep(250); n4 = await pg.evaluate(() => { const h = document.getElementById('kotoba-manga-yt'); return h.dataset.vid + ' ' + h.dataset.lines + ' ' + (h.dataset.en || ''); }); if (/\/4 3 English$/.test(n4)) break; }
+  ok(/test-show\/4 3 English$/.test(n4), 'episode 4: Japanese from the plain server-action rows (new site format), English too', n4);
+  await pg.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 1.5; }); await sleep(700);
+  txt = await line();
+  ok(/名声/.test(txt) && !/ruby|rt>/.test(txt), 'episode 4 line shows without tags', txt);
+  const en4 = await pg.evaluate(() => { const e = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.en'); return e ? e.textContent : ''; });
+  ok(!/proxy|xywh/.test(en4), "the site's thumbnail .vtt is never used as the English line", en4);
 
   // a small window, a narrower video: 字 menu opens below the button and stays on screen
   await pg.setViewportSize({ width: 1024, height: 600 }); await pg.evaluate(() => { document.querySelector('.wrap').style.width = '560px'; document.querySelector('.wrap').style.height = '315px'; }); await sleep(400);
