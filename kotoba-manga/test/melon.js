@@ -65,7 +65,7 @@ async function ep(n) {
   if (n === 1) { cues = parseVtt(await (await fetch('/api/subs/1/ja.vtt')).text()); const x = new XMLHttpRequest(); x.open('GET', '/api/episode/1/translation'); x.responseType = 'json'; x.send(); }
   else if (n === 2) { const r = await fetch('/api/subs/2/ja.ass'); await r.text(); cues = []; }
   else { const act = a => fetch(location.pathname, { method: 'POST', headers: { Accept: 'text/x-component', 'next-action': 'abc' }, body: JSON.stringify(['subtitle:file:' + a]) }).then(r => r.arrayBuffer());
-    if (n === 4) { await (await fetch('/api/thumbs.vtt')).text(); await act('en'); await act('ja4a'); await act('ja4'); } else { await act('ja'); await act('en'); } cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
+    if (n === 5) { cues = []; } else if (n === 4) { await (await fetch('/api/thumbs.vtt')).text(); await act('en'); await act('ja4a'); await act('ja4'); } else { await act('ja'); await act('en'); } cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
   document.getElementById('tr').innerHTML = cues.map(c => '<p>' + c.t + '</p>').join('');
 }
 const v = document.getElementById('v'), sub = document.getElementById('sub');
@@ -220,6 +220,14 @@ ep(1);
   ok(!mr.barHitsBtn, 'the comprehension bar never sits under 字');
   await pg.screenshot({ path: T + 'shot_bm_menu_small.png' });
   await pg.keyboard.press('Escape');
+  // a page whose subtitles never come: 字 says why (1.20.3, his ask "why isn't it working on some pages")
+  await pg.evaluate(() => window.next(5)); await sleep(2500);
+  await pg.mouse.move(300, 150); await pg.mouse.move(310, 160); await sleep(300);
+  await pg.mouse.click(b2.x, b2.y); await sleep(700);
+  const why = await pg.evaluate(() => { const m = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu'); return m && !m.hidden ? m.querySelector('.hd').innerText : ''; });
+  ok(/No subtitle files yet: start the video/.test(why), '字 menu says why there is no line on this page', why.replace(/\n/g, ' '));
+  await pg.screenshot({ path: T + 'shot_bm_menu_why.png' });
+  await pg.keyboard.press('Escape');
 
   // the other shapes, straight through the parser (in the page: the same code)
   const shapes = await pg.evaluate(() => {
@@ -232,7 +240,7 @@ ep(1);
   ok(shapes === '1-2.5:こんにちは | 3-4:さようなら // 1-2.5:あいう | 3-4:えお // 1-2:猫だ | 3-4:犬', '.srt, JSON in ms, JSON with word lists all read', shapes);
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'ep3', 'menu_small'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
+  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'ep3', 'menu_small', 'menu_why'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
   console.log('sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); hubSrv.close(); ankiSrv.close();

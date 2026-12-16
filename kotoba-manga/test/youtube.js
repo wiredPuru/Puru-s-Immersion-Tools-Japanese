@@ -623,9 +623,18 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.screenshot({ path: T + 'shot_yt_queue.png' });
   await txDo('.pane.queue details.qd summary', 'n.click();'); await sleep(200);
   const notes0 = anki.notes.length;
+  // 1.20.3 (his ask: see the state): a live box with card N of M, the step + its timer; a slow step warns and offers Skip
+  bdSlow = 2500; await setYt({ qSlowX: 0.02 }); await sleep(300);
   await txDo('.pane.queue .qtop .sb.pri', 'n.click();');
+  let live = '', warn = false;
+  for (let i = 0; i < 40; i++) { await sleep(150); pm = await PANE(); if (/Card [12] of 2/.test(pm.head) && /(AI breakdown|Recording the line audio[^·]*|Adding to Anki through Kotoba Mine) · \d+ s/.test(pm.head)) { live = pm.head; warn = /Taking longer than usual/.test(pm.head) && /Skip this card/.test(pm.head); if (warn) break; } }
+  ok(/Card [12] of 2/.test(live) && / · \d+ s/.test(live) && /Making cards: [01] of 2 done/.test(live), 'while making: card 1 of 2, its step and a timer', live.slice(0, 200));
+  ok(warn, 'a slow step warns (with what to check) and offers Skip this card', live.slice(0, 300));
+  ok(await yt.evaluate(() => !!document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.pane.queue .qrow.busy .bdg.busy')), 'the word being made is marked "making…" in the list');
+  await yt.screenshot({ path: T + 'shot_yt_queue_live.png' });
+  await setYt({ qSlowX: null }); bdSlow = 0;
   for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
-  ok(/Done: 2 cards made/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
+  ok(/Done: 2 cards made in \d+ s/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
   await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(200);
   await txDo('.pane.queue details.qd[open] > .sb', 'n.click();'); await sleep(400); pm = await PANE();

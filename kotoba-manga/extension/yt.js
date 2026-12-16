@@ -27,7 +27,7 @@
     stopAt: null, ap: -1, apDone: -1,                   // stop at a line's end · pause after each line
     prime: null, primeDone: -1, primeMax: -1, primeBack: null, primeOwnSeek: false, // prime listening
     run: null, txQuery: '', sync: true, inAnki: new Set(), off: 0, fix: {},
-    queue: [], hist: [], qBusy: null, qMsg: '', rank: new Map(), rankOk: null, gloss: new Map() }; // Mine / Queue tabs (1.13)               // transcript: play in a row, search, follow the video
+    queue: [], hist: [], qBusy: null, qMsg: '', bdP: new Map(), rank: new Map(), rankOk: null, gloss: new Map() }; // Mine / Queue tabs (1.13)               // transcript: play in a row, search, follow the video
   window.__kmgYt = Y;      // for tests
   document.addEventListener('kmg-yt-test-parse', e => { try { document.documentElement.dataset.kmgParsed = JSON.stringify(parseCaptions(String(e.detail))); } catch (x) { document.documentElement.dataset.kmgParsed = 'error ' + x.message; } });
 
@@ -343,7 +343,11 @@
     .tx .w.tgt { background: rgba(242,169,59,.22); border-radius: 3px; box-shadow: 0 0 0 1px rgba(242,169,59,.45); }
     .tx .alts { margin: 6px 0 0 8px; border-left: 2px solid #34353d; padding-left: 8px; display: flex; flex-direction: column; gap: 4px; }
     .tx .alt { display: flex; align-items: center; gap: 6px; } .tx .alt .mline { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; } .tx .alt.on .mline { color: #fff; } .tx .alt:not(.on) .mline { color: #c9cbd4; }
-    .tx .qmsg { color: #9cc7ff; font-size: 12px; }
+    .tx .qmsg { color: #9cc7ff; font-size: 12px; } .tx .qmsg.bad { color: #ffb4b4; }
+    .tx .qjob { font-size: 12px; margin: 4px 0; padding: 6px 8px; border: 1px solid rgba(156,199,255,.35); border-radius: 6px; background: rgba(156,199,255,.06); }
+    .tx .qjob .qj1 { color: #fff; font-weight: 600; } .tx .qjob .qj2 { color: #9cc7ff; margin-top: 2px; } .tx .qjob .qj2::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid #9cc7ff; border-right-color: transparent; border-radius: 50%; animation: kmgspin .8s linear infinite; vertical-align: -1px; }
+    .tx .qjob .qj3 { color: #aaa; margin-top: 2px; } .tx .qwarn { margin-top: 4px; color: #f2c94c; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; } .tx .qwarn span { flex: 1 1 180px; }
+    .tx .qerr { color: #ffb4b4; font-size: 11px; margin-top: 3px; } .tx .bdg.busy { color: #9cc7ff; border-color: rgba(156,199,255,.5); } .tx .qrow.busy { border-left-color: #9cc7ff; background: rgba(156,199,255,.06); }
     .tx .qd { font-size: 12px; } .tx .qd[open] { padding-bottom: 4px; }
     .tx .qctx { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: #c9cbd4; flex-wrap: wrap; }
     .tx .qctx input { width: 42px; background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; padding: 1px 4px; text-align: center; }
@@ -358,7 +362,7 @@
       background: rgba(28,28,30,.96); color: #eee; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.55); padding: 10px 0 8px;
       font: 13px/1.35 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; text-shadow: none; text-align: left; }
     .menu[hidden] { display: none; }
-    .menu .hd { padding: 0 40px 6px 14px; } .menu .tt { font-weight: 700; font-size: 14px; } .menu .sub { color: #a9abb6; font-size: 12px; margin-top: 1px; }
+    .menu .hd { padding: 0 40px 6px 14px; } .menu .tt { font-weight: 700; font-size: 14px; } .menu .sub { color: #a9abb6; font-size: 12px; margin-top: 1px; } .menu .sub.bad { color: #f2c94c; }
     .menu .x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
     .menu .x:hover { background: rgba(255,255,255,.1); color: #fff; }
     .menu .sec { color: #8b8d99; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 8px 14px 2px; border-top: 1px solid rgba(255,255,255,.08); margin-top: 4px; }
@@ -717,7 +721,7 @@
       v.currentTime = Math.max(0, t0 - 0.25); await new Promise(r => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 3000); });
       await v.play().catch(() => {});
       const until = Date.now() + Math.min(40, (t1 - t0) / (v.playbackRate || 1) + 5) * 1000;
-      while (v.currentTime < t1 + 0.1 && Date.now() < until && !v.paused) await sleep(50);
+      while (v.currentTime < t1 + 0.1 && Date.now() < until && !v.paused && !(Y.qBusy && Y.qBusy.skip)) await sleep(50);
       v.pause();
       return clip(t0, t1);
     } finally {
@@ -772,25 +776,55 @@
     let r;
     if (job && job.bdSkip) r = { error: job.bdErr };
     else {
-      say('Getting the AI breakdown for the card…', 6000);
-      const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
-      r = await send({ type: 'mm-breakdown', sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
-      if (!r.error && (r.translation || (r.chunks && r.chunks.length))) { Y.bd.set(i, r); if (r.source !== 'google') return { bd: r }; }
+      if (!job) say('Getting the AI breakdown for the card…', 6000);
+      r = await Promise.race([bdAsk(i), sleep(BD_LIMIT * 1000).then(() => ({ error: `The AI breakdown took longer than ${BD_LIMIT} s.` })),
+        job ? new Promise(res => { job.onSkip = () => res({ error: 'Skipped' }); }) : new Promise(() => {})]);
+      if (r.error === 'Skipped') return { cancel: true, skipped: true };
+      if (!r.error && (r.translation || (r.chunks && r.chunks.length)) && r.source !== 'google') return { bd: r };
     }
     const fallback = !r.error && r.source === 'google' ? r : (bd || null);
     if (job && job.bdSkip) return { bd: fallback };
     const why = r.error || r.aiError || 'The AI is not connected (only Google word by word worked).';
     const n = job ? job.left : 1;
+    jobStep(job, 'ask');
     const ok = await askUser('Unable to create the AI breakdown', `${why}\n\nThe card${n > 1 ? 's' : ''} would have ${fallback ? 'only Google\'s word-by-word breakdown' : 'no breakdown'}. Kotoba Mine's AI companion tab must be open and connected.`,
       n > 1 ? `Make all ${n} cards anyway` : 'Make the card anyway', 'Cancel');
     if (!ok) { if (job) job.stop = true; return { cancel: true }; }
     if (job) { job.bdSkip = true; job.bdErr = why; }
     return { bd: fallback };
   }
+  // one AI breakdown request per line; a batch asks for the next lines ahead of time (prefetchBd), so cards don't wait one by one
+  const BD_LIMIT = 90;
+  function bdAsk(i) {
+    if (Y.bdP.has(i)) return Y.bdP.get(i);
+    const txt = k => (Y.cues[k] ? Y.cues[k].text : null), line = Y.cues[i] && Y.cues[i].text;
+    const p = send({ type: 'mm-breakdown', sentence: line, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) }).then(r => {
+      if (!r.error && (r.translation || (r.chunks && r.chunks.length)) && Y.cues[i] && Y.cues[i].text === line) Y.bd.set(i, r);
+      Y.bdP.delete(i); // a good answer now lives in Y.bd; a failed one is asked again next time
+      return r;
+    });
+    Y.bdP.set(i, p); return p;
+  }
+  function prefetchBd(lines, job) {
+    const todo = lines.filter(i => { const b = Y.bd.get(i); return !(b && b.source !== 'google'); });
+    if (S.bdBy === 'google' || !todo.length) return;
+    job.bdTotal = todo.length; job.bdReady = 0; let k = 0;
+    const worker = async () => { while (k < todo.length && !job.stop && !job.bdSkip && Y.qBusy === job) { const i = todo[k++]; await bdAsk(i); job.bdReady = (job.bdReady || 0) + 1; tickJob(); } };
+    for (let n = 0; n < 3; n++) worker();
+  }
+  // the step a batch card is on, with a timer (his ask 1.20.3: see where it's slow or stuck)
+  const STEPS = {
+    bd: ['Waiting for the AI breakdown', 45, "Is Kotoba Mine's AI companion tab open and connected? (Kotoba Mine › AI)"],
+    rec: ['Recording the line audio (the line plays once)', 20, 'The video has to play here: if it is buffering or paused by the site, press play.'],
+    ask: ['Waiting for your answer on the video', 1e9, ''],
+    anki: ['Adding to Anki through Kotoba Mine', 40, 'Is Anki open with AnkiConnect? Kotoba Mine may also be waiting for word audio.'],
+  };
+  function jobStep(job, step) { if (!job) return; job.step = step; job.stepAt = Date.now(); tickJob(); }
   async function addCard(h, cur, opt = {}) {
     const i = h.i; if (i < 0 || !Y.cues[i]) return { error: 'No line.' };
     const ws = await wordsFor(i); if (!ws) return { error: 'No words.' };
-    const B = await cardBd(i, opt.job); if (B.cancel) return { error: 'Cancelled', cancelled: true };
+    jobStep(opt.job, 'bd');
+    const B = await cardBd(i, opt.job); if (B.skipped) return { error: 'Skipped (it was stuck)', skipped: true }; if (B.cancel) return { error: 'Cancelled', cancelled: true };
     const w = h.w; cur = cur || { word: w.base || w.surface, reading: w.baseReading || '' };
     const target = ws.map((x, k) => x.content && (x.base || x.surface) === (w.base || w.surface) ? k : -1).filter(k => k >= 0);
     const ctx = async (from, to) => { const out = []; for (let k = from; k < to; k++) if (Y.cues[k]) { const x = await wordsFor(k); if (x && x.length) out.push(plainWords(x)); } return out; };
@@ -799,12 +833,16 @@
     const pic = picture();
     const c = Y.cues[i], t0 = Math.max(0, lineStart(i) - 0.15), t1 = lineEnd(i) + 0.3;
     let snd = S.ytAudio === 'off' ? null : clip(t0, t1);
-    if (!snd && S.ytAudio !== 'off') { say('Recording the line…', 2500); snd = await replayClip(t0, t1); }
+    if (!snd && S.ytAudio !== 'off') { if (opt.job) { jobStep(opt.job, 'rec'); opt.job.recSlow = Math.round(t1 - t0 + 15); } else say('Recording the line…', 2500); snd = await replayClip(t0, t1); }
+    if (opt.job && opt.job.skip) return { error: 'Skipped (it was stuck)', skipped: true };
+    jobStep(opt.job, 'anki');
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
-    const r = await send({ type: 'mm-anki', card: {
+    const r = await Promise.race([send({ type: 'mm-anki', card: {
       kind: 'word', word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, meaning: '',
       words: plainWords(ws), target, before, after, plain: c.text, translation: (B.bd || {}).translation || '', breakdown: B.bd || null,
-      audio: snd ? await wavURL(snd) : '', picture: pic, source: SITE_NAME + ' · ' + (Y.title || 'video'), force } });
+      audio: snd ? await wavURL(snd) : '', picture: pic, source: SITE_NAME + ' · ' + (Y.title || 'video'), force } }),
+      opt.job ? new Promise(res => { opt.job.onSkip = () => res({ error: 'Skipped (it was stuck)', skipped: true }); }) : new Promise(() => {})]);
+    if (r.skipped) return r;
     if (r.dup) { forced.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
     forced.delete(key);
     if (!r.error) { await statusesFor(i); if (Y.cur === i) render(); }
@@ -1473,13 +1511,13 @@
     if (!queueEl || curTab() !== 'queue') return;
     const { head, list, keep } = paneFrame(queueEl);
     const q = Y.queue;
-    const top = el('div', 'qtop'); top.appendChild(el('b', 'qn2', `${q.length} word${q.length === 1 ? '' : 's'} queued`));
+    const top = el('div', 'qtop'); top.appendChild(el('b', 'qn2', Y.qBusy ? `Making cards: ${Y.qBusy.made} of ${Y.qBusy.total} done` : `${q.length} word${q.length === 1 ? '' : 's'} queued`));
     if (Y.qBusy) top.appendChild(btn('Stop', 'sb', () => { Y.qBusy.stop = true; }));
     else if (q.length) top.append(btn('Make all cards', 'sb pri', () => makeQueue(), 'Make a card for every word here, one after another (each line plays while its audio is recorded)'),
       btn(Y.run && Y.run.queue ? '■ Stop' : '▶ Listen', 'sb qlisten', () => Y.run && Y.run.queue ? endRun() : listenQueue(), 'Hear the queued lines one after another'),
       btn('Clear', 'sb', () => { Y.queue = []; saveQueue(); renderQueue(); }));
     head.appendChild(top);
-    if (Y.qMsg) head.appendChild(el('div', 'qmsg', Y.qMsg));
+    if (Y.qBusy) head.appendChild(jobBox(Y.qBusy)); else if (Y.qMsg) head.appendChild(el('div', 'qmsg' + (/^⚠/.test(Y.qMsg) ? ' bad' : ''), Y.qMsg));
     // card types and decks: the same defaults as Kotoba Mine's C window / Settings › Cards
     const cd = el('details', 'qd'); cd.open = !!Y.qCardsOpen; cd.appendChild(el('summary', null, 'Cards: types, decks, context'));
     const box = el('div', 'ctbox'), ctx = el('div', 'qctx'); ctx.append('Context lines before ', numIn('vnCtxBefore', 0, 3), ' after ', numIn('vnCtxAfter', 0, 3));
@@ -1500,13 +1538,14 @@
       const r = el('div', 'mrow qrow' + (it.state ? ' ' + it.state : '')); r.dataset.n = n;
       const top2 = el('div', 'mtop'), tags = el('div', 'mtags'), bs = el('div', 'mbtn');
       tags.append(...[wordLabel(w, it.key), l ? badge('i+' + l.unk.size, l.unk.size <= 1 ? 'i1' : 'i2') : null,
-        it.state === 'dup' ? badge('already has a card', 'warn') : it.state === 'err' ? badge('failed', 'warn', it.err) : null].filter(Boolean));
+        it.state === 'dup' ? badge('already has a card', 'warn') : it.state === 'err' ? badge('failed', 'warn', it.err) : it.state === 'busy' ? badge('making…', 'busy') : null].filter(Boolean));
       if (alts.length > 1) bs.appendChild(btn(`Lines (${alts.length}) ${open ? '▴' : '▾'}`, 'sb', () => { open ? Y.qOpen.delete(it.key) : Y.qOpen.add(it.key); renderQueue(); }, 'Pick another line for this card'));
       if (it.state === 'dup') bs.appendChild(btn('Make anyway', 'sb', async b => { b.disabled = true; b.textContent = 'Making…'; const h = { i: it.i, k: it.k, w }; let r2 = await addCard(h); if (r2.error && /Already in Anki/.test(r2.error)) r2 = await addCard(h); if (!r2.error) { Y.queue.splice(Y.queue.indexOf(it), 1); histAdd(it); } else { it.state = 'err'; it.err = r2.error; } saveQueue(); renderQueue(); }));
       bs.appendChild(btn('×', 'sb del', () => { Y.queue.splice(Y.queue.indexOf(it), 1); saveQueue(); renderQueue(); }, 'Remove'));
       top2.append(tags, bs);
       const mean = el('div', 'mean'); mean.dataset.gk = it.key; mean.dataset.gr = (w && w.baseReading) || '';
       r.append(top2, mean, lineNode(it.i, it.k));
+      if (it.state === 'err' && it.err) r.appendChild(el('div', 'qerr', it.err));
       if (open) {
         const ab = el('div', 'alts');
         for (const a of alts.slice(0, 12)) {
@@ -1522,25 +1561,60 @@
   }
   async function makeQueue() {
     if (Y.qBusy) return;
-    const items = Y.queue.filter(q => q.state !== 'dup'); if (!items.length) return;
-    const job = Y.qBusy = { stop: false }; let made = 0, failed = 0, n = 0;
+    const items = Y.queue.filter(q => q.state !== 'dup').sort((x, y) => x.i - y.i); if (!items.length) return; // in video order: less jumping around to record
+    // Kotoba Mine makes the cards: say so now instead of failing on every card
+    const km = await send({ type: 'mm-km-status' });
+    if (km.error || !km.id) { Y.qMsg = '⚠ Can\'t make cards: ' + (km.error || 'Kotoba Mine is not reachable.') + ' Kotoba Mine makes the cards, so it must be on in this browser.'; renderQueue(); return; }
+    const job = Y.qBusy = { stop: false, total: items.length, n: 0, made: 0, failed: 0, t0: Date.now(), times: [] };
+    for (const it of Y.queue) if (it.state === 'err') { it.state = ''; it.err = ''; }
     endRun(); if (Y.video && !Y.video.paused) Y.video.pause();
+    prefetchBd([...new Set(items.map(it => it.i))], job);
+    const tick = setInterval(tickJob, 1000);
     for (const it of items) {
-      if (job.stop) break; n++;
-      Y.qMsg = `Making card ${n} of ${items.length}: ${it.key}…`; renderQueue();
+      if (job.stop) break; job.n++; job.cur = it; job.skip = false; job.onSkip = null; job.cardAt = Date.now();
+      it.state = 'busy'; renderQueue();
       const ws = await wordsFor(it.i), w = ws && ws[it.k];
-      job.left = items.length - n + 1;
+      job.left = items.length - job.n + 1;
       const r = w && wkey(w) === it.key ? await addCard({ i: it.i, k: it.k, w }, null, { job }) : { error: 'That line has changed' };
-      if (r.cancelled) break;
+      job.step = null;
+      if (r.cancelled) { it.state = ''; break; }
       if (r.error && /Already in Anki/.test(r.error)) it.state = 'dup';
-      else if (r.error) { it.state = 'err'; it.err = r.error; failed++; }
-      else { made++; Y.queue.splice(Y.queue.indexOf(it), 1); histAdd(it); }
+      else if (r.error) { it.state = 'err'; it.err = r.error; job.failed++; }
+      else { job.made++; job.times.push(Date.now() - job.cardAt); Y.queue.splice(Y.queue.indexOf(it), 1); histAdd(it); }
       saveQueue();
     }
-    Y.qBusy = null;
-    const dups = Y.queue.filter(q => q.state === 'dup').length;
-    Y.qMsg = `${job.stop ? 'Stopped. ' : 'Done: '}${job.bdSkip ? '(no AI breakdown) ' : ''}${made} card${made === 1 ? '' : 's'} made${failed ? `, ${failed} failed (hover "failed" for why)` : ''}${dups ? `, ${dups} already in Anki ("Make anyway" adds them)` : ''}.`;
+    clearInterval(tick); Y.qBusy = null; Y.bdP.clear();
+    for (const it of Y.queue) if (it.state === 'busy') it.state = '';
+    const dups = Y.queue.filter(q => q.state === 'dup').length, mins = Math.round((Date.now() - job.t0) / 6000) / 10;
+    Y.qMsg = `${job.stop ? 'Stopped. ' : 'Done: '}${job.bdSkip ? '(no AI breakdown) ' : ''}${job.made} card${job.made === 1 ? '' : 's'} made in ${mins < 1 ? Math.round((Date.now() - job.t0) / 1000) + ' s' : mins + ' min'}${job.failed ? `, ${job.failed} failed (reason under each one)` : ''}${dups ? `, ${dups} already in Anki ("Make anyway" adds them)` : ''}.`;
     renderQueue(); if (curTab() === 'mine') renderMine();
+  }
+  // the live status box at the top of the Queue tab while cards are made: card N of M, its step and timer, a warning + Skip when a step is slow
+  const dur = ms => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; };
+  function jobBox(job) {
+    const box = el('div', 'qjob');
+    const it = job.cur, st = job.step && STEPS[job.step];
+    box.appendChild(el('div', 'qj1', `Card ${job.n} of ${job.total}: ${it ? it.key : ''}`));
+    if (st) {
+      const took = Date.now() - job.stepAt, slowAt = (job.step === 'rec' ? job.recSlow || st[1] : st[1]) * 1000 * (+S.qSlowX || 1); // qSlowX: hidden, tests only
+      box.appendChild(el('div', 'qj2', `${st[0]} · ${dur(took)}`));
+      if (took > slowAt) {
+        const w = el('div', 'qwarn'); w.append(el('span', null, `⚠ Taking longer than usual. ${st[2]}`), btn('Skip this card', 'sb', () => { job.skip = true; if (job.onSkip) job.onSkip(); }, 'Leave this word in the queue (marked failed) and go on with the next'));
+        box.appendChild(w);
+      }
+    } else box.appendChild(el('div', 'qj2', 'Getting the line ready…'));
+    const avg = job.times.length ? job.times.reduce((a, b) => a + b, 0) / job.times.length : 0, left = job.total - job.n + (job.step ? 1 : 0);
+    const parts = [`${job.made} made`]; if (job.failed) parts.push(`${job.failed} failed`);
+    if (avg >= 1000) parts.push(`~${dur(avg)} per card`, `about ${dur(avg * Math.max(0, left - 0.5))} left`);
+    if (job.bdTotal && !job.bdSkip) parts.push(`AI breakdowns ready ${Math.min(job.bdReady || 0, job.bdTotal)}/${job.bdTotal}`);
+    if (job.bdSkip) parts.push('no AI breakdown');
+    box.appendChild(el('div', 'qj3', parts.join(' · ')));
+    return box;
+  }
+  function tickJob() {
+    const job = Y.qBusy; if (!job || !queueEl || curTab() !== 'queue') return;
+    const old = queueEl.querySelector('.qjob'); if (!old) { renderQueue(); return; }
+    old.replaceWith(jobBox(job));
   }
   function listenQueue() {
     const list = [...new Set(Y.queue.map(q => q.i))].filter(i => Y.cues[i]);
@@ -1878,11 +1952,21 @@
   // hotkeys on / off for this site (settings.offSites, also in the popup)
   function setSiteKeys(on) { const h = location.hostname; return chrome.storage.sync.get('settings').then(({ settings = {} }) => { const l = (settings.offSites || []).filter(x => x !== h); if (!on) l.push(h); return chrome.storage.sync.set({ settings: { ...settings, offSites: l } }); }).then(() => say('Kotoba Web hotkeys ' + (on ? 'on' : 'off') + ' on this site', 1800)).catch(() => {}); }
   function setS(patch) { return chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ...patch } })).catch(() => {}); }
+  // why there's no Kotoba line on this page, in a few words
+  function whyNoSubs() {
+    if (!Y.vid) return 'Looking for Japanese subtitles…';
+    if (SITE === 'yt') return 'No Japanese subtitles on this video (or YouTube didn\'t send them: turn captions on once).';
+    if (!Y.video) return 'No video found on this page.';
+    const here = location.pathname + location.search, n = subFiles.filter(f => f.page === here).length;
+    return n ? `⚠ This page loaded ${n} subtitle file${n === 1 ? '' : 's'}, none in Japanese. Pick Japanese subtitles in the site's player.` : '⚠ No subtitle files yet: start the video (the site loads them when it plays). If it still shows nothing, refresh the page.';
+  }
   function buildMenu() {
     const keep = menu.scrollTop; menu.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (Esc)'; x.onclick = () => closeMenu(); menu.appendChild(x);
-    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Kotoba subtitles'), el('div', 'sub', Y.cues.length ? `${Y.track.how} · ${Y.cues.length} lines` : Y.vid ? (SITE === 'yt' ? 'No Japanese subtitles on this video' : 'No Japanese subtitles found yet: start the video') : 'Looking for Japanese subtitles…'));
+    const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Kotoba subtitles'), el('div', 'sub' + (Y.cues.length ? '' : ' bad'), Y.cues.length ? `${Y.track.how} · ${Y.cues.length} lines` : whyNoSubs()));
     menu.appendChild(hd);
+    // cards, the dictionary and word colours come from Kotoba Mine: say it when it can't be reached (his ask 1.20.3: why doesn't it work on this page?)
+    send({ type: 'mm-km-status' }).then(r => { if ((r.error || !r.id) && hd.isConnected) hd.appendChild(el('div', 'sub bad', '⚠ ' + (r.error || 'Kotoba Mine is not reachable.') + ' Cards and the dictionary need it.')); });
     for (const [key, label0, kind, , keyId] of MENU) {
       if (key === 'sec') { menu.appendChild(el('div', 'sec', label0)); continue; }
       const kl = keyId ? KMKeys.label(S.keys, keyId) + (keyId === 'ytEarlier' ? ' / ' + KMKeys.label(S.keys, 'ytLater') : '') : '';
@@ -1954,7 +2038,7 @@
   let loading = 0;
   function resetFor(v, vid, title, channel) {
     host.dataset.vid = vid; delete host.dataset.en; delete host.dataset.track; host.dataset.lines = 0;
-    Y.vid = vid; Y.title = title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
+    Y.vid = vid; Y.title = title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); Y.bdP.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
     Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear(); Y.inAnki.clear();
     Y.off = 0; Y.fix = {}; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
     hookVideo(v);
@@ -2035,9 +2119,13 @@
     if (my !== loading) return;
     if (!v) { off(); return; }
     let src = [], ja = null;
-    for (let i = 0; i < 30 && my === loading; i++) { src = await siteSources(v); ja = most(src, 'ja'); if (ja) break; await new Promise(r => { waiters.push(r); setTimeout(r, 1000); }); }
-    if (my !== loading) return;
     const vid = 'bm:' + location.pathname + location.search;
+    for (let i = 0; i < 30 && my === loading; i++) {
+      src = await siteSources(v); ja = most(src, 'ja'); if (ja) break;
+      if (i === 1 && Y.vid !== vid) { resetFor(v, vid, document.title.replace(/\s*[|\-–—]\s*bettermelon.*$/i, ''), ''); apply(); } // a new page: drop the last one's lines, 字 tells why there's none yet
+      await new Promise(r => { waiters.push(r); setTimeout(r, 1000); });
+    }
+    if (my !== loading) return;
     if (vid === Y.vid && v === Y.video && Y.cues.length && (!ja || ja.cues.length <= Y.cues.length)) return;
     resetFor(v, vid, document.title.replace(/\s*[|\-–—]\s*bettermelon.*$/i, ''), '');
     if (!ja) { apply(); return; }

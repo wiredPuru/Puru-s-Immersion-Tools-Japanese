@@ -20,6 +20,15 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Making cards: see the state, 1.20.3 (his ask, 2026-12-16)
+- Queue › Make all cards shows a live box: "Card N of M", the step it is on (AI breakdown / recording the line audio / adding to Anki through Kotoba Mine) with a timer, made / failed counts, time per card and about how long is left.
+- A step that takes longer than usual turns yellow and says what to check (AI companion tab, the video playing, Anki open), with **Skip this card** (the word stays in the queue, marked failed).
+- The word being made is marked "making…" in the list; a failed word shows its reason under it (not only on hover).
+- Faster: the AI breakdowns of the queued lines are asked for ahead of time, 3 at a time, while earlier cards are being made. Cards go in video order (less jumping around to record). The AI breakdown gives up after 90 s.
+- Before starting, it checks Kotoba Mine is reachable and says so if not, instead of failing every card.
+- 字 menu says why there's no Kotoba line on a page (no video, no subtitle files yet, files but none in Japanese, Kotoba Mine not reachable). On bettermelon a new episode drops the last one's lines at once.
+- Tests: youtube.js (live box, slow-step warning + Skip, "making…"), melon.js (字 says why). Hidden setting qSlowX scales the "slow" times (tests only).
+
 ## bettermelon fixes, 1.20.2 (2026-12-16)
 - bettermelon now also downloads a thumbnail .vtt (picture addresses for the seek bar). It was picked as the English line ("/proxy?url=…" under the Japanese). Files whose lines are picture addresses are now skipped.
 - Checked on the real site (One Piece ep 1 → 2): the Japanese now comes as plain server-action rows (no gzip). Still read fine. test/melon.js has an episode in that format, plus the thumbnail file.
