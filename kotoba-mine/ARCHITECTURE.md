@@ -99,4 +99,4 @@ Companion health (0.37.2): `AI.status()` {lastOk,lastErr,failing}; `ensureCompan
 - Load path `~/Developer/kotoba-mine` on Anthony's Mac must never change (no manifest key → extension ID = path).
 - Every change: bump `manifest.json` version, add a README section, add/extend a test.
 - Don't write to `/mnt/project-files` copies; the repo is the master.
-- Text fitting: `fitText()` (player.js, after makeDraggable) shrinks overflowing buttons/tabs/summaries/badges/legends (data-fit, min 9 px, then .fit-wrap); a MutationObserver on open/hidden + resize calls `fitSoon()`. New UI must pass `test/uiaudit.js` (add new dialogs to its list).
+- Text fitting: `fitText()` (player.js, after makeDraggable) shrinks overflowing buttons/tabs/summaries/badges/legends (data-fit, min 9 px, then .fit-wrap); a MutationObserver on open/hidden + resize calls `fitSoon()` (250 ms debounce). It reads all sizes first, then writes (no layout per element); keep it that way. New UI must pass `test/uiaudit.js` (add new dialogs to its list).

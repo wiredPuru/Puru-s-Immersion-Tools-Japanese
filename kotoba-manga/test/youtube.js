@@ -633,6 +633,10 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(await yt.evaluate(() => !!document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.pane.queue .qrow.busy .bdg.busy')), 'the word being made is marked "making…" in the list');
   await yt.screenshot({ path: T + 'shot_yt_queue_live.png' });
   await setYt({ qSlowX: null }); bdSlow = 0;
+  // 1.20.5 (his ask): while you press keys / click / go fullscreen, the batch waits for you, then goes on by itself
+  let paused = '';
+  for (let i = 0; i < 50 && !paused; i++) { await yt.keyboard.press('Control'); await sleep(160); pm = await PANE(); if (/Paused while you do something/.test(pm.head)) paused = pm.head; if (/Done|Stopped/.test(pm.head)) break; }
+  ok(!!paused, 'while you keep pressing keys, card making pauses for you', paused.slice(0, 200));
   for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
   ok(/Done: 2 cards made in \d+ s/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
