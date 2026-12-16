@@ -2010,7 +2010,13 @@
     return ja >= n * 0.4 ? 'ja' : lat >= n * 0.5 ? 'en' : '';
   }
   async function siteSources(v) {
-    const out = [], add = (cues, how, url) => { if (cues && cues.length >= 3 && !out.some(o => o.url === url)) out.push({ cues, how, url, lang: langOf(cues) }); };
+    const out = [], add = (cues, how, url) => {
+      if (!cues || cues.length < 3 || out.some(o => o.url === url)) return;
+      // thumbnail / chapter files: their "lines" are picture addresses (…jpg#xywh=…), not words
+      const n = Math.min(cues.length, 30); let pics = 0; for (let i = 0; i < n; i++) if (/#xywh=|^(https?:|\/)\S+$|\.(jpe?g|png|webp)(\?|#|$)/i.test(cues[i].text.trim())) pics++;
+      if (pics >= n * 0.5) return;
+      out.push({ cues, how, url, lang: langOf(cues) });
+    };
     const here = location.pathname + location.search;
     for (const f of subFiles) if (f.page === here) try { add(parseCaptions(f.text), 'file', f.url); } catch {}
     for (const tr of v.querySelectorAll('track[src]')) { if (out.some(o => o.url === tr.src)) continue; try { const r = await fetch(tr.src, { credentials: 'include' }); if (r.ok) add(parseCaptions(await r.text()), 'track', tr.src); } catch {} }

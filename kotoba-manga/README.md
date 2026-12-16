@@ -20,6 +20,11 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## bettermelon fixes, 1.20.2 (2026-12-16)
+- bettermelon now also downloads a thumbnail .vtt (picture addresses for the seek bar). It was picked as the English line ("/proxy?url=…" under the Japanese). Files whose lines are picture addresses are now skipped.
+- Checked on the real site (One Piece ep 1 → 2): the Japanese now comes as plain server-action rows (no gzip). Still read fine. test/melon.js has an episode in that format, plus the thumbnail file.
+- If nothing shows after an update: reload the extension in helium://extensions and hard-reload the tab (1.20.0 renamed content.js → web.js, so an old manifest can't inject).
+
 ## Dictionary card buttons, 1.20.1 (his asks, 2026-12-16)
 - **Breakdown** button on the pop-up dictionary (YouTube / bettermelon, Game window, watch page, web pages). Its tooltip shows the key (Shift+B).
   While a breakdown loads, the panel shows a spinning "Breaking down…" hint.
