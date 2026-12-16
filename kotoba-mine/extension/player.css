@@ -827,3 +827,13 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 .toast.next-ep{border-color:var(--accent)}
 /* 0.42: the quick translation, while the word by word is still coming */
 .bd-ai .bd-more{margin-top:10px;font-size:13px;display:flex;align-items:center}
+
+/* 0.45.0 shadowing waveforms: the line (gold) over you (pink) */
+#wavePanel{position:absolute;top:12px;right:12px;z-index:30;width:min(520px,60%);background:#121317;box-shadow:0 4px 16px #0008;border:1px solid #fff2;border-radius:10px;padding:6px 8px;pointer-events:auto;box-sizing:border-box}
+#wavePanel[hidden]{display:none}
+#wavePanel canvas{width:100%;height:auto;display:block}
+.wv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:12px system-ui;color:#ccc;margin-top:4px}
+.wv-b{background:#ffffff14;border:1px solid #fff3;color:#eee;border-radius:6px;padding:3px 8px;font:12px system-ui;cursor:pointer;white-space:nowrap}
+.wv-b:hover:not(:disabled){background:#ffffff26}.wv-b:disabled{opacity:.4;cursor:default}
+.wv-b.on{background:#6b2fbf;border-color:#a77bff;color:#fff}
+#waveLen{color:#aaa;margin-left:auto;white-space:nowrap}

@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
 };
@@ -2821,7 +2821,7 @@ function saveProgress() { if (S.subName && video.duration) Library.update(S.subN
 function toggleShadow() {
   S.shadow = !S.shadow; S.shadowCue = null; S.shadowLast = null; S.shadowDone = null;
   $('#shadowBadge').hidden = !S.shadow; setShBadge('Shadowing');
-  if (!S.shadow) { shadowCut(true); hidePitchPanel(); } // turning it off ends any wait / recording / playback right away
+  if (!S.shadow) { shadowCut(true); hidePitchPanel(); waveClose(); } // turning it off ends any wait / recording / playback right away
   toast(S.shadow ? 'Shadowing on' : 'Shadowing off', '', 1500);
 }
 async function shadowTurn(i) {
@@ -2837,46 +2837,70 @@ async function shadowTurn(i) {
   let natC = null;
   const natP = PITCH_TRAINING && S.settings.shadowPitch && !S.clipRun ? Clipper.recordPCM(S.videoUrl, cueStartVideo(c), c.end + S.offset, 2)
     .then(r => { natC = Pitch.contour(Pitch.track(r.pcm, r.rate)); if (natC && S.shadow && S.shadowDone === i) showPitchPanel(i, natC, null); return natC; }).catch(e => { console.warn('pitch', e); return null; }) : null;
-  if (S.settings.shadowRecord) {
-    try {
-      S.mic = S.mic || await navigator.mediaDevices.getUserMedia({ audio: true });
-      rec = new MediaRecorder(S.mic); rec.ondataavailable = e => chunks.push(e.data); rec.start(); badge.classList.add('rec');
-    } catch (e) { toast('Microphone not available, shadowing without recording.', '', 3000); S.settings.shadowRecord = false; }
-  }
-  const t0 = Date.now();
-  const go = keyName(S.settings.hotkeys.playPause);
-  await new Promise(res => {
-    S.shadowWait = () => { S.shadowWait = null; res(); };
-    const tick = () => {
-      if (!S.shadow || !S.shadowWait) { S.shadowWait = null; return res(); }
-      if (manual) { setShBadge(`Your turn${rec ? ' ● rec' : ''} · <b>${esc(go)}</b> ▸`); setTimeout(tick, 250); return; }
-      const left = Math.max(0, dur - (Date.now() - t0) / 1000);
-      setShBadge(`Your turn${rec ? ' (recording)' : ''}… ${left.toFixed(1)}s`);
-      if (left <= 0) { S.shadowWait = null; return res(); }
-      setTimeout(tick, 100);
-    };
-    tick();
-  });
-  const skip = S.shadowSkip, recSec = (Date.now() - t0) / 1000;
-  if (rec && skip) { await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec'); rec = null; }
-  if (rec) {
-    await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec');
-    if (natP && S.shadow && !S.shadowSkip) {
+  // waveforms (0.45.0): the line's audio, read while you speak; yours is drawn under it after
+  const waveP = !natP && S.settings.shadowRecord && S.settings.shadowWave && !S.clipRun ? Clipper.recordPCM(S.videoUrl, cueStartVideo(c), c.end + S.offset, 2)
+    .then(r => { const w = Wave.analyse(r.pcm, r.rate); if (S.shadow && S.shadowDone === i && S.wave && S.wave.i === i) { S.wave.nat = w; waveDraw(); } return w; })
+    .catch(e => { console.warn('wave', e); if (S.wave && S.wave.i === i) { S.wave.natFail = true; waveDraw(); } return null; }) : null;
+  if (waveP) waveOpen(i);
+  let skip = false, again = true;
+  while (again) {
+    again = false; chunks = []; rec = null;
+    if (S.settings.shadowRecord) {
       try {
-        const nat = await natP, mine = await Pitch.decode(new Blob(chunks, { type: rec.mimeType }));
-        const you = Pitch.contour(Pitch.track(mine.pcm, mine.rate), 120, true);
-        if (nat && S.shadowDone === i) showPitchPanel(i, nat, you ? Pitch.compare(nat, you) : null, !you);
-      } catch (e) { console.warn('pitch (you)', e); }
+        S.mic = S.mic || await navigator.mediaDevices.getUserMedia({ audio: true });
+        rec = new MediaRecorder(S.mic); rec.ondataavailable = e => chunks.push(e.data); rec.start(); badge.classList.add('rec');
+        if (S.wave && S.wave.i === i) { S.wave.recording = true; S.wave.you = null; waveDraw(); }
+      } catch (e) { toast('Microphone not available, shadowing without recording.', '', 3000); S.settings.shadowRecord = false; waveClose(); }
     }
-    if (S.shadow && !S.shadowSkip) {
-      // all of what you said: on repeat until Space (manual), or once (auto)
-      setShBadge(`You${manual ? ' ⟳' : ''} · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
-      const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })), a = new Audio(url);
-      a.loop = manual;
-      S.shadowAudio = a;
-      await a.play().catch(() => {});
-      await new Promise(r => { S.shadowAudioEnd = r; if (!manual) { a.onended = r; setTimeout(r, (recSec + 2) * 1000); } });
-      a.pause(); URL.revokeObjectURL(url); S.shadowAudio = null; S.shadowAudioEnd = null;
+    const t0 = Date.now();
+    const go = keyName(S.settings.hotkeys.playPause);
+    await new Promise(res => {
+      S.shadowWait = () => { S.shadowWait = null; res(); };
+      const tick = () => {
+        if (!S.shadow || !S.shadowWait) { S.shadowWait = null; return res(); }
+        if (manual) { setShBadge(`Your turn${rec ? ' ● rec' : ''} · <b>${esc(go)}</b> ▸`); setTimeout(tick, 250); return; }
+        const left = Math.max(0, dur - (Date.now() - t0) / 1000);
+        setShBadge(`Your turn${rec ? ' (recording)' : ''}… ${left.toFixed(1)}s`);
+        if (left <= 0) { S.shadowWait = null; return res(); }
+        setTimeout(tick, 100);
+      };
+      tick();
+    });
+    skip = S.shadowSkip; const recSec = (Date.now() - t0) / 1000;
+    if (S.wave && S.wave.i === i) S.wave.recording = false;
+    if (rec && skip) { await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec'); rec = null; }
+    if (rec) {
+      await new Promise(r => { rec.onstop = r; rec.stop(); }); badge.classList.remove('rec');
+      if (natP && S.shadow && !S.shadowSkip) {
+        try {
+          const nat = await natP, mine = await Pitch.decode(new Blob(chunks, { type: rec.mimeType }));
+          const you = Pitch.contour(Pitch.track(mine.pcm, mine.rate), 120, true);
+          if (nat && S.shadowDone === i) showPitchPanel(i, nat, you ? Pitch.compare(nat, you) : null, !you);
+        } catch (e) { console.warn('pitch (you)', e); }
+      }
+      let waved = false;
+      if (waveP && S.shadow && !S.shadowSkip && S.wave && S.wave.i === i) {
+        try {
+          const mine = await Wave.decode(new Blob(chunks, { type: rec.mimeType }));
+          S.wave.you = Wave.analyse(mine.pcm, mine.rate);
+          S.wave.nat = S.wave.nat || await waveP; waveDraw();
+          // manual: native and you on repeat (Settings → Player: both / only you / only native) until Space
+          if (manual && S.shadow && !S.shadowSkip) {
+            setShBadge(`Compare · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
+            again = await waveLoop(i); waved = true;
+          }
+        } catch (e) { console.warn('wave (you)', e); }
+      }
+      if (S.shadow && !S.shadowSkip && !waved) {
+        // all of what you said: on repeat until Space (manual), or once (auto)
+        setShBadge(`You${manual ? ' ⟳' : ''} · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
+        const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })), a = new Audio(url);
+        a.loop = manual;
+        S.shadowAudio = a;
+        await a.play().catch(() => {});
+        await new Promise(r => { S.shadowAudioEnd = r; if (!manual) { a.onended = r; setTimeout(r, (recSec + 2) * 1000); } });
+        a.pause(); URL.revokeObjectURL(url); S.shadowAudio = null; S.shadowAudioEnd = null;
+      }
     }
   }
   const cut = S.shadowSkip;
@@ -2904,6 +2928,74 @@ function hidePitchPanel() { $('#pitchPanel').hidden = true; }
 $('#pitchX').onclick = e => { e.stopPropagation(); hidePitchPanel(); };
 ['mousedown', 'click'].forEach(ev => $('#pitchPanel').addEventListener(ev, e => e.stopPropagation()));
 video.addEventListener('play', () => { if (!$('#pitchPanel').hidden && !S.shadowBusy) hidePitchPanel(); });
+// ---------- shadowing waveforms (0.45.0): native line vs your try, played back and forth ----------
+function waveOpen(i) {
+  waveStop(); S.wave = { i, nat: null, you: null, recording: false, gen: 0, cur: null, who: null };
+  $('#wavePanel').hidden = false; waveDraw();
+}
+function waveClose() { waveStop(); S.wave = null; $('#wavePanel').hidden = true; }
+function waveStop() {
+  const w = S.wave; if (!w) return;
+  w.gen++; if (w.cur) w.cur.stop(); w.cur = null; w.who = null;
+  clearInterval(S.waveTimer); S.waveTimer = null; waveDraw();
+}
+function waveDraw() {
+  const w = S.wave; if (!w || $('#wavePanel').hidden) return;
+  Wave.draw($('#waveCanvas'), w.nat, w.you, w.cur ? { who: w.who, t: w.cur.t() } : null,
+    { natEmpty: w.natFail ? 'Could not read the line’s audio' : 'Reading the line…', youEmpty: w.recording ? '● Recording you…' : '' });
+  const mode = S.settings.shadowWaveMode || 'both', busy = w.recording || !w.you;
+  $('#wavePanel').querySelectorAll('[data-wv]').forEach(b => {
+    const k = b.dataset.wv;
+    b.classList.toggle('on', !busy && (k === w.who || (k === 'both' && mode === 'both' && w.cur)));
+    b.disabled = k === 'again' ? w.recording : busy || (k === 'nat' || k === 'both') && !w.nat;
+  });
+  $('#waveLen').textContent = w.you && w.nat && w.nat.voiced && w.you.voiced ? waveLenText(w.nat.sec, w.you.sec) : w.you && !w.you.voiced ? 'No voice heard' : '';
+}
+function waveLenText(n, y) {
+  const d = y - n; return `${n.toFixed(1)} s vs ${y.toFixed(1)} s` + (Math.abs(d) >= 0.15 ? ` · you ${d > 0 ? 'slower' : 'faster'}` : '');
+}
+// plays native / you / both in turn, again and again, until Space (resolves false) or ↻ Again (resolves true)
+function waveLoop(i) {
+  const w = S.wave;
+  return new Promise(res => {
+    w.again = false;
+    // stands in for the <audio> the plain playback uses, so Space / seeking / H stop it the same way
+    S.shadowAudio = { loop: true, paused: false, get currentTime() { return w.cur ? w.cur.t() : 0; }, pause() { waveStop(); } };
+    S.shadowAudioEnd = () => { waveStop(); S.shadowAudio = null; S.shadowAudioEnd = null; res(w.again); };
+    wavePlay(S.settings.shadowWaveMode || 'both');
+  });
+}
+async function wavePlay(mode) {
+  const w = S.wave; if (!w || !w.you) return;
+  waveStop(); const gen = w.gen;
+  clearInterval(S.waveTimer); S.waveTimer = setInterval(waveDraw, 40);
+  const order = mode === 'both' ? ['nat', 'you'] : [mode];
+  for (let n = 0; w.gen === gen && n < 500; n++) {
+    for (const who of order) {
+      const src = who === 'nat' ? w.nat : w.you;
+      if (!src || w.gen !== gen) continue;
+      w.who = who; w.cur = Wave.play(src); waveDraw();
+      await w.cur.done;
+      if (w.gen !== gen) return;
+      w.cur = null; w.who = null; waveDraw();
+      await new Promise(r => setTimeout(r, 450));
+    }
+  }
+}
+$('#wavePanel').addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-wv]'), w = S.wave; if (!b || !w) return;
+  const k = b.dataset.wv;
+  if (k === 'x') { $('#wavePanel').hidden = true; return; } // hides it; what's playing goes on until Space
+  if (k === 'again') { if (S.shadowAudioEnd) { w.again = true; S.shadowAudioEnd(); } return; }
+  if (k === 'both' || k === 'nat' || k === 'you') {
+    // ▶ Native / ▶ You play that one (again and again); ⇄ alternates. The pick is kept (Settings → Player)
+    if (S.settings.shadowWaveMode !== k) { S.settings.shadowWaveMode = k; chrome.storage.local.set({ settings: S.settings }); }
+    wavePlay(k);
+  }
+});
+$('#wavePanel').addEventListener('mousedown', e => e.stopPropagation());
+video.addEventListener('play', () => { if (!$('#wavePanel').hidden && !S.shadowBusy) waveClose(); });
 function setShBadge(html) { $('#shTxt').innerHTML = html; }
 // skip whatever shadowing is doing (waiting for you, or playing you back); cancel = don't resume either
 function shadowCut(cancel) {

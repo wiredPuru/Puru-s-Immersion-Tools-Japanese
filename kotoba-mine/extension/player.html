@@ -51,6 +51,7 @@
     <div id="clipNote" hidden></div>
     <div id="shadowBadge" hidden><span id="shTxt">Shadowing</span><button type="button" class="sh-x" title="Turn shadowing off (H)">✕</button></div>
     <div id="pitchPanel" hidden><canvas id="pitchCanvas" width="720" height="200"></canvas><div class="pp-leg"><span class="pl-nat">━ native</span><span class="pl-you" id="pitchYou">━ you</span><span id="pitchScore"></span><span id="pitchAvg"></span><button type="button" class="pp-x" id="pitchX" title="Hide the pitch curves (Settings → Player turns them off)">✕</button></div></div>
+    <div id="wavePanel" hidden><canvas id="waveCanvas" width="1040" height="340"></canvas><div class="wv-bar"><button type="button" class="wv-b" data-wv="nat" title="Hear the line again and again">▶ Native</button><button type="button" class="wv-b" data-wv="you" title="Hear yourself again and again">▶ You</button><button type="button" class="wv-b" data-wv="both" title="Native, then you, again and again">⇄ Both</button><button type="button" class="wv-b" data-wv="again" title="Record another try">↻ Again</button><span id="waveLen"></span><button type="button" class="pp-x" data-wv="x" title="Hide the waveforms (Settings → Player turns them off)">✕</button></div></div>
     <div id="primeBadge" hidden></div>
     <div id="stopDot" hidden title="Stops at the end of every line (S)"></div>
     <div id="modeBadge" hidden title="Listening mode (N to change)"></div>
@@ -428,6 +429,8 @@
       <label>Prime: extra pause on top of the reading time (s) <input name="primeSec" type="number" min="0" max="6" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="primeHideJa"> Prime: hide the Japanese while the line plays (pure listening)</label>
       <label class="chk"><input type="checkbox" name="shadowRecord"> Shadowing (H): record me and play me back</label>
+      <label class="chk"><input type="checkbox" name="shadowWave"> Shadowing: show the waveforms (the line vs me)</label>
+      <label>Shadowing: after my try, play <select name="shadowWaveMode"><option value="both">The line, then me, again and again</option><option value="you">Only me, again and again</option><option value="nat">Only the line, again and again</option></select></label>
       <label>Shadowing: go to the next line <select name="shadowAdvance"><option value="manual">When I press Space (or click)</option><option value="auto">By itself after a pause</option></select></label>
       <label>Shadowing pause, if it moves on by itself (× line length) <input type="number" name="shadowPause" min="0.5" max="4" step="0.1"></label>
     </fieldset>
@@ -504,6 +507,7 @@
 <script src="js/audio.js"></script>
 <script src="js/wordaudio.js"></script>
 <script src="js/pitch.js"></script>
+<script src="js/wave.js"></script>
 <script src="lib/sql-wasm.js"></script>
 <script src="js/migaku.js"></script>
 <script src="js/grammar.js"></script>
