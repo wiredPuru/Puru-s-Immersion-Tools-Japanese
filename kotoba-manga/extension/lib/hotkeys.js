@@ -15,7 +15,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['words', 'unknown', 'Mark word Unknown', [sh('u')]],
     ['words', 'ignore', 'Mark word Ignored', [sh('i')]],
     ['words', 'queue', 'Queue the word', [sh('w')]],
-    ['yt', 'ytBd', 'Breakdown of the line', [sh('b')]],
+    ['words', 'ytBd', 'Breakdown of the line / sentence', [sh('b')]],
     ['yt', 'ytPrev', 'Previous line', [sh('a')]],
     ['yt', 'ytNext', 'Next line', [sh('d')]],
     ['yt', 'ytReplay', 'Replay the line', [sh('s')]],

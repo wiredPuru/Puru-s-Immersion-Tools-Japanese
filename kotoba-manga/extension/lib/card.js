@@ -7,6 +7,7 @@
 //   o.onMarked()  Known / Learning changed
 //   o.placeSlot() card is inside a slot (pop-up / side panel): let the slot place itself
 //   o.anki(word, cur) → Promise<{ok}|{error}>  optional: adds "＋ Anki"
+//   o.breakdown(word, cur)  optional: adds "Breakdown" (the line / sentence the word is in)
 //   o.avoid() → viewport rect the card must not cover (the game's text box): card goes below or above it
 // card.intent(wordEl, fn, ms) → timer: hover a word → fn after ms; but while the mouse is on its way to the open
 //   card (passing over other words, e.g. the line below), it waits and only switches if you stop on that word.
@@ -24,6 +25,7 @@ const KMCard = {
   create(o) {
     KMCard.track();
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    let ctBox = null;
     let box = null, cur = null, curEl = null, seq = 0, sticky = false, hovered = false, inModal = false, outTimer = null;
     const PAT = { heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka', odaka: '尾高 odaka', kifuku: '起伏 kifuku' };
     function ensure() {
@@ -144,10 +146,24 @@ const KMCard = {
           place();
         };
         acts.appendChild(ab);
+        // ⚙: which card types ＋ Anki makes, and their decks (Kotoba Mine's setting), right here (his ask, 1.20.1)
+        if (typeof KMCardTypes !== 'undefined') {
+          const cg = el('button', 'btn ghost ctbtn', '⚙'); cg.title = 'Card types and decks';
+          const ctb = el('div', 'ctbox'); ctb.hidden = true;
+          cg.onclick = async e => { e.stopPropagation(); ctb.hidden = !ctb.hidden; cg.classList.toggle('on', !ctb.hidden); if (!ctb.hidden) { sticky = true; ctb.appendChild(document.createTextNode('')); await KMCardTypes.render(ctb, o.send); } place(); };
+          acts.appendChild(cg); box.appendChild(ctb); ctBox = ctb;
+        }
+      }
+      if (o.breakdown) {
+        const bb = el('button', 'btn ghost bdbtn', 'Breakdown'); bb.title = 'Break down the line / sentence this word is in' + (o.breakdownKey ? ' (' + o.breakdownKey() + ')' : '');
+        const word = w, mine = cur;
+        bb.onclick = e => { e.stopPropagation(); o.breakdown(word, mine); };
+        acts.appendChild(bb);
       }
       const mk = (label, st) => { const b = el('button', 'btn' + (st === 'LEARNING' ? ' ghost' : ''), label); b.onclick = async () => { b.disabled = true; const r = await o.send({ type: 'mm-mark', word: dict, status: st }); b.disabled = false; b.textContent = r.error ? r.error : (r.on ? '✓ ' : '') + label; if (!r.error && o.onMarked) o.onMarked(); }; return b; };
       acts.append(mk('Known', 'KNOWN'), mk('Learning', 'LEARNING'));
       box.appendChild(acts);
+      if (ctBox) { box.appendChild(ctBox); ctBox = null; } // the card types list goes under the buttons
       box.hidden = false; place();
       const k = await o.send({ type: 'mm-lookup', word: dict, reading, verbOrAdj: cur.verbOrAdj });
       if (my !== seq) return;
@@ -177,7 +193,51 @@ const KMCard = {
       if (!b) { b = el('button', 'btn ghost open-anki', 'Open in Anki ↗'); acts.appendChild(b); }
       b.title = `Show ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' and ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''} for ${word} in Anki's browser`;
       b.onclick = async e => { e.stopPropagation(); b.disabled = true; const x = await o.send({ type: 'mm-anki-open', word }); b.disabled = false; b.textContent = x.error ? x.error : 'Open in Anki ↗'; b.classList.toggle('err', !!x.error); place(); };
+      // Remove from Anki (his ask, 1.20.1): Kotoba Mine's cards for this word, pick the decks, delete
+      if (r.mine && !acts.querySelector('.rm-anki')) {
+        const rb = el('button', 'btn ghost rm-anki', '🗑'); rb.title = 'Remove this word\'s Kotoba Mine cards from Anki (you pick the decks)';
+        rb.onclick = e => { e.stopPropagation(); removeBox(acts, word, my); };
+        acts.appendChild(rb);
+      }
       place();
+    }
+    async function removeBox(acts, word, my) {
+      let rm = box.querySelector('.rmbox');
+      if (rm) { rm.remove(); place(); return; }
+      sticky = true;
+      rm = el('div', 'rmbox'); rm.appendChild(el('div', 'ct-hint', 'Looking in Anki…')); acts.after(rm); place();
+      const r = await o.send({ type: 'mm-km', req: { type: 'km-anki-notes', word } });
+      if (my !== seq) return;
+      rm.textContent = '';
+      if (r.error) { rm.appendChild(el('div', 'ct-err', /not allowed|unknown request/.test(r.error) ? 'Update Kotoba Mine to 0.45.1 or newer.' : r.error)); place(); return; }
+      if (!r.notes || !r.notes.length) { rm.appendChild(el('div', 'ct-hint', 'No Kotoba Mine cards for ' + word + ' in Anki.')); place(); return; }
+      rm.appendChild(el('div', 'rmtitle', 'Remove ' + word + ' from Anki'));
+      const byDeck = new Map();
+      for (const n of r.notes) { const d = n.decks[0] || '?'; if (!byDeck.has(d)) byDeck.set(d, []); byDeck.get(d).push(n); }
+      const boxes = [];
+      for (const [deck, ns] of byDeck) {
+        const lab = el('label', 'ct-row rmrow'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = byDeck.size === 1; cb.__ids = ns.map(n => n.id);
+        const t = el('span', 'ct-lab'); t.append(el('b', null, deck), document.createTextNode(' · ' + ns.length + ' card' + (ns.length > 1 ? 's' : '')));
+        const sub = el('div', 'rmsent', [...new Set(ns.map(n => n.sentence).filter(Boolean))].slice(0, 2).join(' / ')); t.appendChild(sub);
+        lab.append(cb, t); rm.appendChild(lab); boxes.push(cb);
+      }
+      if (r.other) rm.appendChild(el('div', 'ct-hint', r.other + ' other note' + (r.other > 1 ? 's' : '') + ' with this word (not made by Kotoba Mine) stay.'));
+      const row = el('div', 'acts'), go = el('button', 'btn', 'Delete'), no = el('button', 'btn ghost', 'Cancel');
+      const upd = () => { const n = boxes.filter(b => b.checked).reduce((a, b) => a + b.__ids.length, 0); go.textContent = n ? 'Delete ' + n : 'Delete'; go.disabled = !n; };
+      boxes.forEach(b => { b.onchange = upd; }); upd();
+      no.onclick = e => { e.stopPropagation(); rm.remove(); place(); };
+      go.onclick = async e => {
+        e.stopPropagation(); const ids = boxes.filter(b => b.checked).flatMap(b => b.__ids); if (!ids.length) return;
+        go.disabled = true; go.textContent = 'Deleting…';
+        const x = await o.send({ type: 'mm-km', req: { type: 'km-anki-delete', word, ids } });
+        if (my !== seq) return;
+        rm.textContent = '';
+        if (x.error) { rm.appendChild(el('div', 'ct-err', x.error)); place(); return; }
+        rm.appendChild(el('div', 'ct-hint', '✓ Deleted ' + x.deleted + ' card' + (x.deleted === 1 ? '' : 's') + ' from Anki' + (x.left ? ' · ' + x.left + ' left' : '')));
+        if (!x.left) { const a = acts.querySelector('.open-anki'), b = acts.querySelector('.rm-anki'); if (a) a.remove(); if (b) b.remove(); if (o.onMarked) o.onMarked(); } // no card left: the word isn't mined any more
+        place();
+      };
+      row.append(go, no); rm.appendChild(row); place();
     }
     async function sayWord() {
       if (!cur) return;

@@ -717,6 +717,11 @@ button.xn:hover{color:var(--ink)}
 
 /* 0.30.2 pop-up status buttons */
 .pp-mks{display:flex;gap:4px;margin:0 0 6px}
+.pp-rm{border:1px solid #ff8b8f;background:transparent;color:#ff8b8f;cursor:pointer;font:inherit;font-size:11px}.pp-rm:hover{background:#ff8b8f;color:#111}
+.pp-rmbox{margin:4px 0 6px;padding:8px;border:1px solid var(--line,#444);border-radius:8px;background:var(--panel2);font-size:12px}
+.pp-rmbox .rm-title{font-weight:600;margin-bottom:4px}.pp-rmbox .rm-row{display:flex;gap:6px;align-items:flex-start;padding:3px 0;cursor:pointer}
+.pp-rmbox .rm-row small{display:block;color:var(--mute);font-size:11px}.pp-rmbox .rm-msg{color:var(--mute);margin:4px 0}.pp-rmbox .rm-msg.ok{color:#5fd38d}.pp-rmbox .rm-msg.err{color:#ff8b8f}
+.pp-rmbox .rm-acts{display:flex;gap:6px;margin-top:6px}.pp-rmbox .rm-del{background:#c8102e;color:#fff;border:0;border-radius:6px;padding:3px 10px;cursor:pointer}.pp-rmbox .rm-del:disabled{opacity:.5;cursor:default}
 .pp-mk{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--mute);border-radius:6px;font:12px system-ui;padding:3px 0;cursor:pointer}
 .pp-mk:hover{color:var(--ink)}
 .pp-mk.on.mk-known{border-color:#5fd38d;color:#5fd38d}.pp-mk.on.mk-learning{border-color:#e8b04a;color:#e8b04a}

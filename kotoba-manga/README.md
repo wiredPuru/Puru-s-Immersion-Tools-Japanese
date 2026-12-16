@@ -20,6 +20,17 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Dictionary card buttons, 1.20.1 (his asks, 2026-12-16)
+- **Breakdown** button on the pop-up dictionary (YouTube / bettermelon, Game window, watch page, web pages). Its tooltip shows the key (Shift+B).
+  While a breakdown loads, the panel shows a spinning "Breaking down…" hint.
+- **⚙** next to + Anki opens the card types right on the card: tick the types and pick each deck (same settings as Kotoba Mine › Settings › Cards).
+- **🗑 Remove from Anki** (shown when the word has Kotoba Mine cards): lists the cards by deck, tick the decks, Delete N.
+  Notes not made by Kotoba Mine are never touched. Needs **Kotoba Mine 0.45.1**.
+- Web pages (Read page / Translate page): Shift+B on a word, or the card's Breakdown, opens a breakdown panel of its sentence.
+  Quick translation first, then the full breakdown. Drag it by its top row; click outside or Esc closes it. The card never covers it.
+- Shift+B is now one key for "breakdown of the line / sentence" everywhere.
+- Tests: test/youtube.js (Breakdown button, ⚙ types, 🗑 remove with a mock AnkiConnect), test/web.js (Shift+B breakdown).
+
 ## Kotoba Web, 1.20.0 (his asks, 2026-12-16)
 - Renamed Kotoba Manga → **Kotoba Web** (popup, right-click menu, messages). Folder and extension ID unchanged.
 - **Removed the manga tools**: drawing boxes / circles / freehand, manga OCR of pages, the overlay boxes, Japanese-only mode

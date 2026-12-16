@@ -3180,7 +3180,8 @@ async function wordStatusLine(h, info) {
     else if (r.mine || r.other) {
       const q = esc(r.mine && r.other ? `(${r.mineQuery}) OR ${r.anyQuery}` : r.mine ? r.mineQuery : r.anyQuery);
       parts.push(`<a class="ps ok" data-anki="${q}" title="Open in Anki's browser">Anki: ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' + ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''}</a>`,
-        `<button type="button" class="ps pp-anki" data-anki="${q}" title="Show this word's cards in Anki's browser">Open in Anki ↗</button>`);
+        `<button type="button" class="ps pp-anki" data-anki="${q}" title="Show this word's cards in Anki's browser">Open in Anki ↗</button>`,
+        r.mine ? `<button type="button" class="ps pp-rm" data-rmword="${esc(info.word)}" title="Delete this word's Kotoba Mine cards from Anki (you pick the decks)">🗑 Remove</button>` : '');
     }
     else parts.push('<span class="ps no">Anki: no card yet</span>');
   }
@@ -3191,6 +3192,48 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   Anki.guiBrowse(a.dataset.anki).catch(err => toast('Anki: ' + err.message, 'err'));
 });
+
+// 0.45.2 (his ask): 🗑 Remove from Anki in the pop-up: list this word's Kotoba Mine notes by deck, tick decks, delete
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pp-rm'); if (!b) return;
+  e.stopPropagation();
+  const st = b.closest('.pp-status'), old = st && st.parentNode.querySelector('.pp-rmbox');
+  if (old) { old.remove(); return; }
+  if (st) openRemoveBox(st, b.dataset.rmword);
+});
+async function openRemoveBox(st, word) {
+  const box = document.createElement('div'); box.className = 'pp-rmbox';
+  box.innerHTML = '<div class="rm-msg">Looking in Anki…</div>';
+  st.after(box);
+  let r;
+  try { r = await Anki.wordNotes(word); } catch (err) { box.innerHTML = `<div class="rm-msg err">Anki: ${esc(err.message)}</div>`; return; }
+  if (!r.notes.length) { box.innerHTML = '<div class="rm-msg">No Kotoba Mine cards for this word.</div>'; return; }
+  const decks = new Map();
+  for (const n of r.notes) for (const d of (n.decks.length ? n.decks : ['(no deck)'])) { if (!decks.has(d)) decks.set(d, []); decks.get(d).push(n); }
+  const one = decks.size === 1, list = [...decks];
+  box.innerHTML = `<div class="rm-title">Remove ${esc(word)} from Anki</div><div class="rm-list" data-multi>${list.map(([d, ns], i) =>
+    `<label class="rm-row"><input type="checkbox" data-i="${i}"${one ? ' checked' : ''}><span><b>${esc(d)}</b> · ${ns.length} card${ns.length > 1 ? 's' : ''}<small>${esc(ns[0].sentence)}</small></span></label>`).join('')}</div>` +
+    (r.other ? `<div class="rm-msg">${r.other} other note${r.other > 1 ? 's' : ''} (not made by Kotoba Mine) stay.</div>` : '') +
+    '<div class="rm-acts"><button type="button" class="rm-del primary">Delete</button><button type="button" class="rm-cancel">Cancel</button></div>';
+  const picked = () => { const ids = new Set(); box.querySelectorAll('input:checked').forEach(c => list[+c.dataset.i][1].forEach(n => ids.add(n.id))); return [...ids]; };
+  const del = box.querySelector('.rm-del');
+  const upd = () => { const n = picked().length; del.disabled = !n; del.textContent = n ? `Delete ${n}` : 'Delete'; };
+  box.addEventListener('change', upd); upd();
+  box.querySelector('.rm-cancel').onclick = ev => { ev.stopPropagation(); box.remove(); };
+  del.onclick = async ev => {
+    ev.stopPropagation();
+    const ids = picked(); if (!ids.length) return;
+    del.disabled = true; del.textContent = 'Deleting…';
+    try {
+      const res = await Anki.deleteWordNotes(word, ids);
+      ankiFindCache.delete(word);
+      if (res.deleted && !res.left) await Migaku.unmarkMined(word).catch(() => {});
+      box.innerHTML = `<div class="rm-msg ok">✓ Deleted ${res.deleted} card${res.deleted === 1 ? '' : 's'} from Anki${res.left ? ` · ${res.left} left` : ''}</div>`;
+      const h = S.popupWord;
+      if (h && h.info && h.info.word === word) wordStatusLine(h, h.info).then(x => { if (S.popupWord === h) st.innerHTML = x; });
+    } catch (err) { box.innerHTML = `<div class="rm-msg err">Anki: ${esc(err.message)}</div>`; }
+  };
+}
 
 // ---------- frequency + level ----------
 function freqName(title) { return title.replace(/[_\s]?v?\d.*$/i, '').replace(/㋕/g, '') || title; }

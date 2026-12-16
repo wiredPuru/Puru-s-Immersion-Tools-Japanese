@@ -16,7 +16,10 @@ http.createServer((req, res) => {
     else if (j.action === 'getReviewsOfCards') { const now = Date.now(); result = Object.fromEntries(p.cards.map(c => [c, [{ id: now - 600000, time: +c === 5003 ? 45000 : 6000, ease: 3, type: 1 }, { id: now - 86400000 * 3, time: 9000, ease: 3, type: 1 }]])); }
     else if (j.action === 'deckNames') result = ['Default'];
     else if (j.action === 'findNotes' && /"deck:/.test(p.query)) { const d = p.query.match(/"deck:(.*)"$/)[1].replace(/\\(.)/g, '$1'); result = notes.map((n, k) => n.deckName === d || n.deckName.startsWith(d + '::') ? 1235 + k : -1).filter(x => x > 0); }
-    else if (j.action === 'notesInfo' && p.notes.every(id => notes[id - 1235])) { result = p.notes.map(id => ({ noteId: id, fields: Object.fromEntries(Object.entries(notes[id - 1235].fields).map(([k, v]) => [k, { value: v }])) })); }
+    // 0.45.2 rmanki.js: notes tagged rmtest are found by Word with real ids, have cards with decks, and can be deleted
+    else if (j.action === 'findNotes' && /Word:/.test(p.query) && notes.some(n => (n.tags || []).includes('rmtest'))) { const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.map((n, i) => n.fields.Word === w && !n.deleted ? 1235 + i : -1).filter(x => x > 0); }
+    else if (j.action === 'cardsInfo' && p.cards.every(c => c >= 20000)) result = p.cards.map(c => ({ cardId: c, deckName: notes[c - 20000 - 1235].deckName }));
+    else if (j.action === 'notesInfo' && p.notes.every(id => notes[id - 1235])) { result = p.notes.map(id => ({ noteId: id, modelName: notes[id - 1235].modelName, cards: [id + 20000], fields: Object.fromEntries(Object.entries(notes[id - 1235].fields).map(([k, v]) => [k, { value: v }])) })); }
     else if (j.action === 'findNotes' && /note:Kotoba Mine\*/.test(p.query)) result = notes.map((n, k) => 1235 + k);
     else if (j.action === 'getMediaFilesNames') result = fs.readdirSync(__dirname).filter(f => f.startsWith('out_kotobamine_')).map(f => f.slice(4));
     else if (j.action === 'findNotes') { fs.appendFileSync(__dirname + '/out_find.log', p.query + '\n'); const w = (p.query.match(/Word:([^"]+)/) || [])[1]; result = notes.filter(n => w ? n.fields.Word === w : JSON.stringify(n.fields).includes(p.query.replace(/"/g, ''))).map((n, k) => 1000 + k); }
@@ -24,7 +27,7 @@ http.createServer((req, res) => {
     else if (j.action === 'changeDeck') { fs.appendFileSync(__dirname + '/out_change.log', JSON.stringify(p) + '\n'); result = null; }
     else if (j.action === 'findCards') { fs.appendFileSync(__dirname + '/out_find.log', 'cards: ' + p.query + '\n'); result = /is:due/.test(p.query) ? [5001] : [5001, 5002, 5003, 5004]; }
     else if (j.action === 'cardsInfo') { const W = { 5001: ['特徴', 30, 2], 5002: ['完璧', 5, 2], 5003: ['顔', 0, 0], 5004: ['<b>気持ち</b>', 40, 2] }; result = p.cards.map(c => ({ cardId: c, interval: W[c][1], type: W[c][2], queue: W[c][2], due: 0, deckName: c === 5003 ? 'Clips::K-On Ep 01' : 'Mining', modelName: 'X', fields: { Word: { value: W[c][0], order: 0 } } })); }
-    else if (j.action === 'deleteNotes') { fs.appendFileSync(__dirname + '/out_deleted.log', JSON.stringify(p.notes) + '\n'); result = null; }
+    else if (j.action === 'deleteNotes') { p.notes.forEach(id => { if (notes[id - 1235]) notes[id - 1235].deleted = true; }); fs.appendFileSync(__dirname + '/out_deleted.log', JSON.stringify(p.notes) + '\n'); result = null; }
     else if (j.action === 'notesInfo') { result = p.notes.map(id => ({ noteId: id, fields: { Examples: { value: '' } } })); }
     else if (j.action === 'updateNoteFields') { fs.appendFileSync(__dirname + '/out_updated.log', JSON.stringify(p.note).slice(0, 400) + '\n'); result = null; }
     else if (j.action === 'guiBrowse') { fs.appendFileSync(__dirname + '/out_browse.log', p.query + '\n'); result = []; }

@@ -253,7 +253,7 @@
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
-    .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; }
+    .bd .hint { color: #8b8d99; } .bd .hint.busy::before, .busy-dot::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kmgspin .8s linear infinite; } @keyframes kmgspin { to { transform: rotate(360deg); } } .bd .err { color: #ff8a8a; }
     .stats { position: fixed; transform: translateX(-50%); pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px 7px; border-radius: 10px;
       background: rgba(16,16,20,.78); color: #eee; font: 12.5px/1.3 system-ui, -apple-system, "Hiragino Sans", sans-serif; text-shadow: none; max-width: 96vw; box-sizing: border-box; }
     .stats .nums > span { white-space: nowrap; }
@@ -648,6 +648,9 @@
     layer, send,
     onLeave: () => resumeAfterReading(),
     onMarked: async () => { const i = Y.cur; if (i >= 0) { await statusesFor(i); render(); } },
+    // "Breakdown" on the card: the line the word is in (his ask, 1.20.1)
+    breakdown: () => { const h = hover; const i = h && h.i >= 0 ? h.i : Y.cur >= 0 ? Y.cur : bdFor; Card.hide(); pinned = false; if (i >= 0) showBd(i, h && h.w); },
+    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'),
     avoid: () => { // the Japanese and the English line, and the breakdown while it's open (the card never covers it)
       const rs = [lineEl, enEl, bdEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
       const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
@@ -901,14 +904,14 @@
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
     bdEl.append(x, bdTop(i));
     if (!Y.bd.has(i)) {
-      const wait = el('div', 'hint', 'Asking Kotoba Mine…'); bdEl.appendChild(wait); place();
+      const wait = el('div', 'hint busy', 'Breaking down…'); bdEl.appendChild(wait); place();
       const txt = k => (Y.cues[k] ? Y.cues[k].text : null);
       const ask = { sentence: Y.cues[i].text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) };
       let got = false; // 1.16: the translation from a quick model shows first, the word by word fills in after it
       send({ type: 'mm-quick', ...ask }).then(q => {
         if (got || bdFor !== i || !q || !q.translation || !wait.isConnected) return;
         const r = el('div', 'row'); r.appendChild(el('span', 'lab', 'T')); r.appendChild(document.createTextNode(q.translation));
-        wait.replaceWith(r); r.after(el('div', 'hint', 'Adding the word by word…')); place();
+        wait.replaceWith(r); r.after(el('div', 'hint busy', 'Adding the word by word…')); place();
       });
       const r = await send({ type: 'mm-breakdown', ...ask }); got = true;
       if (bdFor !== i) return;

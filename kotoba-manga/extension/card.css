@@ -38,3 +38,15 @@
 .btn.ghost { background: #26272e; color: #d7d8df; border: 1px solid #3a3b44; }
 .btn:disabled { opacity: .6; }
 [class^="sc-"] { }
+
+/* ⚙ card types on the card (1.20.1) */
+.card .ctbtn { min-width: 0; padding-left: 8px; padding-right: 8px; } .card .ctbtn.on { background: #3a3b44; }
+.card .ctbox { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.3); font-size: 12px; }
+.card .ctbox[hidden] { display: none; }
+.card .ct-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 3px 0; }
+.card .ct-lab { flex: 1; min-width: 0; cursor: pointer; }
+.card .ct-deck { width: 130px; font: inherit; font-size: 12px; background: #26272e; color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 5px; padding: 2px 5px; }
+.card .ct-hint { color: #8b8d99; } .card .ct-err { color: #ff8a8a; }
+.card .rmbox { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.3); font-size: 12px; }
+.card .rmtitle { font-weight: 700; margin-bottom: 4px; } .card .rmrow { align-items: flex-start; justify-content: flex-start; } .card .rmsent { color: #8b8d99; font-size: 11px; }
+.card .rm-anki { min-width: 0; padding-left: 8px; padding-right: 8px; }

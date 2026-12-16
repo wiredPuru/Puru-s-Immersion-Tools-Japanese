@@ -327,6 +327,20 @@ const KMExt = (() => {
         if (msg.type === 'km-anki-open') { if (!r.mine && !r.other) return { error: 'No card for this word in Anki' }; await Anki.guiBrowse(query); return { ok: true }; }
         return { mine: r.mine, other: r.other };
       }
+      // 0.45.1 (Kotoba Web's dictionary card "Remove from Anki"): Kotoba Mine's own notes for a word, with their decks; delete the ones you pick
+      case 'km-anki-notes': case 'km-anki-delete': {
+        if (!msg.fromManga) return { error: 'not allowed' };
+        const s = (await chrome.storage.local.get('settings')).settings || {};
+        Anki.setUrl(s.ankiUrl || 'http://127.0.0.1:8765');
+        const word = String(msg.word || '').slice(0, 60); if (!word) return { error: 'No word.' };
+        if (msg.type === 'km-anki-delete') { // only Kotoba Mine's notes for this word can be deleted from here
+          const r = await Anki.deleteWordNotes(word, msg.ids);
+          if (r.deleted && !r.left) await Migaku.unmarkMined(word).catch(() => {}); // no card left: not mined any more
+          return { ok: true, ...r };
+        }
+        const r = await Anki.wordNotes(word);
+        return { notes: r.notes, other: r.other };
+      }
       case 'km-open-note': {
         if (!msg.fromManga) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');

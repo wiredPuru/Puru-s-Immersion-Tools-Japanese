@@ -1,0 +1,45 @@
+// 0.45.2: pop-up 🗑 Remove: lists the word's Kotoba Mine cards by deck, tick decks, Delete. FRESH node test/servers.js first.
+const { chromium } = require('./pw');
+const fs = require('fs'), path = require('path'); fs.rmSync(__dirname + '/out_deleted.log', { force: true });
+const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
+(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/km-rm-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
+  await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
+  await page.evaluate(() => chrome.storage.local.set({ settings: { aiMode: 'off' } })); await page.reload();
+  await page.waitForFunction(() => window.__km && window.__km.tokenizer, null, { timeout: 60000 });
+  await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
+  const v = (js, a) => page.evaluate(js, a);
+  await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'xn.srt']);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 8);
+  await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); const x = document.getElementById('video'); x.pause(); x.currentTime = 10.8; });
+  await page.waitForTimeout(300); await v(() => { window.__km.lastActive = -2; renderSubtitle(true); }); await page.waitForTimeout(300);
+  const hover = async k => { await page.mouse.move(5, 5); await v(() => { hidePopup(); ankiFindCache.clear(); }); await page.waitForTimeout(200);
+    const w = (await page.$$('#subLine .w.content'))[k]; await w.hover(); await page.waitForSelector('#popup:not([hidden]) #ppStatus .ps', { timeout: 6000 }); await page.waitForTimeout(800); };
+  await hover(0);
+  const word = await v(() => window.__km.popupWord.info.word); console.log('word', word, await page.textContent('#ppStatus'));
+  check('no card yet: no Remove button', !(await page.$('#popup .pp-rm')));
+  for (const [deck, model] of [['Kotoba Mine::Sentence Cloze', 'Kotoba Mine Cloze'], ['Kotoba Mine::Listening', 'Kotoba Mine Listening']])
+    await v(([w, d, m]) => Anki.invoke('addNote', { note: { deckName: d, modelName: m, fields: { Word: w, Sentence: 'その' + w + 'だよ' }, tags: ['rmtest'] } }), [word, deck, model]);
+  await hover(0);
+  check('cards exist: Remove button shows', !!(await page.$('#popup .pp-rm')), await page.textContent('#ppStatus'));
+  await page.click('#popup .pp-rm'); await page.waitForSelector('#popup .pp-rmbox .rm-row', { timeout: 5000 }).catch(() => {});
+  const rows = await page.$$eval('#popup .rm-row', r => r.map(x => x.textContent));
+  check('lists both decks', rows.length === 2 && rows.some(r => /Sentence Cloze/.test(r)) && rows.some(r => /Listening/.test(r)), rows.join(' / '));
+  check('Delete disabled until a deck is ticked', await v(() => document.querySelector('#popup .rm-del').disabled));
+  await page.click('#popup .rm-row:nth-child(2) input');
+  check('one ticked → Delete 1', (await page.textContent('#popup .rm-del')).trim() === 'Delete 1');
+  await page.screenshot({ path: out + 'shot_rmanki.png', clip: await v(() => { const r = document.getElementById('popup').getBoundingClientRect(); return { x: Math.max(0, r.x - 10), y: Math.max(0, r.y - 10), width: r.width + 20, height: r.height + 20 }; }) });
+  await page.click('#popup .rm-del'); await page.waitForSelector('#popup .rm-msg.ok', { timeout: 5000 }).catch(() => {});
+  const msg = await page.textContent('#popup .pp-rmbox').catch(() => '');
+  check('deleted 1, 1 left', /Deleted 1 card.*1 left/.test(msg), msg);
+  const log = fs.existsSync(out + 'out_deleted.log') ? fs.readFileSync(out + 'out_deleted.log', 'utf8').trim() : '';
+  check('Anki got one deleteNotes with one id', /^\[\d+\]$/.test(log), log);
+  check('pop-up stays open', await v(() => !document.getElementById('popup').hidden));
+  await page.waitForTimeout(800);
+  check('status line now says 1 card', /1 Kotoba Mine card\b/.test(await page.textContent('#ppStatus')), await page.textContent('#ppStatus'));
+  check('no page errors', !errors.length, errors.join('\n'));
+  await ctx.close();
+})();

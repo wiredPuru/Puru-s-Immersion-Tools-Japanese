@@ -24,6 +24,9 @@ function ankiServer() {
           result = anki.notes.map((n, i) => (n.fields.Word === w || (!/Word:/.test(p.query) && JSON.stringify(n.fields).includes(w))) && w ? 1001 + i : 0).filter(Boolean);
           if (/note:/.test(p.query) && !/Word:/.test(p.query)) result = []; }
         else if (j.action === 'guiBrowse') { anki.browse.push(p.query); result = []; }
+        else if (j.action === 'notesInfo') result = p.notes.map(id => { const n = anki.notes[id - 1001]; return { noteId: id, modelName: n.modelName, fields: Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, { value: v }])), cards: [id + 5000] }; });
+        else if (j.action === 'cardsInfo') result = p.cards.map(c => ({ cardId: c, deckName: anki.notes[c - 6001].deckName }));
+        else if (j.action === 'deleteNotes') { for (const id of p.notes) anki.notes[id - 1001] = { fields: {}, deleted: true }; anki.deleted = (anki.deleted || 0) + p.notes.length; result = null; }
         else if (j.action === 'storeMediaFile') { anki.media.push([p.filename, p.data.length]); result = p.filename; }
         else if (j.action === 'addNote') { anki.notes.push(p.note); result = 1000 + anki.notes.length; }
         res.end(JSON.stringify({ result, error: null }));
@@ -173,6 +176,20 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .open-anki').click());
   for (let i = 0; i < 20 && !anki.browse.length; i++) await sleep(200);
   ok(anki.browse.length === 1 && /何/.test(anki.browse[0]), "clicking it opens Anki's browser on that word", anki.browse.join(' | '));
+  // 🗑 Remove from Anki: Kotoba Mine's cards for the word, by deck; Delete removes them
+  const rmq = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, b = r.querySelector('.card .rmbox'); return b ? { text: b.innerText.replace(/\n/g, ' · '), n: b.querySelectorAll('.rmrow').length, go: [...b.querySelectorAll('button')].map(x => x.textContent + (x.disabled ? '(off)' : '')) } : null; });
+  ok(await yt.evaluate(() => !!document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .rm-anki')), 'a word with a Kotoba Mine card: 🗑 Remove from Anki on the pop-up');
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .rm-anki').click());
+  let rmb = null; for (let i = 0; i < 20 && !(rmb && rmb.n); i++) { await sleep(200); rmb = await rmq(); }
+  ok(rmb && rmb.n >= 1 && /Remove 何 from Anki/.test(rmb.text) && rmb.go.includes('Delete(off)'), 'it lists the decks the cards are in (two decks: none ticked yet), Delete + Cancel', JSON.stringify(rmb));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .rmbox .rmrow input').click()); await sleep(150);
+  rmb = await rmq(); ok(rmb.go.includes('Delete 1'), 'tick one deck: Delete 1', rmb.go.join(','));
+  await yt.screenshot({ path: T + 'shot_yt_remove_anki.png' });
+  const notesLeft = anki.notes.filter(n => !n.deleted).length;
+  await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.card .rmbox button')].find(b => /^Delete/.test(b.textContent)).click());
+  for (let i = 0; i < 20 && !anki.deleted; i++) await sleep(200);
+  await sleep(300); rmb = await rmq();
+  ok(anki.deleted === 1 && anki.notes.filter(n => !n.deleted).length === notesLeft - 1 && /Deleted 1 card.*1 left/.test(rmb && rmb.text), 'Delete: only that deck\'s card is gone from Anki, the other stays', JSON.stringify({ deleted: anki.deleted, rmb }));
   // B on the hovered word: Kotoba Mine's breakdown of the line, the word's chunk marked, the video waits
   await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(300);
   bdAsked.length = 0;
@@ -678,6 +695,27 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.screenshot({ path: T + 'shot_yt_bd_dragged.png' });
   await yt.mouse.click(20, 20); await sleep(400);
   ok(await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd').hidden), 'a click outside closes the breakdown');
+  // 1.20.1: "Breakdown" on the dictionary card opens the line's breakdown
+  await yt.mouse.move(wq2.x, wq2.y + 25); await yt.mouse.move(wq2.x, wq2.y, { steps: 3 }); await sleep(900);
+  const hasBtn = await yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .bdbtn'); return b ? b.textContent + ' | ' + b.title : ''; });
+  ok(/Breakdown/.test(hasBtn) && /Shift\+B/.test(hasBtn), 'the dictionary card has a Breakdown button (with its key)', hasBtn);
+  // ⚙ on the card: Kotoba Mine's card types and decks, changeable right there
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .ctbtn').click()); await sleep(1200);
+  const ctq = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, c = r.querySelector('.card'); const rows = [...c.querySelectorAll('.ctbox .ct-row')]; const b = c.getBoundingClientRect(); return { n: rows.length, first: rows[0] ? rows[0].innerText : '', on: b.top >= 0 && b.bottom <= innerHeight }; });
+  ok(ctq.n >= 3 && ctq.on, '⚙ on the dictionary card: the card types and decks, card still on screen', JSON.stringify(ctq));
+  await yt.screenshot({ path: T + 'shot_yt_card_types.png' });
+  const ct0 = await kmSW.evaluate(async () => ((await chrome.storage.local.get('settings')).settings || {}));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .ctbox .ct-row input[type=checkbox]').click()); await sleep(600);
+  const ct1 = await kmSW.evaluate(async () => ((await chrome.storage.local.get('settings')).settings || {}));
+  const changed = Object.keys(ct1).filter(k => /^ct_/.test(k) && ct1[k] !== ct0[k]);
+  ok(changed.length === 1, 'ticking a type there changes Kotoba Mine\'s setting', changed.join(','));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .ctbox .ct-row input[type=checkbox]').click()); await sleep(400);
+  await yt.mouse.move(wq2.x, wq2.y + 25); await yt.mouse.move(wq2.x, wq2.y, { steps: 3 }); await sleep(900);
+  await yt.screenshot({ path: T + 'shot_yt_card_bdbtn.png' });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden]) .bdbtn').click()); await sleep(1200);
+  const bdo = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; return { bd: !r.querySelector('.bd').hidden && r.querySelector('.bd').innerText.slice(0, 60), card: !r.querySelector('.card').hidden }; });
+  ok(bdo.bd && /Senpai/.test(bdo.bd) && !bdo.card, 'clicking it opens the breakdown of that line (card closes)', JSON.stringify(bdo));
+  await yt.mouse.click(20, 20); await sleep(300);
   await setYt({ ytNoNames: false }); await sleep(1500);
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 4.7; v.pause(); }); await sleep(700);
   ok(/花子/.test(await line()), 'name filter off: （花子） shows again', await line());

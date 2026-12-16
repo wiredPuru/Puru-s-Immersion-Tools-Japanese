@@ -215,8 +215,26 @@ rt{font-size:.55em}
     const [a, b] = await Promise.all([invoke('findNotes', { query: mine }), invoke('findNotes', { query: any })]);
     return { mine: a.length, other: b.filter(id => !a.includes(id)).length, mineQuery: mine, anyQuery: any };
   }
+  // 0.45.2: Kotoba Mine's own notes for a word, with their decks (the pop-up's / Kotoba Web's 🗑 Remove from Anki)
+  async function wordNotes(word) {
+    const f = await findWord(word), ids = await invoke('findNotes', { query: f.mineQuery });
+    if (!ids.length) return { ids, notes: [], other: f.other };
+    const info = await invoke('notesInfo', { notes: ids });
+    const cardIds = info.flatMap(n => n.cards || []), cards = cardIds.length ? await invoke('cardsInfo', { cards: cardIds }) : [];
+    const deckOf = new Map(cards.map(c => [c.cardId, c.deckName]));
+    const plain = v => String(v || '').replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/\{\{c\d+::(.*?)(::.*?)?\}\}/g, '$1').replace(/\s+/g, ' ').trim();
+    const notes = info.map(n => ({ id: n.noteId, model: n.modelName, decks: [...new Set((n.cards || []).map(c => deckOf.get(c)).filter(Boolean))], sentence: plain((n.fields.Sentence || n.fields.Text || {}).value).slice(0, 80) }));
+    return { ids, notes, other: f.other };
+  }
+  // deletes only ids that are Kotoba Mine notes for this word
+  async function deleteWordNotes(word, want) {
+    const f = await findWord(word), ids = await invoke('findNotes', { query: f.mineQuery });
+    const del = (want || []).map(Number).filter(id => ids.includes(id));
+    if (del.length) await invoke('deleteNotes', { notes: del });
+    return { deleted: del.length, left: ids.length - del.length };
+  }
   async function guiBrowse(query) { return invoke('guiBrowse', { query }); }
   async function guiBrowseNote(id) { return invoke('guiBrowse', { query: `nid:${id}` }); }
 
-  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, guiBrowse, MODEL, FIELDS };
+  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS };
 })();

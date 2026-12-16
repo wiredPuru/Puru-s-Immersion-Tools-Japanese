@@ -694,3 +694,14 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
 - An active day = 1+ minute watched, a card made or a line shadowed. Today not done yet doesn't break the streak.
 - Now logged too: words known (on each Sync), lines shadowed. The Library's 14-day bars moved here.
 - Test: `test/stats.js`.
+
+## Remove from Anki for Kotoba Web, 0.45.1
+- New requests from Kotoba Web: `km-anki-notes` {word} lists the Kotoba Mine notes for a word with their decks and sentence;
+  `km-anki-delete` {word, ids} deletes only those of them (other notes are never deleted). When none are left the word's Migaku "mined" mark is cleared.
+
+## Remove from Anki in the pop-up, 0.45.2
+- When the word already has Kotoba Mine cards, the pop-up's Anki row has **🗑 Remove** next to "Open in Anki ↗".
+  It lists the cards by deck (with their sentence); tick the decks and press **Delete N**. Notes not made by Kotoba Mine are never deleted.
+  When no card is left, the word stops counting as mined.
+- Same code as Kotoba Web's card button (`Anki.wordNotes` / `Anki.deleteWordNotes` in js/anki.js).
+- Test: test/rmanki.js (mock AnkiConnect notes tagged `rmtest` get real ids, decks and deletes).

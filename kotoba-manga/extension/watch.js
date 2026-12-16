@@ -662,14 +662,14 @@ async function renderBreakdown(L = W.view, si) {
   L.bdSi = si;
   if (BDC.has(x.text)) { L.bd = BDC.get(x.text); autoFix(L); renderHits(); renderPanel(); return; }
   const box = $('#bd');
-  const wait = el('div', 'hint', 'Asking Kotoba Mine…');
+  const wait = el('div', 'hint busy', 'Breaking down…');
   box.textContent = ''; box.appendChild(wait);
   // 1.16: the translation from a quick model shows first, the word by word fills in after it
   let got = false; const n = sentNeighbors(L, si, 1, 1);
   send({ type: 'mm-quick', sentence: x.text, before: n.before.map(f => f.s.text), after: n.after.map(f => f.s.text) }).then(q => {
     if (got || W.view !== L || L.bdSi !== si || !q || !q.translation || !wait.isConnected) return;
     const r = el('div', 'row'); r.appendChild(el('span', 'lab', 'T')); r.appendChild(document.createTextNode(q.translation));
-    wait.replaceWith(r); r.after(el('div', 'hint', 'Adding the word by word…'));
+    wait.replaceWith(r); r.after(el('div', 'hint busy', 'Adding the word by word…'));
   });
   const r = await fetchBd(L, si); got = true;
   if (W.view !== L || L.bdSi !== si) return;
@@ -784,6 +784,8 @@ const Card = KMCard.create({
   onMarked: async () => { for (const L of [W.cur, W.view]) if (L && L.words) L.statuses = await statusesFor(L.words); renderHits(); renderPanel(); },
   placeSlot: () => {},
   anki: (w, cur) => addToAnki(w, cur),
+  breakdown: () => { Card.hide(); if (W.view) renderBreakdown(); },
+  breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'),
 });
 function addToAnki(w, cur) { const L = Card.line || W.view; return addCard({ kind: 'word', w, cur, wi: L && L.words ? L.words.indexOf(w) : -1 }, L); }
 // every card carries the sentence's AI breakdown (his rule); without one (AI not connected, error, only Google) ask first

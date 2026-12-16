@@ -50,8 +50,9 @@ function ankiServer() {
     const en = q.split('\n').map(l => 'EN(' + l + ')').join('\n');
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([[[en, q]]]) });
   });
-  await ctx.route('https://api.anthropic.com/**', r => r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ content: [{ type: 'text', text: 'T: I like cats.\nL: Cat is liked.\n#1 猫が\n#2 cat (subject)\n#3\n#1 好きです。\n#2 like\n#3 polite\nN: Plain.' }], stop_reason: 'end_turn' }) }));
+  const bdAsk = [];
+  await ctx.route('https://api.anthropic.com/**', r => (bdAsk.push(JSON.stringify(JSON.parse(r.request().postData() || '{}').messages || '')), r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: I like cats.\nL: Cat is liked.\n#1 猫が\n#2 cat (subject)\n#3\n#1 好きです。\n#2 like\n#3 polite\nN: Plain.' }], stop_reason: 'end_turn' }) })));
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -130,6 +131,13 @@ function ankiServer() {
   await pg.mouse.move(ame.x - 30, ame.y + 40); await pg.mouse.move(ame.x, ame.y, { steps: 4 }); await sleep(1500);
   await pg.screenshot({ path: T + 'shot_web_card.png' });
   ok(await pg.evaluate(() => { const h = document.getElementById('kotoba-web-host'); return h && h.getBoundingClientRect && true; }), 'card host there');
+  // Shift+B on the word (same as the card's Breakdown button): the sentence's breakdown, beside the card
+  const bdBefore = bdAsk.length;
+  await pg.keyboard.press('Shift+B'); await sleep(1500);
+  ok(bdAsk.length > bdBefore && /明日は雨かな。/.test(bdAsk[bdAsk.length - 1]), 'Shift+B on 雨: breakdown of its sentence asked', String(bdAsk.length - bdBefore));
+  await pg.screenshot({ path: T + 'shot_web_breakdown.png' });
+  await pg.mouse.click(900, 650); await sleep(300);
+  await pg.mouse.move(ame.x - 30, ame.y + 40); await pg.mouse.move(ame.x, ame.y, { steps: 4 }); await sleep(1500);
   // the card lives in the closed shadow root: check it through the Known mark key
   await pg.keyboard.press('Shift+K'); await sleep(1200);
   const st1 = await mgSW.evaluate(async () => { knownP = null; const m = await knownMap(); return m.get('雨') || null; });
@@ -194,7 +202,7 @@ function ankiServer() {
   await pg.screenshot({ path: T + 'shot_web_narrow.png' });
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'narrow', 'popup', 'hotkeys'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
+  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'breakdown', 'narrow', 'popup', 'hotkeys'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
   console.log('contact sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); ankiSrv.close();
