@@ -131,6 +131,18 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## bettermelon.ru works for real, 1.19.1
+1.19.0 showed no line on the real site. Looked at it in a real browser: bettermelon sends its subtitles through
+Next.js server actions, the Japanese file gzipped inside the reply (`2:o<hex>,<bytes>`, JSON with `from` / `to` /
+`content` + ruby furigana), the English as a plain row. `sub-hook.js` now unpacks those replies.
+- The Japanese file is often well off this video (Attack on Titan ep 1–2: ~20 s); bettermelon moves it itself. We
+  read its own (hidden) line while the video plays and move ours to match (note "timing matched to bettermelon");
+  your own [ / ] shift for that episode wins. Shift limit there is ±300 s.
+- Its own line (Japanese and English, `group/subtitles`) is hidden while ours show.
+- Files belong to the page address they arrived with (no more mix-ups right after changing episode).
+Test: `test/melon.js` (episode 3 = the real site's reply shapes and a 2 s offset). Parsing checked on the real
+episode 2 data (314 Japanese, 293 English lines).
+
 ## bettermelon.ru, 1.19.0
 Everything the YouTube subtitles do now works on bettermelon.ru too: our line over the video (furigana, colours,
 pitch), hover card, Q card, B breakdown, G transcript (Mine / Queue tabs), English line, listening modes, timing keys,
@@ -141,8 +153,6 @@ comprehension bar, tracker time. Same settings as YouTube (popup YOUTUBE · BETT
 - 字 sits in the video's top-right corner (shows while the mouse moves over the video); the menu opens below it.
 - The site's own subtitle line on the video is hidden while ours show (its transcript elsewhere stays).
 - A new episode without a page reload loads its own subtitles. Cards say `bettermelon · <page title>`.
-- **Not tested on the real site** (the cloud can't open bettermelon.ru). If the line doesn't show there, the site sends
-  its subtitles in a shape we don't read yet, or plays them in a frame from another address: tell Claude what you see.
 Test: `test/melon.js` (fake bettermelon page; sheet `sheet_bettermelon.png`). `test/youtube.js` still passes.
 
 ## Parts & pattern load when opened, 1.18.0
