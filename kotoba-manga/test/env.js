@@ -7,7 +7,7 @@ const KM = process.env.KM || path.join(REPO, 'kotoba-mine/extension');
 const KMG = process.env.KMG || path.join(REPO, 'kotoba-manga/extension');
 const T = path.join(os.tmpdir(), 'kmgtest') + '/'; // screenshots and page copies
 fs.mkdirSync(T, { recursive: true });
-for (const f of ['page.html', 'page1.png', 'page2.png']) if (fs.existsSync(path.join(__dirname, f))) fs.copyFileSync(path.join(__dirname, f), T + f);
+
 const FAKE = path.join(__dirname, 'fake-model') + '/';
 const KMG_ID = 'eihbpodnkeancllbedoncgcjlmdckkop';
 // stands in for huggingface.co (settings.hub): tiny fake encoder/decoder that always reads テストです

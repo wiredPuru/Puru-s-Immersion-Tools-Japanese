@@ -1,4 +1,4 @@
-// Kotoba Manga · Game window: share a game window (e.g. a visual novel), drag a box over its text,
+// Kotoba Web · Game window: share a game window (e.g. a visual novel), drag a box over its text,
 // and every time the text in the box changes it is read with manga-ocr. The box is shown live with an
 // invisible layer over each character: hover a word for the Kotoba Mine dictionary, breakdown and Anki.
 // Sharing a Chrome tab (a YouTube playthrough): the same invisible characters are also laid over the text in that
@@ -41,7 +41,14 @@ function buttons() {
 }
 
 // ---------------- settings ----------------
-async function loadSettings() { const r = await send({ type: 'mm-settings' }); if (!r.error) S = r; applyMarks(); renderRecBtn(); }
+async function loadSettings() { const r = await send({ type: 'mm-settings' }); if (!r.error) S = r; applyMarks(); renderRecBtn(); keyTitles(); }
+// the keys in the buttons' tips follow the hotkey settings (popup › HOTKEYS)
+function keyTitles() {
+  if (!S) return;
+  for (const [id, k] of [['btnRead', 'vnRead'], ['btnRec', 'vnRec'], ['btnPrev', 'vnOlder'], ['btnNext', 'vnNewer'], ['btnBd', 'vnBd'], ['btnPic', 'vnPic'], ['btnPause', 'vnPause']]) {
+    const b = document.getElementById(id); if (b) b.title = b.title.replace(/\([^)]*\)/, '(' + KMKeys.label(S.keys, k) + ')');
+  }
+}
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.settings) loadSettings().then(() => { if (W.view) renderPanel(); }); });
 function applyMarks() {
   if (!S) return; $('#hits').classList.toggle('mark', !!S.vnMarkNew); $('#line').classList.toggle('mark', !!S.underline);
@@ -64,7 +71,7 @@ async function pick() {
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 8, max: 10 }, cursor: 'never' }, audio: { suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
     stop();
     W.stream = stream; W.track = stream.getVideoTracks()[0];
-    const withSound = await startAudio(stream).catch(e => { console.warn('Kotoba Manga: no line audio', e); return false; });
+    const withSound = await startAudio(stream).catch(e => { console.warn('Kotoba Web: no line audio', e); return false; });
     // Chrome names the track after the window on some systems, and with an id ("window:123:0") on others
     const lab = W.track.label || '';
     W.title = /^(window|screen|web-contents-media-stream):/i.test(lab) || (lab.length > 30 && !/\s/.test(lab)) ? '' : lab;
@@ -179,7 +186,7 @@ async function findTab1() {
   const hello = id => chrome.tabs.sendMessage(id, { type: 'vnl-hello', handle }).then(r => !!(r && r.ok), () => false);
   let id = null;
   if (/^kmg-/.test(handle)) for (const t of tabs) if (await hello(t.id)) { id = t.id; break; }
-  // no handle (the tab was open before Kotoba Manga was (re)loaded): the visible tab whose shape matches the shared picture
+  // no handle (the tab was open before Kotoba Web was (re)loaded): the visible tab whose shape matches the shared picture
   if (id == null) {
     for (let i = 0; i < 50 && !srcSize()[0]; i++) await sleep(100);
     const [fw, fh] = srcSize();
@@ -205,7 +212,7 @@ async function pageTabs() {
   const me = await chrome.tabs.getCurrent().then(t => t && t.id, () => null);
   return (await chrome.tabs.query({})).filter(t => t.id !== me && /^https?:/.test(t.url || ''));
 }
-// put the layer on a tab (its script is added if the tab was open before Kotoba Manga loaded)
+// put the layer on a tab (its script is added if the tab was open before Kotoba Web loaded)
 async function connectTab(id, quiet) {
   tabOff();
   const ask = () => chrome.tabs.sendMessage(id, { type: 'vnl-hello' }).then(r => !!(r && r.ok), () => false);
@@ -216,7 +223,7 @@ async function connectTab(id, quiet) {
     } catch {}
     for (let i = 0; i < 10 && !(await ask()); i++) await sleep(100);
   }
-  if (!(await ask())) { if (!quiet) status('Kotoba Manga can\'t run on that tab. Reload it and try again.', true); renderTabBtn(); return false; }
+  if (!(await ask())) { if (!quiet) status('Kotoba Web can\'t run on that tab. Reload it and try again.', true); renderTabBtn(); return false; }
   OV.tab = id; tabBox(); pushLine(); renderTabBtn();
   return true;
 }
@@ -706,7 +713,7 @@ async function drawBreakdown(L) {
 }
 
 // ---------------- reading fixes (shared with Kotoba Mine's Fix readings) ----------------
-// Kotoba Mine keeps them per line, per show (here: per game) and everywhere; Kotoba Manga applies the same ones.
+// Kotoba Mine keeps them per line, per show (here: per game) and everywhere; Kotoba Web applies the same ones.
 let FIX = { global: {}, show: {}, lines: {} };
 const gameKey = () => 'game: ' + boxKey().toLowerCase();
 async function loadFixes() { const r = await send({ type: 'mm-km', req: { type: 'km-fixes', show: gameKey() } }); if (!r.error) FIX = r; }
@@ -987,7 +994,7 @@ function renderAudioBtn() {
   b.hidden = !L || !Rec.ctx || recMode() === 'off' || (recMode() === 'auto' && S && S.vnAudio === 'off');
   b.disabled = !snd;
   b.textContent = snd ? `▶ ${(snd[0].length / snd[1]).toFixed(1)} s` : recMode() === 'manual' ? 'not recorded' : 'no voice';
-  b.title = snd ? 'Hear this line (A). This audio goes on the card.' : recMode() === 'manual' ? 'Press ● Rec (M) while the line plays, then ■ Stop' : 'No voice found in this line, so its card gets no audio';
+  b.title = snd ? 'Hear this line (' + KMKeys.short(S && S.keys, 'vnHear') + '). This audio goes on the card.' : recMode() === 'manual' ? 'Press ● Rec (' + KMKeys.short(S && S.keys, 'vnRec') + ') while the line plays, then ■ Stop' : 'No voice found in this line, so its card gets no audio';
 }
 const REC_MAX = 30; // s
 function recToggle() {
@@ -1056,16 +1063,16 @@ $('#btnPause').onclick = () => { W.paused = !W.paused; status(W.paused ? 'Paused
 $('#btnSet').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?full=1#game') });
 function onKey(e) {
   if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift') shiftOpen(); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  const k = e.key.toLowerCase(); let fn = null;
-  if (k === 'r' && W.box) fn = () => $('#btnRead').click();
-  else if ((k === 'b' || k === 'arrowup') && W.view) fn = () => renderBreakdown();
-  else if (k === 'arrowleft' && W.cur) fn = () => step(1);
-  else if (k === 'arrowright' && W.cur) fn = () => step(-1);
-  else if (k === 'm' && Rec.ctx) fn = recToggle;
-  else if (k === 'p' && W.box) fn = () => $('#btnPause').click();
-  else if (k === 'a' && W.view) fn = () => playLine(W.view);
-  else if (k === 'i') fn = togglePic;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(), is = id => !!S && KMKeys.match(e, S.keys, id); let fn = null;
+  if (is('vnRead') && W.box) fn = () => $('#btnRead').click();
+  else if (is('vnBd') && W.view) fn = () => renderBreakdown();
+  else if (is('vnOlder') && W.cur) fn = () => step(1);
+  else if (is('vnNewer') && W.cur) fn = () => step(-1);
+  else if (is('vnRec') && Rec.ctx) fn = recToggle;
+  else if (is('vnPause') && W.box) fn = () => $('#btnPause').click();
+  else if (is('vnHear') && W.view) fn = () => playLine(W.view);
+  else if (is('vnPic')) fn = togglePic;
   else if (k === 'escape' && $('#btnBox').dataset.on && W.box) fn = () => drawMode(false);
   else if (k === 'escape' && !$('#cardsMenu').hidden) fn = () => { $('#cardsMenu').hidden = true; };
   else if (k === 'escape' && !$('#tabMenu').hidden) fn = () => { $('#tabMenu').hidden = true; };

@@ -65,7 +65,7 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
     return res;
   }
 
-  // Kotoba Mine 0.42 / Kotoba Manga 1.16: the quick first step, only the translation (same text as KM's AI.quickPrompt)
+  // Kotoba Mine 0.42 / Kotoba Web 1.16: the quick first step, only the translation (same text as KM's AI.quickPrompt)
   function quickPrompt(sentence, before = [], after = []) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
     return `Translate the Japanese TARGET line into natural English.${ctx ? ' The context is only there to get the meaning right; do not translate it.\n\n' + ctx : ''}\n\nReply with exactly one line and nothing else:\nT: the English translation\n\nTARGET: ${sentence}`;

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Kotoba Manga",
-  "version": "1.19.1",
-  "description": "Draw boxes, circles or freehand shapes around Japanese text in manga and images, read it with on-device manga-ocr, and overlay the translation. Hover words for the Kotoba Mine dictionary.",
+  "name": "Kotoba Web",
+  "version": "1.20.0",
+  "description": "Japanese on any web page: translate the page, or read it word by word with furigana, pitch and the Kotoba Mine dictionary. Japanese subtitles on YouTube, and a Game window for visual novels.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1NyiQumzLCWcxFU28Mw7ImYWWUZoEKFCmAkkmnDocl0rAbvCDhLixrFMJmPdx/fA5vNDveDKoAgspe3dKw90L/FlioLGfBMmo7rck65nSd4C7r4LoTYfmJCvOsI1BczylL1wz+UiPNJF6S3OpGeBl789fkPErYvD71hxkDaRtc3GJLjVUpj9RC0NyRIl7sieMF1LWlraIYFjfyFu6/G6FtJbbNTqA2IlaQ5xJFoHb6GwMpRtqpsOmDJlO0muitkqqOqFHrZHyLokpDR/sCq+VtRIl/8Eie7t8tEtAivXd1iWxqX2RL4kZsQIKga9jW8eSYYcKQqzZ9SSisOL/9aYqwIDAQAB",
   "icons": {
     "16": "icons/icon16.png",
@@ -17,7 +17,8 @@
     "activeTab",
     "tabs",
     "management",
-    "scripting"
+    "scripting",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -27,7 +28,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Kotoba Manga",
+    "default_title": "Kotoba Web",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
@@ -63,11 +64,12 @@
       ],
       "js": [
         "lib/sitekeys.js",
+        "lib/hotkeys.js",
         "lib/japanese.js",
         "lib/card.js",
         "lib/cardtypes.js",
         "lib/forms.js",
-        "content.js",
+        "web.js",
         "vnlayer.js",
         "yt.js"
       ],

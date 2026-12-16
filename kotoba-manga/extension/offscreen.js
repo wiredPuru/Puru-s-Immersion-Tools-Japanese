@@ -1,4 +1,4 @@
-// Kotoba Manga offscreen page: runs manga-ocr (ONNX, on this computer), splits Japanese into
+// Kotoba Web offscreen page: runs manga-ocr (ONNX, on this computer), splits Japanese into
 // words with kuromoji, and plays word audio. Nothing here leaves the browser except the one-time
 // model download from Hugging Face.
 import * as ort from './lib/ort.wasm.min.mjs';

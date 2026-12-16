@@ -11,8 +11,8 @@
   window.__kotobaTutor = true;
 
   const send = msg => new Promise(res => {
-    try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: 'Kotoba Manga was reloaded: reload this page.' } : (r || {}))); }
-    catch { res({ error: 'Kotoba Manga was reloaded: reload this page.' }); }
+    try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: 'Kotoba Web was reloaded: reload this page.' } : (r || {}))); }
+    catch { res({ error: 'Kotoba Web was reloaded: reload this page.' }); }
   });
   const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
@@ -20,7 +20,7 @@
     // The dictionary card code (lib/japanese.js + lib/card.js) only loads in top frames; bring it into this one.
     if (typeof KMCard === 'undefined' || typeof JA === 'undefined') {
       const r = await send({ type: 'mm-tutor-libs', need: [typeof JA === 'undefined', typeof KMCard === 'undefined'] });
-      if (r.error || typeof KMCard === 'undefined') { console.warn('Kotoba Manga (tutor):', r.error || 'card code missing'); return; }
+      if (r.error || typeof KMCard === 'undefined') { console.warn('Kotoba Web (tutor):', r.error || 'card code missing'); return; }
     }
     const host = document.createElement('div');
     host.id = 'kotoba-manga-tutor';
@@ -45,7 +45,7 @@
     const data = () => { try { return JSON.parse(document.getElementById('ktData')?.textContent || 'null'); } catch { return null; } };
     const sentenceOf = s => { const d = data(); if (!d) return null; if (s === 'best') return { ...d.best, scene: d.scene }; const m = /^alt(\d+)$/.exec(s || ''); const a = m && d.alts && d.alts[+m[1]]; return a ? { ...a, breakdown: null, scene: d.scene } : null; };
 
-    // tokenized text, cached (Kotoba Manga's kuromoji)
+    // tokenized text, cached (Kotoba Web's kuromoji)
     const words = new Map();
     function wordsFor(text) {
       if (!words.has(text)) words.set(text, send({ type: 'mm-words', texts: [text] }).then(r => {

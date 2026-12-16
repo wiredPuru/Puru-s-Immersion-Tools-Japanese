@@ -1,5 +1,5 @@
 // Cards: which Kotoba Mine card types (and decks) a mine makes. The setting lives in Kotoba Mine
-// (Settings › Cards in the player); this shows and changes the same values from Kotoba Manga.
+// (Settings › Cards in the player); this shows and changes the same values from Kotoba Web.
 // Used by the Game window's 🃏 Cards menu and the toolbar popup. KMCardTypes.render(box, send)
 'use strict';
 const KMCardTypes = {

@@ -1,4 +1,4 @@
-// Kotoba Manga · YouTube: the video's Japanese subtitles as hoverable words over the video.
+// Kotoba Web · YouTube: the video's Japanese subtitles as hoverable words over the video.
 // Captions come from YouTube itself (yt-hook.js passes on what the player downloads): Japanese written by
 // a person first, else auto-generated (setting ytAuto, on by default), else auto-translated (ytTranslate).
 // Hover a word → the Kotoba Mine dictionary card. Q (or ＋ Anki on the card) → a Kotoba Mine card with the
@@ -16,7 +16,7 @@
   const alive = () => !dead && !!(globalThis.chrome && chrome.runtime && chrome.runtime.id);
   const send = msg => new Promise(res => {
     try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: chrome.runtime.lastError.message } : (r || {}))); }
-    catch { res({ error: 'Kotoba Manga was reloaded: refresh this page.' }); }
+    catch { res({ error: 'Kotoba Web was reloaded: refresh this page.' }); }
   });
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -175,7 +175,7 @@
     for (let i = 0; i < out.length - 1; i++) if (out[i].end > out[i + 1].start) out[i].end = Math.max(out[i].start + 0.3, out[i + 1].start);
     return out;
   }
-  // words for lines (Kotoba Manga's word splitter), a batch at a time around the line you're on
+  // words for lines (Kotoba Web's word splitter), a batch at a time around the line you're on
   async function wordsFor(i) {
     if (Y.words.has(i)) return Y.words.get(i);
     const from = Math.max(0, i - 2), to = Math.min(Y.cues.length, i + 30), idx = [];
@@ -223,6 +223,8 @@
       text-shadow: 0 0 4px #000, 0 0 4px #000, 0 2px 3px #000; }
     .line rt { -webkit-text-stroke: 0; }
     .line[hidden] { display: none; }
+    .line.drag, .en.drag { cursor: grabbing; opacity: .85; }
+    .bd, .bd .bdtop { cursor: grab; } .bd.drag, .bd.drag * { cursor: grabbing; } .bd .bdtop button { cursor: pointer; }
     .w { cursor: pointer; border-radius: 3px; }
     .w.content:hover, .w.hot { background: rgba(255,255,255,.18); }
     .w.st-new, .w.st-unknown { text-decoration: underline 2px #f2a93b; text-underline-offset: .22em; }
@@ -388,6 +390,7 @@
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const lineEl = el('div', 'line'); lineEl.hidden = true; lineEl.setAttribute('lang', 'ja'); layer.appendChild(lineEl);
+  const drag = { on: false, moved: false }; // dragging the line (see below)
   const enEl = el('div', 'en'); enEl.hidden = true; enEl.setAttribute('lang', 'en'); layer.appendChild(enEl);
   const modesEl = el('div', 'modes'); modesEl.hidden = true; layer.appendChild(modesEl);
   const menu = el('div', 'menu'); menu.hidden = true; layer.appendChild(menu);
@@ -425,6 +428,7 @@
   }
   function place() {
     const v = Y.video; if (!v) return;
+    if (drag.on && drag.moved) return; // you're dragging the line: it follows the mouse
     placePanels();
     // the part of the picture we can use: left of the transcript when it sits over the video
     const lk = look(), r0 = picRect(v), size = Math.max(16, Math.min(46, r0.height * 0.052)) * (lk.size / 100);
@@ -433,8 +437,10 @@
     lineEl.style.fontSize = size + 'px';
     lineEl.style.textShadow = sc.sh; lineEl.style.webkitTextStroke = sc.stroke + ' rgba(0,0,0,.92)';
     lineEl.style.background = `rgba(0,0,0,${Math.max(0, Math.min(90, lk.box)) / 100})`;
-    lineEl.style.left = (r.left + r.width / 2) + 'px';
-    lineEl.style.maxWidth = (r.width * 0.92) + 'px';
+    // where you dragged it (ytX: centre, % of the picture's width)
+    const cx = Math.max(10, Math.min(90, S.ytX != null ? +S.ytX : 50)) / 100;
+    lineEl.style.left = (r.left + r.width * cx) + 'px';
+    lineEl.style.maxWidth = (r.width * 0.92 * (1 - Math.abs(cx - 0.5))) + 'px';
     // the English line: the same look, its own size (Kotoba Mine's English size, or yours)
     const enSize = Math.max(11, size * lk.enSize / 100), L = Math.max(0, Math.min(10, lk.shadow));
     enEl.style.fontSize = enSize + 'px'; enEl.style.textShadow = sc.sh; enEl.style.webkitTextStroke = (L <= 3 ? 0 : (L - 3) * 0.4 * (enSize / 24)).toFixed(2) + 'px rgba(0,0,0,.92)';
@@ -447,7 +453,13 @@
     else lineEl.style.bottom = enEl.style.bottom = B + 'px';
     placeModes(r);
     note.style.left = (r.left + r.width / 2) + 'px'; note.style.top = (statsEl.hidden ? r.top + 12 : statsEl.getBoundingClientRect().bottom + 6) + 'px';
-    if (!bdEl.hidden) { // over the video, just above our line (never on it)
+    if (!bdEl.hidden && Y.bdPos) { // you dragged it: it stays there (kept fully on screen) until it closes
+      const w = bdEl.offsetWidth || 420, h = bdEl.offsetHeight || 200;
+      bdEl.style.bottom = 'auto'; bdEl.style.maxHeight = Math.max(120, innerHeight - 12) + 'px';
+      bdEl.style.left = Math.min(Math.max(Y.bdPos.x, w / 2 + 6), innerWidth - w / 2 - 6) + 'px';
+      bdEl.style.top = Math.min(Math.max(Y.bdPos.y, 6), Math.max(6, innerHeight - h - 6)) + 'px';
+    } else if (!bdEl.hidden) { // over the video, just above our line (never on it)
+      bdEl.style.top = 'auto';
       const lr = lineEl.getBoundingClientRect(), er = enEl.getBoundingClientRect(), w = Math.min(Math.max(420, lr.width), r.width * 0.94, innerWidth - 12);
       const tops = [lineEl.hidden ? null : lr.top, enEl.hidden ? null : er.top].filter(x => x != null);
       const top = tops.length ? Math.min(...tops) : r.top + r.height * 0.9;
@@ -592,8 +604,40 @@
   lineEl.addEventListener('mouseover', e => { const h = wordAt(e.target); if (!h) return;  clearTimeout(overT); Card.cancelHide(); if (!pinned && !(hover && hover.s === h.s && Card.open)) overT = Card.intent(h.s, () => openCard(h), 100, e); });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) lineEl.addEventListener(t, e => {
     e.stopPropagation(); if (t !== 'mouseenter') e.preventDefault();
-    if (t === 'click') { const h = wordAt(e.target); if (h) { pinned = false; openCard(h, true); } }
+    if (t === 'click' && !drag.moved) { const h = wordAt(e.target); if (h) { pinned = false; openCard(h, true); } }
   });
+  // drag the line anywhere on the video, like Kotoba Mine's subtitles (his ask, 1.20.0): height → ytBottom, sideways → ytX
+  for (const n of [lineEl, enEl]) {
+    n.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !Y.video) return;
+      const lr = lineEl.getBoundingClientRect();
+      Object.assign(drag, { on: true, moved: false, x: e.clientX, y: e.clientY, left: parseFloat(lineEl.style.left) || lr.left + lr.width / 2, bl: parseFloat(lineEl.style.bottom) || 0, be: parseFloat(enEl.style.bottom) || 0 });
+      try { n.setPointerCapture(e.pointerId); } catch {}
+    });
+    n.addEventListener('pointermove', e => {
+      if (!drag.on) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+      if (!drag.moved) { drag.moved = true; clearTimeout(overT); if (Card && Card.open) Card.hide(); pinned = false; lineEl.classList.add('drag'); enEl.classList.add('drag'); }
+      lineEl.style.left = enEl.style.left = (drag.left + dx) + 'px';
+      lineEl.style.bottom = (drag.bl - dy) + 'px'; enEl.style.bottom = (drag.be - dy) + 'px';
+    });
+    n.addEventListener('pointerup', e => {
+      if (!drag.on) return; drag.on = false;
+      try { n.releasePointerCapture(e.pointerId); } catch {}
+      lineEl.classList.remove('drag'); enEl.classList.remove('drag');
+      if (!drag.moved) return;
+      setTimeout(() => { drag.moved = false; }, 0); // the click that follows a drag isn't a word click
+      const r = picRect(Y.video), lows = [lineEl, enEl].filter(x => !x.hidden).map(x => x.getBoundingClientRect());
+      const low = Math.max(...lows.map(x => x.bottom)), mid = (Math.min(...lows.map(x => x.left)) + Math.max(...lows.map(x => x.right))) / 2;
+      const bottom = Math.round(Math.max(0, Math.min(85, (r.top + r.height - low) / r.height * 100)));
+      const patch = { ...(look().km ? ownFromKM() : {}), ytBottom: bottom, ytX: Math.round(Math.max(10, Math.min(90, (mid - r.left) / r.width * 100))) };
+      Object.assign(S, patch); place(); setS(patch);
+      if (!menu.hidden) buildMenu();
+    });
+    // right-click the line: the subtitle settings (the 字 menu), like Kotoba Mine
+    n.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); openMenu(); });
+  }
   document.addEventListener('mousemove', e => {
     if (!Y.pausedByUs || Y.busy || pinned) return;
     const p = e.composedPath(); if (p.includes(lineEl) || (Card && (Card.hovered || Card.contains(p[0])))) return;
@@ -604,8 +648,8 @@
     layer, send,
     onLeave: () => resumeAfterReading(),
     onMarked: async () => { const i = Y.cur; if (i >= 0) { await statusesFor(i); render(); } },
-    avoid: () => { // the Japanese and the English line
-      const rs = [lineEl, enEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
+    avoid: () => { // the Japanese and the English line, and the breakdown while it's open (the card never covers it)
+      const rs = [lineEl, enEl, bdEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
       const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
       return { left: l, top: t, width: rr - l, height: b - t };
     },
@@ -638,7 +682,7 @@
         Rec.src.connect(Rec.node); Rec.node.connect(mute); mute.connect(Rec.ac.destination);
       };
       hook(); stream.addEventListener('addtrack', hook);
-    } catch (e) { console.warn('Kotoba Manga: no line audio', e); }
+    } catch (e) { console.warn('Kotoba Web: no line audio', e); }
   }
   function recStop() { try { Rec.src && Rec.src.disconnect(); Rec.node && Rec.node.disconnect(); } catch {} Rec.src = Rec.node = Rec.stream = null; Rec.blocks = []; }
   // the newest run of blocks that covers t0..t1 (a seek starts a new run)
@@ -782,12 +826,32 @@
   function closeBd() {
     clearTimeout(fixT);
     if (bdEl.hidden) return;
-    bdEl.hidden = true; bdEl.textContent = ''; bdFor = -1; bdWord = null;
+    bdEl.hidden = true; bdEl.textContent = ''; bdFor = -1; bdWord = null; Y.bdPos = null;
     if (bdPaused) { bdPaused = false; const v = Y.video; if (v && v.paused && !Y.busy) v.play().catch(() => {}); }
   }
+  // drag the breakdown by any empty part of it (his ask, 1.20.0); it stays where you put it until it closes
+  { let d = null;
+    bdEl.addEventListener('pointerdown', e => {
+      const t = e.composedPath()[0];
+      if (e.button !== 0 || !(t === bdEl || (t.closest && t.closest('.bdtop'))) || (t.closest && t.closest('button, a, input, select'))) return; // by its top row or empty edge (text stays selectable)
+      e.preventDefault();
+      const r = bdEl.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, cx: r.left + r.width / 2, top: r.top, moved: false };
+      try { bdEl.setPointerCapture(e.pointerId); } catch {}
+    });
+    bdEl.addEventListener('pointermove', e => {
+      if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) < 5) return;
+      d.moved = true; bdEl.classList.add('drag'); if (Card && Card.open) Card.hide();
+      Y.bdPos = { x: d.cx + dx, y: d.top + dy }; place();
+    });
+    bdEl.addEventListener('pointerup', e => { if (!d) return; try { bdEl.releasePointerCapture(e.pointerId); } catch {} bdEl.classList.remove('drag'); d = null; });
+    bdEl.addEventListener('dblclick', e => { const t = e.composedPath()[0]; if (t.closest && t.closest('button, .w, td.c')) return; Y.bdPos = null; place(); }); // double-click: back to its place
+  }
+  // a click anywhere outside our things closes the breakdown
+  document.addEventListener('mousedown', e => { if (bdEl.hidden || e.composedPath().includes(host)) return; closeBd(); }, true);
   // ▶ Replay: hear the line again while the breakdown stays open (S does the same)
   function bdReplayBtn(i) {
-    const b = el('button', 'rp', '▶ Replay'); b.type = 'button'; b.title = 'Play this line again (S)';
+    const b = el('button', 'rp', '▶ Replay'); b.type = 'button'; b.title = 'Play this line again (' + KMKeys.short(S.keys, 'ytReplay') + ')';
     b.onclick = e => { e.stopPropagation(); bdReplay(i); };
     return b;
   }
@@ -872,7 +936,7 @@
       bdEl.appendChild(t);
     }
     row('N', d.nuance);
-    if (d.source === 'google') bdEl.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI). Set up another breakdown in Kotoba Manga settings.'));
+    if (d.source === 'google') bdEl.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI). Set up another breakdown in Kotoba Web settings.'));
     place();
     if (!cells.length) return;
     // the chunks get furigana, pitch colours, underlines and the hover dictionary, like the line
@@ -1042,16 +1106,16 @@
     let box = row.querySelector('.cen'); if (box) { box.remove(); return; }
     const en = enFor(i) || (Y.bd.get(i) || {}).translation || '';
     box = el('div', 'cen');
-    if (en) box.textContent = en; else { box.append('No English for this line. '); const b = el('button', 'lk', 'Break it down (B)'); b.type = 'button'; b.dataset.bd = i; box.appendChild(b); }
+    if (en) box.textContent = en; else { box.append('No English for this line. '); const b = el('button', 'lk', 'Break it down (' + KMKeys.short(S.keys, 'ytBd') + ')'); b.type = 'button'; b.dataset.bd = i; box.appendChild(b); }
     row.querySelector('.b').appendChild(box);
   }
   function txOpt(label, node, title) { const l = el('label', 'op'); if (title) l.title = title; l.append(node, ' ' + label); return l; }
   function buildTx() {
     txEl.textContent = '';
-    const x = el('button', 'x', '✕'); x.title = 'Close (G)'; x.onclick = () => setS({ ytTranscript: false });
+    const x = el('button', 'x', '✕'); x.title = 'Close (' + KMKeys.short(S.keys, 'ytTx') + ')'; x.onclick = () => setS({ ytTranscript: false });
     const sync = el('button', 'sync'); sync.type = 'button'; sync.onclick = () => setSync(!Y.sync);
     const tabs = el('div', 'tabs');
-    for (const [id, label, tip] of [['transcript', 'Transcript', 'Every line of the video'], ['mine', 'Mine', 'New words in this video, each with its best line to mine'], ['queue', 'Queue', 'Words waiting to become cards (W adds the word under the mouse)']]) {
+    for (const [id, label, tip] of [['transcript', 'Transcript', 'Every line of the video'], ['mine', 'Mine', 'New words in this video, each with its best line to mine'], ['queue', 'Queue', 'Words waiting to become cards (' + KMKeys.short(S.keys, 'queue') + ' adds the word under the mouse)']]) {
       const b = el('button', 'tab', label); b.type = 'button'; b.dataset.tab = id; b.title = tip; if (id === 'queue') b.append(' ', el('span', 'qn')); b.onclick = () => setTab(id); tabs.appendChild(b);
     }
     const subrow = el('div', 'subrow'); subrow.append(el('div', 'sub', `${Y.track ? Y.track.how : ''} · ${Y.cues.length} lines${Y.enTrack ? ' · ' + Y.enTrack.how : ''}`), sync);
@@ -1348,7 +1412,7 @@
         Y.rankOk ? badge(x.rank != null ? '#' + x.rank.toLocaleString() + (x.lv !== 'rare' ? ' · ' + x.lv : '') : 'rare', '', 'Frequency rank') : null,
         x.ent.cues.length > 1 ? badge('×' + x.ent.cues.length, '', `Said in ${x.ent.cues.length} lines of this video`) : null].filter(Boolean));
       const queued = Y.queue.some(q => q.key === x.ent.key);
-      const qb = btn(queued ? '✓ Queued' : '+ Queue', 'sb', b => { if (queueAdd(x.ent.key, x.i, x.k)) { b.textContent = '✓ Queued'; b.disabled = true; } }, 'Add to the Queue (W on a word does the same)'); qb.disabled = queued;
+      const qb = btn(queued ? '✓ Queued' : '+ Queue', 'sb', b => { if (queueAdd(x.ent.key, x.i, x.k)) { b.textContent = '✓ Queued'; b.disabled = true; } }, 'Add to the Queue (' + KMKeys.short(S.keys, 'queue') + ' on a word does the same)'); qb.disabled = queued;
       const cb = btn('Card', 'sb pri', async b => { b.disabled = true; b.textContent = 'Making…'; const r2 = await addCard({ i: x.i, k: x.k, w: Y.words.get(x.i)[x.k] }); b.disabled = false; b.textContent = r2.cancelled ? 'Card' : r2.error ? (/Already in Anki/.test(r2.error) ? 'In Anki · again?' : 'Failed') : '✓ Added'; if (r2.error) b.title = r2.error; }, 'Make a card for this word from this line');
       bs.append(qb, cb); top.append(tags, bs);
       const mean = el('div', 'mean'); mean.dataset.gk = x.ent.key; mean.dataset.gr = x.ent.w.baseReading || '';
@@ -1426,7 +1490,7 @@
     if (here.length) { hd.appendChild(btn(`Queue all ${here.length} again`, 'sb', () => again(here))); for (const h of here.slice(0, 40)) { const r = el('div', 'hrow'); r.append(el('b', null, h.key), el('span', 'hl', h.line), btn('Queue again', 'sb', () => again([h]))); hd.appendChild(r); } }
     else hd.appendChild(el('div', 'hint', 'Nothing made from the queue on this video yet.'));
     head.appendChild(hd);
-    if (!q.length) list.appendChild(el('div', 'hint pad', 'Press W on a word to queue it, or queue words from the Mine tab.'));
+    if (!q.length) list.appendChild(el('div', 'hint pad', 'Press ' + KMKeys.short(S.keys, 'queue') + ' on a word to queue it, or queue words from the Mine tab.'));
     Y.qOpen = Y.qOpen || new Set();
     q.forEach((it, n) => {
       const ws = Y.words.get(it.i) || [], w = ws[it.k], l = lineInfo(it.i), alts = altsFor(it.key), open = Y.qOpen.has(it.key) && alts.length > 1;
@@ -1668,7 +1732,7 @@
   }
 
   // ---------- immersion tracker (Kotoba Mine 0.40+): time watched with these subtitles, words of the lines that played ----------
-  // A visible tab counts as watching, a tab in the background as listening. Sent every ~30 s through Kotoba Manga → Kotoba Mine.
+  // A visible tab counts as watching, a tab in the background as listening. Sent every ~30 s through Kotoba Web → Kotoba Mine.
   const trk = { act: 0, pas: 0, words: 0, last: 0, playing: false }, trkLines = new Set();
   function trkTick() {
     const now = Date.now(), v = Y.video, on = !!(v && !v.paused && !v.ended && Y.on && Y.cues.length && !Y.busy && !dead);
@@ -1690,7 +1754,6 @@
   // ---------- keys: Q card · A / D previous / next line · S replay ----------
   const hoveredWord = () => hover && hover.w && hover.w.content && hover.s.isConnected && (hover.s.matches(':hover') || (Card && Card.open && Card.hovered)) ? hover : null;
   // K / L / U / I on a hovered word: Known / Learning / Unknown / Ignore (Kotoba Mine's marks; again = unmark). Only while you point at a word: otherwise they stay YouTube's
-  const MARK_KEYS = { k: 'KNOWN', l: 'LEARNING', u: 'UNKNOWN', i: 'IGNORED' };
   async function markHovered(status) {
     const h = hoveredWord(); if (!h) return;
     const key = wkey(h.w), r = await send({ type: 'mm-mark', word: key, status });
@@ -1701,33 +1764,35 @@
     if (h.s.isConnected && Card && Card.open) openCard(h);
     prepAll(loading);
   }
-  globalThis.__kmgYtOwns = e => !dead && !KMSiteKeys.off() && Y.on && Y.cues.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && ((!e.shiftKey && /^[qadsbgenpw]$/i.test(e.key)) || (e.shiftKey && /^[xj]$/i.test(e.key)) || (!e.shiftKey && /^[\[\]]$/.test(e.key)) || (!e.shiftKey && MARK_KEYS[e.key.toLowerCase()] && !!hoveredWord()));
+  // keys: settings.keys (lib/hotkeys.js), Shift+letter by default, two combos each (popup › HOTKEYS)
+  const MARK_IDS = { known: 'KNOWN', learning: 'LEARNING', unknown: 'UNKNOWN', ignore: 'IGNORED' };
   addEventListener('keydown', e => {
-    if (!Y.on || !Y.cues.length || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!Y.on || !Y.cues.length) return;
     if (KMSiteKeys.off() && e.key !== 'Escape') return; // hotkeys off on YouTube (字 menu / popup): only Esc closes our panels
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    const k = e.key.toLowerCase(), v = Y.video; let fn = null;
-    if (k === 'q' && !e.shiftKey && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.cancelled ? 'No card made' : r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
-    else if (k === 'a' || k === 'd') fn = () => {
+    const k = e.key.toLowerCase(), v = Y.video, K = S.keys, is = id => KMKeys.match(e, K, id); let fn = null;
+    const markId = Object.keys(MARK_IDS).find(is);
+    if (is('card') && hover && (hover.i === Y.cur || (hover.tx && hover.s.isConnected))) fn = async () => { say('Making a card for ' + (hover.w.base || hover.w.surface) + '…', 2000); const r = await addCard(hover); say(r.cancelled ? 'No card made' : r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
+    else if (is('ytPrev') || is('ytNext')) { const next = is('ytNext'); fn = () => {
       const now = v.currentTime; let j = -1;
-      if (k === 'd') j = Y.cues.findIndex(c => c.start > now + 0.05);
+      if (next) j = Y.cues.findIndex(c => c.start > now + 0.05);
       else Y.cues.forEach((c, n) => { if (c.start < now - 1) j = n; }); // back to the start of this line, or the one before when you're just in
       if (j < 0) return; Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {});
-    };
-    else if (MARK_KEYS[k] && !e.shiftKey && hoveredWord()) fn = () => markHovered(MARK_KEYS[k]);
-    else if (k === 'w' && !e.shiftKey) fn = () => { if (!(hover && hover.w && hover.w.content && hover.s.isConnected)) { say('Point at a word first, then W queues it', 1800); return; } queueAdd(wkey(hover.w), hover.i, hover.k); if (curTab() === 'mine') renderMine(); };
-    else if ((e.key === '[' || e.key === ']') && !e.shiftKey) fn = () => { setShift(Y.off + (e.key === ']' ? 0.1 : -0.1)); if (!menu.hidden) buildMenu(); };
-    else if (k === 'b') fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && (hover.i === Y.cur || hover.tx) && hover.s.matches(':hover') ? hover : null; showBd(h ? h.i : Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
+    }; }
+    else if (markId && hoveredWord()) fn = () => markHovered(MARK_IDS[markId]);
+    else if (is('queue')) fn = () => { if (!(hover && hover.w && hover.w.content && hover.s.isConnected)) { say('Point at a word first, then ' + KMKeys.short(K, 'queue') + ' queues it', 1800); return; } queueAdd(wkey(hover.w), hover.i, hover.k); if (curTab() === 'mine') renderMine(); };
+    else if (is('ytEarlier') || is('ytLater')) { const later = is('ytLater'); fn = () => { setShift(Y.off + (later ? 0.1 : -0.1)); if (!menu.hidden) buildMenu(); }; }
+    else if (is('ytBd')) fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && (hover.i === Y.cur || hover.tx) && hover.s.matches(':hover') ? hover : null; showBd(h ? h.i : Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
     else if (k === 'escape' && !bdEl.hidden) fn = () => closeBd();
-    else if (k === 'g' && !e.shiftKey) fn = () => setS({ ytTranscript: !S.ytTranscript });
-    else if (k === 'x' && e.shiftKey) fn = () => setS({ ytStats: !S.ytStats });
-    else if (k === 'e' && !e.shiftKey) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytEn || 'show') + 1) % 3]; S.ytEn = m; setS({ ytEn: m }); render(); say('English subtitles: ' + m + (Y.en.length ? '' : ' (no English on this video)'), 1800); };
-    else if (k === 'j' && e.shiftKey) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytJa || 'show') + 1) % 3]; S.ytJa = m; setS({ ytJa: m }); render(); say('Japanese subtitles: ' + m, 1800); };
-    else if (k === 'n' && !e.shiftKey) fn = () => { const o = ['normal', 'prime', 'primePlus']; setListen(o[(o.indexOf(S.ytListen || 'normal') + 1) % 3], true); };
-    else if (k === 'p' && !e.shiftKey) fn = () => { S.ytAutoPause = !S.ytAutoPause; Y.ap = cueAt(v.currentTime); Y.apDone = -1; setS({ ytAutoPause: S.ytAutoPause }); say('Pause after each line: ' + (S.ytAutoPause ? 'on' : 'off'), 1800); placeModes(picRect(v)); };
-    else if (k === 's' && !bdEl.hidden) fn = () => bdReplay(bdFor);
-    else if (k === 's') fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
+    else if (is('ytTx')) fn = () => setS({ ytTranscript: !S.ytTranscript });
+    else if (is('ytStats')) fn = () => setS({ ytStats: !S.ytStats });
+    else if (is('ytEn')) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytEn || 'show') + 1) % 3]; S.ytEn = m; setS({ ytEn: m }); render(); say('English subtitles: ' + m + (Y.en.length ? '' : ' (no English on this video)'), 1800); };
+    else if (is('ytJa')) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytJa || 'show') + 1) % 3]; S.ytJa = m; setS({ ytJa: m }); render(); say('Japanese subtitles: ' + m, 1800); };
+    else if (is('ytListen')) fn = () => { const o = ['normal', 'prime', 'primePlus']; setListen(o[(o.indexOf(S.ytListen || 'normal') + 1) % 3], true); };
+    else if (is('ytAutoPause')) fn = () => { S.ytAutoPause = !S.ytAutoPause; Y.ap = cueAt(v.currentTime); Y.apDone = -1; setS({ ytAutoPause: S.ytAutoPause }); say('Pause after each line: ' + (S.ytAutoPause ? 'on' : 'off'), 1800); placeModes(picRect(v)); };
+    else if (is('ytReplay') && !bdEl.hidden) fn = () => bdReplay(bdFor);
+    else if (is('ytReplay')) fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
 
@@ -1764,24 +1829,25 @@
   // ---------- 字: the subtitle settings, on the video (the same settings as the popup's YOUTUBE part) ----------
   const MENU = [
     ['ytOn', 'Show Kotoba subtitles', 'sw'],
-    ['ytTranscript', 'Transcript (G)', 'sw'],
-    ['ytStats', 'Comprehension bar (Shift+X)', 'sw'],
-    ['ytNoiseAI', 'AI skips names, sounds and fillers', 'sw'],
+    ['ytTranscript', 'Transcript', 'sw', null, 'ytTx'],
+    ['ytStats', 'Comprehension bar', 'sw', null, 'ytStats'],
+    ['ytNoiseAI', "AI finds names, sounds and fillers (they don't count)", 'sw'],
     ['sec', 'Subtitles'],
-    ['ytJa', 'Japanese (Shift+J)', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']]],
-    ['ytEn', 'English (E)', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']]],
+    ['ytNoNames', 'Hide （names） and ［sounds］ in brackets', 'sw'],
+    ['ytJa', 'Japanese', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']], null, 'ytJa'],
+    ['ytEn', 'English', [['show', 'Show'], ['blur', 'Blur'], ['hide', 'Hide']], null, 'ytEn'],
     ['ytEnPos', 'English goes', [['below', 'Below'], ['above', 'Above']]],
     ['sec', 'Playback'],
-    ['ytListen', 'Listening mode (N)', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']]],
+    ['ytListen', 'Listening mode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']], null, 'ytListen'],
     ['ytPrimeSec', 'Prime: extra pause (s)', 'num', [0, 5, 0.5]],
-    ['ytAutoPause', 'Pause after each line (P)', 'sw'],
+    ['ytAutoPause', 'Pause after each line', 'sw', null, 'ytAutoPause'],
     ['ytTxClick', 'Click a transcript line', [['once', 'Play it once'], ['continue', 'Play on']]],
     ['ytRunGap', 'Play in a row: pause between (s)', 'num', [0, 10, 0.5]],
     ['ytRunRepeat', 'Play in a row: times per line', 'num', [1, 5, 1]],
     ['ytRunLoop', 'Play in a row: start over at the end', 'sw'],
-    ['siteKeys', 'Kotoba Manga hotkeys on ' + SITE_NAME, 'sitekeys'],
+    ['siteKeys', 'Kotoba Web hotkeys on ' + SITE_NAME, 'sitekeys'],
     ['sec', 'Line timing'],
-    ['ytShift', 'Subtitles on this video ( [ / ] )', 'shift'],
+    ['ytShift', 'Subtitles on this video', 'shift', null, 'ytEarlier'],
     ['ytStartPad', 'Lines start earlier by (s)', 'num', [-1, 2, 0.1]],
     ['ytStopPad', 'Lines end later by (s)', 'num', [-1, 2, 0.1]],
     ['sec', 'Which subtitles'],
@@ -1792,6 +1858,7 @@
     ['ytSize', 'Size', 'size'],
     ['ytEnSize', 'English size (of the Japanese)', 'size'],
     ['ytBottom', 'Height on screen', 'size'],
+    ['ytX', 'Position (drag the line)', 'pos'],
     ['ytShadow', 'Shadow / outline', 'range'],
     ['ytBox', 'Dark box behind', 'range'],
     ['ytFuri', 'Furigana', [['new', "Words you don't know"], ['on', 'All'], ['off', 'Off']]],
@@ -1806,17 +1873,20 @@
   // leaving "Same as Kotoba Mine": your own values start from Kotoba Mine's
   const ownFromKM = () => { const lk = look(); return { ytSize: Math.round(lk.size), ytBottom: Math.round(lk.bottom), ytShadow: Math.round(lk.shadow), ytBox: Math.round(lk.box), ytEnSize: Math.round(lk.enSize), ytMatchKM: false }; };
   // hotkeys on / off for this site (settings.offSites, also in the popup)
-  function setSiteKeys(on) { const h = location.hostname; return chrome.storage.sync.get('settings').then(({ settings = {} }) => { const l = (settings.offSites || []).filter(x => x !== h); if (!on) l.push(h); return chrome.storage.sync.set({ settings: { ...settings, offSites: l } }); }).then(() => say('Kotoba Manga hotkeys ' + (on ? 'on' : 'off') + ' on this site', 1800)).catch(() => {}); }
+  function setSiteKeys(on) { const h = location.hostname; return chrome.storage.sync.get('settings').then(({ settings = {} }) => { const l = (settings.offSites || []).filter(x => x !== h); if (!on) l.push(h); return chrome.storage.sync.set({ settings: { ...settings, offSites: l } }); }).then(() => say('Kotoba Web hotkeys ' + (on ? 'on' : 'off') + ' on this site', 1800)).catch(() => {}); }
   function setS(patch) { return chrome.storage.sync.get('settings').then(({ settings = {} }) => chrome.storage.sync.set({ settings: { ...settings, ...patch } })).catch(() => {}); }
   function buildMenu() {
     const keep = menu.scrollTop; menu.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (Esc)'; x.onclick = () => closeMenu(); menu.appendChild(x);
     const hd = el('div', 'hd'); hd.append(el('div', 'tt', 'Kotoba subtitles'), el('div', 'sub', Y.cues.length ? `${Y.track.how} · ${Y.cues.length} lines` : Y.vid ? (SITE === 'yt' ? 'No Japanese subtitles on this video' : 'No Japanese subtitles found yet: start the video') : 'Looking for Japanese subtitles…'));
     menu.appendChild(hd);
-    for (const [key, label, kind] of MENU) {
-      if (key === 'sec') { menu.appendChild(el('div', 'sec', label)); continue; }
-      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
-      if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: Q, A, D, S, K… stay ' + SITE_NAME + '\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
+    for (const [key, label0, kind, , keyId] of MENU) {
+      if (key === 'sec') { menu.appendChild(el('div', 'sec', label0)); continue; }
+      const kl = keyId ? KMKeys.label(S.keys, keyId) + (keyId === 'ytEarlier' ? ' / ' + KMKeys.label(S.keys, 'ytLater') : '') : '';
+      const label = label0 + (kl ? ' (' + kl + ')' : '');
+      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
+      if (kind === 'pos') { const z = el('button', 'rs', 'Reset'); z.type = 'button'; z.title = 'Back to the middle, at the height above'; z.onclick = e => { e.preventDefault(); S.ytX = 50; place(); setS({ ytX: 50 }); }; const box = el('span', 'size'); box.append(el('output', null, (S.ytX != null ? Math.round(S.ytX) : 50) + '%'), z); row.appendChild(box); }
+      else if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: ' + ['card', 'ytPrev', 'ytNext', 'ytReplay'].map(id => KMKeys.short(S.keys, id)).join(', ') + '… stay ' + SITE_NAME + '\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
       else if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
       else if (kind === 'size') {
         // Size % / Height %: show Kotoba Mine's value while "Same as Kotoba Mine" is on; a change switches to your own values
@@ -1839,7 +1909,7 @@
       } else if (kind === 'shift') { // this video's subtitles earlier / later (saved per video)
         const box = el('span', 'size'), out = el('output', null, shiftText());
         const m = el('button', null, '−'), p = el('button', null, '+'), z = el('button', 'rs', 'Reset'); m.type = p.type = z.type = 'button';
-        m.title = 'Subtitles 0.1 s earlier ( [ )'; p.title = 'Subtitles 0.1 s later ( ] )'; z.title = 'Back to YouTube\'s timing';
+        m.title = 'Subtitles 0.1 s earlier (' + KMKeys.short(S.keys, 'ytEarlier') + ')'; p.title = 'Subtitles 0.1 s later (' + KMKeys.short(S.keys, 'ytLater') + ')'; z.title = 'Back to YouTube\'s timing';
         m.onclick = e => { e.preventDefault(); setShift(Y.off - 0.1); out.textContent = shiftText(); }; p.onclick = e => { e.preventDefault(); setShift(Y.off + 0.1); out.textContent = shiftText(); };
         z.onclick = e => { e.preventDefault(); setShift(0); out.textContent = shiftText(); };
         box.append(m, out, p, z); row.appendChild(box);
@@ -1850,7 +1920,7 @@
       } else { const sel = el('select'); for (const [v, t] of kind) { const o = el('option', null, t); o.value = v; sel.appendChild(o); } sel.value = S[key]; sel.onchange = () => setS({ [key]: sel.value }); row.appendChild(sel); }
       menu.appendChild(row);
     }
-    menu.appendChild(el('div', 'keys', 'Hover a word · B breakdown · Q card · A / D line · S replay · G transcript · Shift+X comprehension · E English · Shift+J Japanese · N listening mode · P pause after each line · [ / ] subtitle timing · on a word: K known, L learning, U unknown, I ignore, W queue'));
+    { const k = id => KMKeys.short(S.keys, id); menu.appendChild(el('div', 'keys', `Hover a word · drag the line to move it · right-click it for this menu · ${k('ytBd')} breakdown · ${k('card')} card · ${k('ytPrev')} / ${k('ytNext')} line · ${k('ytReplay')} replay · ${k('ytTx')} transcript · ${k('ytStats')} comprehension · ${k('ytEn')} English · ${k('ytJa')} Japanese · ${k('ytListen')} listening mode · ${k('ytAutoPause')} pause after each line · ${k('ytEarlier')} / ${k('ytLater')} subtitle timing · on a word: ${k('known')} known, ${k('learning')} learning, ${k('unknown')} unknown, ${k('ignore')} ignore, ${k('queue')} queue · all keys: toolbar popup › Hotkeys`)); }
     menu.scrollTop = keep;
   }
   function placeMenu() {
@@ -1888,7 +1958,11 @@
     recStop();
   }
   // the lines are in: saved timing fixes, settings, the rest of the video's prep
+  // （名前） speaker names and ［拍手］ sound notes some subtitles carry: hidden when ytNoNames is on (his ask, 1.20.0)
+  const BRACKETS = /[（(【［\[〔《][^（()）【】［\]〔〕《》。！？\n]{1,16}[）)】］\]〕》]/g;
+  const noNames = text => String(text).replace(BRACKETS, '').replace(/^[ \u3000]+|[ \u3000]+$/gm, '').replace(/^[:：]\s*/gm, '').replace(/\n{2,}/g, '\n').trim();
   async function useCues(my, t, cues, v) {
+    if (S.ytNoNames !== false) cues = cues.map(c => ({ ...c, text: noNames(c.text) })).filter(c => c.text);
     Y.track = t; Y.cues = cues; host.dataset.track = t.how; host.dataset.lines = cues.length; loadKmStyle(true); loadQueue(Y.vid);
     Y.ownShift = false; Y.siteSync = []; Y.siteSynced = false;
     { const vid = Y.vid, sh = ((await chrome.storage.local.get('ytShift')).ytShift || {})[vid]; if (sh && vid === Y.vid && my === loading) { setShift(+sh, true); Y.ownShift = true; }
@@ -1914,7 +1988,7 @@
     if (!t) { apply(); return; }
     const txt = await captionText(t);
     if (my !== loading) return;
-    let cues = []; try { cues = parseCaptions(txt); } catch (e) { console.warn('Kotoba Manga: captions', e); }
+    let cues = []; try { cues = parseCaptions(txt); } catch (e) { console.warn('Kotoba Web: captions', e); }
     if (!cues.length) { apply(); say('Kotoba: could not read this video\'s Japanese subtitles.'); return; }
     await useCues(my, t, cues, v);
     loadEn(my, info, t);
@@ -2023,7 +2097,7 @@
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
   let setSeq = 0; // quick changes (E E E): only the newest read counts, an older answer arriving late must not undo it
-  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate); S = s; Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
+  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate || s.ytNoNames !== S.ytNoNames); S = s; Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); Y.inAnki.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();
