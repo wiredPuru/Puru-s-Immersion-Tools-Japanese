@@ -354,7 +354,7 @@
     .tx .ct-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; } .tx .ct-lab { flex: 1 1 auto; min-width: 0; color: #d6d8df; display: flex; align-items: center; gap: 4px; }
     .tx .ct-deck { flex: 0 1 170px; min-width: 80px; background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; padding: 1px 5px; font: 11.5px system-ui, sans-serif; }
     .tx .ct-hint { color: #8b8d99; margin-top: 4px; } .tx .ct-err { color: #ff8a8a; margin-top: 4px; }
-    .tx .hrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; } .tx .hrow .hl { flex: 1 1 auto; min-width: 0; color: #a9abb6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx .hrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; } .tx .hrow .hl { flex: 1 1 auto; min-width: 0; color: #a9abb6; } .tx .hrow .hk { cursor: pointer; } .tx .hrow .w.content { cursor: pointer; }
     .tx .qd > .sb { margin-top: 5px; }
     .tx .lk { white-space: nowrap; }
     .tx .m { flex: 0 0 auto; font-size: 11px; font-weight: 700; min-width: 20px; text-align: right; } .tx .m.ok { color: #3ccf7a; } .tx .m.i1 { color: #4c9dff; }
@@ -1400,7 +1400,16 @@
       if (!pinned && !(hover && hover.s === w0 && Card.open)) overT = Card.intent(w0, () => openCard({ s: w0, w, k, i, tx: true }), 100, e);
     });
     pane.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
-    pane.addEventListener('click', e => { const ln = e.target.closest('[data-li]'); if (ln && !e.target.closest('button')) { if (Y.run) endRun(); playLine(+ln.dataset.li); } });
+    pane.addEventListener('click', e => {
+      const ln = e.target.closest('[data-li]'); if (!ln || e.target.closest('button')) return;
+      const w0 = e.target.closest('.w'), hr = e.target.closest('.hrow');
+      if (hr) { // Recently made: click a word = its card stays open (the line plays from the transcript or ▶ Listen)
+        const i = +ln.dataset.li, k = w0 ? +w0.dataset.k : NaN, w = (Y.words.get(i) || [])[k];
+        if (w && w.content) { clearTimeout(overT); pinned = false; openCard({ s: w0, w, k, i, tx: true }, true); }
+        return;
+      }
+      if (Y.run) endRun(); playLine(+ln.dataset.li);
+    });
   }
   function paneFrame(pane) {
     const keep = pane.scrollTop;
@@ -1524,13 +1533,21 @@
     cd.append(box, ctx); cd.ontoggle = () => { Y.qCardsOpen = cd.open; if (cd.open) KMCardTypes.render(box, send); };
     if (cd.open) KMCardTypes.render(box, send);
     head.appendChild(cd);
-    const here = Y.hist.filter(h => h.vid === Y.vid && Y.cues[h.i] && Y.cues[h.i].text === h.line);
+    const here = Y.hist.filter(h => h.vid === Y.vid && Y.cues[h.i] && Y.cues[h.i].text === h.line), needWords = new Set();
     const hd = el('details', 'qd'); hd.open = !!Y.qHistOpen; hd.ontoggle = () => { Y.qHistOpen = hd.open; };
     hd.appendChild(el('summary', null, `Recently made (${here.length})`));
     const again = hs => { let n = 0; for (const h of hs) if (!Y.queue.some(x => x.key === h.key)) { Y.queue.push({ key: h.key, i: h.i, k: h.k }); n++; } saveQueue(); Y.qMsg = n ? `Queued ${n} again.` : 'Already in the queue.'; renderQueue(); };
-    if (here.length) { hd.appendChild(btn(`Queue all ${here.length} again`, 'sb', () => again(here))); for (const h of here.slice(0, 40)) { const r = el('div', 'hrow'); r.append(el('b', null, h.key), el('span', 'hl', h.line), btn('Queue again', 'sb', () => again([h]))); hd.appendChild(r); } }
+    if (here.length) { hd.appendChild(btn(`Queue all ${here.length} again`, 'sb', () => again(here))); for (const h of here.slice(0, 40)) {
+      // 1.20.4 (his ask): the words here work like everywhere else: hover = dictionary card (Open in Anki, 🗑 Remove), click = keep it open
+      const r = el('div', 'hrow'); r.dataset.li = h.i;
+      const ws = Y.words.get(h.i), w = ws && ws[h.k], key = el('b', w && w.content ? 'w content hk' : null, h.key); if (w && w.content) key.dataset.k = h.k;
+      const ln = lineNode(h.i, h.k); ln.classList.add('hl'); ln.querySelector('.tm') && ln.querySelector('.tm').remove();
+      r.append(key, ln, btn('Queue again', 'sb', () => again([h]))); hd.appendChild(r);
+      if (!ws) needWords.add(h.i);
+    } }
     else hd.appendChild(el('div', 'hint', 'Nothing made from the queue on this video yet.'));
     head.appendChild(hd);
+    if (needWords.size && hd.open) Promise.all([...needWords].map(i => wordsFor(i).then(() => statusesFor(i)).catch(() => {}))).then(() => { if ([...needWords].some(i => Y.words.has(i))) renderQueue(); }); // their words, once, then draw again
     if (!q.length) list.appendChild(el('div', 'hint pad', 'Press ' + KMKeys.short(S.keys, 'queue') + ' on a word to queue it, or queue words from the Mine tab.'));
     Y.qOpen = Y.qOpen || new Set();
     q.forEach((it, n) => {
