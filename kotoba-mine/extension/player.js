@@ -5848,10 +5848,22 @@ async function checkAI() {
   if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
   if (s.aiMode === 'apikey') return setStatus('ai', s.apiKey ? 'ok' : 'bad', s.apiKey ? 'Using your API key' : 'No API key set');
   if (!s.companionUrl) return setStatus('ai', 'bad', 'No companion link set');
+  // 0.45.3 (his ask): an honest status, checked every 5 s. "Connected" only when Claude really answered (a tiny
+  // test question at most every 10 min keeps the link fresh; a dead link is reloaded by itself).
+  let r; try { r = await AI.liveCheck(); } catch (e) { r = { state: 'silent' }; }
+  const ago = t => { const x = Math.round((Date.now() - t) / 1000); return x < 60 ? 'under a minute' : x < 3600 ? Math.round(x / 60) + ' min' : Math.round(x / 3600) + ' h'; };
   const h = AI.status();
-  if (h.failing) return setStatus('ai', 'bad', 'Companion stopped answering (' + (h.err || 'no reply').slice(0, 80) + '). Press Reconnect.');
-  try { const r = await AI.ensureCompanion(false, 6000); if (r.connected && !s.aiConnectedOnce) { s.aiConnectedOnce = true; saveSettings(); } setStatus('ai', r.connected ? 'ok' : 'warn', r.connected ? 'Companion tab connected' : 'Companion tab open, but not signed in to Claude'); }
-  catch (e) { setStatus('ai', 'warn', 'Companion tab not open yet (opens by itself when needed)'); }
+  if (r.state === 'ok' && r.lastOk && !s.aiConnectedOnce) { s.aiConnectedOnce = true; saveSettings(); }
+  const [st, txt] = {
+    closed: ['warn', 'Companion tab not open (opens by itself when needed)'],
+    asleep: ['warn', 'Companion tab asleep (wakes up when needed)'],
+    silent: ['bad', 'Companion tab not answering. Press Reconnect.'],
+    needsConnect: ['bad', 'Press Connect in the companion tab once'],
+    failing: ['bad', 'Claude is not answering through the companion (' + (h.err || 'no reply').slice(0, 80) + '). Press Reconnect.'],
+    ok: ['ok', r.lastOk ? 'Connected · Claude answered ' + ago(r.lastOk) + ' ago' : 'Companion open · checking Claude…'],
+  }[r.state] || ['warn', 'Checking…'];
+  if (STATUS.ai && STATUS.ai.s === st && STATUS.ai.t === txt) return; // nothing changed: no redraw every 5 s
+  setStatus('ai', st, txt);
 }
 function checkMigaku() {
   if (!Migaku.has()) return setStatus('migaku', 'warn', 'Not synced yet');
@@ -6114,7 +6126,7 @@ $('#pickDict').onchange = async e => {
     if (S.cues.length) { analyzeEpisode(); renderTranscript(); renderSubtitle(true); }
   } catch (e) { boot.textContent = 'Tokenizer failed to load: ' + e.message; }
   requestAnimationFrame(loop);
-  checkAll(); setInterval(() => { checkAnki(); checkMigaku(); checkAI(); }, 60000);
+  checkAll(); setInterval(() => { checkAnki(); checkMigaku(); }, 60000); setInterval(() => { if (!document.hidden) checkAI(); }, 5000);
   window.__km = S; // for debugging / tests
 })();
 $('#btnKeys').onclick = () => openKeys();
