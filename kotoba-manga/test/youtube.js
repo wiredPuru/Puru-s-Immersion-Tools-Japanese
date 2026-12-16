@@ -636,6 +636,19 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
   ok(/Done: 2 cards made in \d+ s/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));
+  // 1.20.4 (his ask): a word in Recently made opens the dictionary card (Open in Anki ↗ / 🗑 there); click keeps it open
+  await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(1200);
+  const hk = await yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.pane.queue .hrow .hk'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, t: b.textContent }; });
+  ok(!!hk, 'Recently made: the word is a dictionary word', JSON.stringify(hk));
+  if (hk) {
+    await yt.mouse.move(hk.x - 3, hk.y); await yt.mouse.move(hk.x, hk.y); await sleep(700);
+    await yt.mouse.click(hk.x, hk.y); await sleep(1500);
+    const cs = await yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card:not([hidden])'); return c ? c.innerText : ''; });
+    ok(cs && cs.includes(hk.t) && /Open in Anki/.test(cs), 'hover / click it: the dictionary card, with Open in Anki ↗', cs.slice(0, 160).replace(/\n/g, ' '));
+    await yt.screenshot({ path: T + 'shot_yt_recent_card.png' });
+    await yt.mouse.move(5, 5); await yt.keyboard.press('Escape'); await sleep(300);
+  }
+  await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(200);
   await txDo('.pane.queue details.qd:nth-of-type(2) summary', 'n.click();'); await sleep(200);
   await txDo('.pane.queue details.qd[open] > .sb', 'n.click();'); await sleep(400); pm = await PANE();
   ok(pm.rows.length === 2 && pm.qn === '(2)', 'Queue all again', JSON.stringify({ n: pm.rows.length, qn: pm.qn }));

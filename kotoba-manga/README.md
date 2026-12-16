@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Recently made words open the dictionary, 1.20.4 (his ask, 2026-12-16)
+- Queue › Recently made: the word and every word of its line work like the subtitle line. Hover shows the dictionary card (Open in Anki ↗, 🗑 Remove, ⚙ card types, Breakdown); a click keeps it open.
+- Test: youtube.js (card with Open in Anki from a Recently made word).
+
 ## Making cards: see the state, 1.20.3 (his ask, 2026-12-16)
 - Queue › Make all cards shows a live box: "Card N of M", the step it is on (AI breakdown / recording the line audio / adding to Anki through Kotoba Mine) with a timer, made / failed counts, time per card and about how long is left.
 - A step that takes longer than usual turns yellow and says what to check (AI companion tab, the video playing, Anki open), with **Skip this card** (the word stays in the queue, marked failed).
