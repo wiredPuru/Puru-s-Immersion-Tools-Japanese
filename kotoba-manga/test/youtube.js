@@ -73,7 +73,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   const bdAsked = []; let aiDown = false, bdSlow = 0; const quickAsked = [], deepAsked = [];
   const noiseAsked = [];
   await ctx.route('https://api.anthropic.com/**', async r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (/A Japanese learner is looking at the chunk/.test(pd)) { deepAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '#4 し = する (to do), te-form ; てる = ている (be doing), contraction ; の (question)\n#5 doing what?\n#6 〜てる | casual short form of 〜ている: an action going on now | polite: 〜ています | 今、何してる？ = What are you doing right now?' }], stop_reason: 'end_turn' }) }); } if (/Translate the Japanese TARGET line/.test(pd)) { quickAsked.push(JSON.parse(pd).model); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: 'T: QUICK ' + ((/TARGET: ([^"\\]*)/.exec(pd) || [])[1] || '') }], stop_reason: 'end_turn' }) }); } if (bdSlow) await sleep(bdSlow); if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
-    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\n#4 〜てる\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
+    body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\n#4 〜てる\nR: 何=なん\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
   for (let i = 0; i < 40 && sws.length < 2; i++) { await sleep(250); sws = ctx.serviceWorkers(); }
@@ -88,7 +88,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     await p0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
   await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, settings: { ...s, aiMode: 'apikey', apiKey: 'test-key', wordAudio: false } }); });
-  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', vnCtxBefore: 1, vnCtxAfter: 0 } }));
+  await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', vnCtxBefore: 1, vnCtxAfter: 0, ytNoiseAI: true } }));
   await p0.close();
 
   const yt = await ctx.newPage(); const errs = [];
@@ -166,6 +166,13 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(/\[sound:/.test(JSON.stringify(n.fields)) && anki.media.some(m => /\.mp3$/.test(m[0])), 'card has the line audio', anki.media.map(m => m[0]).join(','));
     ok(anki.media.some(m => /\.jpg$/.test(m[0])), 'card has a picture of the video');
     ok(/YouTube/.test(JSON.stringify(n.fields)), 'source says YouTube');
+    // 1.20.6 (his ask): the breakdown reads 何 as なん (R: line) → the card's furigana says なん, fixed before Anki
+    const fj = JSON.stringify(n.fields);
+    ok(/何<rt>なん<\/rt>/.test(fj) && !/何<rt>なに<\/rt>/.test(fj), "the breakdown's reading fixes the card's furigana before Anki (何 なに → なん)", (fj.match(/何<rt>[^<]*<\/rt>/g) || []).join(' ') || fj.slice(0, 200));
+    const rfx = await mgSW.evaluate(async () => (await chrome.storage.local.get('readFix')).readFix || {});
+    ok(rfx['先輩、何してるの？'] && rfx['先輩、何してるの？']['何'] && rfx['先輩、何してるの？']['何'].reading === 'なん', 'the fix is saved for the line (transcript and later cards use it)', JSON.stringify(rfx));
+    const txFix = await mgSW.evaluate(async () => (await wordsFixed(['先輩、何してるの？'])).words[0].filter(w => w.surface === '何').map(w => w.reading + (w.fix ? '*' : '')).join());
+    ok(txFix === 'なん*', 'the line\'s words now come with the fixed reading', txFix);
     ok(/Senpai, what are you doing/.test(JSON.stringify(n.fields)) && bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), "the card has the line's AI breakdown (asked with the next line as context)", bdAsked.length + ' ' + JSON.stringify(n.fields).slice(0, 120));
   }
   // the word is in Anki now: the pop-up offers "Open in Anki ↗" (Anki's browser with its cards)
@@ -323,6 +330,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   }
 
 
+  // 1.20.6 (his ask): names and sounds without AI (lib/noise.js on the parser's words)
+  const scan = await mgSW.evaluate(async () => { const r = await off({ type: 'mo-words', texts: ['田中さんがドアをガタッと開けた。', 'うわあああ、日本のテレビだ！'] }); return r.words.flat().filter(w => w.content).map(w => w.surface + ':' + (KMNoise.local(w) || '-')).join(' '); });
+  ok(/田中:name/.test(scan) && /ガタッ:sound/.test(scan) && /日本:-/.test(scan) && /テレビ:-/.test(scan) && /ドア:-/.test(scan), 'free scan: 田中 is a name, ガタッ a sound; 日本, テレビ, ドア stay words', scan);
   // Shift+X comprehension bar (on by default): words known, lines known, i+1, new words; AI says 猫 is a name → ignored
   const statsQ = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, s = r.querySelector('.stats'); if (!s || s.hidden) return null; return { text: s.innerText.replace(/\n/g, ' '), titles: [...s.querySelectorAll('[title]')].map(x => x.title).join(' | '), r: s.getBoundingClientRect().toJSON(), line: r.querySelector('.line').getBoundingClientRect().toJSON() }; });
   let sq = null;

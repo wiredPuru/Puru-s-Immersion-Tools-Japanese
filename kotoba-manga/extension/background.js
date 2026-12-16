@@ -4,14 +4,14 @@
 //  - translates (built-in Chrome translation runs in the page; DeepL, Google and Kotoba Mine AI here)
 //  - talks to Kotoba Mine for the dictionary, pitch, audio, known words and breakdowns
 'use strict';
-importScripts('lib/breakdown.js', 'lib/hotkeys.js');
+importScripts('lib/breakdown.js', 'lib/hotkeys.js', 'lib/noise.js');
 
 const DEFAULTS = {
   translator: 'auto', deeplKey: '', quality: 'fast', modalFuri: 'on',
   bdBy: 'kmai', bdFallback: 'google', bdAnthropicKey: '', bdAnthropicModel: 'claude-haiku-5-5',
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
-  ytOn: true, ytNoNames: true, ytX: 50, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseAI: true, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
+  ytOn: true, ytNoNames: true, ytX: 50, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseSkip: true, ytNoiseAI: false, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
   ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   // Kotoba Web pages (1.20.0): Translate the page / Read the page
   webShow: 'en', webHover: 'hover', webFuri: 'new', webPitch: 'all', webUnderline: true, webAutoSites: [],
@@ -40,6 +40,48 @@ async function off(msg) {
   if (r && r.error) throw new Error(r.error);
   return r;
 }
+
+// ---------------- reading fixes (1.20.6, his ask) ----------------
+// When the AI breakdown reads a word differently from the parser (names, 一昨日 おととい…), the fix is saved per line
+// (storage.local readFix {line text: {surface: {reading, baseReading}}}) and every later mm-words answer for that
+// line carries it: subtitles, transcript and cards all show the breakdown's reading.
+let readFixC = null;
+async function readFixAll() { return readFixC || (readFixC = (await chrome.storage.local.get('readFix')).readFix || {}); }
+function patchWords(ws, fx) {
+  if (!ws || !fx) return ws;
+  return ws.map(w => {
+    const f = fx[w.surface]; if (!f) return w;
+    return { ...w, reading: f.reading, baseReading: f.baseReading || w.baseReading, furi: [[w.surface, f.reading]], fix: true };
+  });
+}
+async function wordsFixed(texts) {
+  const r = await off({ type: 'mo-words', texts }), all = await readFixAll();
+  return { words: r.words.map((ws, i) => patchWords(ws, all[texts[i]])) };
+}
+async function learnReadings(text, bd) {
+  if (!text || !bd || bd.source === 'google' || !((bd.readings && bd.readings.length) || (bd.chunks && bd.chunks.length))) return {};
+  const r = await off({ type: 'mo-readfix', text, bd }).catch(() => null);
+  const fixes = (r && r.fixes) || {};
+  if (Object.keys(fixes).length) {
+    const all = await readFixAll(), own = all[text] = { ...(all[text] || {}) };
+    for (const [k, f] of Object.entries(fixes)) if (!own[k]) own[k] = { reading: f.reading, baseReading: f.baseReading, name: f.name };
+    const ks = Object.keys(all); for (let i = 0; i < ks.length - 3000; i++) delete all[ks[i]];
+    await chrome.storage.local.set({ readFix: all });
+  }
+  return fixes;
+}
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.readFix) readFixC = null; });
+// a card: fix the line's readings from its breakdown BEFORE it goes to Anki
+async function cardFixed(card) {
+  if (card && card.breakdown && card.plain && Array.isArray(card.words)) {
+    await learnReadings(card.plain, card.breakdown);
+    const fx = (await readFixAll())[card.plain];
+    if (fx) card = { ...card, words: patchWords(card.words, fx) };
+    curCardFix = fx || null; // Kotoba Mine asks mm-furi for the breakdown's text while it builds this card: same readings there
+  }
+  return card;
+}
+let curCardFix = null;
 
 // ---------------- Kotoba Mine link ----------------
 let kmIdCache = null;
@@ -85,7 +127,8 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== 'mm-furi') return false;
   findKM().then(id => {
     if (sender.id !== id) return reply({ error: 'not allowed' });
-    return off({ type: 'mo-words', texts: (msg.texts || []).slice(0, 200).map(t => String(t).slice(0, 2000)) }).then(reply);
+    const fx = curCardFix;
+    return off({ type: 'mo-words', texts: (msg.texts || []).slice(0, 200).map(t => String(t).slice(0, 2000)) }).then(r => reply(fx && r && r.words ? { ...r, words: r.words.map(ws => patchWords(ws, fx)) } : r));
   }).catch(e => reply({ error: e.message }));
   return true;
 });
@@ -332,7 +375,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-preload': return go(getSettings().then(s => off({ type: 'mo-preload', quality: msg.quality || s.quality, hub: s.hub })));
     case 'mm-model-state': return go(getSettings().then(s => off({ type: 'mo-model-state', hub: s.hub })));
     case 'mm-clear-models': return go(off({ type: 'mo-clear-models' }));
-    case 'mm-words': return go(off({ type: 'mo-words', texts: msg.texts }));
+    case 'mm-words': return go(wordsFixed(msg.texts));
+    case 'mm-readfix': return go(learnReadings(msg.text, msg.bd).then(async fixes => ({ fixes, words: (await wordsFixed([msg.text])).words[0] })));
     case 'mm-translate': return go(getSettings().then(s => translate(msg.lines, msg.provider, s, !!msg.page)).then(lines => ({ lines })));
     case 'mm-breakdown': return go(breakdown(msg));
     case 'mm-quick': return go(quickTr(msg));
@@ -355,7 +399,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-open-km': return go(km({ type: 'km-open' }));
     case 'mm-anki-find': return go(km({ type: 'km-anki-find', word: msg.word }, 15000).catch(e => ({ error: e.message })));
     case 'mm-anki-open': return go(km({ type: 'km-anki-open', word: msg.word }, 15000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.40.1 or newer.' : e.message); }));
-    case 'mm-anki': return go(km({ type: 'km-add-card', ...msg.card }, 180000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
+    case 'mm-anki': return go(cardFixed(msg.card).then(card => km({ type: 'km-add-card', ...card }, 180000)).finally(() => { curCardFix = null; }).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
     case 'mm-tutor-libs': { // Kotoba Tutor frame (tutor.js): the dictionary card code, into that frame only
       const files = [msg.need && msg.need[0] ? 'lib/japanese.js' : null, msg.need && msg.need[1] ? 'lib/card.js' : null].filter(Boolean);
       if (!tab || !files.length) { reply({ ok: true }); return false; }

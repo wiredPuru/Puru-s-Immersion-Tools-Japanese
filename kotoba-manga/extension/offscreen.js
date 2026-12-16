@@ -136,10 +136,54 @@ async function words(texts) {
   const tk = await tokenizer();
   return texts.map(t => JP.groupTokens(tk.tokenize(t)).map(w => ({
     surface: w.surface, reading: JP.kataToHira(w.reading), base: w.base,
-    baseReading: w.baseReading ? JP.kataToHira(w.baseReading) : '', pos: w.pos, pd: (w.tokens[0] && w.tokens[0].pos_detail_1) || '', content: w.isContent,
+    baseReading: w.baseReading ? JP.kataToHira(w.baseReading) : '', pos: w.pos, pd: (w.tokens[0] && w.tokens[0].pos_detail_1) || '', pn: (w.tokens[0] && [w.tokens[0].pos_detail_2, w.tokens[0].pos_detail_3].filter(x => x && x !== '*').join('/')) || '', content: w.isContent,
     furi: w.tokens.map(x => [x.surface_form, x.reading && x.reading !== '*' ? JP.kataToHira(x.reading) : '']),
   })));
 }
+
+// ---------- reading fixes from the AI breakdown (1.20.6, his ask: like Kotoba Mine's cardReadingFixes) ----------
+// What the breakdown reads differently from the parser: the R: line (names, unusual readings) and each chunk read on
+// its own. Only fixes that cover exactly one word of the line, so word positions never shift.
+const hira = x => JP.kataToHira(x || '');
+function shiftReading(from, to, reading) {
+  let p = 0; while (p < from.length && p < to.length && from[p] === to[p]) p++;
+  const a = hira(from.slice(p)), b = hira(to.slice(p));
+  if (JP.hasKanji(a) || JP.hasKanji(b) || !reading.endsWith(a)) return null;
+  return reading.slice(0, reading.length - a.length) + b;
+}
+async function readFixes(text, bd) {
+  const tk = await tokenizer(), out = {};
+  const words = (await words1(text)), line = words.map(w => w.surface).join('');
+  const add = (surface, reading, extra) => {
+    const x = words.find(w => w.surface === surface);
+    if (!x || out[surface] || !/^[ぁ-ゟー]+$/.test(reading || '') || hira(x.reading) === reading) return;
+    let baseReading = extra && extra.baseReading ? hira(extra.baseReading) : '';
+    if (!baseReading && x.content) baseReading = x.surface === x.base ? reading : (shiftReading(x.surface, x.base, reading) || '');
+    out[surface] = { reading, baseReading, have: hira(x.reading), name: !!(extra && extra.name) };
+  };
+  for (const r of (bd && bd.readings) || []) {
+    const at = line.indexOf(r.surface); if (at < 0) continue;
+    let pos = 0, have = '';
+    for (const w of words) { const a = pos, b = pos + w.surface.length; pos = b; if (b > at && a < at + r.surface.length) have += hira(w.reading); }
+    const want = hira(r.reading);
+    if (want && !have.startsWith(want) && have !== want) add(r.surface, want, { name: r.name });
+  }
+  for (const c of (bd && bd.chunks) || []) {
+    const at = line.indexOf(c.chunk); if (!c.chunk || at < 0) continue;
+    let off = 0;
+    for (const x of JP.groupTokens(tk.tokenize(c.chunk))) {
+      const a = at + off, len = x.surface.length; off += len;
+      if (!x.isContent || !JP.hasKanji(x.surface) || out[x.surface]) continue;
+      let pos = 0; const cover = [];
+      for (const w of words) { const s0 = pos, e0 = pos + w.surface.length; pos = e0; if (e0 > a && s0 < a + len) cover.push([s0, e0, w]); }
+      if (cover.length !== 1 || cover[0][0] !== a || cover[0][1] !== a + len) continue;
+      const want = hira(x.reading);
+      if (want && hira(cover[0][2].reading) !== want) add(x.surface, want, { baseReading: x.baseReading });
+    }
+  }
+  return out;
+}
+async function words1(text) { return (await words([text]))[0]; }
 
 // ---------- audio ----------
 let audio = null;
@@ -170,6 +214,7 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
       }
       case 'mo-clear-models': { await caches.delete(CACHE); loaded = null; return { ok: true }; }
       case 'mo-words': return { words: await words(msg.texts) };
+      case 'mo-readfix': return { fixes: await readFixes(msg.text, msg.bd) };
       case 'mo-play': {
         if (audio) audio.pause();
         audio = new Audio(msg.url);

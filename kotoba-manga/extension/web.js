@@ -445,7 +445,7 @@
       else if (!forced.has('bd|' + key)) { forced.add('bd|' + key); return { error: 'No AI breakdown (' + (r.error || r.aiError || 'AI not connected') + ') · click to add anyway' }; }
       else if (!r.error) bd = r;
     }
-    const plainWords = sen.words.map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: false }));
+    const plainWords = sen.words.map(x => ({ surface: x.surface, reading: x.reading, base: x.base, baseReading: x.baseReading, pos: x.pos, content: x.content, furi: x.furi, fix: !!x.fix }));
     const target = plainWords.map((x, n) => (x.content && (x.base || x.surface) === (w.base || w.surface) ? n : -1)).filter(n => n >= 0);
     const r = await send({ type: 'mm-anki', card: {
       kind: 'word', word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, meaning: '',
