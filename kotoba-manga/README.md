@@ -131,6 +131,20 @@ line audio needs a shared tab with sound (voice detection is loudness-based, so 
 voice, and a line that moves on mid-sentence is cut there); stylised fonts may misread (manga-ocr is trained on manga).
 Not tested against a real game yet: tests use a canvas "game" with a fake voice and music (`test/watch.js`).
 
+## bettermelon.ru, 1.19.0
+Everything the YouTube subtitles do now works on bettermelon.ru too: our line over the video (furigana, colours,
+pitch), hover card, Q card, B breakdown, G transcript (Mine / Queue tabs), English line, listening modes, timing keys,
+comprehension bar, tracker time. Same settings as YouTube (popup YOUTUBE · BETTERMELON, or 字).
+- `sub-hook.js` (page side, bettermelon only) passes on every subtitle file the site downloads: .vtt, .srt, .ass,
+  or JSON with timed lines. Also read: the video's `<track>` files and text tracks, and JSON in the page.
+  Japanese and English are told apart by their text; the English becomes the second line.
+- 字 sits in the video's top-right corner (shows while the mouse moves over the video); the menu opens below it.
+- The site's own subtitle line on the video is hidden while ours show (its transcript elsewhere stays).
+- A new episode without a page reload loads its own subtitles. Cards say `bettermelon · <page title>`.
+- **Not tested on the real site** (the cloud can't open bettermelon.ru). If the line doesn't show there, the site sends
+  its subtitles in a shape we don't read yet, or plays them in a frame from another address: tell Claude what you see.
+Test: `test/melon.js` (fake bettermelon page; sheet `sheet_bettermelon.png`). `test/youtube.js` still passes.
+
 ## Parts & pattern load when opened, 1.18.0
 Like Kotoba Mine 0.44: a grammar chunk gets one closed toggle **Parts & pattern: …**; opening it asks for the details (`mm-deep`: Kotoba Mine AI via `km-deep`, or your Claude / OpenAI-compatible key) and shows Parts + Pattern open. Shorter breakdowns, so they come faster. Needs Kotoba Mine 0.44 for the Kotoba Mine AI route.
 Test: `test/youtube.js` (screen `shot_yt_bd_grammar.png`).
