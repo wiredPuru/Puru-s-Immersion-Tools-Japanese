@@ -101,3 +101,5 @@ body.nopic #lens { display: none; }
 #askBox button { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 7px; font: 600 12.5px system-ui, sans-serif; padding: 5px 12px; cursor: pointer; } #askBox button.yes { background: #1f4e86; border-color: #3a78c2; }
 
 tr.tg td { border-top: 0 !important; padding-top: 0 !important; }
+
+.gram-all { margin: 4px 0 6px; padding: 3px 10px; border-radius: 6px; border: 1px solid #3a3c48; background: #23242c; color: #7cc4ff; font: 600 12px system-ui, sans-serif; cursor: pointer; } .gram-all:hover { background: #2c2e38; }

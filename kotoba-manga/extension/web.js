@@ -66,6 +66,8 @@
     .bdp table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bdp td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bdp td.c { font-size: 17px; white-space: nowrap; font-weight: 600; } .bdp td.n { color: #a9abb6; font-size: 12.5px; } .bdp tr.hit td { background: rgba(106,168,255,.13); }
     .bdp .hint { color: #8b8d99; } .bdp .err { color: #ff8a8a; }
+    .bdp tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; opacity: .85; }
+    .gram-all { margin: 4px 0 6px; padding: 3px 10px; border-radius: 6px; border: 1px solid #3a3c48; background: #23242c; color: #7cc4ff; font: 600 12px system-ui, sans-serif; cursor: pointer; } .gram-all:hover { background: #2c2e38; }
     .hint.busy::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kwspin .8s linear infinite; }
     @keyframes kwspin { to { transform: rotate(360deg); } }`;
   root.appendChild(st);
@@ -405,8 +407,11 @@
         const tr = el('tr'), cc = el('td', 'c', c.chunk || ''); cc.lang = 'ja';
         if (!hit && want.some(w => c.chunk && c.chunk.includes(w))) { tr.classList.add('hit'); hit = true; }
         tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr);
+        const fh = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; // the grammar point's Parts + Pattern (loads when opened)
+        if (fh) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 3; td.innerHTML = fh; g.appendChild(td); t.appendChild(g); if (Forms.lazy) Forms.lazy(g, c, async c => { const q = await send({ type: 'mm-deep', chunk: c.chunk, sentence: text, name: c.gram }); if (q.error) throw new Error(q.error); return q; }, undefined, 'bd-form'); }
       }
       bdp.appendChild(t);
+      const gb = typeof Forms !== 'undefined' && Forms.grammarButton && Forms.grammarButton(t, 'gram-all'); if (gb) bdp.appendChild(gb);
     }
     if (r.nuance) bdp.appendChild(row('N', r.nuance));
     if (r.source === 'google') bdp.appendChild(el('div', 'hint', r.aiError ? 'AI breakdown failed (' + r.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI).'));

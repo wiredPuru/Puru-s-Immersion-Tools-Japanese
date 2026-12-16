@@ -697,6 +697,7 @@ async function drawBreakdown(L) {
       { const h = typeof Forms !== 'undefined' ? Forms.deep(c, undefined, 'bd-form') : ''; if (h) { const g = el('tr', 'tg'), td = el('td'); td.colSpan = 4; td.innerHTML = h; g.appendChild(td); t.appendChild(g); if (typeof Forms !== 'undefined' && Forms.lazy) Forms.lazy(g, c, async c => { const r = await send({ type: 'mm-deep', chunk: c.chunk, sentence: (sentences(L)[L.bdSi] || {}).text || L.text, name: c.gram }); if (r.error) throw new Error(r.error); return r; }, undefined, 'bd-form'); } } // named forms; 1.17 the AI's Parts + Pattern, full width
     }
     box.appendChild(t);
+    const gb = typeof Forms !== 'undefined' && Forms.grammarButton && Forms.grammarButton(t, 'gram-all'); if (gb) box.appendChild(gb);
   }
   row('N', d.nuance);
   if (d.source === 'google') box.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI).'));

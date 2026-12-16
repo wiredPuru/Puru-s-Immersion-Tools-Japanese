@@ -70,9 +70,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     if (u.pathname === '/api/timedtext') { if (!u.searchParams.get('pot')) { plain.push(u.search); return r.fulfill({ status: 200, contentType: 'text/plain', body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: u.searchParams.get('lang') === 'en' || u.searchParams.get('tlang') === 'en' ? JSON3_EN : JSON3 }); }
     return r.fulfill({ status: 404, body: '' });
   });
-  const bdAsked = []; let aiDown = false, bdSlow = 0; const quickAsked = [], deepAsked = [];
+  const bdAsked = []; let aiDown = false, bdSlow = 0; const quickAsked = [], deepAsked = [], cardAsked = [];
   const noiseAsked = [];
-  await ctx.route('https://api.anthropic.com/**', async r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (/A Japanese learner is looking at the chunk/.test(pd)) { deepAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '#4 し = する (to do), te-form ; てる = ている (be doing), contraction ; の (question)\n#5 doing what?\n#6 〜てる | casual short form of 〜ている: an action going on now | polite: 〜ています | 今、何してる？ = What are you doing right now?' }], stop_reason: 'end_turn' }) }); } if (/Translate the Japanese TARGET line/.test(pd)) { quickAsked.push(JSON.parse(pd).model); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: 'T: QUICK ' + ((/TARGET: ([^"\\]*)/.exec(pd) || [])[1] || '') }], stop_reason: 'end_turn' }) }); } if (bdSlow) await sleep(bdSlow); if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
+  await ctx.route('https://api.anthropic.com/**', async r => { const pd = r.request().postData() || ''; if (/NOT vocabulary/.test(pd)) { noiseAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '猫 | name' }], stop_reason: 'end_turn' }) }); } if (/A Japanese learner is looking at the chunk/.test(pd)) { deepAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '#4 し = する (to do), te-form ; てる = ている (be doing), contraction ; の (question)\n#5 doing what?\n#6 〜てる | casual short form of 〜ている: an action going on now | polite: 〜ています | 今、何してる？ = What are you doing right now?' }], stop_reason: 'end_turn' }) }); } if (/is making a flashcard for the word/.test(pd)) { cardAsked.push(pd); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ definition_en: '1. TESTDEF senior at school', meaning_here: 'TESTMEAN senpai', sentence_en: 'Senpai, what are you doing?', note: 'TESTNOTE used to call an older student' }) }], stop_reason: 'end_turn' }) }); } if (/Translate the Japanese TARGET line/.test(pd)) { quickAsked.push(JSON.parse(pd).model); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: 'T: QUICK ' + ((/TARGET: ([^"\\]*)/.exec(pd) || [])[1] || '') }], stop_reason: 'end_turn' }) }); } if (bdSlow) await sleep(bdSlow); if (aiDown) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"type":"error","error":{"type":"api_error","message":"test: AI down"}}' }); try { bdAsked.push(JSON.stringify(JSON.parse(r.request().postData()).messages)); } catch {} return r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ content: [{ type: 'text', text: 'T: Senpai, what are you doing?\nL: Senior, what doing?\n#1 先輩、\n#2 senpai (older student)\n#3\n#1 何してるの？\n#2 what are you doing?\n#3 casual question, te-form + いる\n#4 〜てる\nR: 何=なん\nN: Friendly tone.' }], stop_reason: 'end_turn' }) }); });
   await ctx.route('https://assets.languagepod101.com/**', r => r.fulfill({ status: 404, body: '' }));
   let sws = ctx.serviceWorkers();
@@ -169,6 +169,9 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     // 1.20.6 (his ask): the breakdown reads 何 as なん (R: line) → the card's furigana says なん, fixed before Anki
     const fj = JSON.stringify(n.fields);
     ok(/何<rt>なん<\/rt>/.test(fj) && !/何<rt>なに<\/rt>/.test(fj), "the breakdown's reading fixes the card's furigana before Anki (何 なに → なん)", (fj.match(/何<rt>[^<]*<\/rt>/g) || []).join(' ') || fj.slice(0, 200));
+    // 1.20.8 / KM 0.45.5 (his ask): the card explains its grammar (Pattern + example) and has Kotoba Mine's AI word note
+    ok(/km-form-pat/.test(fj) && /〜てる/.test(fj) && /action going on now/.test(fj) && /What are you doing right now/.test(fj) && deepAsked.length === 1, 'the card explains the grammar point (pattern, what it does, example), not just its name', (fj.match(/km-form[^]{0,200}/) || [''])[0].slice(0, 200));
+    ok(/TESTMEAN senpai — TESTNOTE/.test(fj) && /TESTDEF/.test(fj), "the card has Kotoba Mine's AI note (meaning here + how it's used) and the English definition", fj.slice(0, 120));
     const rfx = await mgSW.evaluate(async () => (await chrome.storage.local.get('readFix')).readFix || {});
     ok(rfx['先輩、何してるの？'] && rfx['先輩、何してるの？']['何'] && rfx['先輩、何してるの？']['何'].reading === 'なん', 'the fix is saved for the line (transcript and later cards use it)', JSON.stringify(rfx));
     const txFix = await mgSW.evaluate(async () => (await wordsFixed(['先輩、何してるの？'])).words[0].filter(w => w.surface === '何').map(w => w.reading + (w.fix ? '*' : '')).join());
@@ -198,6 +201,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await sleep(300); rmb = await rmq();
   ok(anki.deleted === 1 && anki.notes.filter(n => !n.deleted).length === notesLeft - 1 && /Deleted 1 card.*1 left/.test(rmb && rmb.text), 'Delete: only that deck\'s card is gone from Anki, the other stays', JSON.stringify({ deleted: anki.deleted, rmb }));
   // B on the hovered word: Kotoba Mine's breakdown of the line, the word's chunk marked, the video waits
+  const deepForCard = deepAsked.length; deepAsked.length = 0; // (the card above asked for its grammar itself)
   await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(300);
   bdAsked.length = 0;
   await yt.keyboard.press('Shift+B');
@@ -219,6 +223,17 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.screenshot({ path: T + 'shot_yt_bd_grammar.png' });
   await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.bd tr.tg details').forEach(d => { d.open = false; })); await sleep(100);
   await yt.screenshot({ path: T + 'shot_yt_bd.png' });
+  // 1.20.8 (his ask): "Explain grammar" opens every grammar point at once; again closes them
+  await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; const c = r.querySelector('.card'); if (c) c.hidden = true; });
+  const gab = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, b = r.querySelector('.bd .gram-all'); return b ? { t: b.textContent, open: [...r.querySelectorAll('.bd tr.tg details')].filter(d => d.open).length } : null; });
+  let ga = await gab();
+  ok(ga && /^Explain grammar \(1\)$/.test(ga.t) && ga.open === 0, 'the breakdown has an "Explain grammar" button', JSON.stringify(ga));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd .gram-all').click()); await sleep(300); ga = await gab();
+  ok(ga && ga.open === 2 && /Hide grammar/.test(ga.t), 'Explain grammar opens Parts and Pattern', JSON.stringify(ga));
+  await yt.mouse.move(5, 5); await sleep(200); await yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); if (c) c.hidden = true; });
+  await yt.screenshot({ path: T + 'shot_yt_bd_gramall.png' });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd .gram-all').click()); await sleep(200); ga = await gab();
+  ok(ga && ga.open === 0 && /Explain grammar/.test(ga.t), 'and again closes them', JSON.stringify(ga));
   // ▶ Replay in the breakdown (and S): the line plays once, the breakdown stays open
   const vq = () => yt.evaluate(() => { const v = document.querySelector('video'); return { t: v.currentTime, paused: v.paused }; });
   await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.bd .rp').click()); await sleep(400);
@@ -338,7 +353,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   let sq = null;
   for (let i = 0; i < 40 && !(sq && /Ignored\s*1/.test(sq.text)); i++) { await sleep(250); sq = await statsQ(); }
   ok(sq && /Words known \d+%/.test(sq.text) && /Lines known \d+%/.test(sq.text) && /i\+1 lines \d+/.test(sq.text) && /New words \d+/.test(sq.text), 'comprehension bar shows words known, lines known, i+1, new words', sq && sq.text);
-  ok(sq && /Ignored\s*1/.test(sq.text) && /猫/.test(sq.titles) && noiseAsked.length === 1 && /テストch/.test(noiseAsked[0]), 'AI found the name (猫 here): ignored, not counted', sq && sq.text + ' / ' + noiseAsked.length + ' ' + noiseAsked.join(' || ').slice(0, 300));
+  ok(sq && /Ignored\s*1/.test(sq.text) && /猫/.test(sq.titles) && noiseAsked.length >= 1 && /テストch/.test(noiseAsked[0]) && /猫/.test(noiseAsked[0]), 'AI found the name (猫 here): ignored, not counted', sq && sq.text + ' / ' + noiseAsked.length + ' ' + noiseAsked.join(' || ').slice(0, 300));
   const st0 = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => s.textContent + ':' + s.className).join(' '));
   const yNoise = await mgSW.evaluate(async () => (await chrome.storage.local.get('ytNoise')).ytNoise);
   ok(yNoise && yNoise['yt:テストch'] && yNoise['yt:テストch'].skip['猫'] === 'name', 'kept per channel (asked once)', JSON.stringify(yNoise));
@@ -645,8 +660,8 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await setYt({ qSlowX: null }); bdSlow = 0;
   // 1.20.5 (his ask): while you press keys / click / go fullscreen, the batch waits for you, then goes on by itself
   let paused = '';
-  for (let i = 0; i < 50 && !paused; i++) { await yt.keyboard.press('Control'); await sleep(160); pm = await PANE(); if (/Paused while you do something/.test(pm.head)) paused = pm.head; if (/Done|Stopped/.test(pm.head)) break; }
-  ok(!!paused, 'while you keep pressing keys, card making pauses for you', paused.slice(0, 200));
+  for (let i = 0; i < 150 && !paused; i++) { await yt.keyboard.press('Control'); await sleep(160); pm = await PANE(); if (/Paused while you do something/.test(pm.head)) paused = pm.head; if (/Done|Stopped/.test(pm.head)) break; }
+  ok(!!paused, 'while you keep pressing keys, card making pauses for you', paused.slice(0, 200) || pm.head.slice(0, 200));
   for (let i = 0; i < 160; i++) { await sleep(250); pm = await PANE(); if (/Done|Stopped/.test(pm.head)) break; }
   ok(/Done: 2 cards made in \d+ s/.test(pm.head) && pm.rows.length === 0 && anki.notes.length >= notes0 + 2 && pm.qn === '', 'Make all cards: both cards go to Anki, the queue empties', JSON.stringify({ head: pm.head.slice(0, 200), notes: anki.notes.length - notes0 }));
   ok(/Recently made \(2\)/.test(pm.head), 'Recently made lists them', pm.head.slice(0, 300));

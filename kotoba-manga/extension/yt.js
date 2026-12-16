@@ -252,6 +252,7 @@
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
+    .gram-all { margin: 4px 0 6px; padding: 3px 10px; border-radius: 6px; border: 1px solid #3a3c48; background: #23242c; color: #7cc4ff; font: 600 12px system-ui, sans-serif; cursor: pointer; } .gram-all:hover { background: #2c2e38; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
     .bd .hint { color: #8b8d99; } .bd .hint.busy::before, .busy-dot::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kmgspin .8s linear infinite; } @keyframes kmgspin { to { transform: rotate(360deg); } } .bd .err { color: #ff8a8a; }
     .stats { position: fixed; transform: translateX(-50%); pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px 7px; border-radius: 10px;
@@ -786,6 +787,30 @@
     } catch { return ''; } // a protected video gives no picture
   }
 
+  // 1.20.8 (his ask: the card picture was where he was, not the line): each line's frame is kept as it plays (taken at
+  // the middle of the line, JPEG encoded off the main thread), so a card shows the line even when you've moved on.
+  const pics = new Map(); let picBusy = false;
+  function keepFrame(i) {
+    const v = Y.video; if (picBusy || pics.has(i) || !v || !v.videoWidth || S.ytPic === 'none') return;
+    picBusy = true;
+    try {
+      const k = Math.min(1, 960 / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const text = Y.cues[i] && Y.cues[i].text;
+      c.toBlob(b => { picBusy = false; if (!b || !Y.cues[i] || Y.cues[i].text !== text) return; pics.set(i, b); if (pics.size > 200) pics.delete(pics.keys().next().value); }, 'image/jpeg', 0.82);
+    } catch { picBusy = false; pics.set(i, null); } // a protected video gives no picture
+  }
+  async function frameOf(i) {
+    const v = Y.video, c = Y.cues[i]; if (!v || !c || S.ytPic === 'none') return '';
+    const back = v.currentTime, wasPaused = v.paused; Y.busy = true;
+    try {
+      if (!wasPaused) v.pause();
+      v.currentTime = (c.start + c.end) / 2; await new Promise(r => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 3000); });
+      await sleep(80); return picture();
+    } finally { v.currentTime = back; if (!wasPaused) v.play().catch(() => {}); Y.busy = false; }
+  }
+  const blobURL = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
+
   // ---------- a question on the video (no browser dialog): Enter = yes, Esc = no ----------
   const askEl = el('div', 'ask'); askEl.hidden = true; root.appendChild(askEl);
   let askRes = null;
@@ -896,8 +921,9 @@
       if (snd && snd.interrupted) { snd = null; if (!opt.job) await userIdle(null); continue; }
       break;
     }
-    if (snd && snd.pic) pic = snd.pic;
-    if (pic == null) pic = picture(); // the frame on screen (you just watched this line)
+    if (snd && snd.pic) pic = snd.pic; // replayed just now: its middle
+    else if (pics.get(i)) pic = await blobURL(pics.get(i)); // kept while the line played
+    if (pic == null || pic === '') { const v = Y.video, here = v && v.currentTime >= Y.cues[i].start - 0.5 && v.currentTime <= lineEnd(i) + 0.5; pic = here ? picture() : await frameOf(i); }
     if (opt.job && opt.job.skip) return { error: 'Skipped (it was stuck)', skipped: true };
     jobStep(opt.job, 'anki');
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
@@ -1040,6 +1066,7 @@
         tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr); { const g = deepRow(t, c, 3); if (g && tr.classList.contains('hit')) g.classList.add('hit'); if (g) if (typeof Forms !== 'undefined' && Forms.lazy) Forms.lazy(g, c, async c => { const r = await send({ type: 'mm-deep', chunk: c.chunk, sentence: Y.cues[i] ? Y.cues[i].text : c.chunk, name: c.gram }); if (r.error) throw new Error(r.error); return r; }, undefined, 'bd-form'); }
       }
       bdEl.appendChild(t);
+      const gb = typeof Forms !== 'undefined' && Forms.grammarButton && Forms.grammarButton(t, 'gram-all'); if (gb) bdEl.appendChild(gb);
     }
     row('N', d.nuance);
     if (d.source === 'google') bdEl.appendChild(el('div', 'hint', d.aiError ? 'AI breakdown failed (' + d.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI). Set up another breakdown in Kotoba Web settings.'));
@@ -1048,6 +1075,9 @@
     // the chunks get furigana, pitch colours, underlines and the hover dictionary, like the line
     const wr = await send({ type: 'mm-words', texts: cells.map(c => c[1]) });
     if (wr.error || !wr.words || bdFor !== i) return;
+    // the line's reading fixes (1.20.6) apply to its chunks too
+    const fx = new Map((Y.words.get(i) || []).filter(w => w.fix).map(w => [w.surface, w.reading]));
+    if (fx.size) wr.words = wr.words.map(ws => (ws || []).map(w => fx.has(w.surface) ? { ...w, reading: fx.get(w.surface), furi: [[w.surface, fx.get(w.surface)]], fix: true } : w));
     for (let n = 0; n < cells.length; n++) {
       const ws = wr.words[n] || [], [sts, pas] = await Promise.all([askStatuses(ws), askPitch(ws)]);
       if (bdFor !== i) return;
@@ -1770,8 +1800,10 @@
     const v = Y.video; if (!v || !Y.cues.length || !Y.on || Y.busy) return;
     const t = v.currentTime;
     if (Y.stopAt && !v.paused && t >= Y.stopAt.t) { const sa = Y.stopAt; Y.stopAt = null; v.pause(); Y.hold = sa.i; if (sa.run) runLineDone(); return; }
-    if (v.paused || v.seeking || Y.prime) return;
+    if (v.paused || v.seeking) return;
     const i = cueAt(t);
+    if (i >= 0 && !pics.has(i)) { const c = Y.cues[i]; if (t >= (c.start + c.end) / 2) keepFrame(i); }
+    if (Y.prime) return;
     // pause after each line (P): just before the next line starts
     if (S.ytAutoPause && !Y.run && !Y.stopAt) {
       if (i >= 0 && i !== Y.ap) Y.ap = i;
@@ -2146,7 +2178,7 @@
   let loading = 0;
   function resetFor(v, vid, title, channel) {
     host.dataset.vid = vid; delete host.dataset.en; delete host.dataset.track; host.dataset.lines = 0;
-    Y.vid = vid; Y.title = title || document.title; Y.video = v; Y.cues = []; Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); Y.bdP.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
+    Y.vid = vid; Y.title = title || document.title; Y.video = v; Y.cues = []; pics.clear(); Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); Y.bdP.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
     Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear(); Y.inAnki.clear();
     Y.off = 0; Y.fix = {}; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
     hookVideo(v);

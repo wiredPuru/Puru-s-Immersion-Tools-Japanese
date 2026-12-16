@@ -87,6 +87,21 @@ const KMExt = (() => {
     const lookFor = kind === 'chunk' && msg.base ? msg.base : word;
     const rows = isLine ? [] : await DictDB.lookup([lookFor, msg.reading].filter(Boolean)).catch(() => []);
     const ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
+    // 0.45.5 (his ask: Kotoba Web cards up to the player's): the AI card note (meaning here, how it's used, English of the
+    // Japanese definition) like the player's makeCard, and every grammar chunk explained (Parts + Pattern), at the same time
+    const bd0 = msg.breakdown ? JSON.parse(JSON.stringify(msg.breakdown)) : null;
+    let ai = null;
+    if ((s.aiMode || 'companion') !== 'off') {
+      AI.configure(await aiSettings());
+      const tmo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
+      const sentence = String(msg.plain || '');
+      const jaDef = ja.length ? DictDB.toText(ja[0].g) : '';
+      [ai] = await Promise.all([
+        s.aiOnCards !== false && !isLine && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
+        bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
+      ]);
+      if (ai && typeof ai !== 'object') ai = null;
+    }
     const esc = JP.esc;
     const furiOn = s.furiganaCards !== false;
     // Furigana like Kotoba Mine's own cards. This service worker has no tokenizer, so Kotoba Manga
@@ -104,12 +119,12 @@ const KMExt = (() => {
       f = f.replace(/^\d+[.)]\s*/, '').split(/[;；]/)[0].replace(/\(.*?\)/g, '').trim();
       return f.split(/\s+/).slice(0, 4).join(' ');
     };
-    const meaning = isLine ? '' : String(msg.meaning || firstEn() || '').split(/\s+/).slice(0, 6).join(' ');
+    const meaning = isLine ? '' : String(msg.meaning || (ai && ai.meaning_here) || firstEn() || '').split(/\s+/).slice(0, 6).join(' ');
     const hint = isLine ? '' : s.clozeHint === 'english' ? meaning : s.clozeHint === 'reading' ? (msg.reading || '') : '';
-    const bd = msg.breakdown;
+    const bd = bd0;
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
-      [msg.meaning, bd && bd.nuance, ...ja.map(jaText)].forEach(collect);
+      [msg.meaning, bd && bd.nuance, ...ja.map(jaText), ai && ai.meaning_here, ai && ai.note, ai && ai.definition_en].forEach(collect);
       if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); collect(c.gram); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
         const list = [...jpRuns];
@@ -188,8 +203,8 @@ const KMExt = (() => {
       Word: esc(word), Reading: esc(reading),
       PitchPattern: p ? `${JP.PATTERN_LABEL[p.pattern]} [${p.accent}]` : '',
       PitchGraph: p ? `<span class="pa-${p.pattern}">${JP.pitchGraphHTML(p.reading, p.accent)}</span>` : esc(word),
-      MeaningJA: ja.map(r => furiText(jaText(r)).replace(/\n/g, '<br>')).join('<hr>'), MeaningEN: en.map(r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>')).join('<hr>'),
-      SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: furiText(msg.meaning || ''),
+      MeaningJA: ja.map(r => furiText(jaText(r)).replace(/\n/g, '<br>')).join('<hr>'), MeaningEN: (ai && ai.definition_en ? `<div>${furiText(String(ai.definition_en)).replace(/\n/g, '<br>')}</div>` + (en.length ? '<hr>' : '') : '') + en.map(r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>')).join('<hr>'),
+      SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: furiText(msg.meaning || (ai ? [ai.meaning_here, ai.note].filter(Boolean).join(' — ') : (() => { const c = bd && !isLine ? (bd.chunks || []).find(c => c.chunk && c.chunk.includes(msg.surface || word)) : null; return c ? c.meaning + (c.explanation ? ' — ' + c.explanation : '') : ''; })())),
       WordAudio: wordAudioHTML, PitchAudio: '', Breakdown: bdHTML, Picture: picture, Audio: audio,
       Source: esc(msg.source || 'Game'), Timestamp: esc(new Date().toLocaleString()),
     };
