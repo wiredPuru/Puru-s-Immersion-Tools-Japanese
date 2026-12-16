@@ -694,3 +694,7 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
 - An active day = 1+ minute watched, a card made or a line shadowed. Today not done yet doesn't break the streak.
 - Now logged too: words known (on each Sync), lines shadowed. The Library's 14-day bars moved here.
 - Test: `test/stats.js`.
+
+## Remove from Anki for Kotoba Web, 0.45.1
+- New requests from Kotoba Web: `km-anki-notes` {word} lists the Kotoba Mine notes for a word with their decks and sentence;
+  `km-anki-delete` {word, ids} deletes only those of them (other notes are never deleted). When none are left the word's Migaku "mined" mark is cleared.

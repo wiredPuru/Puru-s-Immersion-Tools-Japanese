@@ -54,7 +54,20 @@
     .tip .en { color: #a9abb6; font-size: 12px; margin-top: 4px; }
     .toast { position: fixed; right: 16px; bottom: 16px; pointer-events: auto; background: rgba(23,24,28,.95); color: #e9e9ee; border: 1px solid #3a3b44;
       border-radius: 8px; padding: 7px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 360px; }
-    .toast[hidden] { display: none; }`;
+    .toast[hidden] { display: none; }
+    .bdp { position: fixed; pointer-events: auto; box-sizing: border-box; width: min(540px, calc(100vw - 16px)); max-height: 60vh; overflow: auto;
+      background: rgba(23,24,28,.97); color: #e9e9ee; border: 1px solid #3a3b44; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 0 12px 8px; }
+    .bdp[hidden] { display: none; }
+    .bdp .bdtop { display: flex; align-items: flex-start; gap: 8px; margin: 0 -12px; padding: 8px 12px 6px; border-radius: 10px 10px 0 0; cursor: grab; position: sticky; top: 0; background: rgba(23,24,28,.97); }
+    .bdp.drag, .bdp.drag * { cursor: grabbing; }
+    .bdp .sent { flex: 1; font-size: 16px; font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; }
+    .bdp .x { background: none; border: 0; color: #a9abb6; font-size: 15px; cursor: pointer; padding: 0 4px; }
+    .bdp .row { margin: 2px 0; } .bdp .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
+    .bdp table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bdp td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
+    .bdp td.c { font-size: 17px; white-space: nowrap; font-weight: 600; } .bdp td.n { color: #a9abb6; font-size: 12.5px; } .bdp tr.hit td { background: rgba(106,168,255,.13); }
+    .bdp .hint { color: #8b8d99; } .bdp .err { color: #ff8a8a; }
+    .hint.busy::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kwspin .8s linear infinite; }
+    @keyframes kwspin { to { transform: rotate(360deg); } }`;
   root.appendChild(st);
   const layer = el('div', 'layer'); root.appendChild(layer);
   const tip = el('div', 'tip'); tip.hidden = true; layer.appendChild(tip);
@@ -343,7 +356,73 @@
     onLeave: () => { if (!tipOver && !tip.hidden) tipT = setTimeout(() => { if (!tipOver && !Card.hovered) hideTip(); }, 350); },
     onMarked: () => refreshStatuses(),
     anki: (w, cur) => addCard(hover, cur),
+    breakdown: () => webBd(hover),
+    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'),
+    avoid: () => (bdp.hidden ? null : bdp.getBoundingClientRect()), // never over the open breakdown
   });
+
+  // ---------- breakdown of the sentence (card button, or Shift+B on a word) ----------
+  const bdp = el('div', 'bdp'); bdp.hidden = true; layer.appendChild(bdp);
+  let bdSeq = 0, bdPos = null, bdAt = null;
+  function closeBd() { bdp.hidden = true; bdp.textContent = ''; bdSeq++; bdPos = null; bdAt = null; }
+  function placeBd() {
+    if (bdp.hidden) return;
+    const w = bdp.offsetWidth, h = bdp.offsetHeight;
+    let x, y;
+    if (bdPos) { x = bdPos.x; y = bdPos.y; }
+    else {
+      const r = bdAt && bdAt.isConnected ? bdAt.getBoundingClientRect() : { left: innerWidth / 2 - w / 2, top: innerHeight / 3, bottom: innerHeight / 3, width: 0 };
+      x = r.left + r.width / 2 - w / 2; y = r.bottom + 10;
+      if (y + h > innerHeight - 8 && r.top - h - 10 > 8) y = r.top - h - 10;
+    }
+    bdp.style.left = Math.min(Math.max(8, x), Math.max(8, innerWidth - w - 8)) + 'px';
+    bdp.style.top = Math.min(Math.max(8, y), Math.max(8, innerHeight - h - 8)) + 'px';
+  }
+  async function webBd(h) {
+    if (!h || !S) return;
+    Card.hide(); mount();
+    const sen = sentenceOf(h.rec, h.k), text = sen.words.map(x => x.surface).join('').trim();
+    const my = ++bdSeq; bdPos = null; bdAt = h.span;
+    bdp.textContent = ''; bdp.hidden = false;
+    const top = el('div', 'bdtop'), x = el('button', 'x', '✕'); x.title = 'Close (Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
+    const se = el('span', 'sent', text); se.lang = 'ja'; top.append(se, x); bdp.appendChild(top);
+    const row = (lab, val) => { const e = el('div', 'row'); e.appendChild(el('span', 'lab', lab)); e.appendChild(document.createTextNode(val)); return e; };
+    const wait = el('div', 'hint busy', 'Breaking down…'); bdp.appendChild(wait); placeBd();
+    let got = false;
+    send({ type: 'mm-quick', sentence: text, before: [], after: [] }).then(q => { // the translation from a quick model first
+      if (got || my !== bdSeq || !q || !q.translation || !wait.isConnected) return;
+      const r = row('T', q.translation); wait.replaceWith(r); r.after(el('div', 'hint busy', 'Adding the word by word…')); placeBd();
+    });
+    const r = await send({ type: 'mm-breakdown', sentence: text, before: [], after: [] }); got = true;
+    if (my !== bdSeq) return;
+    while (bdp.lastChild !== top) bdp.lastChild.remove();
+    if (r.error || !(r.translation || (r.chunks && r.chunks.length))) { bdp.appendChild(el('div', 'err', r.error || 'No breakdown.')); placeBd(); return; }
+    if (r.translation) bdp.appendChild(row('T', r.translation));
+    if (r.literal) bdp.appendChild(row('L', r.literal));
+    if (r.chunks && r.chunks.length) {
+      const t = el('table'), want = [h.w.surface, h.w.base].filter(Boolean); let hit = false;
+      for (const c of r.chunks) {
+        const tr = el('tr'), cc = el('td', 'c', c.chunk || ''); cc.lang = 'ja';
+        if (!hit && want.some(w => c.chunk && c.chunk.includes(w))) { tr.classList.add('hit'); hit = true; }
+        tr.append(cc, el('td', null, c.meaning || ''), el('td', 'n', c.explanation || '')); t.appendChild(tr);
+      }
+      bdp.appendChild(t);
+    }
+    if (r.nuance) bdp.appendChild(row('N', r.nuance));
+    if (r.source === 'google') bdp.appendChild(el('div', 'hint', r.aiError ? 'AI breakdown failed (' + r.aiError + '), so this is word by word from Google.' : 'Word by word from Google (no AI).'));
+    placeBd();
+  }
+  // drag it by its top row; it stays there until it closes
+  { let d = null;
+    bdp.addEventListener('pointerdown', e => {
+      const t = e.composedPath()[0];
+      if (e.button !== 0 || !(t.closest && t.closest('.bdtop')) || t.closest('button')) return;
+      e.preventDefault(); const r = bdp.getBoundingClientRect(); d = { x: e.clientX, y: e.clientY, l: r.left, t: r.top };
+      try { bdp.setPointerCapture(e.pointerId); } catch {}
+    });
+    bdp.addEventListener('pointermove', e => { if (!d) return; bdp.classList.add('drag'); bdPos = { x: d.l + e.clientX - d.x, y: d.t + e.clientY - d.y }; placeBd(); });
+    bdp.addEventListener('pointerup', e => { if (!d) return; d = null; bdp.classList.remove('drag'); try { bdp.releasePointerCapture(e.pointerId); } catch {} });
+  }
   let hover = null, overT = 0;
   // the sentence around word k (split at 。！？)
   function sentenceOf(rec, k) {
@@ -415,11 +494,12 @@
   }, true);
   document.addEventListener('mousedown', e => {
     if (e.composedPath().includes(host)) return;
+    if (!bdp.hidden) closeBd(); // a click outside closes the breakdown
     const h = wordAt(e.composedPath()[0] || e.target); if (h) return;
     if (Card.open) Card.hide();
     if (!tip.hidden) hideTip();
   }, true);
-  addEventListener('scroll', () => { if (tipFor && !tip.hidden) placeTip(tipFor); if (Card.open) Card.place(); }, { passive: true, capture: true });
+  addEventListener('scroll', () => { if (tipFor && !tip.hidden) placeTip(tipFor); if (Card.open) Card.place(); if (!bdp.hidden && !bdPos) placeBd(); }, { passive: true, capture: true });
 
   // ---------- modes ----------
   let mo = null;
@@ -444,7 +524,7 @@
     if (mo) mo.disconnect(); mo = null;
     io.disconnect(); blocks = new Map();
     if (was === 'translate') undoTr(); else if (was === 'parse') undoParse();
-    mode = 'off'; Card.hide(); hideTip();
+    mode = 'off'; Card.hide(); hideTip(); closeBd();
     if (!quiet && was !== 'off') toast(was === 'translate' ? 'Japanese again' : 'Words off', 1200);
   }
   function command(cmd) {
@@ -460,14 +540,15 @@
     if (e.key === 'Shift') shiftHeld = true;
     if (!S || dead || editable(e.composedPath()[0] || e.target)) return;
     if (e.key === 'Shift' && !e.repeat && mode === 'parse' && S.webHover === 'shift' && hover && hover.span.matches(':hover')) { openCard(hover, false); return; }
-    if (e.key === 'Escape' && (Card.open || !tip.hidden)) { Card.hide(); hideTip(); return; }
+    if (e.key === 'Escape' && (Card.open || !tip.hidden || !bdp.hidden)) { Card.hide(); hideTip(); closeBd(); return; }
     if (KMSiteKeys.off()) return; // hotkeys off on this site (popup)
     const K = S.keys; let fn = null;
     if (KMKeys.match(e, K, 'translate')) fn = () => command('translate');
     else if (KMKeys.match(e, K, 'parse')) fn = () => command('parse');
     else if (mode !== 'off') {
       const h = hover && hover.span.isConnected && (hover.span.matches(':hover') || Card.hovered) ? hover : null;
-      if (h && KMKeys.match(e, K, 'card')) fn = async () => { toast('Making a card for ' + (h.w.base || h.w.surface) + '…', 0); const r = await addCard(h); toast(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
+      if (h && KMKeys.match(e, K, 'ytBd')) fn = () => (!bdp.hidden && bdAt === h.span ? closeBd() : webBd(h));
+      else if (h && KMKeys.match(e, K, 'card')) fn = async () => { toast('Making a card for ' + (h.w.base || h.w.surface) + '…', 0); const r = await addCard(h); toast(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
       else if (h) for (const id in MARKS) if (KMKeys.match(e, K, id)) { fn = async () => { const word = h.w.base || h.w.surface, r = await send({ type: 'mm-mark', word, status: MARKS[id] }); toast(r.error ? 'Mark: ' + r.error : r.on ? word + ': ' + id : word + ': mark removed', 1600); refreshStatuses(); }; break; }
     }
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }

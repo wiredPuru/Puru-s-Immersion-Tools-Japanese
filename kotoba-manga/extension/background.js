@@ -363,7 +363,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     }
     case 'mm-open-watch': return go(openWatch());
     case 'mm-km': { // Game window ↔ Kotoba Mine: card types, undo, open in Anki, reading fixes
-      const ok = ['km-card-types', 'km-card-types-set', 'km-undo-card', 'km-open-note', 'km-fixes', 'km-fix-save'];
+      const ok = ['km-card-types', 'km-card-types-set', 'km-undo-card', 'km-open-note', 'km-fixes', 'km-fix-save', 'km-anki-notes', 'km-anki-delete'];
       if (!msg.req || !ok.includes(msg.req.type)) return go(Promise.reject(new Error('not allowed')));
       return go(km(msg.req, 60000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.37 or newer.' : e.message); }));
     }

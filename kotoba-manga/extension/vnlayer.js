@@ -40,7 +40,7 @@
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 4px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 2px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bd td.c { font-size: 16px; white-space: nowrap; } .bd td.n { color: #a9abb6; font-size: 12px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
-    .bd .hint { color: #8b8d99; } .bd .err { color: #ff8a8a; } .bd .sent { font-size: 15px; margin-bottom: 4px; }`;
+    .bd .hint { color: #8b8d99; } .bd .hint.busy::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kmgspin .8s linear infinite; } @keyframes kmgspin { to { transform: rotate(360deg); } } .bd .err { color: #ff8a8a; } .bd .sent { font-size: 15px; margin-bottom: 4px; }`;
   root.appendChild(st);
   const layer = el('div'); root.appendChild(layer);
   const bd = el('div', 'bd'); bd.hidden = true; layer.appendChild(bd);
@@ -191,6 +191,8 @@
       return { left: l, top: t, width: Math.max(a.left + a.width, q.right) - l, height: Math.max(a.top + a.height, q.bottom) - t };
     },
     anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
+    breakdown: () => { Card.hide(); pinned = false; showBd(); },
+    breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'),
   });
   function avoidBox() { // the text box (a big box: just the row of the word) and the strip
       let r = boxRect(); if (!r) return null;
@@ -225,7 +227,7 @@
     if (!line || !line.text) return;
     bdOpen = true; bd.hidden = false; bd.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = closeBd; bd.appendChild(x);
-    bd.appendChild(el('div', 'hint', 'Asking Kotoba Mine…')); placeBd();
+    bd.appendChild(el('div', 'hint busy', 'Breaking down…')); placeBd();
     const forText = line.text, r = await send({ type: 'vnl-bd', wi: overLast ? overLast.wi : focusWi });
     if (!bdOpen || !line || line.text !== forText) return;
     bd.textContent = ''; bd.appendChild(x);
