@@ -35,9 +35,41 @@ const AI = (() => {
 
   // How the companion has really been doing (0.37.2): a ping only says the page is there, so failed or
   // stuck requests count too. lastOk / lastErr are times; the status is "not answering" while lastErr > lastOk.
-  const health = { lastOk: 0, lastErr: 0, err: '', reloads: 0 };
+  const health = { lastOk: 0, lastErr: 0, err: '', reloads: 0, lastProbe: 0 };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const STALE_MS = 30 * 60000;
+  const WATCH_MS = 10000, PROBE_MS = 5000, QUICK_MS = 10000, MAX_MS = 90000;
+  // a tiny real question (quick model): the only sure way to know the companion can still reach Claude
+  async function probe(tab, ms) {
+    try {
+      const r = await sendToTab(tab.id, { type: 'km-ai', id: 'probe' + Math.random().toString(36).slice(2), prompt: 'Reply with the single word OK.', json: false, tier: 'quick' }, ms);
+      if (r && r.ok) { health.lastOk = Date.now(); health.lastProbe = Date.now(); return true; }
+    } catch {}
+    health.lastProbe = Date.now(); return false;
+  }
+  // checked by the player every few seconds: is the tab there, and (at most every 10 min, or after a failure) can it reach Claude?
+  // A dead link is reloaded at once, so the next breakdown doesn't hang.
+  async function liveCheck() {
+    const tab = await findCompanionTab();
+    if (!tab) return { state: 'closed' };
+    if (tab.discarded || tab.status === 'unloaded') return { state: 'asleep' };
+    let pong = null; try { pong = await sendToTab(tab.id, { type: 'km-ping' }, 2500); } catch {}
+    if (!pong || !pong.ok) return { state: 'silent' };
+    if (!pong.connected) return { state: 'needsConnect' };
+    const last = Math.max(health.lastOk, pong.lastOkAt || 0);
+    const due = Date.now() - last > 10 * 60000 && Date.now() - (health.lastProbe || 0) > 10 * 60000;
+    const failing = health.lastErr > health.lastOk;
+    if ((due || (failing && Date.now() - (health.lastProbe || 0) > 60000)) && !checking) { // broken: test again once a minute, not every 5 s
+      checking = true;
+      try {
+        let ok = await probe(tab, PROBE_MS);
+        if (!ok) { await reloadCompanion(tab); const st = await ensureCompanion(false, 8000).catch(() => null); ok = !!(st && st.connected) && await probe(st.tab, PROBE_MS); }
+        if (ok) { health.lastErr = 0; health.err = ''; } else { health.lastErr = Date.now(); health.err = 'Claude did not answer a test question, even after reloading the companion tab.'; }
+      } finally { checking = false; }
+    }
+    return { state: health.lastErr > health.lastOk ? 'failing' : 'ok', lastOk: Math.max(health.lastOk, pong.lastOkAt || 0) };
+  }
+  let checking = false;
   async function reloadCompanion(tab) {
     health.reloads++;
     await chrome.tabs.reload(tab.id).catch(() => {});
@@ -77,7 +109,7 @@ const AI = (() => {
     const tab = await findCompanionTab();
     if (tab) await reloadCompanion(tab);
     const st = await ensureCompanion(true);
-    if (st.connected) { health.lastErr = 0; health.err = ''; }
+    if (st.connected) { const ok = await probe(st.tab, PROBE_MS); if (ok) { health.lastErr = 0; health.err = ''; } else { health.lastErr = Date.now(); health.err = 'Reloaded, but Claude did not answer a test question.'; st.connected = false; st.noAnswer = true; } }
     return st;
   }
   function status() { return { ...health, failing: health.lastErr > health.lastOk }; }
@@ -104,7 +136,16 @@ const AI = (() => {
     }
     const once = async tab => {
       const id = Math.random().toString(36).slice(2);
-      const r = await sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json, tier: tier || 'default' }, light ? 45000 : settings.aiTimeoutMs || 120000);
+      const main = sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json, tier: tier || 'default' }, light ? QUICK_MS : settings.aiTimeoutMs || MAX_MS);
+      // 0.45.3 (his ask: "connected" while it isn't, 2 min waits): no answer after WATCH_MS → a tiny test question.
+      // It answers: Claude is just busy with a long answer, keep waiting. It doesn't: the link is stale, give up now
+      // (the caller reloads the tab and asks again) instead of hanging until the long timeout.
+      const watch = light ? null : sleep(settings.aiWatchMs || WATCH_MS).then(async () => {
+        const ok = await probe(tab, PROBE_MS);
+        if (!ok) throw new Error('timeout (the companion stopped answering)');
+        return new Promise(() => {}); // alive: let the real answer win
+      });
+      const r = await (watch ? Promise.race([main, watch]) : main);
       if (!r.ok) { const e = new Error(r.error || 'The companion could not get an answer.'); e.fromClaude = /rate limit|declined|not_granted|Press Connect/i.test(r.error || ''); throw e; }
       return json ? r.value : r.text;
     };
@@ -300,5 +341,5 @@ Return a JSON object:
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, cardPrompt, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, cardPrompt, translateDefPrompt };
 })();

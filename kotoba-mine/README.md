@@ -705,3 +705,11 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
   When no card is left, the word stops counting as mined.
 - Same code as Kotoba Web's card button (`Anki.wordNotes` / `Anki.deleteWordNotes` in js/anki.js).
 - Test: test/rmanki.js (mock AnkiConnect notes tagged `rmtest` get real ids, decks and deletes).
+
+## Companion: honest status, no long hangs, 0.45.3
+- His ask: it said "connected" when it wasn't, he kept reconnecting by hand, and waits of 2 minutes.
+- Why: "connected" only meant the companion tab was open and Connect had been pressed once (remembered in the page), not that it could still reach Claude. A stale link just hung until the 2-minute timeout.
+- Now: no answer after **10 s** → a tiny test question ("Reply with OK", quick model, 5 s). If it answers, Claude is only busy with a long answer and we keep waiting (up to 90 s). If not, the link is stale: the companion tab is reloaded and the question asked again at once. The quick translation gives up after 10 s.
+- The AI status is checked **every 5 s** while the player is open: "Connected · Claude answered N min ago" only when Claude really answered. At most every 10 min a test question keeps the link fresh; a dead link is reloaded by itself. Red with Reconnect when it still fails (then it tests again once a minute, not every 5 s). Reconnect now also asks the test question before saying it worked.
+- Hidden settings: aiWatchMs (10000), aiTimeoutMs (90000).
+- Test: test/aiheal.js (stuck link found in seconds; a slow but alive answer is not cut off).

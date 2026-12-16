@@ -40,7 +40,7 @@ const EXT = path.join(__dirname, '../extension');
   check('still broken: clear error with Reconnect', /^ERR/.test(a3) && /\[reconnect\]/.test(a3), a3);
   await v(() => checkAI()); await page.waitForTimeout(300);
   const st = await v(() => STATUS.ai);
-  check('AI status is red "stopped answering", not "connected"', st.s === 'bad' && /stopped answering/.test(st.t), JSON.stringify(st));
+  check('AI status is red "not answering", not "connected"', st.s === 'bad' && /not answering/.test(st.t), JSON.stringify(st));
   await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('statusChip').click(); });
   await page.waitForSelector('#statusPanel [data-sp="aire"]');
   check('status panel has Reconnect', true);
@@ -49,6 +49,20 @@ const EXT = path.join(__dirname, '../extension');
   await page.waitForFunction(() => STATUS.ai.s === 'ok', null, { timeout: 30000 }).catch(() => {});
   check('Reconnect: reloads the companion, green again', await v(() => STATUS.ai.s) === 'ok', JSON.stringify(await v(() => STATUS.ai)));
   check('asks work again', await ask() === 'OK');
+  check('status says when Claude last answered', /Connected · Claude answered/.test(await v(async () => { await checkAI(); return STATUS.ai.t; })), await v(() => STATUS.ai.t));
+
+  await v(() => { const p = document.getElementById('statusPanel'); if (p.hidden) document.getElementById('statusChip').click(); }); await page.waitForTimeout(500);
+  await page.screenshot({ path: __dirname + '/shot_aistatus.png', clip: await v(() => { const r = document.getElementById('statusPanel').getBoundingClientRect(); return { x: Math.max(0, r.x - 8), y: Math.max(0, r.y - 8), width: r.width + 16, height: r.height + 16 }; }) });
+  // 0.45.3 (his ask): no 2-minute hangs. Long time limit, short watch: a stuck link is found by a tiny test question
+  await v(() => { S.settings.aiTimeoutMs = 60000; S.settings.aiWatchMs = 1500; AI.configure(S.settings); });
+  await compPage().evaluate(() => { window.__hang = true; });
+  const t4 = Date.now(); const a4 = await ask(), took4 = Date.now() - t4;
+  check('stuck link: found in seconds (test question), tab reloaded, answered', a4 === 'OK' && took4 < 25000, a4 + ' in ' + took4 + ' ms');
+  // a long answer while the link is fine: the test question answers, so the real answer is NOT cut off
+  await compPage().evaluate(() => localStorage.setItem('km-test-slowbd', '4000'));
+  const t5 = Date.now(); const a5 = await v(async () => { try { return await AI.ask('TARGET: 雨だ'); } catch (e) { return 'ERR ' + e.message; } }), took5 = Date.now() - t5;
+  check('slow but alive: waits for the real answer (not cut at the watch time)', !/^ERR/.test(a5) && took5 >= 3500, String(a5).slice(0, 60) + ' in ' + took5 + ' ms');
+  await compPage().evaluate(() => localStorage.removeItem('km-test-slowbd'));
   check('no page errors', !errors.length, errors.join('\n').slice(0, 500));
   await ctx.close();
 })();

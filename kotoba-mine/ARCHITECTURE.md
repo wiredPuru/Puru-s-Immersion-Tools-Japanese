@@ -26,7 +26,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 |---|---|---|
 | `EN` | english.js | COPY of kotoba-everywhere/extension/lib/english.js (lemmatizer, STOP words). Used by mixed English (`enMixLine` in player.js, settings `enMix` off/known/learning + `enMixFuri`). |
 | `Forms` | forms.js | `Forms.find(note)` / `Forms.html(note, cls)`: fixed list of grammar forms (regex on the breakdown note → closed <details> with meaning, how it's made, example). Used in the breakdown panel (`bd-form`) and card `breakdownHTML` (`km-form`). |
-| `AI` | ai.js | `AI.ask(prompt, {json})` through the companion tab (default) or API key; prompts incl. `BREAKDOWN_RULES`, `breakdownPrompt`, `cardPrompt`. |
+| `AI` | ai.js | `AI.ask(prompt, {json})` through the companion tab (default) or API key; prompts incl. `BREAKDOWN_RULES`, `breakdownPrompt`, `cardPrompt`. 0.45.3: companion asks race a watch (aiWatchMs 10 s → `probe` = tiny quick-model question; no answer → stale, reload + retry); `AI.liveCheck()` (player `checkAI` every 5 s: ping, probe at most every 10 min / once a minute while failing) → status state closed/asleep/silent/needsConnect/failing/ok. |
 | `Anki` | anki.js | AnkiConnect: `invoke(action, params)` (60 s limit), `TYPES` (card types → note types + templates), `ensureModel/ensureDeck/addNote/storeMedia/findWord/guiBrowse`. |
 | `Clipper` | audio.js | Audio from the video: `recordPCM(url,t0,t1,speed)` on a hidden `<video>` through an AudioWorklet, `record` → MP3, `encodeMp3`, `frameFromVideo`. Never decode a whole file for clips. |
 | `JP` | jp.js | Kana/kanji helpers, morae, pitch pattern names. |
