@@ -18,8 +18,25 @@
   }
   // kept, so yt.js (which starts later, when the page is ready) can ask for the ones it missed
   const kept = [];
-  const post = (url, text, again) => { if (!again) { kept.push({ url: String(url), text, t: Date.now() }); if (kept.length > 20) kept.shift(); } try { window.postMessage({ kmgYt: 'subfile', url: String(url), text, t: Date.now() }, location.origin); } catch {} };
-  window.addEventListener('message', e => { if (e.source === window && e.data && e.data.kmgYtCmd === 'subfiles') for (const f of kept) try { window.postMessage({ kmgYt: 'subfile', url: f.url, text: f.text, t: f.t, again: true }, location.origin); } catch {} });
+  // each file says which page it came with (the address when it arrived; the site changes pages without reloading)
+  const page = () => location.pathname + location.search;
+  const post = (url, text) => { const f = { url: String(url), text, t: Date.now(), page: page() }; kept.push(f); if (kept.length > 20) kept.shift(); try { window.postMessage({ kmgYt: 'subfile', ...f }, location.origin); } catch {} };
+  window.addEventListener('message', e => { if (e.source === window && e.data && e.data.kmgYtCmd === 'subfiles') for (const f of kept) try { window.postMessage({ kmgYt: 'subfile', ...f }, location.origin); } catch {} });
+  // Next.js server actions (bettermelon): the answer is rows like 1:[…json…], 2:T<hex>,<text> or 2:o<hex>,<bytes>
+  // (bytes = a gzipped subtitle file). Each row that holds subtitles is passed on by itself.
+  let rscN = 0;
+  async function rsc(url, buf) {
+    const b = new Uint8Array(buf), s = new TextDecoder('latin1').decode(b), utf = new TextDecoder();
+    const send = t => { if (looks(url, '', t)) post(url + '#rsc' + (++rscN), t); };
+    const re = /(?:^|\n)[0-9a-f]+:([oT])([0-9a-f]+),/g; let m, last = 0;
+    while ((m = re.exec(s))) {
+      const at = m.index + m[0].length, len = parseInt(m[2], 16), part = b.subarray(at, at + len);
+      if (m[1] === 'o' && part[0] === 0x1f && part[1] === 0x8b) { try { send(await new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); } catch {} }
+      else if (m[1] === 'o') send(utf.decode(part)); else send(utf.decode(part));
+      re.lastIndex = at + len; last = at + len;
+    }
+    for (const line of utf.decode(b).split('\n')) { const j = /^[0-9a-f]+:([[{].*)$/.exec(line); if (j && j[1].length > 30) send(j[1]); }
+  }
   const f0 = window.fetch;
   window.fetch = function (input, init) {
     const p = f0.apply(this, arguments);
@@ -27,6 +44,7 @@
       const u = new URL(typeof input === 'string' ? input : (input && input.url) || String(input), location.href).href;
       p.then(r => {
         const type = r.headers.get('content-type') || '', len = +r.headers.get('content-length') || 0;
+        if (/x-component/.test(type)) return len > MAX ? undefined : r.clone().arrayBuffer().then(b => { if (b.byteLength < MAX) return rsc(u, b); });
         if (SKIP_TYPE.test(type) && !SUB_URL.test(u)) return;
         if (len > MAX || (!SUB_URL.test(u) && !SUB_TYPE.test(type))) return;
         return r.clone().text().then(t => { if (looks(u, type, t)) post(u, t); });

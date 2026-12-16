@@ -33,14 +33,13 @@
 
   // ---------- captions ----------
   const captured = [];     // caption files the player downloaded: { url, text }
-  const subFiles = [];     // other sites: subtitle files the page downloaded (sub-hook.js): { url, text, nav, t }
-  let navId = 0;           // other sites: a new page (files fetched just before the address changed still count for it)
+  const subFiles = [];     // other sites: subtitle files the page downloaded (sub-hook.js): { url, text, page (address it came with), t }
   const waiters = [];
   window.addEventListener('message', e => {
     if (e.source !== window || !e.data || !e.data.kmgYt) return;
     if (e.data.kmgYt === 'timedtext') { captured.push({ url: e.data.url, text: e.data.text }); if (captured.length > 20) captured.shift(); waiters.splice(0).forEach(f => f()); }
     if (e.data.kmgYt === 'tracks') waiters.splice(0).forEach(f => f(e.data));
-    if (e.data.kmgYt === 'subfile') { if (!subFiles.some(f => f.url === e.data.url && f.t === e.data.t)) { subFiles.push({ url: e.data.url, text: e.data.text, nav: navId, t: e.data.t || Date.now() }); if (subFiles.length > 40) subFiles.shift(); } waiters.splice(0).forEach(f => f()); if (SITE === 'melon' && S && Y.video) { if (!Y.cues.length) load(); else if (!Y.en.length) siteEn(); } }
+    if (e.data.kmgYt === 'subfile') { if (!subFiles.some(f => f.url === e.data.url && f.t === e.data.t)) { subFiles.push({ url: e.data.url, text: e.data.text, page: e.data.page || '', t: e.data.t || Date.now() }); if (subFiles.length > 40) subFiles.shift(); } waiters.splice(0).forEach(f => f()); if (SITE === 'melon' && S && Y.video) { if (!Y.cues.length) load(); else if (!Y.en.length) siteEn(); } }
   });
   function askTracks() {
     return new Promise(res => {
@@ -458,7 +457,7 @@
   }
   // YouTube's own captions are hidden while ours show
   const hideYT = document.createElement('style');
-  hideYT.textContent = SITE === 'yt' ? '.ytp-caption-window-container, .caption-window { display: none !important; }' : 'video::cue { opacity: 0 !important; } [data-kmg-hid] { visibility: hidden !important; }';
+  hideYT.textContent = SITE === 'yt' ? '.ytp-caption-window-container, .caption-window { display: none !important; }' : 'video::cue { opacity: 0 !important; } [data-kmg-hid], [class*="group/subtitles"] { visibility: hidden !important; }';
   function showYT(show) {
     if (show) { hideYT.remove(); for (const n of document.querySelectorAll('[data-kmg-hid]')) delete n.dataset.kmgHid; }
     else if (!hideYT.isConnected) (document.head || document.documentElement).appendChild(hideYT);
@@ -1522,12 +1521,13 @@
   // this video's subtitles earlier / later: every line moves (saved per video in storage.local ytShift)
   const shiftText = () => (Y.off > 0 ? '+' : '') + Y.off.toFixed(1) + ' s';
   function setShift(off, quiet) {
-    off = Math.round(Math.max(-30, Math.min(30, off)) * 10) / 10;
+    const lim = SITE === 'yt' ? 30 : 300; off = Math.round(Math.max(-lim, Math.min(lim, off)) * 10) / 10;
     const d = off - Y.off; if (!d) return;
     for (const c of Y.cues) { c.start += d; c.end += d; }
     Y.off = off; Y.enMap.clear(); Y.cur = -2; Y.ap = Y.apDone = Y.primeDone = -1;
     if (!quiet) {
-      say(`Subtitles ${off === 0 ? 'back to YouTube\'s timing' : (off > 0 ? 'later' : 'earlier') + ' by ' + Math.abs(off).toFixed(1) + ' s'}`, 1500);
+      Y.ownShift = true;
+      say(`Subtitles ${off === 0 ? 'back to ' + SITE_NAME + '\'s timing' : (off > 0 ? 'later' : 'earlier') + ' by ' + Math.abs(off).toFixed(1) + ' s'}`, 1500);
       const vid = Y.vid; chrome.storage.local.get('ytShift').then(({ ytShift: all = {} }) => { delete all[vid]; if (off) all[vid] = off; const ks = Object.keys(all); while (ks.length > 300) delete all[ks.shift()]; return chrome.storage.local.set({ ytShift: all }); }).catch(() => {});
     }
     if (txBuilt && !txEl.hidden) txRefresh();
@@ -1890,7 +1890,8 @@
   // the lines are in: saved timing fixes, settings, the rest of the video's prep
   async function useCues(my, t, cues, v) {
     Y.track = t; Y.cues = cues; host.dataset.track = t.how; host.dataset.lines = cues.length; loadKmStyle(true); loadQueue(Y.vid);
-    { const vid = Y.vid, sh = ((await chrome.storage.local.get('ytShift')).ytShift || {})[vid]; if (sh && vid === Y.vid && my === loading) setShift(+sh, true);
+    Y.ownShift = false; Y.siteSync = []; Y.siteSynced = false;
+    { const vid = Y.vid, sh = ((await chrome.storage.local.get('ytShift')).ytShift || {})[vid]; if (sh && vid === Y.vid && my === loading) { setShift(+sh, true); Y.ownShift = true; }
       const lf = ((await chrome.storage.local.get('ytLineFix')).ytLineFix || {})[vid];
       if (lf && vid === Y.vid && my === loading) for (const [k, v] of Object.entries(lf)) { const n = +k; if (Y.cues[n] && Array.isArray(v)) { lineFix(n, 0, +v[0] || 0, true); lineFix(n, 1, +v[1] || 0, true); } } }
     apply();
@@ -1933,7 +1934,8 @@
   }
   async function siteSources(v) {
     const out = [], add = (cues, how, url) => { if (cues && cues.length >= 3 && !out.some(o => o.url === url)) out.push({ cues, how, url, lang: langOf(cues) }); };
-    for (const f of subFiles) if (f.nav === navId) try { add(parseCaptions(f.text), 'file', f.url); } catch {}
+    const here = location.pathname + location.search;
+    for (const f of subFiles) if (f.page === here) try { add(parseCaptions(f.text), 'file', f.url); } catch {}
     for (const tr of v.querySelectorAll('track[src]')) { if (out.some(o => o.url === tr.src)) continue; try { const r = await fetch(tr.src, { credentials: 'include' }); if (r.ok) add(parseCaptions(await r.text()), 'track', tr.src); } catch {} }
     for (const [k, tt] of [...(v.textTracks || [])].entries()) try {
       if (tt.mode === 'disabled') tt.mode = 'hidden'; // its lines load (the site's own setting is put back when ours go off: hidden draws nothing)
@@ -1965,11 +1967,35 @@
     const en = most(src, 'en'); if (!en) return;
     Y.en = en.cues; Y.enTrack = { how: 'English', url: en.url }; Y.enMap.clear(); host.dataset.en = 'English'; render();
   }
+  // bettermelon moves its Japanese file to match the video (the same file is often a few seconds off this video).
+  // Its own line still changes (hidden) under ours: when it changes while the video plays, the line it shows tells
+  // how far off the file is. Two readings that agree → our lines move the same way (unless you set your own [ / ]).
+  const normLine = t => String(t).replace(/[（(][^）)]{0,20}[）)]/g, '').replace(/[\s、。，．・…―ー\-！？!?「」『』〜~♪]/g, '');
+  let siteLast = '', siteSeekAt = 0;
+  document.addEventListener('seeking', () => { siteSeekAt = Date.now(); }, true);
+  function siteSyncTick() {
+    if (SITE === 'yt' || !Y.cues.length || Y.siteSynced || Y.ownShift || !Y.video) return;
+    const v = Y.video, els = [...document.querySelectorAll('[class*="group/subtitles"], [data-kmg-hid]')];
+    const ja = els.map(plainText).find(t => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t)) || '';
+    const a = normLine(ja); if (a === siteLast) return; siteLast = a;
+    if (a.length < 3 || v.paused || v.seeking || Date.now() - siteSeekAt < 1500) return;
+    const t = v.currentTime, head = a.slice(0, Math.min(6, a.length));
+    let best = null;
+    for (const c of Y.cues) { const b = normLine(c.text); if (!b.includes(head) && !a.includes(b.slice(0, Math.min(6, b.length)))) continue; const d = t - (c.start - Y.off); if (Math.abs(d) <= 300 && (!best || Math.abs(d - Y.off) < Math.abs(best - Y.off))) best = d; }
+    if (best == null) return;
+    Y.siteSync.push(best); if (Y.siteSync.length > 4) Y.siteSync.shift();
+    const L = Y.siteSync, agree = L.filter(x => Math.abs(x - best) < 0.6);
+    if (agree.length < 2) return;
+    const off = agree.reduce((p, x) => p + x, 0) / agree.length - 0.1; // (seen on average half a check late)
+    Y.siteSynced = true;
+    if (Math.abs(off - Y.off) >= 0.3) { setShift(off, true); say(`Kotoba: timing matched to bettermelon (${off > 0 ? '+' : ''}${(Math.round(off * 10) / 10).toFixed(1)} s)`, 2500); }
+  }
+  if (SITE !== 'yt') setInterval(siteSyncTick, 200);
   // a new page on a site that changes pages without reloading, or a new video element
   let lastHref = location.href, seenVideo = null;
   if (SITE !== 'yt') setInterval(() => {
     if (!S || dead) return;
-    if (location.href !== lastHref) { lastHref = location.href; navId++; const now = Date.now(); for (const f of subFiles) if (now - f.t < 2500) f.nav = navId; load(); return; }
+    if (location.href !== lastHref) { lastHref = location.href; load(); return; }
     const v = mainVideo();
     if (v && v !== seenVideo) { seenVideo = v; if (v !== Y.video && (!Y.video || !Y.video.isConnected || !Y.cues.length)) load(); }
     else if (!v && Y.video && !Y.video.isConnected) off();

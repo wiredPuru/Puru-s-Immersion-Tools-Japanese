@@ -35,6 +35,13 @@ const EN = ['Senpai, what are you doing?', 'I like cats.', 'Rain tomorrow, I won
 const VTT = 'WEBVTT\n\n' + LINES.map(([a, b, x], i) => `${i + 1}\n${t(a)} --> ${t(b)} line:85%\n<c.ja>${x}</c>`).join('\n\n') + '\n';
 const EN_JSON = JSON.stringify({ ok: true, data: { subtitles: LINES.map(([a, b], i) => ({ id: i, startTime: a, endTime: b, text: EN[i] })) } });
 const LINES2 = [[0.5, 3.0, '今日はいい天気ですね。'], [3.5, 6.0, '散歩に行きましょう。'], [6.5, 9.0, 'お腹が空いた。']];
+// episode 3 like the real site (Next.js server actions): Japanese as a gzipped JSON row (2:o<hex>,<bytes>), with ruby
+// furigana and tokens; English as a plain row. The site shows its Japanese 2 s later than the file says (its own sync).
+const zlib = require('zlib');
+const LINES3 = [[1.0, 3.0, '（エレン）<ruby>今<rp>(</rp><rt>いま</rt><rp>)</rp></ruby>から<ruby>行<rp>(</rp><rt>い</rt><rp>)</rp></ruby>くぞ'], [4.0, 6.0, '<ruby>壁<rp>(</rp><rt>かべ</rt><rp>)</rp></ruby>が<ruby>壊<rp>(</rp><rt>こわ</rt><rp>)</rp></ruby>された！'], [7.0, 9.0, 'みんな<ruby>逃<rp>(</rp><rt>に</rt><rp>)</rp></ruby>げろ']];
+const JA3 = zlib.gzipSync(Buffer.from(JSON.stringify(LINES3.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: c, tokens: [{ word_id: 1, surface_form: c.slice(0, 2), pos: '名詞' }] })))));
+const RSC_JA = Buffer.concat([Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n2:o' + JA3.length.toString(16) + ','), JA3, Buffer.from('1:"$2"\n')]);
+const RSC_EN = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES3.map(([a, b], i) => ({ transcription: 'english', from: a + 2, to: b + 2, content: ['From now on, let\'s go', 'The wall was broken!', 'Everyone, run'][i] }))) + '\n');
 const ASS = `[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n` +
   LINES2.map(([a, b, x]) => `Dialogue: 0,${t(a).slice(1, -1)},${t(b).slice(1, -1)},Default,,0,0,0,,{\\an2}${x.slice(0, 3)}\\N${x.slice(3)}`).join('\n') + '\n';
 
@@ -46,16 +53,20 @@ video{width:100%;height:100%;background:#000;display:block} .site-sub{position:a
 .ctrl{position:absolute;left:0;right:0;bottom:0;height:40px;background:rgba(0,0,0,.5)}</style></head><body>
 <div id="app"><div class="wrap"><video id="v" src="/media/ep.webm" autoplay></video><div class="site-sub" id="sub"></div><div class="ctrl"></div></div><div class="tr" id="tr"></div></div>
 <script>
-let cues = [];
+let cues = [], site3 = false;
 const parseVtt = s => s.split(/\\n\\n/).map(b => { const m = /(\\S+) --> (\\S+)/.exec(b); if (!m) return null; const sec = x => x.split(':').reduce((a, y) => a * 60 + +y, 0); return { a: sec(m[1]), b: sec(m[2]), t: b.split('\\n').pop().replace(/<[^>]+>/g, '') }; }).filter(Boolean);
 async function ep(n) {
   if (n === 1) { cues = parseVtt(await (await fetch('/api/subs/1/ja.vtt')).text()); const x = new XMLHttpRequest(); x.open('GET', '/api/episode/1/translation'); x.responseType = 'json'; x.send(); }
-  else { const r = await fetch('/api/subs/2/ja.ass'); await r.text(); cues = []; }
+  else if (n === 2) { const r = await fetch('/api/subs/2/ja.ass'); await r.text(); cues = []; }
+  else { const act = a => fetch(location.pathname, { method: 'POST', headers: { Accept: 'text/x-component', 'next-action': 'abc' }, body: JSON.stringify(['subtitle:file:' + a]) }).then(r => r.arrayBuffer());
+    await act('ja'); await act('en'); cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
   document.getElementById('tr').innerHTML = cues.map(c => '<p>' + c.t + '</p>').join('');
 }
 const v = document.getElementById('v'), sub = document.getElementById('sub');
-setInterval(() => { const c = cues.find(c => v.currentTime >= c.a && v.currentTime < c.b); sub.innerHTML = c ? [...c.t].map((ch, i) => i === 0 && /[一-龯]/.test(ch) ? '<span><ruby>' + ch + '<rt>x</rt></ruby></span>' : '<span>' + ch + '</span>').join('') : ''; }, 100);
-window.next = () => { history.pushState({}, '', '/watch/test-show/2'); document.title = 'Test Show - Episode 2 | bettermelon'; ep(2); v.currentTime = 0; v.play(); };
+setInterval(() => { const c = cues.find(c => v.currentTime >= c.a && v.currentTime < c.b);
+  if (site3) { sub.className = 'site-sub'; sub.innerHTML = c ? '<div class="group/subtitles flex flex-col"><div><span>' + c.t + '</span></div></div>' : ''; return; }
+  sub.innerHTML = c ? [...c.t].map((ch, i) => i === 0 && /[一-龯]/.test(ch) ? '<span><ruby>' + ch + '<rt>x</rt></ruby></span>' : '<span>' + ch + '</span>').join('') : ''; }, 100);
+window.next = n => { n = n || 2; history.pushState({}, '', '/watch/test-show/' + n); document.title = 'Test Show - Episode ' + n + ' | bettermelon'; ep(n); v.currentTime = 0; v.play(); };
 ep(1);
 </script></body></html>`;
 
@@ -65,6 +76,7 @@ ep(1);
   const asked = [];
   await ctx.route('https://bettermelon.ru/**', r => {
     const u = new URL(r.request().url()); asked.push(u.pathname);
+    if (u.pathname.startsWith('/watch/') && r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'text/x-component', body: /"subtitle:file:ja"/.test(r.request().postData() || '') ? RSC_JA : RSC_EN });
     if (u.pathname.startsWith('/watch/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE });
     if (u.pathname === '/media/ep.webm') {
       const all = fs.readFileSync(VID), m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
@@ -165,6 +177,21 @@ ep(1);
   ok(/散歩/.test(txt), 'its lines show at their times', txt);
   await pg.screenshot({ path: T + 'shot_bm_ep2.png' });
 
+  // episode 3: subtitles from server actions (gzipped JSON with furigana, English row); timing matched to the site's own line
+  await pg.evaluate(() => window.next(3));
+  let n3 = '';
+  for (let i = 0; i < 60; i++) { await sleep(250); n3 = await pg.evaluate(() => { const h = document.getElementById('kotoba-manga-yt'); return h.dataset.vid + ' ' + h.dataset.lines + ' ' + (h.dataset.en || ''); }); if (/\/3 3 English$/.test(n3)) break; }
+  ok(/test-show\/3 3 English$/.test(n3), 'episode 3: Japanese from the gzipped server-action row, English from the plain row', n3);
+  await pg.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 0; v.play(); });
+  let synced = '';
+  for (let i = 0; i < 50 && !/timing matched/.test(synced); i++) { await sleep(200); synced = await pg.evaluate(() => { const n = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.note'); return n && !n.hidden ? n.textContent : ''; }); }
+  ok(/timing matched to bettermelon \(\+(1\.9|2\.0|2\.1|2\.2) s\)/.test(synced), "our lines move to the site's timing (+2 s, within a check)", synced);
+  await pg.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 6.5; }); await sleep(700);
+  txt = await line();
+  ok(/壁が壊された/.test(txt.replace(/かべ|こわ/g, '')) && !/[()]/.test(txt), 'at 6.5 s our line is the one the site shows (furigana tags gone)', txt);
+  ok(await pg.evaluate(() => getComputedStyle(document.querySelector('[class*="group/subtitles"]')).visibility === 'hidden'), "the site's own line is hidden");
+  await pg.screenshot({ path: T + 'shot_bm_ep3.png' });
+
   // a small window, a narrower video: 字 menu opens below the button and stays on screen
   await pg.setViewportSize({ width: 1024, height: 600 }); await pg.evaluate(() => { document.querySelector('.wrap').style.width = '560px'; document.querySelector('.wrap').style.height = '315px'; }); await sleep(400);
   await pg.mouse.move(300, 150); await pg.mouse.move(310, 160); await sleep(300);
@@ -187,7 +214,7 @@ ep(1);
   ok(shapes === '1-2.5:こんにちは | 3-4:さようなら // 1-2.5:あいう | 3-4:えお // 1-2:猫だ | 3-4:犬', '.srt, JSON in ms, JSON with word lists all read', shapes);
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'menu_small'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
+  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'ep3', 'menu_small'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
   console.log('sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); hubSrv.close(); ankiSrv.close();
