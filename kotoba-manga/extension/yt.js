@@ -514,6 +514,7 @@
     return f;
   }
   function render() {
+    placeDirty = true;
     const i = Y.cur, ws = i >= 0 ? Y.words.get(i) : null;
     if (i < 0 || !Y.on) { lineEl.hidden = true; lineEl.textContent = ''; renderEn(); return; }
     lineEl.textContent = '';
@@ -585,8 +586,17 @@
       // a line played once stays the line (subtitle, breakdown) while paused at its end, even when the next one starts right there
       if (Y.stopAt && Y.cues[Y.stopAt.i] && v.currentTime >= Y.cues[Y.stopAt.i].start - 0.05 && v.currentTime <= Y.stopAt.t + 0.3) i = Y.stopAt.i; // playing a line once: it's the line until it stops
       else if (Y.hold != null) { const h = Y.cues[Y.hold]; if (v.paused && h && v.currentTime >= h.start - 0.05 && v.currentTime <= lineEnd(Y.hold) + 0.3) i = Y.hold; else Y.hold = null; }
-      if (i !== Y.cur) setCur(i); else if (i < 0 && txBuilt && !txEl.hidden && txHere() !== Y.txAt) txFollow(); place(); }
+      if (i !== Y.cur) setCur(i); else if (i < 0 && txBuilt && !txEl.hidden && txHere() !== Y.txAt) txFollow();
+      placeIfMoved(v); }
     requestAnimationFrame(tick);
+  }
+  // 1.20.5: place() reads and writes the layout many times; every frame that made YouTube (and fullscreen changes) stutter.
+  // Now only when the video moved or resized, after a change of ours (placeDirty), and twice a second just in case.
+  let placeKey = '', placeDirty = true, placeAt = 0;
+  function placeIfMoved(v) {
+    const r = v.getBoundingClientRect(), now = performance.now();
+    const key = r.left + ',' + r.top + ',' + r.width + ',' + r.height + ',' + innerWidth + ',' + innerHeight + ',' + v.videoWidth + ',' + (document.fullscreenElement ? 1 : 0);
+    if (placeDirty || key !== placeKey || now - placeAt > 500) { placeKey = key; placeDirty = false; placeAt = now; place(); }
   }
   setInterval(() => { if (document.hidden && Y.video && Y.cues.length) setCur(cueAt(Y.video.currentTime)); }, 500); // rAF stops in background tabs
 
@@ -673,10 +683,27 @@
       if (Rec.stream && Rec.stream.__v === v && Rec.src) return;
       const stream = v.captureStream ? v.captureStream() : null; if (!stream) return;
       stream.__v = v; Rec.stream = stream;
-      const hook = () => {
+      const push = (pcm, lag) => { // lag: seconds (audio clock) since the block's last sample played
+        const vv = Y.video; if (!vv || vv.paused || vv.seeking) return;
+        const dur = pcm.length / Rec.ac.sampleRate, rate = vv.playbackRate || 1, t1 = vv.currentTime - Math.max(0, lag) * rate;
+        Rec.blocks.push({ t1, t0: t1 - dur * rate, pcm, rate });
+        while (Rec.blocks.length > 120 * Rec.ac.sampleRate / 4096) Rec.blocks.shift();
+      };
+      const hook = async () => {
         if (!stream.getAudioTracks().length || Rec.src) return;
         Rec.src = Rec.ac.createMediaStreamSource(stream);
-        Rec.node = Rec.ac.createScriptProcessor(4096, 2, 1);
+        const mute = Rec.ac.createGain(); mute.gain.value = 0; // the recorder must be connected to run; nothing extra is heard
+        // 1.20.5: record on the audio thread (AudioWorklet), so a busy page (fullscreen, YouTube's own work, card making) can't make it drop sound
+        try {
+          if (!Rec.worklet) Rec.worklet = Rec.ac.audioWorklet.addModule(chrome.runtime.getURL('rec-worklet.js'));
+          await Rec.worklet;
+          if (Rec.stream !== stream || !Rec.src) return;
+          Rec.node = new AudioWorkletNode(Rec.ac, 'kmg-rec', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: 'explicit' });
+          Rec.node.port.onmessage = e => push(e.data.pcm, Rec.ac.currentTime - e.data.end);
+          Rec.src.connect(Rec.node); Rec.node.connect(mute); mute.connect(Rec.ac.destination); Rec.how = 'worklet';
+          return;
+        } catch (e) { Rec.worklet = null; console.warn('Kotoba Web: audio-thread recorder not available, using the old one', e); }
+        Rec.node = Rec.ac.createScriptProcessor(4096, 2, 1); Rec.how = 'script';
         Rec.node.onaudioprocess = ev => {
           const vv = Y.video; if (!vv || vv.paused || vv.seeking) return;
           const a = ev.inputBuffer.getChannelData(0), b = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : a;
@@ -685,13 +712,12 @@
           Rec.blocks.push({ t1: vv.currentTime, t0: vv.currentTime - dur * rate, pcm, rate });
           while (Rec.blocks.length > 120 * Rec.ac.sampleRate / 4096) Rec.blocks.shift();
         };
-        const mute = Rec.ac.createGain(); mute.gain.value = 0; // the processor must be connected to run; nothing extra is heard
         Rec.src.connect(Rec.node); Rec.node.connect(mute); mute.connect(Rec.ac.destination);
       };
       hook(); stream.addEventListener('addtrack', hook);
     } catch (e) { console.warn('Kotoba Web: no line audio', e); }
   }
-  function recStop() { try { Rec.src && Rec.src.disconnect(); Rec.node && Rec.node.disconnect(); } catch {} Rec.src = Rec.node = Rec.stream = null; Rec.blocks = []; }
+  function recStop() { try { Rec.src && Rec.src.disconnect(); Rec.node && Rec.node.disconnect(); if (Rec.node && Rec.node.port) Rec.node.port.onmessage = null; } catch {} Rec.src = Rec.node = Rec.stream = null; Rec.blocks = []; }
   // the newest run of blocks that covers t0..t1 (a seek starts a new run)
   function clip(t0, t1) {
     const got = [];
@@ -712,18 +738,34 @@
     const n = out.reduce((s, x) => s + x.length, 0), pcm = new Float32Array(n); let p = 0; for (const x of out) { pcm.set(x, p); p += x.length; }
     return [pcm, sr];
   }
-  // a line you haven't heard yet: play it once while recording, then go back to where you were
+  // 1.20.5 (his ask): you come first. Fullscreen on/off, a click, a key or scrolling = "you're doing something":
+  // a batch waits until you've been still for a moment, and a line recording you interrupted is done again.
+  let userAt = 0;
+  const userActed = () => { userAt = performance.now(); };
+  for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, e => { if (!e.composedPath().includes(host) || t === 'keydown') userActed(); }, true);
+  document.addEventListener('fullscreenchange', userActed); addEventListener('resize', userActed);
+  async function userIdle(job, ms = 1200) {
+    if (performance.now() - userAt >= ms) return;
+    if (job) jobStep(job, 'wait');
+    while (performance.now() - userAt < ms && !(job && (job.stop || job.skip))) await sleep(150);
+  }
+  // a line you haven't heard yet: play it once while recording (its picture is taken mid-line), then go back to where you were
   async function replayClip(t0, t1) {
     const v = Y.video; if (!v) return null;
     const back = v.currentTime, wasPaused = v.paused; Y.busy = true;
+    const from = performance.now(); let pic = null;
     try {
       recStart();
       v.currentTime = Math.max(0, t0 - 0.25); await new Promise(r => { v.addEventListener('seeked', r, { once: true }); setTimeout(r, 3000); });
       await v.play().catch(() => {});
-      const until = Date.now() + Math.min(40, (t1 - t0) / (v.playbackRate || 1) + 5) * 1000;
-      while (v.currentTime < t1 + 0.1 && Date.now() < until && !v.paused && !(Y.qBusy && Y.qBusy.skip)) await sleep(50);
+      const until = Date.now() + Math.min(40, (t1 - t0) / (v.playbackRate || 1) + 5) * 1000, mid = (t0 + t1) / 2;
+      while (v.currentTime < t1 + 0.1 && Date.now() < until && !v.paused && !(Y.qBusy && Y.qBusy.skip) && userAt <= from) {
+        if (pic == null && v.currentTime >= mid) pic = picture();
+        await sleep(50);
+      }
+      if (userAt > from) return { interrupted: true }; // you did something meanwhile: done again once you're done
       v.pause();
-      return clip(t0, t1);
+      const snd = clip(t0, t1); if (snd) snd.pic = pic; return snd;
     } finally {
       v.currentTime = back; if (!wasPaused) v.play().catch(() => {}); Y.busy = false;
     }
@@ -817,6 +859,7 @@
     bd: ['Waiting for the AI breakdown', 45, "Is Kotoba Mine's AI companion tab open and connected? (Kotoba Mine › AI)"],
     rec: ['Recording the line audio (the line plays once)', 20, 'The video has to play here: if it is buffering or paused by the site, press play.'],
     ask: ['Waiting for your answer on the video', 1e9, ''],
+    wait: ['Paused while you do something (goes on when you stop)', 1e9, ''],
     anki: ['Adding to Anki through Kotoba Mine', 40, 'Is Anki open with AnkiConnect? Kotoba Mine may also be waiting for word audio.'],
   };
   function jobStep(job, step) { if (!job) return; job.step = step; job.stepAt = Date.now(); tickJob(); }
@@ -830,10 +873,17 @@
     const ctx = async (from, to) => { const out = []; for (let k = from; k < to; k++) if (Y.cues[k]) { const x = await wordsFor(k); if (x && x.length) out.push(plainWords(x)); } return out; };
     const nb = Math.max(0, +S.vnCtxBefore || 0), na = Math.max(0, +S.vnCtxAfter || 0);
     const before = await ctx(Math.max(0, i - nb), i), after = await ctx(i + 1, i + 1 + na);
-    const pic = picture();
+    let pic = null;
     const c = Y.cues[i], t0 = Math.max(0, lineStart(i) - 0.15), t1 = lineEnd(i) + 0.3;
     let snd = S.ytAudio === 'off' ? null : clip(t0, t1);
-    if (!snd && S.ytAudio !== 'off') { if (opt.job) { jobStep(opt.job, 'rec'); opt.job.recSlow = Math.round(t1 - t0 + 15); } else say('Recording the line…', 2500); snd = await replayClip(t0, t1); }
+    for (let tries = 0; !snd && S.ytAudio !== 'off' && tries < 4; tries++) {
+      if (opt.job) { await userIdle(opt.job); if (opt.job.stop || opt.job.skip) break; jobStep(opt.job, 'rec'); opt.job.recSlow = Math.round(t1 - t0 + 15); } else say('Recording the line…', 2500);
+      snd = await replayClip(t0, t1);
+      if (snd && snd.interrupted) { snd = null; if (!opt.job) await userIdle(null); continue; }
+      break;
+    }
+    if (snd && snd.pic) pic = snd.pic;
+    if (pic == null) pic = picture(); // the frame on screen (you just watched this line)
     if (opt.job && opt.job.skip) return { error: 'Skipped (it was stuck)', skipped: true };
     jobStep(opt.job, 'anki');
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
@@ -1588,7 +1638,8 @@
     prefetchBd([...new Set(items.map(it => it.i))], job);
     const tick = setInterval(tickJob, 1000);
     for (const it of items) {
-      if (job.stop) break; job.n++; job.cur = it; job.skip = false; job.onSkip = null; job.cardAt = Date.now();
+      if (job.stop) break; job.n++; job.cur = it; job.skip = false; job.onSkip = null;
+      await userIdle(job); if (job.stop) break; job.cardAt = Date.now();
       it.state = 'busy'; renderQueue();
       const ws = await wordsFor(it.i), w = ws && ws[it.k];
       job.left = items.length - job.n + 1;

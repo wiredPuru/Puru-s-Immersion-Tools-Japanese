@@ -713,3 +713,7 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
 - The AI status is checked **every 5 s** while the player is open: "Connected · Claude answered N min ago" only when Claude really answered. At most every 10 min a test question keeps the link fresh; a dead link is reloaded by itself. Red with Reconnect when it still fails (then it tests again once a minute, not every 5 s). Reconnect now also asks the test question before saying it worked.
 - Hidden settings: aiWatchMs (10000), aiTimeoutMs (90000).
 - Test: test/aiheal.js (stuck link found in seconds; a slow but alive answer is not cut off).
+
+## Smoother resize and fullscreen, 0.45.4
+
+- Fitting button and tab text (fitText) now reads every size first and changes them after, instead of forcing the page to lay out again for each button. It runs 250 ms after the last resize (was 120 ms). Tests: uiaudit, sideoverflow.

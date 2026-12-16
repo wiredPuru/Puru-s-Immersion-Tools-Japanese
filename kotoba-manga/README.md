@@ -20,6 +20,14 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Smoother while watching and making cards, 1.20.5 (his ask, 2026-12-16)
+
+- Line audio is recorded on the browser's audio thread (AudioWorklet, `rec-worklet.js`), so a busy page no longer drops pieces of it. The old recorder is the fallback.
+- The subtitle line is placed again only when the video moves or resizes (or every 0.5 s), not on every frame.
+- You come first: while you press keys, click, scroll, resize or go in/out of fullscreen, card making waits ("Paused while you do something") and goes on by itself about a second after you stop. A line recording you interrupt is done again (up to 4 tries).
+- A card made by replaying its line takes its picture from the middle of that line (batches used to get the frame you were on).
+- Test: youtube.js ("card making pauses for you"). Not measured on real sites yet.
+
 ## Recently made words open the dictionary, 1.20.4 (his ask, 2026-12-16)
 - Queue › Recently made: the word and every word of its line work like the subtitle line. Hover shows the dictionary card (Open in Anki ↗, 🗑 Remove, ⚙ card types, Breakdown); a click keeps it open.
 - Test: youtube.js (card with Open in Anki from a Recently made word).

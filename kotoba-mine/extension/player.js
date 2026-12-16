@@ -6534,10 +6534,12 @@ document.querySelectorAll('dialog').forEach(makeDraggable);
 // the observer doesn't watch, so it can't loop. Never below 9 px; past that the text may wrap instead.
 const FIT_SEL = 'button, .btn, .tab, .set-tab, summary, .badge, legend';
 function fitText(root = document) {
-  for (const el of root.querySelectorAll(FIT_SEL)) {
-    if (!el.getClientRects().length || el.closest('#subLayer, #vctl')) continue;
-    if (el.dataset.fit) { el.style.fontSize = ''; el.classList.remove('fit-wrap'); delete el.dataset.fit; }
-    if (el.scrollWidth <= el.clientWidth + 1) continue;
+  // 0.45.4 (his ask: no lag on fullscreen): read, then write. Resetting and measuring one element at a time made the
+  // browser lay out the whole page once per button (hundreds of times on every resize / fullscreen change).
+  const els = [...root.querySelectorAll(FIT_SEL)].filter(el => el.getClientRects().length && !el.closest('#subLayer, #vctl'));
+  for (const el of els) if (el.dataset.fit) { el.style.fontSize = ''; el.classList.remove('fit-wrap'); delete el.dataset.fit; }
+  const over = els.filter(el => el.scrollWidth > el.clientWidth + 1); // one layout for all of them
+  for (const el of over) {
     let size = parseFloat(getComputedStyle(el).fontSize) || 13;
     while (el.scrollWidth > el.clientWidth + 1 && size > 9) { size -= 0.5; el.style.fontSize = size + 'px'; }
     el.dataset.fit = '1';
@@ -6545,7 +6547,7 @@ function fitText(root = document) {
   }
 }
 let fitT = 0;
-const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(() => requestAnimationFrame(() => fitText()), 120); };
+const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(() => requestAnimationFrame(() => fitText()), 250); }; // after a resize / fullscreen change settles
 new MutationObserver(ms => {
   if (ms.every(m => m.target.closest && m.target.closest('#subLayer, #transcript, #video, #vctl, #jobs, #toasts'))) return; // subtitles/transcript change all the time
   fitSoon();
