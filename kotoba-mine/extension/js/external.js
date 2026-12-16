@@ -333,20 +333,13 @@ const KMExt = (() => {
         const s = (await chrome.storage.local.get('settings')).settings || {};
         Anki.setUrl(s.ankiUrl || 'http://127.0.0.1:8765');
         const word = String(msg.word || '').slice(0, 60); if (!word) return { error: 'No word.' };
-        const f = await Anki.findWord(word), ids = await Anki.invoke('findNotes', { query: f.mineQuery });
         if (msg.type === 'km-anki-delete') { // only Kotoba Mine's notes for this word can be deleted from here
-          const del = (msg.ids || []).map(Number).filter(id => ids.includes(id));
-          if (del.length) await Anki.invoke('deleteNotes', { notes: del });
-          if (del.length === ids.length) await Migaku.unmarkMined(word).catch(() => {}); // no card left: not mined any more
-          return { ok: true, deleted: del.length, left: ids.length - del.length };
+          const r = await Anki.deleteWordNotes(word, msg.ids);
+          if (r.deleted && !r.left) await Migaku.unmarkMined(word).catch(() => {}); // no card left: not mined any more
+          return { ok: true, ...r };
         }
-        if (!ids.length) return { notes: [], other: f.other };
-        const info = await Anki.invoke('notesInfo', { notes: ids });
-        const cardIds = info.flatMap(n => n.cards || []), cards = cardIds.length ? await Anki.invoke('cardsInfo', { cards: cardIds }) : [];
-        const deckOf = new Map(cards.map(c => [c.cardId, c.deckName]));
-        const plain = v => String(v || '').replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/\{\{c\d+::(.*?)(::.*?)?\}\}/g, '$1').replace(/\s+/g, ' ').trim();
-        const notes = info.map(n => ({ id: n.noteId, model: n.modelName, decks: [...new Set((n.cards || []).map(c => deckOf.get(c)).filter(Boolean))], sentence: plain((n.fields.Sentence || n.fields.Text || {}).value).slice(0, 80) }));
-        return { notes, other: f.other };
+        const r = await Anki.wordNotes(word);
+        return { notes: r.notes, other: r.other };
       }
       case 'km-open-note': {
         if (!msg.fromManga) return { error: 'not allowed' };
