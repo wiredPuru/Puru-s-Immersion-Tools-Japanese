@@ -15,10 +15,27 @@ The folder is still `kotoba-manga/` and the extension ID is unchanged (fixed key
 2. Kotoba Mine must be installed in the same browser (dictionary, audio, known words, cards, AI breakdown).
 
 ## Use
-Toolbar popup: **Translate page** / **Read page**, "Hotkeys on this site", "Read this site automatically", and every setting.
+Toolbar popup: **Translate page** / **Read page**, "Kotoba Web on this site" (Shift+H), "Hotkeys on this site", "Read this site automatically", and every setting.
 Right-click any page: **Translate this page (Kotoba Web)** / **Read this page with Kotoba Web**.
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
+
+## Turn Kotoba Web on / off per site (Shift+H), pop-up delay, 1.21.0 (his asks, 2026-12-17)
+- **Kotoba Web on <site>** switch: first row of the popup (for the open tab) and first row of the 字 menu on YouTube /
+  bettermelon. **Shift+H** (popup › HOTKEYS › "Kotoba Web on / off on this site", two keys like the rest) flips it on the page;
+  a note at the bottom says which way it went.
+- Off for a site (`settings.siteOff`, host names): no subtitle line, transcript, comprehension bar or hotkeys there, and the
+  site's own captions come back; a read / translated page goes back to normal and "Read automatically" waits. The 字 button
+  stays (dimmed) so you can turn it back on with the mouse. Other sites are not touched.
+- Shift+H itself is handled in `lib/sitekeys.js` (`KMSiteKeys.siteOff()` / `setSite()`), so it still works while everything
+  else is off. If "Hotkeys on <site>" is off, Shift+H is left to the site too (use the popup / 字 switch).
+- Popup › WEB PAGES lists the sites turned off, each with **Turn on**.
+
+### Dictionary pop-up waits (same release, his ask)
+- Passing the mouse over a word no longer pops the dictionary at once. **Wait before it opens** is two settings:
+  transcript (`popDelayTx`, default 0.6 s) and subtitles / pages (`popDelay`, default 0 = as before). They're in the 字 menu
+  (section "Dictionary pop-up") and in the popup › WEB PAGES. Leave the word before the time is up and nothing opens.
+- Word keys (Shift+Q card, Shift+W queue, Shift+K/L/U/I, Shift+B) already work on the pointed word while the pop-up waits.
 
 ## Pop-up never over the breakdown, Shift+O opens Anki, 1.20.9 (his asks, 2026-12-16)
 

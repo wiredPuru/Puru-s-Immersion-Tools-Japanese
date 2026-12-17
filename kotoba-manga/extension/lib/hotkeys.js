@@ -9,6 +9,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
   const DEFS = [
     ['web', 'translate', 'Translate the page', [sh('t')]],
     ['web', 'parse', 'Read the page (parse words)', [sh('r')]],
+    ['web', 'siteToggle', 'Kotoba Web on / off on this site', [sh('h')]],
     ['words', 'card', 'Card for the word / line', [sh('q')]],
     ['words', 'known', 'Mark word Known', [sh('k')]],
     ['words', 'learning', 'Mark word Learning', [sh('l')]],

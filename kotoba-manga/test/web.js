@@ -167,7 +167,33 @@ function ankiServer() {
   await mgSW.evaluate(async () => { const s = (await chrome.storage.sync.get('settings')).settings || {}; await chrome.storage.sync.set({ settings: { ...s, webAutoSites: ['jp.test'] } }); });
   await pg.reload(); await pg.waitForFunction(() => document.querySelectorAll('.kmgw-w').length > 3, null, { timeout: 15000 }).catch(() => {});
   ok(await pg.evaluate(() => document.querySelectorAll('.kmgw-w').length > 3), '"Read jp.test automatically": the page is read as it opens');
+  // 1.21.0: Kotoba Web off for this site (Shift+H): the page goes back to normal, nothing reads it, our keys rest
+  await pg.mouse.move(900, 600); await pg.keyboard.press('Shift+H'); await sleep(800);
+  const so = await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || []);
+  ok(so.includes('jp.test') && await pg.evaluate(() => !document.querySelector('.kmgw-w')), 'Shift+H: Kotoba Web off for jp.test, the read page goes back to normal', JSON.stringify(so));
+  await pg.reload(); await sleep(1500);
+  ok(await pg.evaluate(() => !document.querySelector('.kmgw-w')), 'off: "read automatically" waits after a reload');
+  await pg.keyboard.press('Shift+R'); await sleep(800);
+  ok(await pg.evaluate(() => !document.querySelector('.kmgw-w')), 'off: Shift+R does nothing');
+  await mgSW.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'https://jp.test/*' }); return popupCmd('parse', t); }); await sleep(800);
+  ok(await pg.evaluate(() => !document.querySelector('.kmgw-w')), 'off: the popup / right-click Read page waits too');
+  await pg.keyboard.press('Shift+H'); await pg.waitForFunction(() => document.querySelectorAll('.kmgw-w').length > 3, null, { timeout: 15000 }).catch(() => {});
+  ok(await pg.evaluate(() => document.querySelectorAll('.kmgw-w').length > 3) && !(await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || [])).length, 'Shift+H again: on, and the auto-read site is read again');
   await pg.keyboard.press('Shift+R'); await sleep(300);
+  // popup row for the open tab (the popup's own test page has no site tab: pretend jp.test is the active tab)
+  const popS = await ctx.newPage(); await popS.setViewportSize({ width: 380, height: 420 });
+  await popS.addInitScript(() => { try { const q = chrome.tabs.query.bind(chrome.tabs); chrome.tabs.query = o => (o && o.active ? Promise.resolve([{ id: 1, url: 'https://jp.test/page' }]) : q(o)); } catch {} });
+  await popS.goto(`chrome-extension://${KMG_ID}/popup.html`); await sleep(800);
+  const rowS = await popS.evaluate(() => ({ shown: !document.getElementById('onRow').hidden, text: document.getElementById('onRow').textContent, on: document.getElementById('siteOn').checked }));
+  ok(rowS.shown && /Kotoba Web on jp\.test Shift\+H/.test(rowS.text) && rowS.on, 'popup: first row "Kotoba Web on jp.test (Shift+H)", ticked', JSON.stringify(rowS));
+  await popS.click('#siteOn'); await sleep(500);
+  const lst = await popS.evaluate(() => document.getElementById('siteOffList').textContent);
+  ok(/jp\.test/.test(lst) && (await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || [])).includes('jp.test'), 'untick: saved, and listed under WEB PAGES with Turn on', lst);
+  await popS.screenshot({ path: T + 'shot_web_siteoff_popup.png' });
+  await popS.evaluate(() => document.getElementById('siteOffList').scrollIntoView()); await popS.screenshot({ path: T + 'shot_web_siteoff_list.png' });
+  await popS.evaluate(() => document.querySelector('#siteOffList button').click()); await sleep(500);
+  ok(!(await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || [])).length && await popS.evaluate(() => document.getElementById('siteOn').checked), 'Turn on: back on, the switch follows');
+  await popS.close(); await pg.bringToFront();
 
   // ---------- popup: buttons and two keys per action ----------
   const pop = await ctx.newPage(); await pop.setViewportSize({ width: 380, height: 900 });
@@ -202,7 +228,7 @@ function ankiServer() {
   await pg.screenshot({ path: T + 'shot_web_narrow.png' });
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'breakdown', 'narrow', 'popup', 'hotkeys'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
+  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'breakdown', 'narrow', 'popup', 'hotkeys', 'siteoff_popup', 'siteoff_list'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
   console.log('contact sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); ankiSrv.close();

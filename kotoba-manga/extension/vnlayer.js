@@ -164,7 +164,7 @@
     const hit = wordAt(e.target); if (!hit) return;
     clearTimeout(overT); overLast = hit; Card.cancelHide();
     if (pinned) return;
-    if (S && S.vnHover === 'shift') { if (e.shiftKey) open(hit); } else overT = Card.intent(hit.s, () => open(hit), 120, e);
+    if (S && S.vnHover === 'shift') { if (e.shiftKey) open(hit); } else overT = Card.intent(hit.s, () => open(hit), Math.max(120, Math.round(1000 * (+(S && S.popDelay) || 0))), e);
   });
   textHost.addEventListener('mouseout', () => { clearTimeout(overT); if (!pinned && Card.open && !Card.hovered) Card.hideLater(); });
   // the video player must not get clicks meant for a word (play / pause / seek)
@@ -246,7 +246,7 @@
 
   // ---------------- keys (only while the layer is on) ----------------
   addEventListener('keydown', e => {
-    if (!on || !line || KMSiteKeys.off()) return;
+    if (!on || !line || KMSiteKeys.off() || KMSiteKeys.siteOff()) return;
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift' && overLast && overLast.s.matches(':hover') && !pinned) open(overLast); return; }

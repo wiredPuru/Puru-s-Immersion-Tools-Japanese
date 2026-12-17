@@ -30,6 +30,8 @@
   .ct-deck { width: 150px; } .ct-hint { color: #8b8d99; font-size: 11px; } .ct-err { color: #ff8a8a; font-size: 12px; }
   .hint { color: #8b8d99; font-size: 11px; margin: 4px 0 0; }
   label.site[hidden] { display: none; }
+  label.site.on { border-color: #3a4a66; } body.siteoff label.site:not(.on) { opacity: .45; } body.siteoff label.site.on { border-color: #6a3a3a; background: #2a1f22; }
+  label.site kbd { font-size: 10px; opacity: .7; margin-left: 4px; }
   label.site { margin: 0 14px 8px; padding: 6px 10px; background: #1f2026; border: 1px solid #2c2d35; border-radius: 8px; } label.site span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .offsite { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 12px; } .offsite button { padding: 1px 8px; font-size: 12px; }
 </style></head>
@@ -39,6 +41,7 @@
   <button class="main" data-cmd="translate">Translate page<kbd id="kTranslate"></kbd></button>
   <button class="main" data-cmd="parse">Read page<kbd id="kParse"></kbd></button>
 </div>
+<label class="row site on" id="onRow" hidden><span>Kotoba Web on <b id="onHost"></b> <kbd id="kSite"></kbd></span><input type="checkbox" id="siteOn"></label>
 <label class="row site" id="siteRow" hidden><span>Hotkeys on <b id="siteHost"></b></span><input type="checkbox" id="siteKeys"></label>
 <label class="row site" id="autoRow" hidden><span>Read <b id="autoHost"></b> automatically</span><input type="checkbox" id="siteAuto"></label>
 <div class="cmdErr" id="cmdErr" hidden></div>
@@ -50,7 +53,10 @@
   <label class="row">Read page: furigana <select id="webFuri"><option value="new">Words you don't know</option><option value="on">All</option><option value="off">Off</option></select></label>
   <label class="row">Read page: pitch colours <select id="webPitch"><option value="all">All words</option><option value="new">Words you don't know</option><option value="off">Off</option></select></label>
   <label class="row">Read page: underline new / learning words <input type="checkbox" id="webUnderline"></label>
+  <label class="row">Dictionary pop-up waits (subtitles and pages) <span><input type="number" id="popDelay" min="0" max="2" step="0.1"> s</span></label>
+  <label class="row">Dictionary pop-up waits (transcript) <span><input type="number" id="popDelayTx" min="0" max="2" step="0.1"> s</span></label>
   <div id="autoList"></div>
+  <div id="siteOffList"></div>
 </fieldset>
 
 <fieldset><legend>TRANSLATION</legend>

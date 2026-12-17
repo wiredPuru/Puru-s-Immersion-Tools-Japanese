@@ -603,7 +603,7 @@
   setInterval(() => { if (document.hidden && Y.video && Y.cues.length) setCur(cueAt(Y.video.currentTime)); }, 500); // rAF stops in background tabs
 
   // ---------- hover: the dictionary card; the video waits while you read ----------
-  let Card = null, hover = null, pinned = false, overT = 0;
+  let Card = null, hover = null, pinned = false, overT = 0, pend = null; // pend: the word the mouse is on while the pop-up waits (its keys work already)
   const wordAt = t => { const s = t && t.closest ? t.closest('.w') : null; if (!s || !lineEl.contains(s)) return null; const ws = Y.words.get(Y.cur); const w = ws && ws[+s.dataset.k]; return w ? { s, w, k: +s.dataset.k, i: Y.cur } : null; };
   function openCard(h, click) {
     if (!h || !h.w.content) return;
@@ -617,7 +617,7 @@
   let lastXY = '';
   lineEl.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (xy !== lastXY) { lastXY = xy; pauseForReading(); } });
   lineEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); resumeAfterReading(); });
-  lineEl.addEventListener('mouseover', e => { const h = wordAt(e.target); if (!h) return;  clearTimeout(overT); Card.cancelHide(); if (!pinned && !(hover && hover.s === h.s && Card.open)) overT = Card.intent(h.s, () => openCard(h), 100, e); });
+  lineEl.addEventListener('mouseover', e => { const h = wordAt(e.target); if (!h) return;  clearTimeout(overT); Card.cancelHide(); if (!pinned && !(hover && hover.s === h.s && Card.open)) { pend = h; overT = Card.intent(h.s, () => openCard(h), popMs(false), e); } });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick']) lineEl.addEventListener(t, e => {
     e.stopPropagation(); if (t !== 'mouseenter') e.preventDefault();
     if (t === 'click' && !drag.moved) { const h = wordAt(e.target); if (h) { pinned = false; openCard(h, true); } }
@@ -1091,7 +1091,7 @@
     const s = e.target.closest && e.target.closest('.w'); const cell = s && s.closest('td.c'); if (!cell || !cell.__words) return;
     const w = cell.__words[+s.dataset.k]; if (!w || !w.content) return;
     clearTimeout(overT); Card.cancelHide();
-    if (!pinned) overT = Card.intent(s, () => { hover = null; bdEl.querySelectorAll('.hot').forEach(q => q.classList.remove('hot')); s.classList.add('hot'); Card.show(s, w, cell.__sts[+s.dataset.k], false); }, 100, e);
+    if (!pinned) overT = Card.intent(s, () => { hover = null; bdEl.querySelectorAll('.hot').forEach(q => q.classList.remove('hot')); s.classList.add('hot'); Card.show(s, w, cell.__sts[+s.dataset.k], false); }, popMs(false), e);
   });
   bdEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
   for (const t of ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel']) bdEl.addEventListener(t, e => e.stopPropagation(), { passive: true }); // not YouTube's play / pause
@@ -1298,7 +1298,7 @@
       const w0 = e.target.closest && e.target.closest('.w'), row = w0 && w0.closest('.r'); if (!row) return;
       const i = +row.dataset.i, k = +w0.dataset.k, w = (Y.words.get(i) || [])[k]; if (!w || !w.content) return;
       clearTimeout(overT); Card.cancelHide();
-      if (!pinned && !(hover && hover.s === w0 && Card.open)) overT = Card.intent(w0, () => openCard({ s: w0, w, k, i, tx: true }), 100, e);
+      if (!pinned && !(hover && hover.s === w0 && Card.open)) { const h = pend = { s: w0, w, k, i, tx: true }; overT = Card.intent(w0, () => openCard(h), popMs(true), e); }
     });
     txRowsEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
     txRowsEl.addEventListener('click', e => {
@@ -1497,7 +1497,7 @@
       const w0 = e.target.closest && e.target.closest('.w'), ln = w0 && w0.closest('[data-li]'); if (!ln) return;
       const i = +ln.dataset.li, k = +w0.dataset.k, w = (Y.words.get(i) || [])[k]; if (!w || !w.content) return;
       clearTimeout(overT); Card.cancelHide();
-      if (!pinned && !(hover && hover.s === w0 && Card.open)) overT = Card.intent(w0, () => openCard({ s: w0, w, k, i, tx: true }), 100, e);
+      if (!pinned && !(hover && hover.s === w0 && Card.open)) { const h = pend = { s: w0, w, k, i, tx: true }; overT = Card.intent(w0, () => openCard(h), popMs(true), e); }
     });
     pane.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); });
     pane.addEventListener('click', e => {
@@ -1972,9 +1972,13 @@
     if (to && to.focus) try { to.focus({ preventScroll: true }); } catch {}
   }
   root.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, summary, input[type=checkbox], select'); if (b && !(askEl.contains(b)) && !(b.tagName === 'SELECT')) setTimeout(giveBackFocus, 0); }, true);
+  // dictionary pop-up delay (1.21.0, his ask): the transcript waits longer so passing over a word doesn't open it
+  const popMs = tx => Math.max(100, Math.round(1000 * (+(tx ? S.popDelayTx : S.popDelay) || 0)));
   const MARK_IDS = { known: 'KNOWN', learning: 'LEARNING', unknown: 'UNKNOWN', ignore: 'IGNORED' };
   addEventListener('keydown', e => {
     if (!Y.on || !Y.cues.length) return;
+    // the pop-up is still waiting (delay setting): word keys (card, queue, marks, breakdown) already act on the pointed word
+    if (pend && !pinned && pend.s.isConnected && pend.s.matches(':hover') && (!hover || hover.s !== pend.s) && !(Card && Card.hovered)) hover = pend;
     const t = e.composedPath()[0] || e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     // 1.20.7 (his ask: Space stopped working after mining): after you click one of our buttons the focus stays on it, so
@@ -2045,6 +2049,7 @@
   }
   // ---------- 字: the subtitle settings, on the video (the same settings as the popup's YOUTUBE part) ----------
   const MENU = [
+    ['siteOn', 'Kotoba Web on ' + SITE_NAME, 'siteon', null, 'siteToggle'],
     ['ytOn', 'Show Kotoba subtitles', 'sw'],
     ['ytTranscript', 'Transcript', 'sw', null, 'ytTx'],
     ['ytStats', 'Comprehension bar', 'sw', null, 'ytStats'],
@@ -2071,6 +2076,9 @@
     ['sec', 'Which subtitles'],
     ['ytAuto', 'Auto-generated Japanese when there are no others', 'sw'],
     ['ytTranslate', "Auto-translated Japanese when there's no Japanese", 'sw'],
+    ['sec', 'Dictionary pop-up'],
+    ['popDelayTx', 'Wait before it opens: transcript (s)', 'num', [0, 2, 0.1]],
+    ['popDelay', 'Wait before it opens: subtitles and pages (s)', 'num', [0, 2, 0.1]],
     ['sec', 'Look'],
     ['ytMatchKM', 'Same as Kotoba Mine', 'sw'],
     ['ytSize', 'Size', 'size'],
@@ -2115,6 +2123,7 @@
       const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
       if (kind === 'pos') { const z = el('button', 'rs', 'Reset'); z.type = 'button'; z.title = 'Back to the middle, at the height above'; z.onclick = e => { e.preventDefault(); S.ytX = 50; place(); setS({ ytX: 50 }); }; const box = el('span', 'size'); box.append(el('output', null, (S.ytX != null ? Math.round(S.ytX) : 50) + '%'), z); row.appendChild(box); }
       else if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: ' + ['card', 'ytPrev', 'ytNext', 'ytReplay'].map(id => KMKeys.short(S.keys, id)).join(', ') + '… stay ' + SITE_NAME + '\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
+      else if (kind === 'siteon') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !(S.siteOff || []).includes(location.hostname); c.title = 'Off: no Kotoba subtitles, transcript or hotkeys on this site (' + SITE_NAME + '\'s own captions come back). Only for this site.'; c.onchange = () => KMSiteKeys.setSite(c.checked).catch(() => {}); row.appendChild(c); }
       else if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
       else if (kind === 'size') {
         // Size % / Height %: show Kotoba Mine's value while "Same as Kotoba Mine" is on; a change switches to your own values
@@ -2326,7 +2335,7 @@
   async function start() {
     if (SITE !== 'yt') window.postMessage({ kmgYtCmd: 'subfiles' }, location.origin); // the files the page fetched before we started
     S = await send({ type: 'mm-settings' }); if (S.error) return;
-    Y.on = S.ytOn !== false;
+    Y.on = S.ytOn !== false && !(S.siteOff || []).includes(location.hostname);
     load();
     requestAnimationFrame(tick);
   }
@@ -2335,7 +2344,7 @@
   addEventListener('resize', place);
   document.addEventListener('fullscreenchange', () => { mount(); place(); });
   let setSeq = 0; // quick changes (E E E): only the newest read counts, an older answer arriving late must not undo it
-  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate || s.ytNoNames !== S.ytNoNames), renoise = S && (s.ytNoiseSkip !== S.ytNoiseSkip || s.ytNoiseAI !== S.ytNoiseAI); S = s; if (renoise && !reload && Y.cues.length) prepAll(loading); Y.on = S.ytOn !== false; if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
+  chrome.storage.onChanged.addListener((ch, area) => { const my = ++setSeq; if (area === 'sync' && ch.settings && alive()) send({ type: 'mm-settings' }).then(s => { if (!s.error && my === setSeq) { const reload = S && (s.ytAuto !== S.ytAuto || s.ytTranslate !== S.ytTranslate || s.ytNoNames !== S.ytNoNames), renoise = S && (s.ytNoiseSkip !== S.ytNoiseSkip || s.ytNoiseAI !== S.ytNoiseAI); S = s; if (renoise && !reload && Y.cues.length) prepAll(loading); Y.on = S.ytOn !== false && !(S.siteOff || []).includes(location.hostname); if (Y.prime && !/prime/.test(S.ytListen || '')) endPrime(false); if (!menu.hidden) buildMenu(); if (reload) { Y.vid = ''; load(); } else { apply(); render(); if (S.ytPitch !== 'off' && Y.cur >= 0 && !Y.pitch.has(Y.cur)) pitchFor(Y.cur).then(render); } } }); });
   chrome.runtime.onMessage.addListener(msg => { if (msg && msg.type === 'mm-known-changed' && Y.cues.length) { Y.stats.clear(); Y.inAnki.clear(); (Y.cur >= 0 ? statusesFor(Y.cur).then(render) : Promise.resolve()).then(() => prepAll(loading)); } });
   start();
 })();

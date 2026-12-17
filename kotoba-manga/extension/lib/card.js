@@ -66,9 +66,11 @@ const KMCard = {
       const d1 = side(p0.x, p0.y, c1[0], c1[1], p1.x, p1.y), d2 = side(c1[0], c1[1], c2[0], c2[1], p1.x, p1.y), d3 = side(c2[0], c2[1], p0.x, p0.y, p1.x, p1.y);
       return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
     }
+    // ms over 150 = a set pop-up delay (1.21.0, his ask): it only opens if the mouse is still on the word then
     function intent(wordEl, fn, ms = 100, ev) {
-      if (aiming(ev)) return setTimeout(() => { if (!hovered && (!wordEl || !wordEl.matches || wordEl.matches(':hover'))) fn(); }, 450);
-      return setTimeout(fn, ms);
+      const still = () => !wordEl || !wordEl.matches || wordEl.matches(':hover');
+      if (aiming(ev)) return setTimeout(() => { if (!hovered && still()) fn(); }, Math.max(450, ms));
+      return setTimeout(ms > 150 ? () => { if (still()) fn(); } : fn, ms);
     }
     function rubyEl(form, reading) {
       const s = el('span', 'hw');
