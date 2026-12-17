@@ -393,6 +393,11 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.48.0 — Grammar points for Kotoba Web's Mine tab
+
+- `km-grammar`: the grammar points (js/grammar.js, N5–N1) in a video's lines, with where each one is in the line, and the ones you marked "I know this". `km-grammar-ai`: Claude checks every line once (40 lines per question, 3 at a time) and the result is saved per video (`grammarAI`). `km-grammar-known` marks / unmarks a point.
+- Grammar cards (`km-add-card` kind `grammar`): sentence cloze only, no audio or word cards, deck "Kotoba Mine::Grammar" (setting `ctDeck_grammar` to change), tag km-grammar.
+
 ## 0.47.0 — Tracker: Anki new words and reviews per deck, on-track goals
 
 - **Anki today** on the tracker page (replaces "Anki by deck"): new words, new cards, reviews and time in Anki, then a table by card type and one by deck (New / Reviews / Time, with an All row). A card is new when its first answer ever was today; reviews are the other cards answered today.

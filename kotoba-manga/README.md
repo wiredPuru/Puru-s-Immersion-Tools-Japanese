@@ -20,6 +20,14 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Grammar in the Mine tab, 1.24.0 (needs Kotoba Mine 0.48)
+
+- The Mine tab (YouTube and bettermelon transcripts) has a **Words / Grammar** switch. Grammar lists every N5–N1 grammar point the video's lines use (Kotoba Mine's grammar list), with its meaning, level, how many lines use it, and the best line with the grammar part marked; "▸ N more lines" shows the rest. Click a line to play it.
+- It shows ALL points, known or not. Points you marked **I know this** (here or in Kotoba Mine; not Migaku) are greyed out; "Known too" off hides them.
+- Filters: level chips (N5…N1), ★ Recommended and i+1 / i+2 / i+3+ (counting unknown WORDS only: grammar never makes a line i+2), sort N5 first / most lines / order in video.
+- **Found by patterns** at once (quick, can be wrong); **✦ Check with AI** has Claude read every line once and keep only the grammar each line really uses. Saved per video in Kotoba Mine.
+- **Card**: one sentence cloze with the grammar part hidden and its meaning as the hint, with the AI breakdown and the picture, no audio cards. Goes to the deck "Kotoba Mine::Grammar" (tag km-grammar).
+
 ## bettermelon: Japanese from Jimaku, 1.23.0 (needs Kotoba Mine 0.46)
 His ask: bettermelon sometimes sends no Japanese until a refresh. Now Kotoba Web gets the episode's Japanese from Jimaku
 itself, with the Jimaku API key already saved in Kotoba Mine.

@@ -12,7 +12,7 @@ const DEFAULTS = {
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
   ytOn: true, ytNoNames: true, ytX: 50, ytAuto: true, ytJimakuAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseSkip: true, ytNoiseAI: false, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
-  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], siteOff: [], popDelay: 0, popDelayTx: 0.6, ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
+  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytMineView: 'words', ytGramF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], siteOff: [], popDelay: 0, popDelayTx: 0.6, ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   // Kotoba Web pages (1.20.0): Translate the page / Read the page
   webShow: 'en', webHover: 'hover', webFuri: 'new', webPitch: 'all', webUnderline: true, webAutoSites: [],
   keys: KMKeys.defaults(),
@@ -386,6 +386,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-deep': return go(deepBd(msg));
     case 'mm-ai-speed': return go(km({ type: 'km-ai-speed', set: msg.set }, 5000).then(r => { if (r.error) throw new Error(/unknown request/.test(r.error) ? 'Update Kotoba Mine to 0.42 or newer.' : r.error); return r; }));
     case 'mm-status': return go(knownMap().then(m => ({ statuses: msg.words.map(([b, r]) => m.get(b) || (r && m.get('r:' + r)) || null), anki: msg.words.map(([b]) => !!m.get('a:' + b)) })).catch(e => ({ statuses: null, error: e.message })));
+    // 1.24: grammar points of a video's lines for the Mine tab (Kotoba Mine 0.48+): patterns, "Check with AI" (saved per video), I know this
+    case 'mm-grammar': return go(km({ type: 'km-grammar', lines: (msg.lines || []).slice(0, 3000), key: msg.key || '' }, 30000).catch(e => ({ error: /too old|unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.48 or newer for grammar.' : e.message })));
+    case 'mm-grammar-ai': return go(km({ type: 'km-grammar-ai', lines: (msg.lines || []).slice(0, 3000), key: msg.key || '' }, 600000).catch(e => ({ error: e.message })));
+    case 'mm-grammar-known': return go(km({ type: 'km-grammar-known', id: msg.id, known: !!msg.known }).catch(e => ({ error: e.message })));
     case 'mm-freq': return go(km({ type: 'km-freq', words: (msg.words || []).slice(0, 5000) }, 30000).catch(e => ({ error: e.message }))); // Mine tab: frequency ranks (Kotoba Mine 0.41+)
     case 'mm-noise': return go(noiseAI(msg));
     case 'mm-jimaku': return go(km({ type: 'km-jimaku-subs', anilist: msg.anilist, titles: msg.titles, ep: msg.ep, file: msg.file }, 90000).catch(e => ({ error: /unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.46 or newer for Jimaku subtitles.' : e.message }))); // bettermelon: Japanese subtitles from Jimaku (your key in Kotoba Mine)

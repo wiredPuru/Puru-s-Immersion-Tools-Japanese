@@ -347,6 +347,12 @@
     .tx .w.tgt { background: rgba(242,169,59,.22); border-radius: 3px; box-shadow: 0 0 0 1px rgba(242,169,59,.45); }
     .tx .alts { margin: 6px 0 0 8px; border-left: 2px solid #34353d; padding-left: 8px; display: flex; flex-direction: column; gap: 4px; }
     .tx .alt { display: flex; align-items: center; gap: 6px; } .tx .alt .mline { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; } .tx .alt.on .mline { color: #fff; } .tx .alt:not(.on) .mline { color: #c9cbd4; }
+    .tx .mview { display: flex; gap: 4px; margin-bottom: 6px; } .tx .mview .sb { flex: 1 1 0; padding: 4px 8px; }
+    .tx .grow .gn { font: 700 15px "Hiragino Sans", "Noto Sans JP", sans-serif; margin-right: 2px; } .tx .grow .gm { color: #9cc7ff; font-size: 12px; margin-top: 1px; }
+    .tx .grow .gl { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px 4px; border-left: 2px solid #34353d; padding-left: 8px; }
+    .tx .grow .gline { display: flex; align-items: flex-start; gap: 6px; } .tx .grow .gline .mline { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; }
+    .tx .grow.known { opacity: .5; } .tx .grow.known:hover { opacity: .8; } .tx .bdg.kn { color: #bff3d4; background: rgba(60,207,122,.15); }
+    .tx .bdg.lv { color: #e7d3ff; background: rgba(160,110,255,.16); } .tx .gsrc { font-size: 11.5px; color: #8b8d99; }
     .tx .qmsg { color: #9cc7ff; font-size: 12px; } .tx .qmsg.bad { color: #ffb4b4; }
     .tx .qjob { font-size: 12px; margin: 4px 0; padding: 6px 8px; border: 1px solid rgba(156,199,255,.35); border-radius: 6px; background: rgba(156,199,255,.06); }
     .tx .qjob .qj1 { color: #fff; font-weight: 600; } .tx .qjob .qj2 { color: #9cc7ff; margin-top: 2px; } .tx .qjob .qj2::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid #9cc7ff; border-right-color: transparent; border-radius: 50%; animation: kmgspin .8s linear infinite; vertical-align: -1px; }
@@ -950,15 +956,16 @@
     jobStep(opt.job, 'bd');
     const B = await cardBd(i, opt.job); if (B.skipped) return { error: 'Skipped (it was stuck)', skipped: true }; if (B.cancel) return { error: 'Cancelled', cancelled: true };
     if (B.bd) { await fixReadings(i); ws = Y.words.get(i) || ws; } // the right readings before it goes to Anki
-    const w = h.w; cur = cur || { word: w.base || w.surface, reading: w.baseReading || '' };
-    const target = ws.map((x, k) => x.content && (x.base || x.surface) === (w.base || w.surface) ? k : -1).filter(k => k >= 0);
+    const gr = opt.grammar, w = h.w || {}; cur = gr ? { word: gr.name, reading: '' } : cur || { word: w.base || w.surface, reading: w.baseReading || '' };
+    const target = gr ? spanWords(i, gr.a, gr.b) : ws.map((x, k) => x.content && (x.base || x.surface) === (w.base || w.surface) ? k : -1).filter(k => k >= 0);
     const ctx = async (from, to) => { const out = []; for (let k = from; k < to; k++) if (Y.cues[k]) { const x = await wordsFor(k); if (x && x.length) out.push(plainWords(x)); } return out; };
     const nb = Math.max(0, +S.vnCtxBefore || 0), na = Math.max(0, +S.vnCtxAfter || 0);
     const before = await ctx(Math.max(0, i - nb), i), after = await ctx(i + 1, i + 1 + na);
     let pic = null;
     const c = Y.cues[i], t0 = Math.max(0, lineStart(i) - 0.15), t1 = lineEnd(i) + 0.3;
-    let snd = S.ytAudio === 'off' ? null : clip(t0, t1);
-    for (let tries = 0; !snd && S.ytAudio !== 'off' && tries < 4; tries++) {
+    const noAudio = S.ytAudio === 'off' || !!gr; // grammar cards: sentence cloze only, no audio (his choice)
+    let snd = noAudio ? null : clip(t0, t1);
+    for (let tries = 0; !snd && !noAudio && tries < 4; tries++) {
       if (opt.job) { await userIdle(opt.job); if (opt.job.stop || opt.job.skip) break; jobStep(opt.job, 'rec'); opt.job.recSlow = Math.round(t1 - t0 + 15); } else say('Recording the line…', 2500);
       snd = await replayClip(t0, t1);
       if (snd && snd.interrupted) { snd = null; if (!opt.job) await userIdle(null); continue; }
@@ -971,7 +978,7 @@
     jobStep(opt.job, 'anki');
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
     const r = await Promise.race([send({ type: 'mm-anki', card: {
-      kind: 'word', word: cur.word, reading: cur.reading, surface: w.surface, pos: w.pos, meaning: '',
+      kind: gr ? 'grammar' : 'word', word: cur.word, reading: cur.reading, surface: gr ? '' : w.surface, pos: gr ? '' : w.pos, meaning: gr ? gr.meaning : '',
       words: plainWords(ws), target, before, after, plain: c.text, translation: (B.bd || {}).translation || '', breakdown: B.bd || null,
       audio: snd ? await wavURL(snd) : '', picture: pic, source: SITE_NAME + ' · ' + (Y.title || 'video'), force } }),
       opt.job ? new Promise(res => { opt.job.onSkip = () => res({ error: 'Skipped (it was stuck)', skipped: true }); }) : new Promise(() => {})]);
@@ -1560,11 +1567,20 @@
     const head = el('div', 'ph'), list = el('div', 'pl'); pane.append(head, list);
     return { head, list, keep };
   }
+  // Words / Grammar switch on top of the Mine tab (his ask, 1.24)
+  function mineView(head) {
+    const v = el('div', 'mview'), g = S.ytMineView === 'grammar';
+    const set = to => { S.ytMineView = to; setS({ ytMineView: to }); renderMine(); };
+    v.append(btn('Words', 'sb' + (g ? '' : ' on'), () => set('words'), 'New words to mine'), btn('Grammar', 'sb' + (g ? ' on' : ''), () => set('grammar'), 'Grammar points (N5–N1) used in this video'));
+    head.appendChild(v);
+  }
   function renderMine() {
     if (!mineEl || curTab() !== 'mine') return;
     const { head, list, keep } = paneFrame(mineEl);
+    mineView(head);
     const c = comprehension();
     if (!c.ready) { head.appendChild(el('div', 'hint', 'Counting which words you know…')); return; }
+    if (S.ytMineView === 'grammar') { renderGrammar(head, list, keep); return; }
     const md = mineData(), F = mf(), shown = Y.mineShown = mineShown(F, md);
     if (Y.rankOk == null && !Y.rankAsking) askRanks(md).then(() => renderMine());
     const sum = el('div', 'sum'); sum.append(el('b', 'big', pct(c.known, c.tot) + '%'), ' of words known ', el('span', 'hint', `(${pct(c.known + c.learning, c.tot)}% with learning)`));
@@ -1614,6 +1630,110 @@
     if (!shown.length) list.appendChild(el('div', 'hint pad', md.ents.length ? 'No words match these filters. Try turning some off.' : 'No new words in this video. Nice!'));
     if (shown.length > LIMIT) list.appendChild(el('div', 'hint pad', `Showing the first ${LIMIT}. Narrow the filters to see the rest.`));
     mineEl.scrollTop = keep; fillGloss(list);
+  }
+
+  // ---------- grammar points (Kotoba Mine's N5–N1 list): patterns at once, "Check with AI" once per video (saved) ----------
+  // Every point shows, known or not (grammar never counts as an unknown word: i+1 still means one new WORD).
+  // Points you marked "I know this" in Kotoba Mine are greyed out (not Migaku). A card = sentence cloze over the grammar part.
+  const gKey = () => SITE + ':' + Y.vid;
+  async function loadGrammar(ai) {
+    if (Y.gramBusy) return;
+    const key = gKey(), lines = Y.cues.map(c => c.text);
+    Y.gramBusy = { ai, at: Date.now() }; if (ai) renderMine();
+    const r = await send({ type: ai ? 'mm-grammar-ai' : 'mm-grammar', lines, key });
+    Y.gramBusy = null;
+    if (key !== gKey()) return;
+    if (r.error) { if (ai && Y.gram) Y.gram.err = r.error; else Y.gram = { err: r.error, points: [], known: [] }; }
+    else Y.gram = { ...r, known: new Set(r.known || []), err: '' };
+    renderMine();
+  }
+  const GF0 = { lv: [], rec: false, newN: [], sort: 'level', known: true };
+  function gf() { const f = { ...GF0, ...(S.ytGramF || {}) }; f.lv = Array.isArray(f.lv) ? f.lv.slice() : []; f.newN = Array.isArray(f.newN) ? f.newN.slice() : []; return f; }
+  function saveGF(F) { S.ytGramF = F; setS({ ytGramF: F }); renderMine(); }
+  // the words of line i that the grammar piece [a, b) of its text covers
+  function spanWords(i, a, b) {
+    const ws = Y.words.get(i) || [], t = Y.cues[i].text, out = []; let p = 0;
+    ws.forEach((w, k) => { const at = t.indexOf(w.surface, p); if (at < 0) return; p = at + w.surface.length; if (at < b && p > a) out.push(k); });
+    const real = out.filter(k => ws[k].pos !== '記号' && !/^[、。！？!?…「」『』]+$/.test(ws[k].surface)); // punctuation stays outside the cloze
+    return real.length ? real : out;
+  }
+  function gLine(pt, h) {
+    const [i, a, b] = h, n = lineNode(i, -1);
+    for (const k of spanWords(i, a, b)) { const t = n.querySelector(`.w[data-k="${k}"]`); if (t) t.classList.add('tgt'); }
+    return n;
+  }
+  function gCardBtn(pt, h) {
+    return btn('Card', 'sb pri', async b => {
+      b.disabled = true; b.textContent = 'Making…';
+      const r2 = await addCard({ i: h[0], w: null }, null, { grammar: { ...pt, a: h[1], b: h[2] } });
+      b.disabled = false; b.textContent = r2.cancelled ? 'Card' : r2.error ? 'Failed' : '✓ Added'; if (r2.error) b.title = r2.error;
+    }, 'Sentence cloze card with the grammar part hidden (no audio cards)');
+  }
+  function renderGrammar(head, list, keep) {
+    if (!Y.gram && !Y.gramBusy) { loadGrammar(false); head.appendChild(el('div', 'hint', 'Finding grammar…')); return; }
+    if (!Y.gram) { head.appendChild(el('div', 'hint', 'Finding grammar…')); return; }
+    const G = Y.gram, F = gf(), md = mineData();
+    if (G.err && !G.points.length) { head.appendChild(el('div', 'hint', G.err)); return; }
+    // which lines pass the sentence filters (unknown WORDS only; grammar is never "unknown")
+    const lineOk = i => { if (F.rec && !recLine(i)) return false; if (F.newN.length) { const l = md.lines[i]; if (!l || !F.newN.includes(Math.min(l.unk.size, 3))) return false; } return true; };
+    const score = i => { const l = md.lines[i]; return lineScore(l ? l.unk.size : 0, recLine(i)); };
+    const rows = [];
+    for (const pt of G.points) {
+      if (F.lv.length && !F.lv.includes(pt.level)) continue;
+      const known = G.known.has(pt.id); if (known && !F.known) continue;
+      const hits = pt.hits.filter(h => Y.cues[h[0]] && lineOk(h[0])).sort((x, y) => score(y[0]) - score(x[0]) || x[0] - y[0]);
+      if (hits.length) rows.push({ pt, hits, known });
+    }
+    const LV = ['N5', 'N4', 'N3', 'N2', 'N1'];
+    if (F.sort === 'count') rows.sort((a, b) => b.hits.length - a.hits.length || a.pt.order - b.pt.order);
+    else if (F.sort === 'time') rows.sort((a, b) => Math.min(...a.hits.map(h => h[0])) - Math.min(...b.hits.map(h => h[0])));
+    else rows.sort((a, b) => a.pt.order - b.pt.order);
+    const src = el('div', 'gsrc');
+    src.append(G.ai ? '✓ Checked by AI for this video. ' : 'Found by patterns (quick, can be wrong). ');
+    const busy = Y.gramBusy && Y.gramBusy.ai;
+    src.appendChild(btn(busy ? 'Checking with AI…' : G.ai ? '✦ Check again' : '✦ Check with AI', 'sb' + (G.ai ? '' : ' pri'), () => loadGrammar(true), 'Claude reads every line once and keeps only the grammar each line really uses. Saved for this video.'));
+    if (busy) src.lastChild.disabled = true;
+    if (G.err) src.appendChild(el('div', 'qmsg bad', '⚠ ' + G.err));
+    head.append(el('div', 'sum', `${G.points.length} grammar points in this video`), src);
+    const det = el('details', 'mf'); det.open = Y.gfOpen !== false; det.ontoggle = () => { Y.gfOpen = det.open; };
+    const nOn = F.lv.length + (F.rec ? 1 : 0) + F.newN.length + (F.known ? 0 : 1);
+    det.appendChild(el('summary', null, `Filters${nOn ? ' (' + nOn + ')' : ''}`));
+    const flip = (g, v) => { if (g === 'rec' || g === 'known') F[g] = !F[g]; else { const a = F[g], j = a.indexOf(v); j >= 0 ? a.splice(j, 1) : a.push(v); } saveGF(F); };
+    const chip = (g, v, label, on, tip) => btn(label, 'chip' + (on ? ' on' : ''), () => flip(g, v), tip);
+    const row = (lab, ...kids) => { const r = el('div', 'mfr'), c = el('div', 'chs'); c.append(...kids.filter(Boolean)); r.append(el('span', 'lab', lab), c); det.appendChild(r); };
+    row('Level', ...LV.map(v => chip('lv', v, v, F.lv.includes(v), 'Only ' + v + ' grammar (click again to turn off)')));
+    row('Sentences', chip('rec', 1, '★ Recommended', F.rec, 'Lines of 3–8 words with no filler, names in brackets or sound effects'),
+      chip('newN', 1, 'i+1', F.newN.includes(1), 'Lines with exactly one WORD you don\'t know (grammar doesn\'t count)'), chip('newN', 2, 'i+2', F.newN.includes(2), 'Two words you don\'t know'), chip('newN', 3, 'i+3+', F.newN.includes(3), 'Three or more'));
+    const sort = el('select'); for (const [v, l] of [['level', 'N5 first'], ['count', 'Most lines'], ['time', 'Order in video']]) { const o = el('option', null, l); o.value = v; sort.appendChild(o); }
+    sort.value = F.sort; sort.onchange = () => { F.sort = sort.value; saveGF(F); };
+    row('Show', chip('known', 1, 'Known too', F.known, 'Grammar you marked "I know this" in Kotoba Mine shows greyed out; turn off to hide it'), sort,
+      nOn ? btn('Clear filters', 'lk', () => saveGF({ ...GF0, sort: F.sort })) : null);
+    head.appendChild(det);
+    head.appendChild(el('div', 'mact', `${rows.length} of ${G.points.length} grammar points`));
+    const LIMIT = 150; Y.gOpen = Y.gOpen || new Set();
+    rows.slice(0, LIMIT).forEach(x => {
+      const { pt, hits, known } = x, r = el('div', 'mrow grow' + (known ? ' known' : ''));
+      const top = el('div', 'mtop'), tags = el('div', 'mtags'), bs = el('div', 'mbtn');
+      const nm = el('span', 'gn', pt.name); nm.lang = 'ja';
+      tags.append(...[nm, badge(pt.level, 'lv'), hits.length > 1 ? badge('×' + hits.length, '', `In ${hits.length} lines of this video`) : null, known ? badge('Known', 'kn', 'Marked "I know this" in Kotoba Mine') : null].filter(Boolean));
+      const kb = btn(known ? 'Unmark' : 'I know this', 'sb', async b => { b.disabled = true; const r2 = await send({ type: 'mm-grammar-known', id: pt.id, known: !known }); if (!r2.error) { known ? G.known.delete(pt.id) : G.known.add(pt.id); } renderMine(); }, known ? 'Not known any more' : 'Grey it out here and in Kotoba Mine');
+      bs.append(kb, gCardBtn(pt, hits[0])); top.append(tags, bs);
+      r.append(top, el('div', 'gm', pt.meaning), gLine(pt, hits[0]));
+      if (hits.length > 1) {
+        const open = Y.gOpen.has(pt.id), more = btn(open ? '▾ Fewer lines' : `▸ ${hits.length - 1} more line${hits.length > 2 ? 's' : ''}`, 'lk', () => { open ? Y.gOpen.delete(pt.id) : Y.gOpen.add(pt.id); renderMine(); });
+        r.appendChild(more);
+        if (open) {
+          const gl = el('div', 'gl');
+          hits.slice(1, 30).forEach(h => { const g = el('div', 'gline'); g.append(gLine(pt, h), gCardBtn(pt, h)); gl.appendChild(g); });
+          if (hits.length > 30) gl.appendChild(el('div', 'hint', `+ ${hits.length - 30} more lines`));
+          r.appendChild(gl);
+        }
+      }
+      list.appendChild(r);
+    });
+    if (!rows.length) list.appendChild(el('div', 'hint pad', G.points.length ? 'No grammar matches these filters. Try turning some off.' : 'No grammar points found in this video.'));
+    if (rows.length > LIMIT) list.appendChild(el('div', 'hint pad', `Showing the first ${LIMIT}. Narrow the filters to see the rest.`));
+    mineEl.scrollTop = keep;
   }
 
   // the queue: saved per video (storage.local ytQueue), cards made one after another
@@ -2246,7 +2366,7 @@
     host.dataset.vid = vid; delete host.dataset.en; delete host.dataset.track; host.dataset.lines = 0;
     Y.vid = vid; Y.title = title || document.title; Y.video = v; Y.cues = []; pics.clear(); Y.words.clear(); Y.stats.clear(); Y.pitch.clear(); Y.bd.clear(); Y.bdP.clear(); closeBd(); Y.cur = -2; Y.track = null; Y.channel = channel || ''; Y.noise = { skip: {}, asked: [] }; txBuilt = false;
     Y.en = []; Y.enTrack = null; Y.enMap.clear(); endRun(); if (Y.prime) endPrime(false); Y.stopAt = null; Y.ap = Y.apDone = Y.primeDone = Y.primeMax = -1; Y.primeBack = null; Y.txQuery = ''; Y.sync = true; trkLines.clear(); Y.inAnki.clear();
-    Y.off = 0; Y.fix = {}; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
+    Y.off = 0; Y.fix = {}; Y.gram = null; Y.gramBusy = null; Y.queue = []; Y.qMsg = ''; Y.qOpen = new Set(); Y.rank.clear(); Y.rankOk = null; Y.gloss.clear();
     hookVideo(v);
     recStop();
   }

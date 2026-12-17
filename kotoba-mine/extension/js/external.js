@@ -75,17 +75,17 @@ const KMExt = (() => {
       ct_cloze: true, ct_listenCloze: true, wordFrontSentence: 'blur', ...((await chrome.storage.local.get('settings')).settings || {}) };
     Anki.setUrl(s.ankiUrl);
     if (Anki.setWordFront) Anki.setWordFront(s.wordFrontSentence);
-    const kind = msg.kind || 'word', isLine = kind === 'line';
+    const kind = msg.kind || 'word', isLine = kind === 'line', isGram = kind === 'grammar'; // 0.48 grammar: sentence cloze over the grammar part, no audio cards
     const word = isLine ? '' : String(msg.word || '').trim();
     if (!word && !isLine) return { error: 'No word.' };
-    if (!isLine && !msg.force && s.dupCheck !== false) {
+    if (!isLine && !isGram && !msg.force && s.dupCheck !== false) {
       const r = await Anki.findWord(word).catch(() => null);
       if (r && r.mine) return { dup: r.mine };
     }
     await pitch(); await Migaku.load();
     const single = kind === 'word' || (kind === 'chunk' && msg.pos); // a chunk that is one word gets pitch too
     const lookFor = kind === 'chunk' && msg.base ? msg.base : word;
-    const rows = isLine ? [] : await DictDB.lookup([lookFor, msg.reading].filter(Boolean)).catch(() => []);
+    const rows = isLine || isGram ? [] : await DictDB.lookup([lookFor, msg.reading].filter(Boolean)).catch(() => []);
     const ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
     // 0.45.5 (his ask: Kotoba Web cards up to the player's): the AI card note (meaning here, how it's used, English of the
     // Japanese definition) like the player's makeCard, and every grammar chunk explained (Parts + Pattern), at the same time
@@ -97,7 +97,7 @@ const KMExt = (() => {
       const sentence = String(msg.plain || '');
       const jaDef = ja.length ? DictDB.toText(ja[0].g) : '';
       [ai] = await Promise.all([
-        s.aiOnCards !== false && !isLine && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
+        s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
         bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
       ]);
       if (ai && typeof ai !== 'object') ai = null;
@@ -179,7 +179,7 @@ const KMExt = (() => {
       else { await Anki.storeMedia(`${base}.wav`, msg.audio.split(',')[1]); audio = `[sound:${base}.wav]`; }
     }
     let wordSound = '', wordAudioHTML = '';
-    if (s.wordAudio && single && word) {
+    if (s.wordAudio && single && word && !isGram) {
       const vv = (s.pitchAudio || 'voicevox') === 'voicevox' ? (s.voicevoxUrl || 'http://127.0.0.1:50021') : null;
       const r = await WordAudio.get(lookFor, reading, p ? p.accent : null, { voicevoxUrl: vv, speaker: +(s.voicevoxSpeaker || 2) }).catch(() => null);
       if (r && r.blob) {
@@ -212,22 +212,92 @@ const KMExt = (() => {
     const can = { cloze: () => true, listenCloze: () => !!audio, listen: () => !!audio, word: () => !isLine && !!word, production: () => !!fields.SentenceEN,
       pitch: () => !!fields.PitchPattern && !!wordSound, wordListen: () => !isLine && !!wordSound };
     const on = Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden && s['ct_' + t]);
-    let types = on.filter(t => can[t] && can[t]());
-    const skipped = on.filter(t => !types.includes(t)).map(t => Anki.TYPES[t].label.split(' (')[0]);
+    let types = isGram ? ['cloze'] : on.filter(t => can[t] && can[t]());
+    const skipped = isGram ? [] : on.filter(t => !types.includes(t)).map(t => Anki.TYPES[t].label.split(' (')[0]);
     if (!types.length) types = ['cloze'];
     const tags = [...String(s.tags || '').split(/\s+/).filter(Boolean), 'km-game'];
     const made = [], failed = [], names = [];
     for (const t of types) {
       const T = Anki.TYPES[t];
-      const deck = (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
+      const deck = isGram ? ((s.ctDeck_grammar || '').trim() || `${s.deck}::Grammar`) : (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
       try {
         await Anki.ensureModel(t); await Anki.ensureDeck(deck);
-        made.push(await Anki.addNote(deck, Anki.fieldsFor(t, fields), [...tags, 'km-' + t], t)); names.push(T.label.split(' (')[0]);
+        made.push(await Anki.addNote(deck, Anki.fieldsFor(t, fields), [...tags, 'km-' + t, ...(isGram ? ['km-grammar'] : [])], t)); names.push(T.label.split(' (')[0]);
       } catch (e) { failed.push(T.label.split(' (')[0] + ': ' + Anki.explainError(e.message)); }
     }
     if (!made.length) return { error: failed.join(' · ') || 'No card made.' };
-    if (word && kind !== 'chunk') await Migaku.markMined(lookFor).catch(() => {});
+    if (word && kind !== 'chunk' && !isGram) await Migaku.markMined(lookFor).catch(() => {});
     return { ok: true, made: made.length, ids: made, types: names, skipped, failed, audio: !!audio, mined: kind !== 'chunk' ? lookFor : '' };
+  }
+
+  // ---------- 0.48: grammar points in a video's lines, for Kotoba Web's Mine tab ----------
+  // Patterns (js/grammar.js) give an instant list; "Check with AI" asks Claude once per video which points
+  // each line really uses and saves it (storage.local grammarAI[key]). Hits are [line, start, end] in the line's text.
+  const gPoint = g => ({ id: g.id, level: g.level, name: g.name, meaning: g.meaning, order: g.order });
+  function gSpan(text, re) { // the pattern's match in the line, offsets in the original text (patterns run without spaces)
+    const map = []; let t = '';
+    for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) { map.push(i); t += text[i]; }
+    const m = new RegExp(re.source, re.flags.replace('g', '')).exec(t); if (!m) return null;
+    const a = m.index, b = m.index + Math.max(1, m[0].length);
+    return [map[a] ?? 0, (map[b - 1] ?? text.length - 1) + 1];
+  }
+  async function grammarFor(msg) {
+    const lines = (msg.lines || []).map(String).slice(0, 3000), key = String(msg.key || '');
+    const st = await chrome.storage.local.get(['grammarKnown', 'grammarAI']);
+    const saved = key && (st.grammarAI || {})[key];
+    const byId = new Map(Grammar.list.map(g => [g.id, g])), out = new Map();
+    const add = (g, i, s, e) => { let p = out.get(g.id); if (!p) out.set(g.id, p = { ...gPoint(g), hits: [] }); if (!p.hits.some(h => h[0] === i)) p.hits.push([i, s, e]); };
+    if (saved && saved.n === lines.length) {
+      for (const [id, i, s, e] of saved.hits) { const g = byId.get(id); if (g && lines[i] != null) add(g, i, s, e); }
+    } else {
+      lines.forEach((text, i) => { for (const g of Grammar.list) { const sp = g.re.test(text.replace(/\s/g, '')) && gSpan(text, g.re); if (sp) add(g, i, sp[0], sp[1]); } });
+    }
+    return { points: [...out.values()].sort((a, b) => a.order - b.order), known: st.grammarKnown || [], ai: !!(saved && saved.n === lines.length), at: saved ? saved.at : 0 };
+  }
+  function grammarPrompt(lines, from) {
+    const names = Grammar.LEVELS.map(lv => lv + ': ' + Grammar.list.filter(g => g.level === lv).map(g => g.name).join(' | ')).join('\n');
+    return `You mark JLPT grammar points in Japanese subtitle lines.
+
+Grammar points (use these names exactly, level first):
+${names}
+
+Lines:
+${lines.map((t, k) => (from + k) + '\t' + t).join('\n')}
+
+For every line, list each grammar point from the list that the line really uses (not just the same letters, e.g. も inside a word is not the particle). Skip a point if you are unsure. "text" is the shortest exact piece of the line that shows it.
+Answer with JSON only: {"hits":[{"line":12,"point":"N4: てしまう","text":"ちゃった"}]}`;
+  }
+  async function grammarAI(msg) {
+    const lines = (msg.lines || []).map(String).slice(0, 3000), key = String(msg.key || '');
+    if (!lines.length || !key) return { error: 'No lines.' };
+    AI.configure(await aiSettings());
+    const byName = new Map(Grammar.list.map(g => [g.level + ': ' + g.name, g])), hits = [], seen = new Set();
+    const SIZE = 40, parts = [];
+    for (let i = 0; i < lines.length; i += SIZE) parts.push(i);
+    let failed = 0, err = '';
+    for (let n = 0; n < parts.length; n += 3) await Promise.all(parts.slice(n, n + 3).map(async from => {
+      const chunk = lines.slice(from, from + SIZE);
+      let r = null; try { r = await AI.ask(grammarPrompt(chunk, from), { json: true, tier: AI.tiers()[1] }); } catch (e) { err = e.message; }
+      if (!r || !Array.isArray(r.hits)) { failed++; return; }
+      for (const h of r.hits) {
+        const i = +h.line, g = byName.get(String(h.point || '').trim()); if (!g || !(i >= from && i < from + chunk.length)) continue;
+        const text = lines[i], piece = String(h.text || ''), at = piece ? text.indexOf(piece) : -1;
+        const sp = at >= 0 ? [at, at + piece.length] : gSpan(text, g.re) || [0, 0];
+        const k = g.id + '|' + i; if (seen.has(k)) continue; seen.add(k); hits.push([g.id, i, sp[0], sp[1]]);
+      }
+    }));
+    if (failed === parts.length) return { error: err || 'The AI did not answer.' };
+    const all = (await chrome.storage.local.get('grammarAI')).grammarAI || {};
+    delete all[key]; all[key] = { n: lines.length, at: Date.now(), hits, partial: failed > 0 };
+    const ks = Object.keys(all); while (ks.length > 60) delete all[ks.shift()];
+    await chrome.storage.local.set({ grammarAI: all });
+    return { ...(await grammarFor(msg)), partial: failed > 0 };
+  }
+  async function grammarKnow(msg) {
+    const set = new Set((await chrome.storage.local.get('grammarKnown')).grammarKnown || []);
+    if (msg.known) set.add(String(msg.id)); else set.delete(String(msg.id));
+    await chrome.storage.local.set({ grammarKnown: [...set] });
+    return { ok: true, known: [...set] };
   }
 
   // The card types / decks every mine uses (Settings › Cards in the player), for Kotoba Manga's Cards menu.
@@ -325,6 +395,9 @@ const KMExt = (() => {
         const words = (msg.words || []).map(String).slice(0, 5000), m = await DictDB.freqRanks(fd.title, words).catch(() => new Map());
         return { ranks: words.map(w => m.get(w) ?? null), dict: fd.title };
       }
+      case 'km-grammar': return grammarFor(msg);
+      case 'km-grammar-ai': return msg.fromManga ? grammarAI(msg) : { error: 'not allowed' };
+      case 'km-grammar-known': return msg.fromManga ? grammarKnow(msg) : { error: 'not allowed' };
       case 'km-jimaku-subs': return msg.fromManga ? jimakuSubs(msg) : { error: 'not allowed' };
       case 'km-sub-style': { // Kotoba Manga's YouTube subtitles look like the player's: size, height, shadow, dark box
         const s = (await chrome.storage.local.get('settings')).settings || {};
