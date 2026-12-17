@@ -9,7 +9,7 @@
   const WORD_RE = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION', 'CODE', 'PRE', 'KBD', 'SAMP', 'VAR', 'SVG', 'MATH', 'CANVAS', 'IFRAME', 'TEMPLATE', 'RUBY', 'RT']);
   const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false, COMMON: false }, commonTop: 2000,
-    furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [] };
+    furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [], keys: {} };
   let S = DEFAULTS;
   const cache = new Map(); // lowercase word -> { known: [...analyses] | null, kata: string | null }
   const info = new WeakMap(); // span -> word info
@@ -344,6 +344,8 @@
     observer = observer || new MutationObserver(onMutations);
     document.addEventListener('mouseover', onOver, true);
     document.addEventListener('mouseout', onOut, true);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mousedown', onDown, true);
     document.addEventListener('keydown', onKey, true);
     convertRoots([document.body]);
     convertTitle();
@@ -365,6 +367,8 @@
     pause();
     document.removeEventListener('mouseover', onOver, true);
     document.removeEventListener('mouseout', onOut, true);
+    document.removeEventListener('mousemove', onMove, true);
+    document.removeEventListener('mousedown', onDown, true);
     document.removeEventListener('keydown', onKey, true);
     Card.hide(true);
     restore();
@@ -373,7 +377,17 @@
 
   // ---------- hover card ----------
   let overTimer = null, outTimer = null;
+  // keyMode: the card was opened with the next / previous keys. Hover changes nothing until the mouse really
+  // moves (scrolling to the word makes the browser send hover events for whatever ends up under the pointer).
+  let keyMode = false, mx = -1, my = -1;
+  // a click anywhere but the card closes it
+  function onDown(e) { if (Card.open && !Card.contains(e.target)) Card.hide(true); }
+  function onMove(e) {
+    if (keyMode && (Math.abs(e.clientX - mx) > 3 || Math.abs(e.clientY - my) > 3)) keyMode = false;
+    if (!keyMode) { mx = e.clientX; my = e.clientY; }
+  }
   function onOver(e) {
+    if (keyMode && Card.open) return;
     const w = e.target.closest && e.target.closest('.ke-w, .ke-k');
     if (Card.contains(e.target)) { clearTimeout(outTimer); return; }
     if (!w) return;
@@ -382,23 +396,56 @@
     overTimer = setTimeout(() => Card.show(w, info.get(w)), Card.open ? 80 : 220);
   }
   function onOut(e) {
+    if (keyMode && Card.open) return;
     const w = e.target.closest && (e.target.closest('.ke-w, .ke-k') || Card.contains(e.target));
     if (!w) return;
     clearTimeout(overTimer);
     clearTimeout(outTimer);
     outTimer = setTimeout(() => Card.hide(), 350);
   }
-  function onKey(e) {
-    if (!Card.open || e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target;
+  // keys (lib/hotkeys.js, edited in the popup): next / previous word, hear, mark known. Esc closes the card.
+  function onKey(e) { 
+    const t = e.composedPath ? e.composedPath()[0] : e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    if (e.key === 'Escape') { Card.hide(true); return; }
-    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); e.stopPropagation(); Card.say(); }
+    const K = S.keys, eat = () => { e.preventDefault(); e.stopPropagation(); };
+    if (Card.open && e.key === 'Escape' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { Card.hide(true); return; }
+    for (const dir of ['next', 'prev']) if (KEKeys.match(e, K, dir)) {
+      // Shift+← / → still extend a text selection you're making when no card is open
+      const sel = getSelection();
+      if (!Card.open && sel && !sel.isCollapsed && /^Arrow/.test(e.key)) return;
+      if (step(dir === 'next' ? 1 : -1)) eat();
+      return;
+    }
+    if (!Card.open) return;
+    if (KEKeys.match(e, K, 'say')) { eat(); Card.say(); }
+    else if (KEKeys.match(e, K, 'known')) { eat(); Card.markKnown(); }
+  }
+  // next / previous swapped word in reading order (top to bottom, left to right, as the page is written).
+  // From the word whose card is open; with no card, from the first / last word on screen.
+  function shown(w) {
+    const r = w.getClientRects()[0];
+    return !!r && r.width > 0 && r.height > 0 && getComputedStyle(w).visibility !== 'hidden';
+  }
+  function step(d) {
+    const all = [...document.querySelectorAll('span.ke-w')].filter(shown);
+    if (!all.length) return false;
+    const at = Card.el ? all.indexOf(Card.el) : -1;
+    let i;
+    if (at >= 0) i = at + d;
+    else if (d > 0) { i = all.findIndex(w => w.getBoundingClientRect().bottom > 0); if (i < 0) i = all.length - 1; }
+    else { i = -1; for (let n = all.length - 1; n >= 0; n--) if (all[n].getBoundingClientRect().top < innerHeight) { i = n; break; } if (i < 0) i = 0; }
+    if (i < 0 || i >= all.length) return true; // first / last word: stay on it
+    const w = all[i], r = w.getBoundingClientRect(); 
+    if (r.top < 40 || r.bottom > innerHeight - 40) w.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    clearTimeout(overTimer); clearTimeout(outTimer);
+    keyMode = true;
+    Card.show(w, info.get(w));
+    return true;
   }
   window.addEventListener('scroll', () => Card.open && Card.place(), true);
 
   const Card = (() => {
-    let host = null, root = null, box = null, cur = null, curEl = null, seq = 0;
+    let host = null, root = null, box = null, cur = null, curEl = null, seq = 0, knownBtn = null;
     const PAT = { heiban: '平板 heiban', atamadaka: '頭高 atamadaka', nakadaka: '中高 nakadaka', odaka: '尾高 odaka', kifuku: '起伏 kifuku' };
     const WANT = { past: 'past', prog: '〜ている (is …ing)', progPast: '〜ていた (was …ing)', neg: 'negative', negPast: 'past negative', pass: 'passive', passPast: 'past passive', na: '+な (before a noun)' };
     const CLS = { n: 'noun', v: 'verb', a: 'adjective', d: 'adverb' };
@@ -413,7 +460,7 @@
       box = document.createElement('div'); box.className = 'card'; box.hidden = true;
       root.appendChild(box);
       box.addEventListener('mouseenter', () => clearTimeout(outTimer));
-      box.addEventListener('mouseleave', () => { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), 350); });
+      box.addEventListener('mouseleave', () => { if (keyMode) return; clearTimeout(outTimer); outTimer = setTimeout(() => hide(), 350); });
       document.documentElement.appendChild(host);
     }
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -481,9 +528,11 @@
     }
     function statusText(st) { return st === 'KNOWN' ? 'Known' : st === 'LEARNING' ? 'Learning' : st === 'IGNORED' ? 'Ignored' : st === 'COMMON' ? 'New · common noun' : 'New'; }
 
-    async function show(w, data) {
+    async function show(w, data) { 
       ensure();
-      curEl = w; cur = data || null;
+      if (curEl && curEl !== w) curEl.classList.remove('ke-cur');
+      curEl = w; cur = data || null; knownBtn = null;
+      w.classList.add('ke-cur');
       const my = ++seq;
       box.textContent = '';
       box.className = 'card';
@@ -498,7 +547,7 @@
       head.appendChild(word);
       const pgWrap = el('span', 'read'); head.appendChild(pgWrap);
       const pat = el('span', 'pat'); head.appendChild(pat);
-      const say = el('button', 'say', '🔊'); say.title = 'Hear the word (R)'; say.onclick = () => sayWord();
+      const say = el('button', 'say', '🔊'); say.title = 'Hear the word (' + KEKeys.label(S.keys, 'say') + ')'; say.onclick = () => sayWord();
       head.appendChild(say);
       box.appendChild(head);
       const sub = el('div', 'sub');
@@ -512,6 +561,7 @@
       const body = el('div', 'body', 'Loading from Kotoba Mine…'); box.appendChild(body);
       const acts = el('div', 'acts');
       const bKnown = el('button', 'btn', data.status === 'KNOWN' ? '✓ Known' : 'Mark known');
+      bKnown.title = KEKeys.label(S.keys, 'known');
       bKnown.onclick = async () => { bKnown.disabled = true; const r = await send({ type: 'ke-mark', form: data.kmForm, status: 'KNOWN' }); bKnown.disabled = false; if (r && !r.error) { bKnown.textContent = r.on ? '✓ Marked known' : 'Mark known'; } else bKnown.textContent = (r && r.error) || 'Failed'; };
       const bEn = el('button', 'btn ghost', `Don't swap “${data.lemma}”`);
       bEn.title = 'Never replace this English word';
@@ -520,6 +570,7 @@
       bJa.title = 'Never show this Japanese word on pages';
       bJa.onclick = () => exclude('excludedJa', data.kmForm);
       acts.append(bKnown, bEn, bJa);
+      knownBtn = bKnown;
       box.appendChild(acts);
       box.hidden = false; place();
 
@@ -575,11 +626,13 @@
       if (top + bh > window.innerHeight - 6 && r.top - bh - 8 > 6) top = r.top - bh - 8;
       box.style.left = left + 'px'; box.style.top = Math.max(6, top) + 'px';
     }
-    function hide() { if (box) box.hidden = true; cur = null; curEl = null; seq++; }
+    function hide() {  if (box) box.hidden = true; if (curEl) curEl.classList.remove('ke-cur'); cur = null; curEl = null; knownBtn = null; seq++; }
     const send = msg => new Promise(res => { try { chrome.runtime.sendMessage(msg, r => res(chrome.runtime.lastError ? { error: 'Extension was reloaded: refresh the page.' } : r)); } catch { res({ error: 'Extension was reloaded: refresh the page.' }); } });
     return {
       show, hide, place, say: sayWord,
+      markKnown: () => { if (knownBtn && !knownBtn.disabled) knownBtn.click(); },
       get open() { return !!(box && !box.hidden); },
+      get el() { return box && !box.hidden ? curEl : null; },
       isFor: w => !!(box && !box.hidden && curEl === w),
       contains: t => !!host && (t === host || host.contains(t)),
     };

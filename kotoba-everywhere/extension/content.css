@@ -10,3 +10,5 @@
 .ke-pitch .ke-w.ke-pa-kifuku { color: #9656e0; }
 /* boxes that clip text (YouTube titles): room above the first line for floating furigana */
 .ke-tightbox { padding-top: 0.5em !important; max-height: none !important; }
+/* the word whose card is open (1.4.0: next / previous word keys show where you are) */
+.ke-w.ke-cur { background: rgba(188, 0, 45, 0.16); box-shadow: 0 0 0 2px rgba(188, 0, 45, 0.55); }

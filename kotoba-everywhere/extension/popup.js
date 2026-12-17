@@ -1,5 +1,5 @@
 const DEFAULTS = { enabled: true, disabledSites: [], types: { n: true, v: true, a: true, d: true }, statuses: { KNOWN: true, LEARNING: false, COMMON: false }, commonTop: 2000,
-  furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [], kmId: '' };
+  furigana: 'on', pitchColors: false, katakana: false, wideSpaces: false, guessAmbiguous: false, excludedEn: [], excludedJa: [], kmId: '', keys: {} };
 const $ = id => document.getElementById(id);
 let host = null, S = null;
 
@@ -44,6 +44,7 @@ function render() {
   list('sites', S.disabledSites, x => save({ disabledSites: S.disabledSites.filter(y => y !== x) }));
   list('exEn', S.excludedEn, x => save({ excludedEn: S.excludedEn.filter(y => y !== x) }));
   list('exJa', S.excludedJa, x => save({ excludedJa: S.excludedJa.filter(y => y !== x) }));
+  if (!recording) drawKeys();
   if (document.activeElement !== $('kmId')) $('kmId').value = S.kmId || '';
 }
 async function load() { S = await chrome.storage.sync.get(DEFAULTS); S.types = { ...DEFAULTS.types, ...S.types }; S.statuses = { ...DEFAULTS.statuses, ...S.statuses }; render(); }
@@ -54,6 +55,47 @@ $('guess').onchange = e => save({ guessAmbiguous: e.target.checked });
 $('kata').onchange = e => save({ katakana: e.target.checked });
 $('spaces').onchange = e => save({ wideSpaces: e.target.checked });
 $('kmId').onchange = e => save({ kmId: e.target.value.trim() });
+// two keys per action (lib/hotkeys.js), same editor as Kotoba Web's
+let recording = false;
+function drawKeys(err) {
+  const box = $('keys'); box.textContent = '';
+  let grp = '';
+  for (const d of KEKeys.DEFS) {
+    if (d.group !== grp) { grp = d.group; const g = document.createElement('div'); g.className = 'grp'; g.textContent = KEKeys.GROUPS[grp]; box.appendChild(g); }
+    const l = document.createElement('span'); l.textContent = d.name; box.appendChild(l);
+    const cur = S.keys[d.id] ? KEKeys.norm(S.keys[d.id]) : d.def;
+    for (let slot = 0; slot < 2; slot++) {
+      const b = document.createElement('button'), c = cur[slot];
+      b.textContent = c ? KEKeys.label1(c) : '＋ key'; if (!c) b.classList.add('empty');
+      b.title = c ? 'Click, then press a new key (Delete clears it)' : 'Add a second key for this';
+      b.onclick = () => record(b, d, slot);
+      box.appendChild(b);
+    }
+    if (err && err.id === d.id) { const e = document.createElement('div'); e.className = 'kerr'; e.textContent = err.text; box.appendChild(e); }
+  }
+}
+function record(b, d, slot) {
+  recording = true; b.classList.add('rec'); b.textContent = 'press a key…';
+  const on = async e => {
+    e.preventDefault(); e.stopPropagation();
+    if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+    window.removeEventListener('keydown', on, true); recording = false;
+    if (e.key === 'Escape') { drawKeys(); return; }
+    const list = S.keys[d.id] ? KEKeys.norm(S.keys[d.id]) : d.def.slice(); while (list.length < 2) list.push(null);
+    if (e.key === 'Delete' || e.key === 'Backspace') list[slot] = null;
+    else {
+      const key = { key: e.key.length === 1 ? e.key.toLowerCase() : e.key };
+      if (/^Key[A-Z]$/.test(e.code) && !/^[a-z]$/.test(key.key)) key.key = e.code.slice(3).toLowerCase(); // Option / Alt letters on a Mac
+      if (e.shiftKey) key.shift = true; if (e.altKey) key.alt = true; if (e.ctrlKey) key.ctrl = true; if (e.metaKey) key.meta = true;
+      const other = KEKeys.clash(S.keys, d.id, key);
+      if (other) { drawKeys({ id: d.id, text: KEKeys.label1(key) + ' is already “' + other.name + '”. Change that one first.' }); return; }
+      list[slot] = key;
+    }
+    await save({ keys: { ...S.keys, [d.id]: list } });
+  };
+  window.addEventListener('keydown', on, true);
+}
+$('resetKeys').onclick = () => save({ keys: {} });
 chrome.storage.onChanged.addListener((c, a) => { if (a === 'sync') load(); });
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   try { const u = new URL(tab.url); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch {}
