@@ -53,7 +53,11 @@ rt{font-size:.55em}
 .km-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:15px;opacity:.75}
 .km-opts span{border:1px solid rgba(127,127,127,.4);border-radius:999px;padding:2px 10px}
 .km-clip{line-height:2}.km-clip div{opacity:.55;margin:2px 0}.km-clip .km-clip-cur{opacity:1;background:rgba(124,196,255,.14);border-radius:6px;padding:0 6px}
-.card:not(.nightMode) .km-clip .km-clip-cur{background:rgba(10,102,194,.1)}`;
+.card:not(.nightMode) .km-clip .km-clip-cur{background:rgba(10,102,194,.1)}
+.km-gram{background:rgba(124,196,255,.2);border-bottom:2px solid #7cc4ff;border-radius:4px;padding:0 2px}
+.card:not(.nightMode) .km-gram{background:rgba(10,102,194,.12);border-bottom-color:#0a66c2}
+.km-gram-name{font-weight:bold}.km-gram-pt{margin-bottom:4px}
+.km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}`;
 
   const FRONT = `<div class="km-pic">{{Picture}}</div>
 <div class="km-text">{{cloze:Text}}</div>`;
@@ -62,7 +66,7 @@ rt{font-size:.55em}
 {{Audio}}
 <hr>
 <div class="km-word">{{PitchGraph}}</div>
-<div class="km-reading">{{Word}}【{{Reading}}】</div>
+{{#Reading}}<div class="km-reading">{{Word}}【{{Reading}}】</div>{{/Reading}}
 {{#WordAudio}}<div class="km-word-audio km-wa-top">{{WordAudio}}</div>{{/WordAudio}}
 <div class="km-pattern">{{PitchPattern}}</div>
 {{#Frequency}}<div class="km-freq">{{Frequency}}</div>{{/Frequency}}
@@ -86,7 +90,7 @@ rt{font-size:.55em}
 {{#ClipContext}}<div class="km-sec"><h4>CLIP</h4>{{#ClipAudio}}<div class="km-word-audio">{{ClipAudio}}</div>{{/ClipAudio}}<div class="km-clip">{{ClipContext}}</div></div>{{/ClipContext}}
 <div class="km-src">{{Source}} · {{Timestamp}}</div>`;
   const WORDHEAD = `<div class="km-word">{{PitchGraph}}</div>
-<div class="km-reading">{{Word}}【{{Reading}}】</div>
+{{#Reading}}<div class="km-reading">{{Word}}【{{Reading}}】</div>{{/Reading}}
 {{#WordAudio}}<div class="km-word-audio km-wa-top">{{WordAudio}}</div>{{/WordAudio}}
 <div class="km-pattern">{{PitchPattern}}</div>
 {{#Frequency}}<div class="km-freq">{{Frequency}}</div>{{/Frequency}}`;

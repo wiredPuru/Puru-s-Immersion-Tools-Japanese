@@ -76,7 +76,7 @@ const KMExt = (() => {
     Anki.setUrl(s.ankiUrl);
     if (Anki.setWordFront) Anki.setWordFront(s.wordFrontSentence);
     const kind = msg.kind || 'word', isLine = kind === 'line', isGram = kind === 'grammar'; // 0.48 grammar: sentence cloze over the grammar part, no audio cards
-    const word = isLine ? '' : String(msg.word || '').trim();
+    let word = isLine ? '' : String(msg.word || '').trim();
     if (!word && !isLine) return { error: 'No word.' };
     if (!isLine && !isGram && !msg.force && s.dupCheck !== false) {
       const r = await Anki.findWord(word).catch(() => null);
@@ -90,7 +90,7 @@ const KMExt = (() => {
     // 0.45.5 (his ask: Kotoba Web cards up to the player's): the AI card note (meaning here, how it's used, English of the
     // Japanese definition) like the player's makeCard, and every grammar chunk explained (Parts + Pattern), at the same time
     const bd0 = msg.breakdown ? JSON.parse(JSON.stringify(msg.breakdown)) : null;
-    let ai = null;
+    let ai = null, gai = null; // gai: 1.24.1 the AI's check of a grammar card (right point? which part? examples)
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
       const tmo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
@@ -99,9 +99,12 @@ const KMExt = (() => {
       [ai] = await Promise.all([
         s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
         bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
-      ]);
+        isGram && sentence ? tmo(AI.ask(gramCardPrompt(msg, sentence), { json: true, tier: AI.tiers()[1] }), 60000) : null,
+      ]).then(r => { gai = r[2] && typeof r[2] === 'object' ? r[2] : null; return r; });
       if (ai && typeof ai !== 'object') ai = null;
     }
+    const gram = isGram ? gramFix(msg, gai) : null; // {name, level, meaning, target, here, note, examples, fixed}
+    if (gram) { msg = { ...msg, word: gram.name, meaning: gram.meaning, target: gram.target }; word = gram.name; }
     const esc = JP.esc;
     const furiOn = s.furiganaCards !== false;
     // Furigana like Kotoba Mine's own cards. This service worker has no tokenizer, so Kotoba Manga
@@ -124,6 +127,7 @@ const KMExt = (() => {
     const bd = bd0;
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
+      if (gram) [gram.here, gram.note, ...gram.examples.flatMap(x => x.bits)].forEach(collect);
       [msg.meaning, bd && bd.nuance, ...ja.map(jaText), ai && ai.meaning_here, ai && ai.note, ai && ai.definition_en].forEach(collect);
       if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); collect(c.gram); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
@@ -154,6 +158,7 @@ const KMExt = (() => {
       if (!/\{\{c1::/.test(text)) text = `{{c1::${text || esc(word)}}}`;
       if (hint) text = text.replace(/\{\{c1::([\s\S]*?)\}\}/g, (_, t) => `{{c1::${t}::${hint.replace(/[:{}]/g, '')}}}`);
     }
+    if (gram) text = text.replace(/\{\{c1::([\s\S]*?)(::[^}]*)?\}\}/, (_, t, h) => `{{c1::<span class="km-gram">${t}</span>${h || ''}}}`); // the grammar part stands out on the back
     // context lines around it (Kotoba Manga sends the ones you asked for in its settings)
     const ctx = list => (Array.isArray(list) ? list : []).filter(ws => Array.isArray(ws) && ws.length).map(ws => `<span class="km-ctx">${lineHTML(ws, null)}</span>`);
     const sentence = [...ctx(msg.before), text, ...ctx(msg.after)].join('<br>');
@@ -208,6 +213,12 @@ const KMExt = (() => {
       WordAudio: wordAudioHTML, PitchAudio: '', Breakdown: bdHTML, Picture: picture, Audio: audio,
       Source: esc(msg.source || 'Game'), Timestamp: esc(new Date().toLocaleString()),
     };
+    if (gram) Object.assign(fields, { // the grammar point on the back: its name and level, what it does here, 1–2 simple examples
+      PitchGraph: `<span class="km-gram-name">${esc(gram.name)}</span>`, Reading: '', PitchPattern: esc(gram.level ? gram.level + ' grammar' : 'Grammar'),
+      AIExplanation: `<div class="km-gram-pt"><b>${esc(gram.name)}</b>${gram.meaning ? ' — ' + esc(gram.meaning) : ''}</div>` +
+        (gram.here ? `<div>${furiText(gram.here)}</div>` : '') + (gram.note ? `<div class="km-bd-x">${furiText(gram.note)}</div>` : ''),
+      Examples: gram.examples.map(x => `<div class="km-ex km-gex"><div>${x.bits.map((b, k) => k === 1 ? `<span class="km-gram">${furiText(b)}</span>` : furiText(b)).join('')}</div><div class="km-gex-en">${esc(x.en)}</div></div>`).join(''),
+    });
     // every card type you turned on, if this card has what it needs (no voice → no listening cards)
     const can = { cloze: () => true, listenCloze: () => !!audio, listen: () => !!audio, word: () => !isLine && !!word, production: () => !!fields.SentenceEN,
       pitch: () => !!fields.PitchPattern && !!wordSound, wordListen: () => !isLine && !!wordSound };
@@ -227,7 +238,8 @@ const KMExt = (() => {
     }
     if (!made.length) return { error: failed.join(' · ') || 'No card made.' };
     if (word && kind !== 'chunk' && !isGram) await Migaku.markMined(lookFor).catch(() => {});
-    return { ok: true, made: made.length, ids: made, types: names, skipped, failed, audio: !!audio, mined: kind !== 'chunk' ? lookFor : '' };
+    return { ok: true, made: made.length, ids: made, types: names, skipped, failed, audio: !!audio, mined: kind !== 'chunk' && !isGram ? lookFor : '',
+      ...(gram ? { grammar: { name: gram.name, fixed: gram.fixed, examples: gram.examples.length, checked: !!gai } } : {}) };
   }
 
   // ---------- 0.48: grammar points in a video's lines, for Kotoba Web's Mine tab ----------
@@ -298,6 +310,54 @@ Answer with JSON only: {"hits":[{"line":12,"point":"N4: てしまう","text":"�
     if (msg.known) set.add(String(msg.id)); else set.delete(String(msg.id));
     await chrome.storage.local.set({ grammarKnown: [...set] });
     return { ok: true, known: [...set] };
+  }
+
+  // 1.24.1 (his ask): before a grammar card goes to Anki the AI checks it: does the line really use this point (else which
+  // one), the exact piece that shows it (that's what gets hidden + highlighted), what it does here, and 1–2 simple examples.
+  function gramCardPrompt(msg, sentence) {
+    const names = Grammar.LEVELS.map(lv => lv + ': ' + Grammar.list.filter(g => g.level === lv).map(g => g.name).join(' | ')).join('\n');
+    const guess = Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '';
+    return `A learner is making a flashcard for a Japanese grammar point found in this subtitle line.
+
+Line: ${sentence}
+Grammar point: ${msg.level ? msg.level + ': ' : ''}${msg.word}${msg.meaning ? ' (' + msg.meaning + ')' : ''}
+Part we think shows it: ${guess || '(unknown)'}
+
+Grammar point names (level first):
+${names}
+
+Check it and fix any mistake:
+- "uses": does the line really use this point? If not, "point" = the name from the list that the hidden part really shows (exactly as written above), else "".
+- "part": the shortest exact piece of the line (copy it letter for letter) that shows the grammar, without the word it attaches to when possible.
+- "here": what it does in this line, one short English sentence.
+- "note": how it's built here (e.g. 食べ + てしまう → 食べちゃった, casual), short; "" if obvious.
+- "examples": 1 or 2 NEW very simple everyday sentences (N5 words, under 15 characters each) that use this point, with "part" = the exact piece showing it and "en" = a simple English translation.
+Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":"…","examples":[{"ja":"…","part":"…","en":"…"}]}`;
+  }
+  function gramFix(msg, a) {
+    const byName = new Map(Grammar.list.map(g => [g.level + ': ' + g.name, g]));
+    let name = String(msg.word || ''), level = String(msg.level || ''), meaning = String(msg.meaning || ''), target = msg.target || [], fixed = [];
+    if (!level) { const g = Grammar.list.find(g => g.name === name); if (g) level = g.level; }
+    if (a && a.uses === false && byName.has(String(a.point || '').trim())) {
+      const g = byName.get(String(a.point).trim());
+      if (g.name !== name) { name = g.name; level = g.level; meaning = g.meaning; fixed.push('point'); }
+    }
+    const ws = Array.isArray(msg.words) ? msg.words : [], part = a ? String(a.part || '').trim() : '';
+    if (part && ws.length) { // map the AI's piece onto the line's words
+      const starts = []; let all = '';
+      ws.forEach(w => { starts.push(all.length); all += w.surface || ''; });
+      const at = all.indexOf(part);
+      if (at >= 0) {
+        const t = ws.map((w, k) => starts[k] < at + part.length && starts[k] + (w.surface || '').length > at ? k : -1).filter(k => k >= 0);
+        if (t.length && t.join() !== target.join()) { target = t; fixed.push('part'); }
+      }
+    }
+    const examples = (a && Array.isArray(a.examples) ? a.examples : []).slice(0, 2).map(x => {
+      const ja = String((x && x.ja) || '').trim(), p = String((x && x.part) || '').trim(), en = String((x && x.en) || '').trim();
+      const i = p ? ja.indexOf(p) : -1;
+      return ja ? { ja, en, bits: i >= 0 ? [ja.slice(0, i), p, ja.slice(i + p.length)] : [ja] } : null;
+    }).filter(Boolean);
+    return { name, level, meaning, target, here: a ? String(a.here || '') : '', note: a ? String(a.note || '') : '', examples, fixed };
   }
 
   // The card types / decks every mine uses (Settings › Cards in the player), for Kotoba Manga's Cards menu.
