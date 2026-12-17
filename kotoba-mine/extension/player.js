@@ -1472,6 +1472,7 @@ function renderAI(i, bd) {
     { const fh = Forms.deep(c, t => furiText(t, furi), 'bd-form'); if (fh) row.insertAdjacentHTML('beforeend', fh); } // 0.32.0 named forms; 0.43 the AI's Parts + Pattern (closed toggles)
     Forms.lazy(row, c, async c => { const x = await AI.deep(c.chunk, S.cues[i].text, c.gram); Object.assign(c, x); saveBdCache(); return x; }, t => furiText(t, furi), 'bd-form'); // 0.44: loaded when opened
   });
+  { const gb = Forms.grammarButton(d, 'btn small ghost bd-gram-all'); if (gb) d.appendChild(gb); } // 0.45.5: Explain grammar (all at once)
   if (bd.nuance) { add(d, 'h4', '', 'NUANCE'); addJ(d, 'div', 'bd-nu', bd.nuance); }
   box.innerHTML = '';
   const wrong = readingMismatches(i, bd);
@@ -1738,6 +1739,8 @@ async function makeCard(target, withContext, pick, opt = {}) {
         withTimeout(getBreakdown(ci), 60000),
         s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null
       ]);
+      // every card explains its grammar points (Parts + Pattern), not just names them (0.45.5, his ask)
+      if (bd && bd.chunks.some(c => c.gram && !(c.pattern && c.pattern.name))) { working.textContent = 'Making card… explaining the grammar'; await withTimeout(AI.fillGrammar(bd, cue.text), 60000); saveBdCache(); }
     }
     // the breakdown or the dictionary reads a word differently than the line: fix the line first, so the card's furigana match
     let fixedNote = '';
@@ -5539,6 +5542,7 @@ async function makeClips() {
           }
           try {
             const bd = S.aiCache.get(cue.text) || null;
+            if (bd && s.aiMode !== 'off') await withTimeout(AI.fillGrammar(bd, cue.text), 60000);
             const a = cueStartVideo(cue) - (+s.padBefore), b = cue.end + S.offset + (+s.padAfter);
             const f = `kotobamine_clip_${stamp}_${pad2(k + 1)}`;
             const pic = await frameAt((cueStartVideo(cue) + cue.end + S.offset) / 2).catch(() => null);

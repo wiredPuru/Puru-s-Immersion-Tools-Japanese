@@ -842,3 +842,5 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 .wv-b:hover:not(:disabled){background:#ffffff26}.wv-b:disabled{opacity:.4;cursor:default}
 .wv-b.on{background:#6b2fbf;border-color:#a77bff;color:#fff}
 #waveLen{color:#aaa;margin-left:auto;white-space:nowrap}
+
+.bd-gram-all{margin:6px 0 2px}

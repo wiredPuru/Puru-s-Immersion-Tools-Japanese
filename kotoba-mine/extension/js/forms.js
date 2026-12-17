@@ -155,6 +155,17 @@ const Forms = (() => {
       } catch (err) { const w = d.querySelector('.' + cls + '-wait'); if (w) w.textContent = (err && err.message) || 'Could not load it.'; delete d.dataset.busy; }
     }, true);
   }
-  return { LIST, find, html, deep, lazy };
+  // 0.45.5 / 1.20.8 (his ask): "Explain grammar" in a breakdown opens the Parts + Pattern of every grammar point in root
+  // at once (lazy ones load); again closes them. null when the line has no grammar point.
+  function grammarButton(root, cls = 'km-gram-all') {
+    const sel = 'details[data-gram], details[class*="-parts"], details[class*="-pat"]';
+    const n = root.querySelectorAll('details[data-gram], details[class*="-pat"]').length; if (!n) return null;
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls;
+    const label = open => (open ? 'Hide grammar' : 'Explain grammar') + ' (' + n + ')';
+    b.textContent = label(false); b.title = 'Open what every grammar point in this line does, with a short example';
+    b.onclick = e => { e.stopPropagation(); const ds = [...root.querySelectorAll(sel)], open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; }); b.textContent = label(open); };
+    return b;
+  }
+  return { LIST, find, html, deep, lazy, grammarButton };
 })();
 if (typeof self !== 'undefined') self.Forms = Forms;

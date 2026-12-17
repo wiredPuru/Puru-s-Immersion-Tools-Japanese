@@ -242,6 +242,7 @@ Do NOT give parts of speech, grammar lessons, or grammar labels.
 ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... only for grammar chunks. DO NOT count higher than #4.
 
 #4 only for a chunk whose meaning depends on grammar (a conjugation, or a pattern such as 〜てもらえますか, 〜わけじゃない, 〜ばかり): the pattern's name, a few characters, right after its #3. Example: #4 〜てもらえますか
+ALWAYS give #4 when a chunk holds a common JLPT N5 to N2 grammar point, even inside a longer chunk: for example 〜ように, 〜ほうがいい, 〜より, 〜ために, 〜はず, 〜そうだ, 〜らしい, 〜ばかり, 〜ながら, 〜ても, 〜なければならない, 〜ことにする, 〜わけ. Name the grammar point itself (#4 〜ように), not the whole chunk.
 Leave #4 out for plain words, names and simple particles.
 DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
 DO NOT OUTPUT readings or romaji/furigana/pronunciations anywhere except the R: line.
@@ -266,12 +267,12 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
 Reply with exactly these three lines and nothing else:
 #4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name
 #5 a word-for-word literal English of the chunk
-#6 pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one short natural example = its English
+#6 pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one SUPER short, basic example with easy N5 words = its English
 
 Example for 話してもらえますか:
 #4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
 #5 can I receive the favor of you speaking?
-#6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 写真を撮ってもらえますか？ = Could you take a picture for me?
+#6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 来てもらえますか？ = Could you come?
 
 No readings, romaji or furigana.`;
   }
@@ -283,6 +284,14 @@ No readings, romaji or furigana.`;
     const d = parseDeep(chunk, await ask(deepPrompt(chunk, sentence, name), { tier: tiers()[1] }));
     if (!d.parts.length && !d.pattern) throw new Error('No details in the answer.');
     return d;
+  }
+
+  // 0.45.5 (his ask: "Anki cards should always have that breakdown"): Parts + Pattern of every grammar chunk (#4) that
+  // isn't loaded yet, asked at once, each with its own time limit. A chunk that fails just keeps its pattern name.
+  async function fillGrammar(bd, sentence, ms = 45000) {
+    const todo = ((bd && bd.chunks) || []).filter(c => c.gram && !(c.pattern && c.pattern.name)).slice(0, 5);
+    await Promise.all(todo.map(c => Promise.race([deep(c.chunk, sentence, c.gram).then(d => Object.assign(c, d)), new Promise(r => setTimeout(r, ms))]).catch(() => {})));
+    return bd;
   }
 
   // Quick translation of one line: {translation}. Errors are thrown; callers just keep waiting for the breakdown.
@@ -341,5 +350,5 @@ Return a JSON object:
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, cardPrompt, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, translateDefPrompt };
 })();

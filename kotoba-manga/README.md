@@ -20,6 +20,14 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Cards like Kotoba Mine's, grammar explained, the right picture, 1.20.8 (his asks, 2026-12-16)
+
+- Cards now get Kotoba Mine's AI word note like the player's cards: what the word means in this line and how it's used (AIExplanation), the English of the Japanese definition, and the hint from that meaning (Kotoba Mine 0.45.5 `km-add-card`, setting aiOnCards).
+- Grammar: the breakdown now names common N5 to N2 grammar points (〜ように, 〜ほうがいい, 〜より, 〜ために…), and every card explains them (Parts + Pattern: what it does in one sentence, a super short example), asked while the card is made. In the breakdown, "Explain grammar" opens them all at once (they still load only when you ask, to keep breakdowns quick). YouTube / bettermelon, web pages and the Game window.
+- Picture: each line's frame is kept as it plays (middle of the line), so a card shows the mined line, not where you are when you make it. A line never seen gets its frame by a quick seek there and back.
+- Breakdown chunks show the line's reading fixes too.
+- Test: youtube.js (card grammar + AI note, Explain grammar). melon, web, watch, layout pass.
+
 ## Space keeps working after mining, 1.20.7 (his ask, 2026-12-16)
 
 - After clicking one of our buttons (Make all cards, tabs, toggles, the dictionary card), the keyboard focus stayed on that button inside our panel. The site's player never saw Space (and Space pressed our button again) until a transcript line was clicked. Now a click on our buttons hands the focus back to the page, and Space while the focus is still in our panel plays / pauses the video itself.

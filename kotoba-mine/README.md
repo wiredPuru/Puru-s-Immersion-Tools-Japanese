@@ -717,3 +717,12 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
 ## Smoother resize and fullscreen, 0.45.4
 
 - Fitting button and tab text (fitText) now reads every size first and changes them after, instead of forcing the page to lay out again for each button. It runs 250 ms after the last resize (was 120 ms). Tests: uiaudit, sideoverflow.
+
+## Grammar explained on every card, Kotoba Web cards like the player's, 0.45.5
+
+- The breakdown names common N5 to N2 grammar points (#4 〜ように, 〜ほうがいい, 〜より…); the Pattern example is now super short and basic.
+- Every card fills in Parts + Pattern of its grammar chunks first (`AI.fillGrammar`, player cards, clip cards and Kotoba Web cards), so the Breakdown field explains them instead of only naming them.
+- Breakdown panel: "Explain grammar (N)" opens all grammar points at once (Forms.grammarButton, also in Kotoba Web).
+- Kotoba Web cards (`km-add-card`) now get the same AI card note as the player's (meaning here + note, English definition) when Settings › AI on cards is on.
+- Tests: forms, quickbd, autofix, clips; Kotoba Web youtube.js covers the card path.
+
