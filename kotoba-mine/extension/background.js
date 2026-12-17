@@ -1,5 +1,5 @@
 // Shared helpers for the Kotoba Everywhere link (js/external.js).
-try { importScripts('lib/lame.js', 'js/audio.js', 'js/subsearch.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/anki.js', 'js/forms.js', 'js/tracker.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
+try { importScripts('lib/lame.js', 'js/audio.js', 'lib/jszip.min.js', 'js/subsearch.js', 'js/folders.js', 'js/jp.js', 'js/dictdb.js', 'js/migaku.js', 'js/wordaudio.js', 'js/ai.js', 'js/anki.js', 'js/forms.js', 'js/tracker.js', 'js/external.js'); } catch (e) { console.warn('Kotoba Everywhere link off:', e); }
 
 // immersion tracker: send the day's numbers to the companion artifact (js/tracker.js)
 try { Tracker.startBackground(); } catch (e) { console.warn('tracker off', e); }

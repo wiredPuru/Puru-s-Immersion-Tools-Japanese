@@ -393,6 +393,12 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.46.0 — Jimaku subtitles for Kotoba Web (bettermelon)
+Kotoba Web can ask Kotoba Mine for one episode's Japanese subtitles from Jimaku (`km-jimaku-subs`), using your saved
+Jimaku key: show by AniList number (else title), the episode's files (a season .zip is opened if there's no single
+file), best file first (.srt > .ass, not [cc]). File lists kept a day (`jimakuEp`). The service worker now also loads
+`lib/jszip.min.js` and `js/folders.js` for that. Test: `kotoba-manga/test/melon.js`.
+
 ## 0.45.0 — See your shadowing: waveforms of the line and of you
 His ask: hear the native line and himself back and forth, and see how the waves differ.
 - **Shadowing (H) with recording** now opens a panel (top right of the video) while it waits for you: the line's waveform (gold, read from the episode audio) on top, yours (pink) under it after you speak. Both start where the voice starts (silence trimmed) and share one time scale, so you can see where your loud parts, pauses and length differ. Each voice is scaled to its own loudest part, so a quieter mic doesn't count against you. Under it: "2.2 s vs 2.6 s · you slower".

@@ -20,6 +20,19 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## bettermelon: Japanese from Jimaku, 1.23.0 (needs Kotoba Mine 0.46)
+His ask: bettermelon sometimes sends no Japanese until a refresh. Now Kotoba Web gets the episode's Japanese from Jimaku
+itself, with the Jimaku API key already saved in Kotoba Mine.
+- Automatic when bettermelon has sent no Japanese ~12 s after the page opens (字 → Which subtitles → "Jimaku when
+  bettermelon has no Japanese", on by default). Or 字 → "Japanese from Jimaku" → **Get** any time.
+- The show is found by the AniList number in bettermelon's address (`/watch/<anilist>/<ep>`), else by its title.
+  Kotoba Mine keeps Jimaku's show list and each episode's file list a day (no request per click).
+- The episode's other Jimaku files are in a list next to the button; picking one loads it.
+- Jimaku files are often cut for another release: the lines are moved to match bettermelon's English (most common gap
+  between line starts). Your own [ / ] shift wins.
+Test: `test/melon.js` (episode 6: no Japanese from the site, routed jimaku.cc, −5 s; sheet `sheet_bettermelon.png`).
+Not tried against the real jimaku.cc from here.
+
 ## The breakdown fixes the subtitles, ✦ Breakdown subtitles, 1.22.0 (his asks, 2026-12-17)
 - A breakdown now fixes where the line's words start and end, not only their readings. His example: 次はしずかちゃんも…
   was parsed 次|は|しず|かち|ゃんもやってみるっ|ピ (かちゃ underlined as a new word). After its breakdown it is

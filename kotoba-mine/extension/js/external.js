@@ -270,6 +270,51 @@ const KMExt = (() => {
     return { ok: true };
   }
 
+  // Kotoba Manga (bettermelon, 0.46): Japanese subtitles for one episode from Jimaku with your Jimaku key.
+  // The show is found by its AniList number (bettermelon's address has it), else by its title. Answers the
+  // best file's text and the episode's other files (pick one with msg.file). Show + file lists kept a day.
+  async function jimakuSubs(msg) {
+    const key = (await chrome.storage.local.get('jimakuKey')).jimakuKey;
+    if (!key) return { error: 'Add your Jimaku API key in Kotoba Mine first (Find subtitles online → Jimaku API key).', noKey: true };
+    const ep = +msg.ep || null, anilist = +msg.anilist || null, titles = (msg.titles || []).map(String).filter(t => t.length > 1).slice(0, 4);
+    const memo = (await chrome.storage.local.get('jimakuEp')).jimakuEp || {}, mk = (anilist || titles[0] || '') + ':' + ep;
+    let hit = memo[mk] && Date.now() - memo[mk].at < 864e5 ? memo[mk] : null;
+    if (!hit) {
+      let entry = null;
+      const cat = await SubSearch.catalog(key);
+      if (anilist && cat.full) entry = cat.list.find(e => e.anilist === anilist) || null;
+      for (const t of titles) {
+        if (entry) break;
+        const r = await SubSearch.findShows(t, key).catch(() => null), list = (r && r.list) || [];
+        entry = (anilist && list.find(e => e.anilist === anilist)) || list.find(e => [e.title, e.romaji, e.ja].some(x => String(x).toLowerCase() === t.toLowerCase())) || (anilist ? null : list[0]) || null;
+      }
+      if (!entry) return { error: 'Jimaku has no subtitles for this show.', none: true };
+      let files = await SubSearch.jimakuFiles(entry.id, ep, key).catch(() => []);
+      if (!files.length && ep) files = (await SubSearch.jimakuFiles(entry.id, null, key)).filter(f => /\.zip$/i.test(f.name)); // only season packs
+      files = files.filter(f => /\.(srt|ass|ssa|vtt|zip)$/i.test(f.name));
+      hit = { at: Date.now(), entry: { id: entry.id, title: entry.title }, files: files.map(f => ({ name: f.name, url: f.url })) };
+      for (const k of Object.keys(memo)) if (Date.now() - memo[k].at > 864e5) delete memo[k];
+      memo[mk] = hit; await chrome.storage.local.set({ jimakuEp: memo });
+    }
+    if (!hit.files.length) return { error: `Jimaku has ${hit.entry.title} but no file for episode ${ep}.`, none: true, entry: hit.entry };
+    // single files for this episode; a season pack is opened and its file for this episode taken
+    const score = n => (/\.srt$/i.test(n) ? 3 : /\.ass$/i.test(n) ? 2 : 1) - (/\b(cc|sdh)\b|\[cc\]/i.test(n) ? 0.5 : 0);
+    let opts = hit.files.filter(f => !/\.zip$/i.test(f.name)), packFiles = null;
+    if (!opts.length) {
+      packFiles = [];
+      for (const z of hit.files.slice(0, 2)) { try { packFiles.push(...await SubSearch.fetchFiles(z.url, z.name)); } catch {} }
+      packFiles = packFiles.filter(f => !ep || Folders.parseEp(f.name).ep === ep);
+      opts = packFiles.map(f => ({ name: f.name }));
+    }
+    if (!opts.length) return { error: `Jimaku has ${hit.entry.title} but no file for episode ${ep}.`, none: true, entry: hit.entry };
+    const sorted = opts.slice().sort((a, b) => score(b.name) - score(a.name)), pick = sorted.find(f => f.name === msg.file) || sorted[0];
+    const file = packFiles ? packFiles.find(f => f.name === pick.name) : (await SubSearch.fetchFiles(pick.url, pick.name))[0];
+    const buf = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (/\uFFFD/.test(text.slice(0, 4000))) try { text = new TextDecoder('shift_jis').decode(buf); } catch {}
+    return { ok: true, entry: hit.entry, name: pick.name, files: sorted.map(f => f.name), text };
+  }
+
   async function handle(msg) {
     switch (msg && msg.type) {
       case 'km-hello': return { ok: true, version: chrome.runtime.getManifest().version };
@@ -280,6 +325,7 @@ const KMExt = (() => {
         const words = (msg.words || []).map(String).slice(0, 5000), m = await DictDB.freqRanks(fd.title, words).catch(() => new Map());
         return { ranks: words.map(w => m.get(w) ?? null), dict: fd.title };
       }
+      case 'km-jimaku-subs': return msg.fromManga ? jimakuSubs(msg) : { error: 'not allowed' };
       case 'km-sub-style': { // Kotoba Manga's YouTube subtitles look like the player's: size, height, shadow, dark box
         const s = (await chrome.storage.local.get('settings')).settings || {};
         return { subSize: +s.subSize || 34, subEnSize: +s.subEnSize || 24, subBottom: s.subBottom != null ? +s.subBottom : 7, subShadow: s.subShadow != null ? +s.subShadow : 4, subBox: +s.subBox || 0 };

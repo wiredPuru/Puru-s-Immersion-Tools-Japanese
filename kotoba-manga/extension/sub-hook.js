@@ -35,6 +35,9 @@
       else if (m[1] === 'o') send(utf.decode(part)); else send(utf.decode(part));
       re.lastIndex = at + len; last = at + len;
     }
+    // the show's titles (bettermelon's anime info), for Jimaku
+    const tm = /"title":\{"english":("[^"]*"|null),"romaji":("[^"]*"|null)(?:,"native":("[^"]*"|null))?/.exec(utf.decode(b.subarray(0, 200000)));
+    if (tm) try { window.postMessage({ kmgYt: 'meta', page: page(), titles: [tm[1], tm[2], tm[3]].filter(x => x && x !== 'null').map(x => JSON.parse(x)) }, location.origin); } catch {}
     for (const line of utf.decode(b).split('\n')) { const j = /^[0-9a-f]+:([[{].*)$/.exec(line); if (j && j[1].length > 30) send(j[1]); }
   }
   const f0 = window.fetch;

@@ -33,13 +33,15 @@
 
   // ---------- captions ----------
   const captured = [];     // caption files the player downloaded: { url, text }
+  const siteMeta = {};      // bettermelon: show titles the page fetched, per page address (for Jimaku when the AniList number isn't enough)
   const subFiles = [];     // other sites: subtitle files the page downloaded (sub-hook.js): { url, text, page (address it came with), t }
   const waiters = [];
   window.addEventListener('message', e => {
     if (e.source !== window || !e.data || !e.data.kmgYt) return;
     if (e.data.kmgYt === 'timedtext') { captured.push({ url: e.data.url, text: e.data.text }); if (captured.length > 20) captured.shift(); waiters.splice(0).forEach(f => f()); }
     if (e.data.kmgYt === 'tracks') waiters.splice(0).forEach(f => f(e.data));
-    if (e.data.kmgYt === 'subfile') { if (!subFiles.some(f => f.url === e.data.url && f.t === e.data.t)) { subFiles.push({ url: e.data.url, text: e.data.text, page: e.data.page || '', t: e.data.t || Date.now() }); if (subFiles.length > 40) subFiles.shift(); } waiters.splice(0).forEach(f => f()); if (SITE === 'melon' && S && Y.video) { if (!Y.cues.length) load(); else if (!Y.en.length) siteEn(); } }
+    if (e.data.kmgYt === 'meta' && e.data.page) siteMeta[e.data.page] = { titles: (e.data.titles || []).map(String).slice(0, 4) };
+    if (e.data.kmgYt === 'subfile') { if (!subFiles.some(f => f.url === e.data.url && f.t === e.data.t)) { subFiles.push({ url: e.data.url, text: e.data.text, page: e.data.page || '', t: e.data.t || Date.now() }); if (subFiles.length > 40) subFiles.shift(); } waiters.splice(0).forEach(f => f()); if (SITE === 'melon' && S && Y.video) { if (!Y.cues.length) load(); else if (!Y.en.length) siteEn().then(() => { if (Y.track && Y.track.jimaku) alignToEn(); }); } }
   });
   function askTracks() {
     return new Promise(res => {
@@ -2118,6 +2120,8 @@
     ['sec', 'Which subtitles'],
     ['ytAuto', 'Auto-generated Japanese when there are no others', 'sw'],
     ['ytTranslate', "Auto-translated Japanese when there's no Japanese", 'sw'],
+    ['jimaku', 'Japanese from Jimaku', 'jimaku'],
+    ['ytJimakuAuto', 'Jimaku when bettermelon has no Japanese', 'sw'],
     ['sec', 'Dictionary pop-up'],
     ['popDelayTx', 'Wait before it opens: transcript (s)', 'num', [0, 2, 0.1]],
     ['popDelay', 'Wait before it opens: subtitles and pages (s)', 'num', [0, 2, 0.1]],
@@ -2159,12 +2163,21 @@
     // cards, the dictionary and word colours come from Kotoba Mine: say it when it can't be reached (his ask 1.20.3: why doesn't it work on this page?)
     send({ type: 'mm-km-status' }).then(r => { if ((r.error || !r.id) && hd.isConnected) hd.appendChild(el('div', 'sub bad', '⚠ ' + (r.error || 'Kotoba Mine is not reachable.') + ' Cards and the dictionary need it.')); });
     for (const [key, label0, kind, , keyId] of MENU) {
+      if (SITE === 'yt' ? /^(jimaku|ytJimakuAuto)$/.test(key) : /^(ytAuto|ytTranslate)$/.test(key)) continue; // each site's own sources
       if (key === 'sec') { menu.appendChild(el('div', 'sec', label0)); continue; }
       const kl = keyId ? KMKeys.label(S.keys, keyId) + (keyId === 'ytEarlier' ? ' / ' + KMKeys.label(S.keys, 'ytLater') : '') : '';
       const label = label0 + (kl ? ' (' + kl + ')' : '');
-      const row = el(kind === 'bdall' || kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
+      const row = el(kind === 'jimaku' || kind === 'bdall' || kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
       if (kind === 'pos') { const z = el('button', 'rs', 'Reset'); z.type = 'button'; z.title = 'Back to the middle, at the height above'; z.onclick = e => { e.preventDefault(); S.ytX = 50; place(); setS({ ytX: 50 }); }; const box = el('span', 'size'); box.append(el('output', null, (S.ytX != null ? Math.round(S.ytX) : 50) + '%'), z); row.appendChild(box); }
       else if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: ' + ['card', 'ytPrev', 'ytNext', 'ytReplay'].map(id => KMKeys.short(S.keys, id)).join(', ') + '… stay ' + SITE_NAME + '\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
+      else if (kind === 'jimaku') { // bettermelon: this episode's Japanese from Jimaku (button), then the other files of the episode
+        const box = el('span', 'size'), J = Y.jimaku || {};
+        if (J.files && J.files.length > 1) { const sel = el('select'); sel.style.maxWidth = '120px'; sel.title = 'Another Jimaku file for this episode'; for (const f of J.files) { const o = el('option', null, f.length > 38 ? f.slice(0, 36) + '…' : f); o.value = f; o.title = f; sel.appendChild(o); } sel.value = J.name; sel.onchange = () => jimakuLoad(sel.value); box.appendChild(sel); }
+        const b = el('button', 'rs'); b.type = 'button'; b.textContent = J.busy ? 'Getting…' : J.name ? 'Again' : 'Get'; b.disabled = !!J.busy;
+        b.title = J.err ? J.err : J.name ? 'From Jimaku: ' + J.name : "Get this episode's Japanese subtitles from Jimaku (your Jimaku key in Kotoba Mine)";
+        b.onclick = e => { e.preventDefault(); jimakuLoad(J.name || null); }; box.appendChild(b); row.appendChild(box);
+        if (J.err) { const n = el('div', 'sub bad', '⚠ ' + J.err); setTimeout(() => row.isConnected && row.after(n)); }
+      }
       else if (kind === 'bdall') { const b = el('button', 'rs bdall'); b.type = 'button'; b.onclick = e => { e.preventDefault(); bdAll(); }; bdAllShow(b); row.appendChild(b); }
       else if (kind === 'siteon') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !(S.siteOff || []).includes(location.hostname); c.title = 'Off: no Kotoba subtitles, transcript or hotkeys on this site (' + SITE_NAME + '\'s own captions come back). Only for this site.'; c.onchange = () => KMSiteKeys.setSite(c.checked).catch(() => {}); row.appendChild(c); }
       else if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
@@ -2315,6 +2328,9 @@
     const vid = 'bm:' + location.pathname + location.search;
     for (let i = 0; i < 30 && my === loading; i++) {
       src = await siteSources(v); ja = most(src, 'ja'); if (ja) break;
+      // bettermelon sometimes sends no Japanese until a refresh: after 12 s ask Jimaku (setting, on by default)
+      if (i === 12 && S.ytJimakuAuto !== false && Y.vid === vid && !(Y.jimaku && Y.jimaku.tried === vid)) { Y.jimaku = { tried: vid }; jimakuLoad(null, true); }
+      if (Y.vid === vid && Y.cues.length && Y.track && Y.track.jimaku) return; // Jimaku's are in
       if (i === 1 && Y.vid !== vid) { resetFor(v, vid, document.title.replace(/\s*[|\-–—]\s*bettermelon.*$/i, ''), ''); apply(); } // a new page: drop the last one's lines, 字 tells why there's none yet
       await new Promise(r => { waiters.push(r); setTimeout(r, 1000); });
     }
@@ -2323,7 +2339,45 @@
     resetFor(v, vid, document.title.replace(/\s*[|\-–—]\s*bettermelon.*$/i, ''), '');
     if (!ja) { apply(); return; }
     await useCues(my, { how: 'Japanese', url: ja.url }, ja.cues, v);
-    siteEn(src);
+    await siteEn(src);
+    alignToEn();
+  }
+  // ---------- bettermelon: Japanese from Jimaku (Kotoba Mine finds the show by its AniList number in the address) ----------
+  async function jimakuLoad(file, auto) {
+    const m = /\/watch\/(\d+)\/(\d+)/.exec(location.pathname), v = Y.video || mainVideo();
+    if (!m || !v) { if (!auto) say('Kotoba: open an episode first', 2500); return; }
+    const vid = 'bm:' + location.pathname + location.search, here = location.pathname + location.search;
+    Y.jimaku = { ...(Y.jimaku || {}), busy: true, err: '', tried: vid }; if (!menu.hidden) buildMenu();
+    if (!auto) say('Kotoba: getting Japanese subtitles from Jimaku…', 4000);
+    const meta = siteMeta[here] || {};
+    const r = await send({ type: 'mm-jimaku', anilist: +m[1], ep: +m[2], titles: meta.titles || [], file: file || undefined });
+    if (location.pathname + location.search !== here) return;
+    let cues = []; try { if (r.text) cues = parseCaptions(r.text); } catch {}
+    if (r.error || !cues.length) {
+      Y.jimaku = { ...Y.jimaku, busy: false, err: r.error || 'Could not read the Jimaku file' + (r.name ? ' ' + r.name : '') + '.' };
+      if (!auto || !/no subtitles|no file|API key/i.test(Y.jimaku.err)) say('Kotoba: ' + Y.jimaku.err, 5000);
+      if (!menu.hidden) buildMenu(); return;
+    }
+    const my = ++loading, en = Y.vid === vid ? { cues: Y.en, track: Y.enTrack } : null;
+    resetFor(v, vid, (r.entry && r.entry.title ? r.entry.title + ' · ep ' + m[2] : document.title), '');
+    Y.jimaku = { busy: false, err: '', tried: vid, name: r.name, files: r.files || [r.name] };
+    await useCues(my, { how: 'Japanese (Jimaku)', url: 'jimaku:' + r.name, jimaku: true }, cues, v);
+    if (en && en.cues && en.cues.length) { Y.en = en.cues; Y.enTrack = en.track; Y.enMap.clear(); host.dataset.en = 'English'; render(); } else await siteEn();
+    const off = alignToEn();
+    say(`Kotoba: Japanese from Jimaku · ${cues.length} lines${off != null ? ` · timing matched to the English (${off > 0 ? '+' : ''}${off.toFixed(1)} s)` : ''}`, 4500);
+    if (!menu.hidden) buildMenu();
+  }
+  // the Japanese file may be cut for another release (seconds off): line it up with the site's English, which fits this
+  // video. Most common gap between Japanese and English line starts (0.25 s steps), if enough lines agree.
+  function alignToEn() {
+    if (Y.ownShift || !Y.en.length || Y.cues.length < 8) return null;
+    const ja = Y.cues.map(c => c.start - Y.off), bins = new Map();
+    for (const a of ja) for (const e of Y.en) { const d = e.start - a; if (Math.abs(d) <= 300) { const k = Math.round(d * 4); bins.set(k, (bins.get(k) || 0) + 1); } }
+    let bk = 0, bn = 0; for (const [k, n] of bins) { const w = n + (bins.get(k - 1) || 0) + (bins.get(k + 1) || 0); if (w > bn) { bn = w; bk = k; } }
+    if (bn < Math.max(6, Math.min(ja.length, Y.en.length) * 0.25)) return null;
+    const off = Math.round(bk / 4 * 10) / 10;
+    if (Math.abs(off - Y.off) >= 0.3) setShift(off, true);
+    return off;
   }
   // the English line: an English file the page fetched (also one that comes after the Japanese)
   async function siteEn(src) {
