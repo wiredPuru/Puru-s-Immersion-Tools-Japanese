@@ -176,6 +176,18 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
     ok(rfx['先輩、何してるの？'] && rfx['先輩、何してるの？']['何'] && rfx['先輩、何してるの？']['何'].reading === 'なん', 'the fix is saved for the line (transcript and later cards use it)', JSON.stringify(rfx));
     const txFix = await mgSW.evaluate(async () => (await wordsFixed(['先輩、何してるの？'])).words[0].filter(w => w.surface === '何').map(w => w.reading + (w.fix ? '*' : '')).join());
     ok(txFix === 'なん*', 'the line\'s words now come with the fixed reading', txFix);
+    // 1.22.0 (his screenshot: しずかちゃん came out as しず|かちゃ, かちゃ underlined): the breakdown fixes where words start and end
+    const SZ = '次はしずかちゃんもやってみるっピ';
+    const sz = await mgSW.evaluate(async t => {
+      const before = (await off({ type: 'mo-words', texts: [t] })).words[0].map(w => w.surface);
+      const bd = Breakdown.parseBreakdown('T: Next up, Shizuka-chan gets to try it too!\n#1 次は\n#2 next up\n#1 しずかちゃんも\n#2 Shizuka as well\n#1 やってみる\n#2 give it a go\n#1 っピ\n#2 cute ending\nR: しずか=しずか(name)');
+      await learnReadings(t, { ...bd, source: 'anthropic' });
+      const after = (await wordsFixed([t])).words[0];
+      return { before, names: bd.readings, after: after.map(w => w.surface + (w.name ? '(name)' : '')), noise: after.filter(w => KMNoise.local(w) === 'name').map(w => w.surface) };
+    }, SZ);
+    ok(sz.names.length === 1 && sz.names[0].surface === 'しずか' && sz.names[0].name, 'a name in kana on the R: line is read as a name', JSON.stringify(sz.names));
+    ok(sz.after.includes('しずか(name)') && sz.after.includes('ちゃん') && !sz.after.some(x => /かちゃ/.test(x)) && sz.after.join('').replace(/\(name\)/g, '') === SZ, 'the breakdown re-splits the line: しずか (a name) | ちゃん, no かちゃ', sz.before.join('|') + ' → ' + sz.after.join('|'));
+    ok(sz.noise.includes('しずか'), 'and the name is skipped like other names (not underlined, not counted)', sz.noise.join());
     ok(/Senpai, what are you doing/.test(JSON.stringify(n.fields)) && bdAsked.length === 1 && /猫が好き/.test(bdAsked[0]), "the card has the line's AI breakdown (asked with the next line as context)", bdAsked.length + ' ' + JSON.stringify(n.fields).slice(0, 120));
   }
   // the word is in Anki now: the pop-up offers "Open in Anki ↗" (Anki's browser with its cards)
@@ -391,6 +403,19 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await sleep(650);
   const tcard = await yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return c && !c.hidden ? c.innerText.split('\n')[0] : ''; });
   ok(/雨/.test(tcard), 'hover a word in the transcript → card', tcard);
+  // 1.22.0 (his ask): ✦ Breakdown subtitles = AI breaks down every line and fixes it
+  await yt.mouse.move(20, 20); await sleep(200);
+  const bdN0 = bdAsked.length;
+  const bdaT = () => yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .bdall'); return b ? b.textContent : null; });
+  ok(/Breakdown subtitles/.test(await bdaT() || ''), 'transcript: a ✦ Breakdown subtitles button', await bdaT());
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .bdall').click());
+  await sleep(150); const bdaRun = await bdaT();
+  for (let n = 0; n < 40 && !/Breakdown subtitles/.test(await bdaT() || ''); n++) await sleep(250);
+  ok(/Stop · \d+\/\d+/.test(bdaRun) || bdAsked.length > bdN0, 'while it runs: ■ Stop · N/M', bdaRun);
+  const bdN1 = bdAsked.length;
+  ok(bdN1 - bdN0 >= 1 && /Breakdown subtitles/.test(await bdaT()), 'the lines not broken down yet are asked (the others were by earlier cards), then the button is back', String(bdN1 - bdN0));
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.tx .bdall').click()); await sleep(600);
+  ok(bdAsked.length === bdN1, 'again: nothing left to ask (every line is done)', String(bdAsked.length - bdN1));
   // click a line → the video goes there
   await yt.evaluate(() => { [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.tx .r .t')][2].click(); }); await sleep(600);
   const tnow = await yt.evaluate(() => document.querySelector('video').currentTime);

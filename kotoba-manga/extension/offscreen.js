@@ -134,11 +134,51 @@ function tokenizer() {
 }
 async function words(texts) {
   const tk = await tokenizer();
-  return texts.map(t => JP.groupTokens(tk.tokenize(t)).map(w => ({
+  return texts.map(t => toWords(tk, t));
+}
+function toWords(tk, t) {
+  return JP.groupTokens(tk.tokenize(t)).map(w => ({
     surface: w.surface, reading: JP.kataToHira(w.reading), base: w.base,
     baseReading: w.baseReading ? JP.kataToHira(w.baseReading) : '', pos: w.pos, pd: (w.tokens[0] && w.tokens[0].pos_detail_1) || '', pn: (w.tokens[0] && [w.tokens[0].pos_detail_2, w.tokens[0].pos_detail_3].filter(x => x && x !== '*').join('/')) || '', content: w.isContent,
     furi: w.tokens.map(x => [x.surface_form, x.reading && x.reading !== '*' ? JP.kataToHira(x.reading) : '']),
-  })));
+  }));
+}
+
+// ---------- the breakdown fixes the PARSING too (1.22.0, his ask: しずかちゃん came out as しず|かちゃ|ん, かちゃ underlined) ----------
+// The AI's chunks and names say where words start and end. cuts = character positions in the line; a name = one word
+// (固有名詞/人名, so the free name scan ignores it). Each piece between cuts is parsed on its own.
+function wordsCut(tk, text, cuts, names) {
+  const at = [...new Set([0, ...(cuts || []).filter(n => n > 0 && n < text.length), text.length])].sort((a, b) => a - b), out = [];
+  const nm = new Map((names || []).map(n => [n.surface, n]));
+  for (let k = 0; k + 1 < at.length; k++) {
+    const piece = text.slice(at[k], at[k + 1]), n = nm.get(piece);
+    if (n) { const r = hira(n.reading) || hira(piece); out.push({ surface: piece, reading: r, base: piece, baseReading: r, pos: '名詞', pd: '固有名詞', pn: '人名', content: true, name: true, furi: [[piece, JP.hasKanji(piece) ? r : '']] }); continue; }
+    out.push(...toWords(tk, piece));
+  }
+  return out;
+}
+// where the parser's words cross the AI's chunk / name edges → the cuts and names to re-parse with (null = parser was right)
+async function parseFix(text, bd) {
+  const tk = await tokenizer(), ws = toWords(tk, text), edges = new Set(), names = [];
+  let from = 0;
+  for (const c of (bd && bd.chunks) || []) {
+    const ch = String(c.chunk || '').trim(); if (!ch) continue;
+    const a = text.indexOf(ch, from); if (a < 0) continue;
+    edges.add(a); edges.add(a + ch.length); from = a + ch.length;
+  }
+  for (const r of (bd && bd.readings) || []) {
+    if (!r.name || !r.surface) continue;
+    let a = text.indexOf(r.surface);
+    while (a >= 0) { edges.add(a); edges.add(a + r.surface.length); if (!names.some(n => n.surface === r.surface)) names.push({ surface: r.surface, reading: hira(r.reading) }); a = text.indexOf(r.surface, a + r.surface.length); }
+  }
+  // a parser word that crosses an edge, or a name the parser doesn't have as one word, needs the fix
+  let pos = 0, bad = false; const starts = new Set([0]);
+  for (const w of ws) { const a = pos, b = pos + w.surface.length; pos = b; starts.add(b); for (const e of edges) if (e > a && e < b) bad = true; }
+  for (const n of names) { const w = ws.find(x => x.surface === n.surface); if (!w || w.pd !== '固有名詞') bad = true; }
+  if (!bad) return null;
+  // keep the parser's own word edges inside chunks; only add the AI's edges
+  const cuts = [...edges].filter(e => e > 0 && e < text.length).sort((a, b) => a - b);
+  return { cuts, names };
 }
 
 // ---------- reading fixes from the AI breakdown (1.20.6, his ask: like Kotoba Mine's cardReadingFixes) ----------
@@ -151,9 +191,9 @@ function shiftReading(from, to, reading) {
   if (JP.hasKanji(a) || JP.hasKanji(b) || !reading.endsWith(a)) return null;
   return reading.slice(0, reading.length - a.length) + b;
 }
-async function readFixes(text, bd) {
+async function readFixes(text, bd, ws0) {
   const tk = await tokenizer(), out = {};
-  const words = (await words1(text)), line = words.map(w => w.surface).join('');
+  const words = ws0 || (await words1(text)), line = words.map(w => w.surface).join('');
   const add = (surface, reading, extra) => {
     const x = words.find(w => w.surface === surface);
     if (!x || out[surface] || !/^[ぁ-ゟー]+$/.test(reading || '') || hira(x.reading) === reading) return;
@@ -214,7 +254,8 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
       }
       case 'mo-clear-models': { await caches.delete(CACHE); loaded = null; return { ok: true }; }
       case 'mo-words': return { words: await words(msg.texts) };
-      case 'mo-readfix': return { fixes: await readFixes(msg.text, msg.bd) };
+      case 'mo-readfix': { const parse = await parseFix(msg.text, msg.bd), ws = parse ? wordsCut(await tokenizer(), msg.text, parse.cuts, parse.names) : null; return { fixes: await readFixes(msg.text, msg.bd, ws), parse }; }
+      case 'mo-words-cut': { const tk = await tokenizer(); return { words: (msg.items || []).map(x => (x.cuts ? wordsCut(tk, x.text, x.cuts, x.names) : toWords(tk, x.text))) }; }
       case 'mo-play': {
         if (audio) audio.pause();
         audio = new Audio(msg.url);

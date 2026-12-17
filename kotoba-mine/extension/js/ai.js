@@ -230,7 +230,7 @@ Then the word-by-word breakdown as numbered groups:
 #2 meaning
 #3 note
 N: the nuance, tone or implied meaning, in ONE short sentence (under 20 words).
-R: readings check. List every NAME written in kanji in the sentence, and any kanji word whose reading here is unusual or easy to misread, as kanji=reading in hiragana, with (name) after names, separated by commas. Example: R: 唯=ゆい(name), 一昨日=おととい. Write R: none if there are none.
+R: readings check. List every NAME in the sentence (people, pets, places; in kanji OR kana, without ちゃん/さん/くん after it), and any kanji word whose reading here is unusual or easy to misread, as kanji=reading in hiragana, with (name) after names, separated by commas. Example: R: 唯=ゆい(name), しずか=しずか(name), 一昨日=おととい. Write R: none if there are none.
 
 Rules for the word-by-word part:
 Break the sentence into small, contiguous chunks, in order, covering the whole sentence.
@@ -313,7 +313,7 @@ No readings, romaji or furigana.`;
     const res = { translation: grab('T'), literal: grab('L'), nuance: grab('N'), chunks: [], readings: [] };
     for (const part of grab('R').split(/[,、，]/)) {
       const m = part.trim().match(/^([^=＝\s]+)\s*[=＝]\s*([\u3040-\u30ffー]+)\s*(\(name\)|（name）|\(名前\))?\s*$/i);
-      if (m && /[\u4e00-\u9fff]/.test(m[1])) res.readings.push({ surface: m[1], reading: m[2], name: !!m[3] });
+      if (m && (/[\u4e00-\u9fff]/.test(m[1]) || (m[3] && /^[\u3040-\u30ffー]+$/.test(m[1])))) res.readings.push({ surface: m[1], reading: m[2], name: !!m[3] });
     }
     const body = src.replace(/^\s*[TLNR]\s*[:：].*$/gm, '');
     let cur = null;
