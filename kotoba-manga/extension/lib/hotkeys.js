@@ -16,6 +16,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['words', 'ignore', 'Mark word Ignored', [sh('i')]],
     ['words', 'queue', 'Queue the word', [sh('w')]],
     ['words', 'ytBd', 'Breakdown of the line / sentence', [sh('b')]],
+    ['words', 'openAnki', 'Open the pop-up word in Anki', [sh('o')]],
     ['yt', 'ytPrev', 'Previous line', [sh('a')]],
     ['yt', 'ytNext', 'Next line', [sh('d')]],
     ['yt', 'ytReplay', 'Replay the line', [sh('s')]],
@@ -35,6 +36,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['game', 'vnPic', 'Hide / show the picture', [sh('i')]],
     ['game', 'vnRead', 'Read again', [sh('r')]],
     ['game', 'vnPause', 'Pause', [sh('p')]],
+    ['game', 'vnOpenAnki', 'Open the pop-up word in Anki', [sh('o')]],
   ].map(([group, id, name, def]) => ({ group, id, name, def }));
   const GROUPS = { web: 'Any page', words: 'Words (subtitles and read pages)', yt: 'YouTube · bettermelon subtitles', game: 'Game window' };
   // groups whose keys are live on the same page at once
