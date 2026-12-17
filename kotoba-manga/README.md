@@ -20,6 +20,13 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Better grammar cards, 1.24.1 (needs Kotoba Mine 0.48.1)
+
+- Grammar cards now carry the line's **sentence audio** (still only the sentence cloze card type, no word audio).
+- On the back the grammar part is **highlighted** (blue box with an underline), with the point's name and level as the heading.
+- Before the card goes to Anki the **AI checks it**: does the line really use this point (if not, it swaps in the right one), and which exact piece shows it (that is what gets hidden). Readings are fixed from the breakdown as with word cards. A short note says when the AI changed something.
+- **More examples**: 1–2 very simple sentences using the point, with furigana, the grammar part marked, and an English translation.
+
 ## Grammar in the Mine tab, 1.24.0 (needs Kotoba Mine 0.48)
 
 - The Mine tab (YouTube and bettermelon transcripts) has a **Words / Grammar** switch. Grammar lists every N5–N1 grammar point the video's lines use (Kotoba Mine's grammar list), with its meaning, level, how many lines use it, and the best line with the grammar part marked; "▸ N more lines" shows the rest. Click a line to play it.

@@ -963,7 +963,7 @@
     const before = await ctx(Math.max(0, i - nb), i), after = await ctx(i + 1, i + 1 + na);
     let pic = null;
     const c = Y.cues[i], t0 = Math.max(0, lineStart(i) - 0.15), t1 = lineEnd(i) + 0.3;
-    const noAudio = S.ytAudio === 'off' || !!gr; // grammar cards: sentence cloze only, no audio (his choice)
+    const noAudio = S.ytAudio === 'off'; // grammar cards too: the line's audio on the card (1.24.1, his ask), just no audio card types
     let snd = noAudio ? null : clip(t0, t1);
     for (let tries = 0; !snd && !noAudio && tries < 4; tries++) {
       if (opt.job) { await userIdle(opt.job); if (opt.job.stop || opt.job.skip) break; jobStep(opt.job, 'rec'); opt.job.recSlow = Math.round(t1 - t0 + 15); } else say('Recording the line…', 2500);
@@ -978,7 +978,7 @@
     jobStep(opt.job, 'anki');
     const key = (cur.word || '') + '|' + c.text, force = forced.has(key);
     const r = await Promise.race([send({ type: 'mm-anki', card: {
-      kind: gr ? 'grammar' : 'word', word: cur.word, reading: cur.reading, surface: gr ? '' : w.surface, pos: gr ? '' : w.pos, meaning: gr ? gr.meaning : '',
+      kind: gr ? 'grammar' : 'word', word: cur.word, reading: cur.reading, surface: gr ? '' : w.surface, pos: gr ? '' : w.pos, meaning: gr ? gr.meaning : '', level: gr ? gr.level : '',
       words: plainWords(ws), target, before, after, plain: c.text, translation: (B.bd || {}).translation || '', breakdown: B.bd || null,
       audio: snd ? await wavURL(snd) : '', picture: pic, source: SITE_NAME + ' · ' + (Y.title || 'video'), force } }),
       opt.job ? new Promise(res => { opt.job.onSkip = () => res({ error: 'Skipped (it was stuck)', skipped: true }); }) : new Promise(() => {})]);
@@ -1667,7 +1667,8 @@
       b.disabled = true; b.textContent = 'Making…';
       const r2 = await addCard({ i: h[0], w: null }, null, { grammar: { ...pt, a: h[1], b: h[2] } });
       b.disabled = false; b.textContent = r2.cancelled ? 'Card' : r2.error ? 'Failed' : '✓ Added'; if (r2.error) b.title = r2.error;
-    }, 'Sentence cloze card with the grammar part hidden (no audio cards)');
+      const g = r2.grammar; if (g && g.fixed && g.fixed.length) say(g.fixed.includes('point') ? `AI fixed it: this line shows ${g.name}` : 'AI fixed which part is hidden', 3500);
+    }, 'Sentence cloze card with the grammar part hidden and highlighted on the back, the line\'s audio, and 1–2 AI examples');
   }
   function renderGrammar(head, list, keep) {
     if (!Y.gram && !Y.gramBusy) { loadGrammar(false); head.appendChild(el('div', 'hint', 'Finding grammar…')); return; }
