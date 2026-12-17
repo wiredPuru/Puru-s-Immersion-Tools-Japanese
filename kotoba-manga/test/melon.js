@@ -48,6 +48,12 @@ const LINES4 = LINES3.map(([a, b, c], i) => [a, b, i === 0 ? '（ナレーショ
 const plain4 = c => c.replace(/<rt>.*?<\/rt>|<rp>.*?<\/rp>|<[^>]+>/g, '');
 const RSC_JA4A = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES4.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: plain4(c) }))) + '\n');
 const RSC_JA4 = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(LINES4.map(([a, b, c], i) => ({ transcription: 'japanese', id: i + 1, from: a, to: b, content: c, tokens: [{ word_id: 90130, word_type: 'KNOWN', word_position: 1, surface_form: c.slice(0, 1), pos: '記号', basic_form: '*' }], original_content: plain4(c) }))) + '\n');
+// episode 6: bettermelon sends only English (10 short lines); Jimaku has the Japanese, 5 s later than this video
+const L6 = ['おはよう', '元気ですか', '今日は暑い', '水を飲む', '本を読む', '猫が寝てる', '空が青い', '駅に行く', '雨が降る', 'また明日'];
+const RSC_EN6 = Buffer.from('0:{"a":"$@1","f":"","q":"","i":false}\n1:' + JSON.stringify(L6.map((x, i) => ({ transcription: 'english', from: 0.5 + i * 1.1, to: 1.3 + i * 1.1, content: 'English ' + (i + 1) }))) + '\n');
+const srtT = x => { const ms = Math.round(x * 1000); return `00:00:${String(Math.floor(ms / 1000)).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
+const SRT6 = (tag) => L6.map((x, i) => `${i + 1}\n${srtT(5.5 + i * 1.1)} --> ${srtT(6.3 + i * 1.1)}\n${tag}${x}\n`).join('\n');
+const jimakuAsked = [];
 const ASS = `[Script Info]\nScriptType: v4.00+\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n` +
   LINES2.map(([a, b, x]) => `Dialogue: 0,${t(a).slice(1, -1)},${t(b).slice(1, -1)},Default,,0,0,0,,{\\an2}${x.slice(0, 3)}\\N${x.slice(3)}`).join('\n') + '\n';
 
@@ -65,14 +71,14 @@ async function ep(n) {
   if (n === 1) { cues = parseVtt(await (await fetch('/api/subs/1/ja.vtt')).text()); const x = new XMLHttpRequest(); x.open('GET', '/api/episode/1/translation'); x.responseType = 'json'; x.send(); }
   else if (n === 2) { const r = await fetch('/api/subs/2/ja.ass'); await r.text(); cues = []; }
   else { const act = a => fetch(location.pathname, { method: 'POST', headers: { Accept: 'text/x-component', 'next-action': 'abc' }, body: JSON.stringify(['subtitle:file:' + a]) }).then(r => r.arrayBuffer());
-    if (n === 5) { cues = []; } else if (n === 4) { await (await fetch('/api/thumbs.vtt')).text(); await act('en'); await act('ja4a'); await act('ja4'); } else { await act('ja'); await act('en'); } cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
+    if (n === 5) { cues = []; } else if (n === 6) { await act('en6'); cues = []; site3 = true; return; } else if (n === 4) { await (await fetch('/api/thumbs.vtt')).text(); await act('en'); await act('ja4a'); await act('ja4'); } else { await act('ja'); await act('en'); } cues = [[3, 5, '今から行くぞ'], [6, 8, '壁が壊された！'], [9, 11, 'みんな逃げろ']].map(([a, b, t]) => ({ a, b, t })); site3 = true; }
   document.getElementById('tr').innerHTML = cues.map(c => '<p>' + c.t + '</p>').join('');
 }
 const v = document.getElementById('v'), sub = document.getElementById('sub');
 setInterval(() => { const c = cues.find(c => v.currentTime >= c.a && v.currentTime < c.b);
   if (site3) { sub.className = 'site-sub'; sub.innerHTML = c ? '<div class="group/subtitles flex flex-col"><div><span>' + c.t + '</span></div></div>' : ''; return; }
   sub.innerHTML = c ? [...c.t].map((ch, i) => i === 0 && /[一-龯]/.test(ch) ? '<span><ruby>' + ch + '<rt>x</rt></ruby></span>' : '<span>' + ch + '</span>').join('') : ''; }, 100);
-window.next = n => { n = n || 2; history.pushState({}, '', '/watch/test-show/' + n); document.title = 'Test Show - Episode ' + n + ' | bettermelon'; ep(n); v.currentTime = 0; v.play(); };
+window.next = n => { n = n || 2; history.pushState({}, '', n === 6 ? '/watch/777/6' : '/watch/test-show/' + n); document.title = 'Test Show - Episode ' + n + ' | bettermelon'; ep(n); v.currentTime = 0; v.play(); };
 ep(1);
 </script></body></html>`;
 
@@ -80,8 +86,17 @@ ep(1);
   const hubSrv = await hub(), ankiSrv = await ankiServer();
   const ctx = await launch([KM, KMG], { viewport: { width: 1280, height: 720 }, args: ['--autoplay-policy=no-user-gesture-required'] });
   const asked = [];
+  await ctx.route('https://jimaku.cc/**', r => {
+    const u = new URL(r.request().url()); jimakuAsked.push(u.pathname + u.search + ' ' + (r.request().headers().authorization || ''));
+    if (u.pathname === '/api/entries/search') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...Array(220)].map((_, i) => ({ id: 1000 + i, name: 'Other ' + i, english_name: 'Other ' + i, anilist_id: 5000 + i })).concat({ id: 55, name: 'Test Show', english_name: 'Test Show', japanese_name: 'テスト', anilist_id: 777 })) });
+    if (u.pathname === '/api/entries/55/files') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(u.searchParams.get('episode') === '6' ? [{ name: 'Test Show - 06.srt', url: 'https://jimaku.cc/entry/55/download/a.srt', size: 1, last_modified: '' }, { name: 'Test Show - 06 [cc].srt', url: 'https://jimaku.cc/entry/55/download/b.srt', size: 1, last_modified: '' }] : []) });
+    if (u.pathname.endsWith('/a.srt')) return r.fulfill({ status: 200, contentType: 'text/plain', body: SRT6('') });
+    if (u.pathname.endsWith('/b.srt')) return r.fulfill({ status: 200, contentType: 'text/plain', body: SRT6('ねえ、') });
+    return r.fulfill({ status: 404, body: '' });
+  });
   await ctx.route('https://bettermelon.ru/**', r => {
     const u = new URL(r.request().url()); asked.push(u.pathname);
+    if (u.pathname.startsWith('/watch/') && r.request().method() === 'POST' && /"subtitle:file:en6"/.test(r.request().postData() || '')) return r.fulfill({ status: 200, contentType: 'text/x-component', body: RSC_EN6 });
     if (u.pathname.startsWith('/watch/') && r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'text/x-component', body: (pd => /"subtitle:file:ja4a"/.test(pd) ? RSC_JA4A : /"subtitle:file:ja4"/.test(pd) ? RSC_JA4 : /"subtitle:file:ja"/.test(pd) ? RSC_JA : RSC_EN)(r.request().postData() || '') });
     if (u.pathname.startsWith('/watch/')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE });
     if (u.pathname === '/media/ep.webm') {
@@ -111,7 +126,7 @@ ep(1);
     const b64 = fs.readFileSync(path.join(REPO, `kotoba-mine/test/${z}.zip`)).toString('base64');
     await p0.evaluate(async ([b64, z]) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); await DictDB.importZip(new Blob([bin]), null, z); }, [b64, z]);
   }
-  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, settings: { ...s, aiMode: 'apikey', apiKey: 'test-key', wordAudio: false } }); });
+  await kmSW.evaluate(async () => { const s = (await chrome.storage.local.get('settings')).settings || {}; await chrome.storage.local.set({ migakuWords: [['先輩', 'KNOWN', 'せんぱい', 0]], migakuMeta: { at: Date.now(), counts: {} }, jimakuKey: 'jk-test', settings: { ...s, aiMode: 'apikey', apiKey: 'test-key', wordAudio: false } }); });
   await mgSW.evaluate(async () => chrome.storage.sync.set({ settings: { hub: 'http://127.0.0.1:8899', vnCtxBefore: 1, vnCtxAfter: 0 } }));
   await p0.close();
 
@@ -229,6 +244,34 @@ ep(1);
   await pg.screenshot({ path: T + 'shot_bm_menu_why.png' });
   await pg.keyboard.press('Escape');
 
+  // episode 6: bettermelon sends no Japanese → after a while Jimaku's (found by the AniList number in the address),
+  // lined up with the site's English (+/- seconds); 字 lets you pick the episode's other Jimaku file
+  await pg.setViewportSize({ width: 1280, height: 720 }); await pg.evaluate(() => { document.querySelector('.wrap').style.width = '860px'; document.querySelector('.wrap').style.height = '484px'; });
+  await pg.evaluate(() => window.next(6));
+  let j6 = '';
+  for (let i = 0; i < 100; i++) { await sleep(250); j6 = await pg.evaluate(() => { const h = document.getElementById('kotoba-manga-yt'); return (h.dataset.track || '') + ' ' + h.dataset.lines + ' ' + (h.dataset.en || ''); }); if (/Jimaku/.test(j6)) break; }
+  ok(/^Japanese \(Jimaku\) 10 English$/.test(j6), 'no Japanese from the site → Jimaku\'s, on its own, English kept', j6);
+  ok(jimakuAsked.some(a => /entries\/55\/files\?episode=6 jk-test/.test(a)), 'Jimaku asked with your key, show found by AniList 777, episode 6', jimakuAsked.join(' | '));
+  const n6 = await pg.evaluate(() => { const n = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.note'); return n ? n.textContent : ''; });
+  ok(/timing matched to the English \(-5\.0 s\)/.test(n6), 'Jimaku lines moved to the English timing (−5 s)', n6);
+  await pg.evaluate(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 0.5 + 3 * 1.1 + 0.3; }); await sleep(700);
+  txt = await line();
+  ok(/水を飲む/.test(txt.replace(/みず|の/g, (m, i) => m)) || /水/.test(txt), 'the right Japanese line shows with its English', txt);
+  await pg.screenshot({ path: T + 'shot_bm_jimaku.png' });
+  await pg.mouse.move(400, 200); await pg.mouse.move(410, 210); await sleep(300);
+  const b6 = await pg.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.sbtn').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await pg.mouse.click(b6.x, b6.y); await sleep(500);
+  const jrow = await pg.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key="jimaku"]'); r.scrollIntoView({ block: 'center' }); return { text: r.innerText.replace(/\n/g, ' '), opts: [...r.querySelectorAll('option')].map(o => o.value) }; });
+  ok(/Japanese from Jimaku/.test(jrow.text) && jrow.opts.length === 2, '字: Jimaku row with the episode\'s 2 files', JSON.stringify(jrow));
+  await pg.screenshot({ path: T + 'shot_bm_jimaku_menu.png' });
+  const askedBefore = jimakuAsked.length;
+  await pg.evaluate(() => { const s = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key="jimaku"] select'); s.value = 'Test Show - 06 [cc].srt'; s.dispatchEvent(new Event('change')); });
+  let cc = '';
+  for (let i = 0; i < 40 && !/ねえ/.test(cc); i++) { await sleep(250); cc = await line(); }
+  ok(/ねえ/.test(cc), 'picking the other file loads it', cc);
+  ok(jimakuAsked.slice(askedBefore).every(a => /download/.test(a)), 'no new Jimaku search for the second file (kept a day)', jimakuAsked.slice(askedBefore).join(' | '));
+  await pg.keyboard.press('Escape');
+
   // the other shapes, straight through the parser (in the page: the same code)
   const shapes = await pg.evaluate(() => {
     const k = s => { document.dispatchEvent(new CustomEvent('kmg-yt-test-parse', { detail: s })); const r = document.documentElement.dataset.kmgParsed; return /^error/.test(r) ? [{ start: 0, end: 0, text: r }] : JSON.parse(r); };
@@ -240,7 +283,7 @@ ep(1);
   ok(shapes === '1-2.5:こんにちは | 3-4:さようなら // 1-2.5:あいう | 3-4:えお // 1-2:猫だ | 3-4:犬', '.srt, JSON in ms, JSON with word lists all read', shapes);
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'ep3', 'menu_small', 'menu_why'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
+  const out = await sheet(T + 'sheet_bettermelon.png', ['line', 'button', 'menu', 'card', 'breakdown', 'transcript', 'ep2', 'ep3', 'menu_small', 'menu_why', 'jimaku', 'jimaku_menu'].map(s => T + 'shot_bm_' + s + '.png'), { title: 'Kotoba Manga 1.19 · bettermelon.ru (fake page)' });
   console.log('sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); hubSrv.close(); ankiSrv.close();
