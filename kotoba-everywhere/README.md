@@ -89,3 +89,16 @@ JMdict (EDRDG, CC BY-SA 4.0), JPDB frequency list (jpdb.io via Kuuuube), CMU Pro
 - Immersion tracker: the words swapped on pages ("words on pages") and the ones you hover ("hovered on pages") are counted and sent to Kotoba Mine 0.38+ in small batches (every 10 s, and when you leave the page). They show in the tracker on the Kotoba Mine companion page. Nothing else leaves the browser; older Kotoba Mine versions just ignore it.
 - Test: `test/run.js` (last line).
 
+
+## 1.4.0
+
+- **Go through the words with the keyboard.** **Shift+C** (or **Shift+→**) opens the card for the next swapped word, **Shift+Z**
+  (or **Shift+←**) the previous one, in reading order (top to bottom, left to right as the page is written; hidden words skipped).
+  With no card open it starts at the first word on screen (previous: the last one). The page scrolls to the word, and the word
+  gets a red outline so you see where you are. On the last word it stays put.
+- While a card is open: **R** plays the word, **Shift+K** marks it known in Kotoba Mine, **Esc** or a click anywhere else closes it.
+- While you use the keys, a mouse resting on another word doesn't pull the card back; move the mouse and hover works as before.
+- All keys are in the popup under **Hotkeys**, two per action, same editor as Kotoba Web (click a key, press the new one; it refuses
+  a key that's already used). The defaults stay off Kotoba Web's keys (Shift+T / Shift+R).
+- Shift+← / → still extend a text selection you're making, and keys typed into boxes are never taken.
+- Test: `test/hotkeys.js` (contact sheet `test/sheet_keys.png`). Not tried on real sites with Kotoba Web also running.
