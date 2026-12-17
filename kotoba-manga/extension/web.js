@@ -469,13 +469,13 @@
     if (t === host || (t && t.getRootNode && t.getRootNode() === root)) {
       // inside the pop-up with the original Japanese
       const h = wordAt(t); if (!h) return;
-      clearTimeout(overT); overT = Card.intent(h.span, () => openCard(h, false), 140, e); return;
+      clearTimeout(overT); overT = Card.intent(h.span, () => openCard(h, false), Math.max(140, Math.round(1000 * (+S.popDelay || 0))), e); return;
     }
     if (mode === 'parse') {
       const h = wordAt(t);
       if (!h) return;
       if (S.webHover === 'shift' && !e.shiftKey && !shiftHeld) { hover = h; return; }
-      clearTimeout(overT); overT = Card.intent(h.span, () => openCard(h, false), 140, e);
+      clearTimeout(overT); overT = Card.intent(h.span, () => openCard(h, false), Math.max(140, Math.round(1000 * (+S.popDelay || 0))), e);
     } else if (mode === 'translate' && S.webShow !== 'both' && S.webHover !== 'off') {
       const u = unitAt(t);
       if (!u) { if (!tip.hidden && !tipOver) { clearTimeout(tipT); tipT = setTimeout(() => { if (!tipOver && !Card.hovered && !Card.sticky) { hideTip(); Card.hide(); } }, 350); } return; }
@@ -534,6 +534,7 @@
   }
   function command(cmd) {
     if (!S) return;
+    if ((S.siteOff || []).includes(location.hostname) && cmd !== 'stop') { KMSiteKeys.tip('Kotoba Web is off for ' + location.hostname + ' (' + KMKeys.short(S.keys, 'siteToggle') + ' or the popup turns it on)'); return; }
     if (cmd === 'translate') mode === 'translate' ? stop() : start('translate');
     else if (cmd === 'parse') mode === 'parse' ? stop() : start('parse');
   }
@@ -546,7 +547,7 @@
     if (!S || dead || editable(e.composedPath()[0] || e.target)) return;
     if (e.key === 'Shift' && !e.repeat && mode === 'parse' && S.webHover === 'shift' && hover && hover.span.matches(':hover')) { openCard(hover, false); return; }
     if (e.key === 'Escape' && (Card.open || !tip.hidden || !bdp.hidden)) { Card.hide(); hideTip(); closeBd(); return; }
-    if (KMSiteKeys.off()) return; // hotkeys off on this site (popup)
+    if (KMSiteKeys.off() || KMSiteKeys.siteOff()) return; // hotkeys off on this site, or Kotoba Web off here (popup / Shift+H)
     const K = S.keys; let fn = null;
     if (KMKeys.match(e, K, 'translate')) fn = () => command('translate');
     else if (KMKeys.match(e, K, 'parse')) fn = () => command('parse');
@@ -567,6 +568,10 @@
     const was = S;
     loadSettings().then(() => {
       if (!was || !S) return;
+      // Kotoba Web turned off / on for this site (popup, 字 menu, Shift+H)
+      const offNow = (S.siteOff || []).includes(location.hostname), offWas = (was.siteOff || []).includes(location.hostname);
+      if (offNow && !offWas) { Card.hide(); hideTip(); closeBd(); if (mode !== 'off') stop(true); return; }
+      if (!offNow && offWas && mode === 'off' && (S.webAutoSites || []).includes(location.hostname)) { start('parse'); return; }
       if (mode === 'parse' && ['webFuri', 'webPitch', 'webUnderline'].some(k => was[k] !== S[k])) { if (was.webPitch !== S.webPitch) start('parse'); else redrawParsed(); }
       if (mode === 'translate' && was.webShow !== S.webShow) start('translate');
     });
@@ -581,6 +586,6 @@
 
   loadSettings().then(() => {
     // "Read pages on this site automatically" (popup)
-    if (S && (S.webAutoSites || []).includes(location.hostname)) { if (document.body) start('parse'); else addEventListener('DOMContentLoaded', () => start('parse')); }
+    if (S && (S.webAutoSites || []).includes(location.hostname) && !(S.siteOff || []).includes(location.hostname)) { if (document.body) start('parse'); else addEventListener('DOMContentLoaded', () => start('parse')); }
   });
 })();

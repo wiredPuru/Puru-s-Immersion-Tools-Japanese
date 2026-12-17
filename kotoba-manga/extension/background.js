@@ -12,7 +12,7 @@ const DEFAULTS = {
   bdOpenaiKey: '', bdOpenaiBase: 'https://api.openai.com/v1', bdOpenaiModel: '', hub: 'https://huggingface.co', underline: true, kmId: '',
   vnSeg: 10, vnHistory: 50, vnLines: 'auto', vnAudio: 'voice', vnCtxBefore: 1, vnCtxAfter: 0, vnMarkNew: false, vnShowPic: true, vnHover: 'hover', vnRec: 'auto', vnOverlay: true, vnStrip: 'off', vnOutline: 'on', vnPic: 'window', vnAutoBd: true,
   ytOn: true, ytNoNames: true, ytX: 50, ytAuto: true, ytTranslate: false, ytFuri: 'new', ytUnderline: true, ytPitch: 'all', ytTranscript: false, ytStats: true, ytNoiseSkip: true, ytNoiseAI: false, ytMatchKM: true, ytBottom: 7, ytShadow: 4, ytBox: 0,
-  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
+  ytJa: 'show', ytEn: 'show', ytEnPos: 'below', ytEnSize: 70, ytListen: 'normal', ytPrimeSec: 1, ytAutoPause: false, ytTxClick: 'once', ytLineFilter: 'all', ytTxTab: 'transcript', ytMineF: null, ytStartPad: 0, ytStopPad: 0, offSites: [], siteOff: [], popDelay: 0, popDelayTx: 0.6, ytLineTest: false, ytRunGap: 1, ytRunRepeat: 1, ytRunLoop: false, ytPause: true, ytSize: 100, ytAudio: 'line', ytPic: 'frame',
   // Kotoba Web pages (1.20.0): Translate the page / Read the page
   webShow: 'en', webHover: 'hover', webFuri: 'new', webPitch: 'all', webUnderline: true, webAutoSites: [],
   keys: KMKeys.defaults(),

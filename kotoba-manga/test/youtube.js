@@ -382,7 +382,13 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.screenshot({ path: T + 'shot_yt_tx.png' });
   // hover a word in the transcript → card
   const tw = await yt.evaluate(() => { const s = [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.tx .r .w.content')].find(x => /雨/.test(x.textContent)); const r = s.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  await yt.mouse.move(tw.x - 3, tw.y); await yt.mouse.move(tw.x, tw.y); await sleep(900);
+  // 1.21.0 (his ask): the transcript's pop-up waits 0.6 s, and passing over a word doesn't open it
+  const cardUp = () => yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return !!c && !c.hidden; });
+  await yt.mouse.move(tw.x - 3, tw.y); await yt.mouse.move(tw.x, tw.y); await sleep(300); await yt.mouse.move(20, 20); await sleep(800);
+  ok(!(await cardUp()), 'transcript: passing over a word (0.3 s) opens no pop-up');
+  await yt.mouse.move(tw.x - 3, tw.y); await yt.mouse.move(tw.x, tw.y); await sleep(350);
+  ok(!(await cardUp()), 'transcript: still waiting after 0.35 s');
+  await sleep(650);
   const tcard = await yt.evaluate(() => { const c = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card'); return c && !c.hidden ? c.innerText.split('\n')[0] : ''; });
   ok(/雨/.test(tcard), 'hover a word in the transcript → card', tcard);
   // click a line → the video goes there
@@ -447,6 +453,22 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(/先輩/.test(await line()), 'and on again');
   await yt.keyboard.press('Escape'); await sleep(200);
   ok(!(await menuQ()), 'Esc closes the menu');
+  // 1.21.0: Kotoba Web on / off for this site (Shift+H, 字 menu, popup)
+  await yt.mouse.move(5, 5); await yt.evaluate(() => document.body.focus()); await yt.keyboard.press('Shift+H'); await sleep(900);
+  const offSaved = await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || []);
+  ok(!(await line()) && offSaved.includes('www.youtube.com'), 'Shift+H: Kotoba Web off for this site → our line gone, saved per site', JSON.stringify(offSaved));
+  ok(await yt.evaluate(() => getComputedStyle(document.querySelector('.ytp-caption-window-container')).display !== 'none'), "…and YouTube's own captions are back");
+  await yt.keyboard.press('Shift+D'); await sleep(400);
+  ok(!(await line()), 'while off, our other keys do nothing (Shift+D)');
+  await yt.click('.kmg-yt-btn'); await sleep(400);
+  const sOn = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, i = r.querySelector('.menu [data-key=siteOn] input'); return i ? { first: r.querySelector('.menu .row').dataset.key, checked: i.checked, label: i.closest('.row').textContent } : null; });
+  ok(sOn && sOn.first === 'siteOn' && !sOn.checked && /Kotoba Web on YouTube \(Shift\+H\)/.test(sOn.label), '字 menu: first row "Kotoba Web on YouTube (Shift+H)", unticked while off', JSON.stringify(sOn));
+  await yt.screenshot({ path: T + 'shot_yt_siteoff_menu.png' });
+  await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.menu [data-key=siteOn] input').click()); await sleep(900);
+  ok(/先輩/.test(await line()) && !(await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || [])).length, 'menu switch on → the line is back');
+  await yt.keyboard.press('Escape'); await sleep(200);
+  await yt.keyboard.press('Shift+H'); await sleep(700); await yt.keyboard.press('Shift+H'); await sleep(900);
+  ok(/先輩/.test(await line()), 'Shift+H twice: off and on again');
   await yt.click('.kmg-yt-btn'); await sleep(300); await yt.mouse.click(60, 60); await sleep(300);
   ok(!(await menuQ()), 'a click outside closes it');
   // a small window: the menu still fits (it scrolls)

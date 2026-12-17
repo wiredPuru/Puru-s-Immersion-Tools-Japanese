@@ -20,7 +20,7 @@ async function init() {
   // a look number here = your own look (like changing it in the 字 menu on the video)
   for (const [id, lo, hi, def] of [['ytSize', 50, 250, 100], ['ytBottom', 0, 85, 7], ['ytShadow', 0, 10, 4], ['ytBox', 0, 90, 0], ['ytEnSize', 40, 150, 70]]) { $(id).value = S[id] != null ? S[id] : def; $(id).onchange = () => { const v = Math.max(lo, Math.min(hi, +$(id).value || 0)); $('ytMatchKM').checked = false; save({ [id]: v, ytMatchKM: false }); }; }
   // playback numbers (not part of the look)
-  for (const [id, lo, hi, def] of [['ytPrimeSec', 0, 5, 1], ['ytRunGap', 0, 10, 1], ['ytRunRepeat', 1, 5, 1], ['ytStartPad', -1, 2, 0], ['ytStopPad', -1, 2, 0]]) { $(id).value = S[id] != null ? S[id] : def; $(id).onchange = () => { const v = Math.max(lo, Math.min(hi, +$(id).value || 0)); $(id).value = v; save({ [id]: v }); }; }
+  for (const [id, lo, hi, def] of [['popDelay', 0, 2, 0], ['popDelayTx', 0, 2, 0.6], ['ytPrimeSec', 0, 5, 1], ['ytRunGap', 0, 10, 1], ['ytRunRepeat', 1, 5, 1], ['ytStartPad', -1, 2, 0], ['ytStopPad', -1, 2, 0]]) { $(id).value = S[id] != null ? S[id] : def; $(id).onchange = () => { const v = Math.max(lo, Math.min(hi, +$(id).value || 0)); $(id).value = v; save({ [id]: v }); }; }
   for (const id of ['vnSeg', 'vnHistory']) { $(id).value = S[id]; $(id).onchange = () => save({ [id]: Math.max(1, +$(id).value || 1) }); }
   for (const id of ['webUnderline', 'ytNoNames', 'vnMarkNew', 'vnAutoBd', 'vnShowPic', 'vnOverlay', 'ytOn', 'ytAuto', 'ytTranslate', 'ytUnderline', 'ytPause', 'ytMatchKM', 'ytTranscript', 'ytStats', 'ytNoiseSkip', 'ytNoiseAI', 'ytAutoPause', 'ytRunLoop']) { $(id).checked = !!S[id]; $(id).onchange = () => save({ [id]: $(id).checked }); }
   $('openWatch').onclick = async () => { const r = await send({ type: 'mm-open-watch' }); if (r.error) { $('cmdErr').textContent = r.error; $('cmdErr').hidden = false; } else if (!document.body.classList.contains('full')) window.close(); };
@@ -35,11 +35,20 @@ async function init() {
   chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
     let host = ''; try { const u = new URL(t && t.url || ''); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch {}
     if (!host || document.body.classList.contains('full')) return;
+    $('onHost').textContent = host; $('siteOn').checked = !(S.siteOff || []).includes(host); $('onRow').hidden = false; $('kSite').textContent = KMKeys.short(S.keys, 'siteToggle');
+    document.body.classList.toggle('siteoff', !$('siteOn').checked);
+    $('siteOn').onchange = () => setSiteOn(host, $('siteOn').checked);
     $('siteHost').textContent = host; $('siteKeys').checked = !(S.offSites || []).includes(host); $('siteRow').hidden = false;
     $('siteKeys').onchange = () => setOff(host, $('siteKeys').checked);
     $('autoHost').textContent = host; $('siteAuto').checked = (S.webAutoSites || []).includes(host); $('autoRow').hidden = false;
     $('siteAuto').onchange = () => setAuto(host, $('siteAuto').checked);
   }).catch(() => {});
+  // Kotoba Web off on a site (1.21.0, his ask): nothing of ours runs there; Shift+H on the page or this switch turns it back on
+  const setSiteOn = async (host, on) => { const l = (S.siteOff || []).filter(x => x !== host); if (!on) l.push(host); S.siteOff = l; await save({ siteOff: l }); siteOffList(); if (host === $('onHost').textContent) { $('siteOn').checked = on; document.body.classList.toggle('siteoff', !on); } };
+  const siteOffList = () => { const box = $('siteOffList'); box.textContent = ''; const l = S.siteOff || [];
+    if (l.length) { const h = document.createElement('p'); h.className = 'hint'; h.textContent = 'Kotoba Web off on:'; box.appendChild(h); }
+    for (const host of l) { const r = document.createElement('div'); r.className = 'offsite'; const s = document.createElement('span'); s.textContent = host; const b = document.createElement('button'); b.textContent = 'Turn on'; b.onclick = () => setSiteOn(host, true); r.append(s, b); box.appendChild(r); } };
+  siteOffList();
   // sites read automatically (Read page as soon as they open, like Migaku)
   const setAuto = async (host, on) => { const l = (S.webAutoSites || []).filter(x => x !== host); if (on) l.push(host); S.webAutoSites = l; await save({ webAutoSites: l }); autoList(); if (host === $('autoHost').textContent) $('siteAuto').checked = on; };
   const autoList = () => { const box = $('autoList'); box.textContent = ''; const l = S.webAutoSites || [];
