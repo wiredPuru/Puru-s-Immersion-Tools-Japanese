@@ -54,17 +54,20 @@ function patchWords(ws, fx) {
     return { ...w, reading: f.reading, baseReading: f.baseReading || w.baseReading, furi: [[w.surface, f.reading]], fix: true };
   });
 }
+// 1.22.0: a line whose breakdown fixed the PARSING (readFix[text].__parse = { cuts, names }) is split the AI's way
 async function wordsFixed(texts) {
-  const r = await off({ type: 'mo-words', texts }), all = await readFixAll();
+  const all = await readFixAll(), items = texts.map(t => { const p = all[t] && all[t].__parse; return p ? { text: t, cuts: p.cuts, names: p.names } : { text: t }; });
+  const r = items.some(x => x.cuts) ? await off({ type: 'mo-words-cut', items }) : await off({ type: 'mo-words', texts });
   return { words: r.words.map((ws, i) => patchWords(ws, all[texts[i]])) };
 }
 async function learnReadings(text, bd) {
   if (!text || !bd || bd.source === 'google' || !((bd.readings && bd.readings.length) || (bd.chunks && bd.chunks.length))) return {};
   const r = await off({ type: 'mo-readfix', text, bd }).catch(() => null);
-  const fixes = (r && r.fixes) || {};
+  const fixes = { ...((r && r.fixes) || {}) };
+  if (r && r.parse) fixes.__parse = r.parse;
   if (Object.keys(fixes).length) {
     const all = await readFixAll(), own = all[text] = { ...(all[text] || {}) };
-    for (const [k, f] of Object.entries(fixes)) if (!own[k]) own[k] = { reading: f.reading, baseReading: f.baseReading, name: f.name };
+    for (const [k, f] of Object.entries(fixes)) if (k === '__parse') own.__parse = f; else if (!own[k]) own[k] = { reading: f.reading, baseReading: f.baseReading, name: f.name };
     const ks = Object.keys(all); for (let i = 0; i < ks.length - 3000; i++) delete all[ks[i]];
     await chrome.storage.local.set({ readFix: all });
   }
@@ -76,7 +79,7 @@ async function cardFixed(card) {
   if (card && card.breakdown && card.plain && Array.isArray(card.words)) {
     await learnReadings(card.plain, card.breakdown);
     const fx = (await readFixAll())[card.plain];
-    if (fx) card = { ...card, words: patchWords(card.words, fx) };
+    if (fx) card = { ...card, words: patchWords(card.words, fx) }; // (the split itself: yt.js fixReadings ran before the card, its words are split already)
     curCardFix = fx || null; // Kotoba Mine asks mm-furi for the breakdown's text while it builds this card: same readings there
   }
   return card;

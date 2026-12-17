@@ -20,7 +20,20 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
-## Turn Kotoba Web on / off per site (Shift+H), pop-up delay, 1.21.0 (his asks, 2026-12-17)
+## The breakdown fixes the subtitles, ✦ Breakdown subtitles, 1.22.0 (his asks, 2026-12-17)
+- A breakdown now fixes where the line's words start and end, not only their readings. His example: 次はしずかちゃんも…
+  was parsed 次|は|しず|かち|ゃんもやってみるっ|ピ (かちゃ underlined as a new word). After its breakdown it is
+  次|は|しずか|ちゃん|も|やってみる|っ|ピ, and しずか is a name, so it is skipped like other names.
+- How: offscreen `parseFix(text, bd)` takes the AI's chunk edges and the names on the R: line (now kana names too,
+  Kotoba Mine 0.45.6 prompt). If a parser word crosses an edge, the cuts and names are saved in `readFix[text].__parse`, and
+  `wordsFixed` re-parses that line piece by piece (`mo-words-cut`, `wordsCut`). Subtitles, the transcript, statuses and
+  cards all use it, and it is still there after a reload.
+- **✦ Breakdown subtitles** (transcript bar, plus the 字 menu row "Fix every line with AI"): the AI breaks down every line
+  that hasn't been broken down yet, 3 at a time, starting from the line you're on. Each line is fixed as it comes in.
+  The button shows ■ Stop · N/M; click it again to stop. After 3 failures with no successes it stops and says why (AI not
+  connected). Lines already broken down are skipped.
+
+ (Shift+H), pop-up delay, 1.21.0 (his asks, 2026-12-17)
 - **Kotoba Web on <site>** switch: first row of the popup (for the open tab) and first row of the 字 menu on YouTube /
   bettermelon. **Shift+H** (popup › HOTKEYS › "Kotoba Web on / off on this site", two keys like the rest) flips it on the page;
   a note at the bottom says which way it went.

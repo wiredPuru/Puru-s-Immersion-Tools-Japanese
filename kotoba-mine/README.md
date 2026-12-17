@@ -726,3 +726,6 @@ Kotoba Manga 1.11.2 asks Kotoba Mine for its subtitle look (`km-sub-style`: Japa
 - Kotoba Web cards (`km-add-card`) now get the same AI card note as the player's (meaning here + note, English definition) when Settings › AI on cards is on.
 - Tests: forms, quickbd, autofix, clips; Kotoba Web youtube.js covers the card path.
 
+## Names in kana on the R: line, 0.45.6
+- The breakdown's R: line now lists every name, in kanji OR kana (without ちゃん/さん/くん), e.g. `しずか=しずか(name)`.
+  The parser keeps kana-only entries when they are marked (name). Kotoba Web 1.22 uses them to re-split the line.

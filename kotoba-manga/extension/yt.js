@@ -320,6 +320,7 @@
     .tx .mfr .lab { flex: 0 0 72px; color: #8b8d99; font-size: 11.5px; }
     .tx .mfr .chs { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
     .tx .mfr select { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 12px system-ui, sans-serif; padding: 2px 5px; }
+    .menu button.bdall { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 6px; font: 600 12px system-ui, sans-serif; padding: 4px 10px; cursor: pointer; white-space: nowrap; } .menu button.bdall.on { background: #1f4e86; border-color: #3a78c2; }
     .menu .size button.rs { width: auto; padding: 0 6px; font-size: 11.5px; }
     .sbtn { position: fixed; width: 36px; height: 36px; border-radius: 8px; border: 0; background: rgba(8,8,12,.62); color: #fff; font: 600 18px/36px "Hiragino Sans","Noto Sans JP",sans-serif; text-align: center; padding: 0; cursor: pointer; opacity: 0; transition: opacity .25s; pointer-events: auto; }
     .sbtn.on, .sbtn:hover, .sbtn:focus-visible { opacity: 1; } .sbtn.dim { color: rgba(255,255,255,.55); } .sbtn:hover { background: rgba(30,30,38,.85); }
@@ -871,7 +872,9 @@
     rfDone.add(c.text);
     const r = await send({ type: 'mm-readfix', text: c.text, bd });
     if (r.error || !r.words || !Object.keys(r.fixes || {}).length || !Y.cues[i] || Y.cues[i].text !== c.text) return;
+    const split = !!(r.fixes && r.fixes.__parse); // 1.22.0: the breakdown also fixed where the words start and end (names too)
     Y.words.set(i, r.words); Y.pitch.delete(i);
+    if (split) await statusesFor(i).catch(() => {});
     if (S.ytPitch !== 'off') await pitchFor(i).catch(() => {});
     const row = txRowsEl && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (row) row.replaceWith(txRow(i));
     if (Y.cur === i) render();
@@ -892,6 +895,43 @@
     job.bdTotal = todo.length; job.bdReady = 0; let k = 0;
     const worker = async () => { while (k < todo.length && !job.stop && !job.bdSkip && Y.qBusy === job) { const i = todo[k++]; await bdAsk(i); job.bdReady = (job.bdReady || 0) + 1; tickJob(); } };
     for (let n = 0; n < 3; n++) worker();
+  }
+  // ---------- Breakdown subtitles (1.22.0, his ask): the AI breaks down every line, and each breakdown fixes its line ----------
+  // (word splits, names, readings: fixReadings), so the subtitles, transcript and cards are right. 3 at a time, from the
+  // line you're on to the end, then the start. Click again = stop. Fixes are saved per line text (background readFix).
+  let bdRun = null;
+  function bdAllShow(only) {
+    const bs = only ? [only] : root.querySelectorAll('.bdall');
+    for (const b of bs) {
+      const j = bdRun;
+      b.textContent = j ? `■ Stop · ${j.done}/${j.n}` : '✦ Breakdown subtitles';
+      b.classList.toggle('on', !!j);
+      b.title = j ? `Breaking down every line with AI: ${j.done} of ${j.n} done${j.fixed ? `, ${j.fixed} fixed` : ''}. Click to stop.` : 'AI breaks down every line and fixes the subtitles with it: where words start and end, names, readings. Lines already broken down are skipped.';
+    }
+  }
+  async function bdAll() {
+    if (bdRun) { bdRun.stop = true; return; }
+    if (!Y.cues.length) return;
+    if (S.bdBy === 'google') { say('Breakdown subtitles needs an AI breakdown (popup › Breakdown by)', 3500); return; }
+    const n = Y.cues.length, from = Math.max(0, Y.cur), order = [];
+    for (let k = 0; k < n; k++) { const i = (from + k) % n, b = Y.bd.get(i); if (!(b && b.source !== 'google') && /[\u3040-\u30ff\u4e00-\u9fff]/.test(Y.cues[i].text)) order.push(i); }
+    if (!order.length) { say('Every line is broken down already', 2200); return; }
+    const job = bdRun = { stop: false, done: 0, n: order.length, fixed: 0, fails: 0, err: '' }, vid = Y.vid;
+    bdAllShow(); say(`Breaking down ${order.length} lines…`, 1800);
+    let k = 0;
+    const worker = async () => {
+      while (k < order.length && !job.stop && bdRun === job && Y.vid === vid) {
+        const i = order[k++], before = Y.words.get(i);
+        const r = await bdAsk(i).catch(e => ({ error: e.message }));
+        if (r.error || r.source === 'google') { job.fails++; job.err = r.aiError || r.error || job.err; if (job.fails >= 3 && job.fails > job.done) { job.stop = true; job.why = job.err; } }
+        else { rfDone.delete(Y.cues[i] && Y.cues[i].text); await fixReadings(i); if (Y.words.get(i) !== before) job.fixed++; }
+        job.done++; bdAllShow();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (bdRun === job) bdRun = null;
+    bdAllShow();
+    say(job.why ? 'Breakdown subtitles stopped: ' + job.why : job.stop ? `Stopped: ${job.done} of ${job.n} lines broken down` : `Done: ${job.n} lines broken down, ${job.fixed} fixed`, job.why ? 6000 : 3500);
   }
   // the step a batch card is on, with a timer (his ask 1.20.3: see where it's slow or stuck)
   const STEPS = {
@@ -1284,7 +1324,8 @@
     om.append(lab('Pause between lines (s)', num('ytRunGap', 0, 10, 0.5)), lab('Play each line', num('ytRunRepeat', 1, 5, 1), 'time(s)'), txOpt('Start over at the end', lp));
     opts.appendChild(om);
     const runW = el('span', 'runw'); runW.append(run, opts);
-    tb.append(sel, q, txOpt('Skip names & sounds', skip, 'Names, sound effects and cries are not underlined and don\'t count. Found without AI; turn on "Also ask AI" in the 字 menu for the rest.'), testL, runW);
+    const bda = el('button', 'runbtn bdall'); bda.type = 'button'; bda.onclick = () => bdAll(); bdAllShow(bda);
+    tb.append(sel, q, txOpt('Skip names & sounds', skip, 'Names, sound effects and cries are not underlined and don\'t count. Found without AI; turn on "Also ask AI" in the 字 menu for the rest.'), testL, runW, bda);
     txNoteEl = el('div', 'fnote'); // (not 'fn': that's a function word)
     txRowsEl = el('div', 'rows');
     const off = () => { if (Y.sync) setSync(false); }; // you scrolled yourself: stop following
@@ -1899,7 +1940,7 @@
   function endRun() { if (!Y.run) return; clearTimeout(Y.run.timer); if (Y.stopAt) Y.stopAt.run = false; Y.run = null; runShow(); }
   function runShow() {
     const tr = Y.run && !Y.run.queue, qr = Y.run && Y.run.queue;
-    const b = txEl.querySelector('.runbtn'); if (b) { b.classList.toggle('on', !!tr); b.textContent = tr ? `■ Stop · ${Y.run.k + 1}/${Y.run.list.length}` : '▶ Play in a row'; }
+    const b = txEl.querySelector('.runbtn:not(.bdall)'); if (b) { b.classList.toggle('on', !!tr); b.textContent = tr ? `■ Stop · ${Y.run.k + 1}/${Y.run.list.length}` : '▶ Play in a row'; }
     const qb = txEl.querySelector('.qlisten'); if (qb) { qb.classList.toggle('on', !!qr); qb.textContent = qr ? `■ Stop · ${Y.run.k + 1}/${Y.run.list.length}` : '▶ Listen'; }
     if (Y.video) placeModes(picRect(Y.video));
   }
@@ -2052,6 +2093,7 @@
     ['siteOn', 'Kotoba Web on ' + SITE_NAME, 'siteon', null, 'siteToggle'],
     ['ytOn', 'Show Kotoba subtitles', 'sw'],
     ['ytTranscript', 'Transcript', 'sw', null, 'ytTx'],
+    ['bdAll', 'Fix every line with AI', 'bdall'],
     ['ytStats', 'Comprehension bar', 'sw', null, 'ytStats'],
     ['ytNoiseSkip', "Skip names & sounds (they don't count, no AI)", 'sw'],
     ['ytNoiseAI', 'Also ask AI about names & sounds', 'sw'],
@@ -2120,9 +2162,10 @@
       if (key === 'sec') { menu.appendChild(el('div', 'sec', label0)); continue; }
       const kl = keyId ? KMKeys.label(S.keys, keyId) + (keyId === 'ytEarlier' ? ' / ' + KMKeys.label(S.keys, 'ytLater') : '') : '';
       const label = label0 + (kl ? ' (' + kl + ')' : '');
-      const row = el(kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
+      const row = el(kind === 'bdall' || kind === 'size' || kind === 'ctx' || kind === 'range' || kind === 'num' || kind === 'shift' || kind === 'pos' ? 'div' : 'label', 'row'); row.appendChild(el('span', null, label)); row.dataset.key = key;
       if (kind === 'pos') { const z = el('button', 'rs', 'Reset'); z.type = 'button'; z.title = 'Back to the middle, at the height above'; z.onclick = e => { e.preventDefault(); S.ytX = 50; place(); setS({ ytX: 50 }); }; const box = el('span', 'size'); box.append(el('output', null, (S.ytX != null ? Math.round(S.ytX) : 50) + '%'), z); row.appendChild(box); }
       else if (kind === 'sitekeys') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !KMSiteKeys.off(); c.title = 'Off: ' + ['card', 'ytPrev', 'ytNext', 'ytReplay'].map(id => KMKeys.short(S.keys, id)).join(', ') + '… stay ' + SITE_NAME + '\'s own keys on this site (buttons still work)'; c.onchange = () => setSiteKeys(c.checked); row.appendChild(c); }
+      else if (kind === 'bdall') { const b = el('button', 'rs bdall'); b.type = 'button'; b.onclick = e => { e.preventDefault(); bdAll(); }; bdAllShow(b); row.appendChild(b); }
       else if (kind === 'siteon') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = !(S.siteOff || []).includes(location.hostname); c.title = 'Off: no Kotoba subtitles, transcript or hotkeys on this site (' + SITE_NAME + '\'s own captions come back). Only for this site.'; c.onchange = () => KMSiteKeys.setSite(c.checked).catch(() => {}); row.appendChild(c); }
       else if (kind === 'sw') { const c = el('input', 'sw'); c.type = 'checkbox'; c.checked = key === 'ytOn' ? S.ytOn !== false : !!S[key]; c.onchange = () => setS({ [key]: c.checked }); row.appendChild(c); }
       else if (kind === 'size') {
