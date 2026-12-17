@@ -105,7 +105,7 @@ const overlaps = pg => pg.evaluate(() => {
   check('no write when nothing changed', await comp.evaluate(() => window.__dbWrites) === writes);
   await comp.waitForTimeout(300);
   check('tracker page shows today', /3\dm/.test(await comp.textContent('#tTime')) && /reading/.test(await comp.textContent('#tSplit')), await comp.textContent('#tTime') + ' / ' + await comp.textContent('#tSplit'));
-  check('tiles: words read, Anki, pages', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /Words read/.test(t) && /Anki reviews/.test(t) && /42/.test(t) && /Words on pages/.test(t); }));
+  check('tiles: words read, Anki reviews (cards that were not new), new words, pages', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /Words read/.test(t) && /2Anki reviews/.test(t) && /2New words4 new cards/.test(t) && /Words on pages/.test(t); }));
   // YouTube with Kotoba Manga's subtitles (0.40.0): 10 minutes watched, 50 words, a card → watching time on the tracker page
   await sw.evaluate(async () => { await KMExt.handle({ type: 'km-track', add: { 'yt.activeSec': 600, 'yt.words': 50, 'yt.lookups': 2, 'yt.cards': 9 } }); await Tracker.flush(); });
   t = await today();
@@ -118,8 +118,11 @@ const overlaps = pg => pg.evaluate(() => {
   check('tracker page: an On YouTube tile, its words in Words read', await comp.evaluate(() => { const t = document.getElementById('tiles').textContent; return /10mOn YouTube/.test(t) && /50 on YouTube/.test(t); }), await comp.textContent('#tiles'));
   await comp.waitForTimeout(3500);
   const sm = await comp.evaluate(() => JSON.parse(localStorage.getItem('fake-db'))['data/users/u-test/summary']);
-  check('summary for the iPhone widget', sm && sm.todayMin >= 30 && sm.goalMin === 120 && sm.week.length === 7 && sm.weeks18.length === 126 && sm.reviews === 42, JSON.stringify(sm).slice(0, 200));
-  check('Anki time by deck (slowest first)', /Anki by deck/.test(await comp.textContent('#deckCard')) && await comp.evaluate(() => !document.getElementById('deckCard').hidden && /Ep 01/.test(document.querySelector('#decks li .dn').textContent)), await comp.textContent('#decks'));
+  check('summary for the iPhone widget', sm && sm.todayMin >= 30 && sm.goalMin === 120 && sm.week.length === 7 && sm.weeks18.length === 126 && sm.reviews === 2 && sm.newWords === 2 && sm.newCards === 4, JSON.stringify(sm).slice(0, 200));
+  const dayAnki = await sw.evaluate(async () => (await Tracker.all())[Tracker.day()].anki);
+  check('Anki per deck: new cards (first answered today) and reviews', dayAnki.decks.Mining && dayAnki.decks.Mining.nw === 1 && dayAnki.decks.Mining.rv === 2 && dayAnki.decks['Clips::K-On Ep 01'].nw === 1 && dayAnki.newWords === 2 && dayAnki.types && dayAnki.types.X && dayAnki.types.X.nw === 2, JSON.stringify(dayAnki));
+  const akTxt = await comp.textContent('#deckCard');
+  check('Anki today: new words, new cards, reviews, and per deck New / Reviews / Time with a total', !(await comp.evaluate(() => document.getElementById('deckCard').hidden)) && /Anki today/.test(akTxt) && /new words/.test(akTxt) && /reviews/.test(akTxt) && /DeckNewReviewsTime/.test(akTxt) && /K-On Ep 01/.test(akTxt) && /All/.test(akTxt), akTxt);
   check('Anki time shown apart from the immersion goal', /in Anki/.test(await comp.textContent('#tSplit')), await comp.textContent('#tSplit'));
   check('summary has the Anki time', sm.ankiMin >= 0 && Array.isArray(sm.decks) && sm.decks.length === 2, JSON.stringify(sm.decks));
   let ov = await overlaps(comp); check('desktop tracker: nothing overlaps', !ov.length, ov.join(' · '));
@@ -128,6 +131,12 @@ const overlaps = pg => pg.evaluate(() => {
   // phone: log, edit, delete, timer, goals; add some past days for the charts
   await comp.evaluate(() => { const o = JSON.parse(localStorage.getItem('fake-db')); const day = n => { const x = new Date(Date.now() - 4 * 3600e3); x.setDate(x.getDate() - n); return x.toLocaleDateString('en-CA'); };
     for (let n = 1; n < 60; n++) if (n % 5) o['data/users/u-test/d' + day(n)] = { auto: { km: { activeSec: (n * 997 % 7000), passiveSec: (n * 613 % 3000), words: n * 37 % 900 }, migakuKnown: 2400 - n * 3, migakuLearning: 600 - n * 2, anki: { newCards: 10 } }, logs: n % 3 ? [] : [{ id: 'x' + n, min: 25, type: 'listening', at: 1 }] };
+    localStorage.setItem('fake-db', JSON.stringify(o)); });
+  // today like his Anki: sentence cloze + word audio of the same words (12 words, 24 cards), reviews in 3 decks
+  await comp.evaluate(() => { const o = JSON.parse(localStorage.getItem('fake-db')); const k = Object.keys(o).filter(x => /\/d\d{4}-/.test(x)).sort().pop();
+    o[k].auto.anki = { reviews: 131, newCards: 24, newWords: 12, sec: 2460,
+      decks: { 'Kotoba Mine::Sentence Cloze': { n: 70, sec: 1300, nw: 12, rv: 48 }, 'Kotoba Mine::Word Audio': { n: 58, sec: 860, nw: 12, rv: 37 }, 'Core 2k': { n: 3, sec: 300, nw: 0, rv: 3 } },
+      types: { 'Sentence cloze': { n: 70, sec: 1300, nw: 12, rv: 48 }, 'Word audio': { n: 58, sec: 860, nw: 12, rv: 37 }, 'Basic': { n: 3, sec: 300, nw: 0, rv: 3 } } };
     localStorage.setItem('fake-db', JSON.stringify(o)); });
   const phone = await ctx.newPage(); const perr = []; phone.on('pageerror', e => perr.push(e.message));
   await phone.setViewportSize({ width: 390, height: 844 });
@@ -148,6 +157,15 @@ const overlaps = pg => pg.evaluate(() => {
   check('goals saved', /of 1h 30m/.test(await phone.textContent('#tTime')), await phone.textContent('#tTime'));
   check('streak + total hours shown', +(await phone.textContent('#tStreak')) >= 0 && +(await phone.textContent('#tTotal')).replace(/,/g, '') > 10, await phone.textContent('#tStreak') + ' / ' + await phone.textContent('#tTotal'));
   check('heatmap has 18 weeks', await phone.evaluate(() => document.querySelectorAll('#heat i').length) >= 120);
+  const hb = await phone.evaluate(() => { const h = document.getElementById('heat'), r = h.getBoundingClientRect(), last = [...h.children].map(c => c.getBoundingClientRect()); return { over: h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1, out: last.filter(c => c.right > r.right + 0.5 || c.bottom > r.bottom + 0.5).length, months: document.getElementById('heatMon').textContent }; });
+  check('18 weeks: every day fits (no scrolling, nothing cut off), months on top', !hb.over && !hb.out && hb.months.length >= 6, JSON.stringify(hb));
+  const ak = await phone.textContent('#deckCard');
+  check('phone: Anki today counts a word once (12 new words, 24 new cards), by card type and deck', /12new words/.test(ak) && /24new cards/.test(ak) && /88reviews/.test(ak) && /Card typeNewReviewsTime/.test(ak) && /Sentence cloze/.test(ak) && /Word audio/.test(ak) && /same word/.test(ak), ak);
+  const ot = await phone.textContent('#onTrack');
+  check('goals: on track or behind, for time, new words and total hours', /Immersion, 1h 30m a day/.test(ot) && /(On track|Close|Behind)/.test(ot) && /New words, 20 a day/.test(ot) && /Today 12, 8 to go/.test(ot) && /1,000 hours/.test(ot) && /At your pace/.test(ot), ot);
+  await phone.locator('#deckCard').screenshot({ path: shots + 'comp_anki.png' });
+  await phone.locator('#onTrack').evaluate(e => e.closest('.card').scrollIntoView()); await phone.locator('#onTrack').screenshot({ path: shots + 'comp_ontrack.png' });
+  await phone.locator('.card:has(#heat)').screenshot({ path: shots + 'comp_heat.png' });
   check('week chart has 7 days', await phone.evaluate(() => document.querySelectorAll('#week rect.hit').length) === 7);
   check('page fits the phone (no sideways scroll)', await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   check('forecast: days to 1,000 h at your pace', /1,000 hours/.test(await phone.textContent('#fcPace')) && /days ·/.test(await phone.textContent('#fcPace')), await phone.textContent('#fcPace'));

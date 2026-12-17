@@ -393,6 +393,14 @@ Word audio plays only when you click 🔊 in the pop-up (or press R). It never p
 ## 0.30.5
 - **Speaker names: no question.** Hidden by default (subtitles and cards). One setting for every show, in Settings → Subtitles and Subs ▾ (right-click the subtitles) → Speaker names: Hide · Cards only · Show. The per-show question and memory are gone.
 
+## 0.47.0 — Tracker: Anki new words and reviews per deck, on-track goals
+
+- **Anki today** on the tracker page (replaces "Anki by deck"): new words, new cards, reviews and time in Anki, then a table by card type and one by deck (New / Reviews / Time, with an All row). A card is new when its first answer ever was today; reviews are the other cards answered today.
+- **New words count a word once**: Kotoba Mine makes a sentence cloze and a word audio card from one word, so 24 new cards of 12 words = 12 new words. The daily goal is now "New words a day".
+- **Goals start with "on track"**: immersion (your last 14 days against your daily goal, and what's left today), new words (same), and the total-hours goal (date at your pace and at your goal). Each says On track / Close / Behind.
+- **Last 18 weeks** always fits its card (no sideways scroll, the selected day's ring isn't cut off), with month names on top and Mon / Wed / Fri on the side. The week and 18-week charts say they show immersion time.
+- Days before 0.47 only have Anki's total reviews and new cards; per deck detail starts the next time Kotoba Mine reads Anki.
+
 ## 0.46.0 — Jimaku subtitles for Kotoba Web (bettermelon)
 Kotoba Web can ask Kotoba Mine for one episode's Japanese subtitles from Jimaku (`km-jimaku-subs`), using your saved
 Jimaku key: show by AniList number (else title), the episode's files (a season .zip is opened if there's no single

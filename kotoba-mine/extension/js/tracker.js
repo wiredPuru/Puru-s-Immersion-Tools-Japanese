@@ -59,36 +59,47 @@ const Tracker = (() => {
   function sendTab(id, msg) {
     return new Promise(res => { const t = setTimeout(() => res(null), 8000); chrome.tabs.sendMessage(id, msg, r => { clearTimeout(t); res(chrome.runtime.lastError ? null : r); }); });
   }
-  // Anki: reviews and new cards today, and per deck how many reviews and how long they took (Anki's own timing per answer).
-  // The deck part asks Anki for every card reviewed today, so it runs at most every 5 minutes.
-  const deckOf = new Map(); let decksAt = 0, decksCache = null;
+  // Anki: reviews and new cards today, per deck and per card type, and how long they took (Anki's own timing per answer).
+  // A card is NEW today when its first answer ever was today; the others are reviews. Kotoba Mine makes several
+  // cards from one word (sentence cloze + word audio…), so newWords counts the words of today's new cards once.
+  // It asks Anki for every card answered today, so it runs at most every 5 minutes.
+  const TYPE_NAMES = { 'Kotoba Mine': 'Sentence cloze', 'Kotoba Mine Listening Cloze': 'Listening cloze', 'Kotoba Mine Listening': 'Listening',
+    'Kotoba Mine Word': 'Word', 'Kotoba Mine Word Listening': 'Word audio', 'Kotoba Mine Production': 'Production', 'Kotoba Mine Pitch': 'Pitch', 'Kotoba Mine Clip': 'Clip' };
+  const plain = v => String(v || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const infoOf = new Map(); let decksAt = 0, decksCache = null;
   async function ankiDecks() {
     if (decksCache && Date.now() - decksAt < 5 * 60e3) return decksCache;
     const start = new Date(day() + 'T00:00:00').getTime() + DAY_START_H * 3600e3; // today 4 AM
     const cards = (await Anki.invoke('findCards', { query: 'rated:2' })) || []; // today + yesterday: the 4 AM day can span both
-    const need = cards.filter(c => !deckOf.has(c));
-    for (let i = 0; i < need.length; i += 200) for (const c of (await Anki.invoke('cardsInfo', { cards: need.slice(i, i + 200) })) || []) deckOf.set(c.cardId, c.deckName || '?');
-    const out = {};
+    const need = cards.filter(c => !infoOf.has(c));
+    for (let i = 0; i < need.length; i += 200) for (const c of (await Anki.invoke('cardsInfo', { cards: need.slice(i, i + 200) })) || []) {
+      const f = c.fields || {}, first = Object.values(f).sort((x, y) => (x.order || 0) - (y.order || 0))[0];
+      infoOf.set(c.cardId, { deck: c.deckName || '?', type: TYPE_NAMES[c.modelName] || c.modelName || '?', word: plain((f.Word || first || {}).value) });
+    }
+    const decks = {}, types = {}, words = new Set();
     for (let i = 0; i < cards.length; i += 200) {
       const revs = (await Anki.invoke('getReviewsOfCards', { cards: cards.slice(i, i + 200).map(String) })) || {};
-      for (const [cid, list] of Object.entries(revs)) for (const r of list || []) {
-        if (!(r.id >= start)) continue;
-        const d = deckOf.get(+cid) || '?', o = out[d] || (out[d] = { n: 0, sec: 0 });
-        o.n++; o.sec += Math.min(60, (+r.time || 0) / 1000); // Anki caps an answer at 60 s by default
+      for (const [cid, list] of Object.entries(revs)) {
+        const today = (list || []).filter(r => r.id >= start); if (!today.length) continue;
+        const isNew = (list || []).every(r => r.id >= start), inf = infoOf.get(+cid) || { deck: '?', type: '?', word: '' };
+        const o = decks[inf.deck] || (decks[inf.deck] = { n: 0, sec: 0, nw: 0, rv: 0 }), t = types[inf.type] || (types[inf.type] = { n: 0, sec: 0, nw: 0, rv: 0 });
+        for (const x of [o, t]) { x.n += today.length; x.sec += today.reduce((a, r) => a + Math.min(60, (+r.time || 0) / 1000), 0); if (isNew) x.nw++; else x.rv++; } // Anki caps an answer at 60 s by default
+        if (isNew && inf.word) words.add(inf.word);
       }
     }
-    for (const o of Object.values(out)) o.sec = Math.round(o.sec);
-    decksAt = Date.now(); decksCache = out;
-    return out;
+    for (const x of [...Object.values(decks), ...Object.values(types)]) x.sec = Math.round(x.sec);
+    decksAt = Date.now(); decksCache = { decks, types, newWords: words.size };
+    return decksCache;
   }
   async function refreshOthers() {
     try {
       if (typeof Anki !== 'undefined') {
         const reviews = await Anki.invoke('getNumCardsReviewedToday');
         const fresh = await Anki.invoke('findCards', { query: 'introduced:1' });
-        let decks = null; try { decks = await ankiDecks(); } catch {}
+        let by = null; try { by = await ankiDecks(); } catch {}
         const d = ((await chrome.storage.local.get('track')).track || {})[day()] || {};
-        const a = d.anki || {}, nu = { reviews: +reviews || 0, newCards: (fresh || []).length, decks: decks || a.decks || {} };
+        const a = d.anki || {}, nu = { reviews: +reviews || 0, newCards: (fresh || []).length, decks: by ? by.decks : a.decks || {} };
+        if (by) { nu.types = by.types; nu.newWords = by.newWords; } else if (a.types) { nu.types = a.types; nu.newWords = a.newWords; }
         nu.sec = Object.values(nu.decks).reduce((x, o) => x + o.sec, 0);
         if (JSON.stringify(a) !== JSON.stringify(nu)) await set('anki', nu);
       }
