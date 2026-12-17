@@ -435,6 +435,7 @@
     const v = Y.video; if (!v) return;
     if (drag.on && drag.moved) return; // you're dragging the line: it follows the mouse
     placePanels();
+    if (typeof Card !== 'undefined' && Card && Card.open && !bdEl.hidden) Card.place(); // the breakdown opened / grew under an open card: the card moves off it
     // the part of the picture we can use: left of the transcript when it sits over the video
     const lk = look(), r0 = picRect(v), size = Math.max(16, Math.min(46, r0.height * 0.052)) * (lk.size / 100);
     const r = txIn ? { ...r0, width: Math.max(160, txIn - 10 - r0.left), right: txIn - 10 } : r0;
@@ -665,7 +666,7 @@
     onMarked: async () => { const i = Y.cur; if (i >= 0) { await statusesFor(i); render(); } },
     // "Breakdown" on the card: the line the word is in (his ask, 1.20.1)
     breakdown: () => { const h = hover; const i = h && h.i >= 0 ? h.i : Y.cur >= 0 ? Y.cur : bdFor; Card.hide(); pinned = false; if (i >= 0) showBd(i, h && h.w); },
-    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'),
+    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'), keys: () => S && S.keys,
     avoid: () => { // the Japanese and the English line, and the breakdown while it's open (the card never covers it)
       const rs = [lineEl, enEl, bdEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
       const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));

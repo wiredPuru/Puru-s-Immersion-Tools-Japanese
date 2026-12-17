@@ -200,6 +200,12 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   for (let i = 0; i < 20 && !anki.deleted; i++) await sleep(200);
   await sleep(300); rmb = await rmq();
   ok(anki.deleted === 1 && anki.notes.filter(n => !n.deleted).length === notesLeft - 1 && /Deleted 1 card.*1 left/.test(rmb && rmb.text), 'Delete: only that deck\'s card is gone from Anki, the other stays', JSON.stringify({ deleted: anki.deleted, rmb }));
+  // 1.20.9 (his ask): Shift+O does the same while the pop-up is open
+  const nb0 = anki.browse.length; await sleep(400); await yt.keyboard.press('Shift+O');
+  for (let i = 0; i < 20 && anki.browse.length < nb0 + 1; i++) await sleep(200);
+  ok(anki.browse.length === nb0 + 1 && /何/.test(anki.browse[nb0]), 'Shift+O on the open pop-up opens Anki too', anki.browse.join(' | '));
+  const otitle = await yt.evaluate(() => document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .open-anki').title);
+  ok(/\(Shift\+O\)/.test(otitle), 'the button says its key', otitle);
   // B on the hovered word: Kotoba Mine's breakdown of the line, the word's chunk marked, the video waits
   const deepForCard = deepAsked.length; deepAsked.length = 0; // (the card above asked for its grammar itself)
   await yt.mouse.move(box.x - 2, box.y); await yt.mouse.move(box.x, box.y); await sleep(300);
@@ -743,6 +749,16 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.menu [data-key="ytX"] button')].find(b => b.textContent === 'Reset').click()); await sleep(300);
   ok(await mgSW.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings || {}).ytX) === 50, 'Position › Reset: back to the middle');
   await yt.keyboard.press('Escape'); await sleep(200);
+  // 1.20.9 (his ask): the card is open FIRST, then the breakdown opens (Shift+B): the card moves off it, never covers it
+  await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.pause(); }); await sleep(700);
+  { const w0 = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot; const s = [...r.querySelectorAll('.line .w.content')].find(x => /何/.test(x.textContent)); const b = s.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    await yt.mouse.move(w0.x, w0.y + 25); await yt.mouse.move(w0.x, w0.y, { steps: 3 }); await sleep(900);
+    await yt.keyboard.press('Shift+B'); await sleep(2500);
+    const cb0 = await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, c = r.querySelector('.card'), b = r.querySelector('.bd'); if (!c || c.hidden || b.hidden) return { card: !!(c && !c.hidden), bd: !b.hidden }; const x = c.getBoundingClientRect(), y = b.getBoundingClientRect(); return { over: !(x.right <= y.left || x.left >= y.right || x.bottom <= y.top || x.top >= y.bottom), on: x.top >= 0 && x.bottom <= innerHeight, c: x.toJSON(), b: y.toJSON() }; });
+    ok(cb0 && (cb0.over === false || cb0.card === false), 'card open, then the breakdown opens: the card is never over it', JSON.stringify(cb0));
+    await yt.screenshot({ path: T + 'shot_yt_card_then_bd.png' });
+    await yt.mouse.move(5, 5); await yt.keyboard.press('Escape'); await sleep(300); await yt.keyboard.press('Escape'); await sleep(300);
+    await yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, b = r.querySelector('.bd'); if (b && !b.hidden) b.querySelector('.x').click(); });  await sleep(300); }
   // breakdown open + hover a word on the line: the card never covers the breakdown; drag the breakdown; a click outside closes it
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 1.5; v.pause(); }); await sleep(700);
   await yt.mouse.move(5, 5); await yt.keyboard.press('Shift+B'); await sleep(1500);

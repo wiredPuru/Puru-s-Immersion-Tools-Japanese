@@ -192,7 +192,7 @@
     },
     anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
     breakdown: () => { Card.hide(); pinned = false; showBd(); },
-    breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'),
+    breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'), keys: () => S && S.keys,
   });
   function avoidBox() { // the text box (a big box: just the row of the word) and the strip
       let r = boxRect(); if (!r) return null;

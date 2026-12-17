@@ -20,6 +20,12 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Pop-up never over the breakdown, Shift+O opens Anki, 1.20.9 (his asks, 2026-12-16)
+
+- When the breakdown opens (or grows) while the dictionary pop-up is open, the pop-up moves off it. A tall pop-up with no room around the line and the breakdown gets shorter (it scrolls) in the bigger free space above or below, instead of covering the breakdown.
+- Shift+O (keys openAnki / vnOpenAnki, changeable in the popup's HOTKEYS) = "Open in Anki ↗" while the pop-up is open and Anki has the word. The button shows its key.
+- Test: youtube.js.
+
 ## Cards like Kotoba Mine's, grammar explained, the right picture, 1.20.8 (his asks, 2026-12-16)
 
 - Cards now get Kotoba Mine's AI word note like the player's cards: what the word means in this line and how it's used (AIExplanation), the English of the Japanese definition, and the hint from that meaning (Kotoba Mine 0.45.5 `km-add-card`, setting aiOnCards).

@@ -359,7 +359,7 @@
     onMarked: () => refreshStatuses(),
     anki: (w, cur) => addCard(hover, cur),
     breakdown: () => webBd(hover),
-    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'),
+    breakdownKey: () => KMKeys.short(S.keys, 'ytBd'), keys: () => S && S.keys,
     avoid: () => (bdp.hidden ? null : bdp.getBoundingClientRect()), // never over the open breakdown
   });
 

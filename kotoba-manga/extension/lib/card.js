@@ -34,6 +34,15 @@ const KMCard = {
       o.layer.appendChild(box);
       box.addEventListener('mouseenter', () => { hovered = true; clearTimeout(outTimer); if (o.onEnter) o.onEnter(); });
       box.addEventListener('mouseleave', () => { hovered = false; if (!sticky && !inModal) hideLater(); if (o.onLeave) o.onLeave(); });
+      // 1.20.9 (his ask): Shift+O (keys openAnki / vnOpenAnki) = "Open in Anki ↗" while the pop-up is open and Anki has the word
+      (box.ownerDocument.defaultView || window).addEventListener('keydown', e => {
+        if (!box || box.hidden || e.repeat || typeof KMKeys === 'undefined') return;
+        const t = e.composedPath()[0] || e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        const keys = o.keys ? o.keys() : null;
+        if (!KMKeys.match(e, keys, 'openAnki') && !KMKeys.match(e, keys, 'vnOpenAnki')) return;
+        const b = box.querySelector('.open-anki'); if (!b || b.disabled) return;
+        e.preventDefault(); e.stopImmediatePropagation(); b.click();
+      }, true);
     }
     function hideLater(ms = 350) { clearTimeout(outTimer); outTimer = setTimeout(() => hide(), ms); }
     function cancelHide() { clearTimeout(outTimer); }
@@ -191,7 +200,8 @@ const KMCard = {
       if (my !== seq || !r || r.error || r.off || !(r.mine || r.other)) return;
       let b = acts.querySelector('.open-anki');
       if (!b) { b = el('button', 'btn ghost open-anki', 'Open in Anki ↗'); acts.appendChild(b); }
-      b.title = `Show ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' and ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''} for ${word} in Anki's browser`;
+      const ok = typeof KMKeys !== 'undefined' ? KMKeys.short(o.keys ? o.keys() : null, 'openAnki') : '';
+      b.title = `Show ${r.mine ? `${r.mine} Kotoba Mine card${r.mine > 1 ? 's' : ''}` : ''}${r.mine && r.other ? ' and ' : ''}${r.other ? `${r.other} other note${r.other > 1 ? 's' : ''}` : ''} for ${word} in Anki's browser` + (ok ? ` (${ok})` : '');
       b.onclick = async e => { e.stopPropagation(); b.disabled = true; const x = await o.send({ type: 'mm-anki-open', word }); b.disabled = false; b.textContent = x.error ? x.error : 'Open in Anki ↗'; b.classList.toggle('err', !!x.error); place(); };
       // Remove from Anki (his ask, 1.20.1): Kotoba Mine's cards for this word, pick the decks, delete
       if (r.mine && !acts.querySelector('.rm-anki')) {
@@ -250,7 +260,8 @@ const KMCard = {
       if (!curEl.isConnected && !inModal) { hide(); return; } // in a slot the card stays when its word is redrawn
       if (inModal) { box.style.left = box.style.top = ''; if (o.placeSlot) o.placeSlot(); return; }
       const view = box.ownerDocument.defaultView || window; // the card can live in a floating window
-      const r = curEl.getBoundingClientRect(); const bw = box.offsetWidth, bh = box.offsetHeight;
+      box.style.maxHeight = '';
+      const r = curEl.getBoundingClientRect(); const bw = box.offsetWidth; let bh = box.offsetHeight;
       const left = Math.min(Math.max(6, r.left + r.width / 2 - bw / 2), view.innerWidth - bw - 6);
       const av = o.avoid && o.avoid(), a = av ? { top: Math.min(r.top, av.top), bottom: Math.max(r.bottom, av.top + av.height), left: Math.min(r.left, av.left), right: Math.max(r.right, av.left + av.width) } : r;
       let top = a.bottom + 8, x = left;
@@ -260,7 +271,11 @@ const KMCard = {
           const t = Math.min(Math.max(6, r.top + r.height / 2 - bh / 2), view.innerHeight - bh - 6);
           if (a.right + 8 + bw <= view.innerWidth - 6) { x = a.right + 8; top = t; }
           else if (a.left - 8 - bw >= 6) { x = a.left - 8 - bw; top = t; }
-          else top = Math.min(top, view.innerHeight - bh - 6); // nowhere free: at least fully on screen
+          else { // nowhere it fits whole (1.20.9, his ask: never over the breakdown): the bigger free space above or below, the card scrolls
+            const up = a.top - 14, down = view.innerHeight - a.bottom - 14;
+            if (Math.max(up, down) >= 140) { bh = Math.max(up, down); box.style.maxHeight = bh + 'px'; top = down >= up ? a.bottom + 8 : a.top - bh - 8; }
+            else top = Math.min(top, view.innerHeight - bh - 6); // really no room: at least fully on screen
+          }
         } else top = Math.min(top, view.innerHeight - bh - 6);
       }
       box.style.left = x + 'px'; box.style.top = Math.max(6, top) + 'px';

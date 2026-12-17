@@ -786,7 +786,7 @@ const Card = KMCard.create({
   placeSlot: () => {},
   anki: (w, cur) => addToAnki(w, cur),
   breakdown: () => { Card.hide(); if (W.view) renderBreakdown(); },
-  breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'),
+  breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'), keys: () => S && S.keys,
 });
 function addToAnki(w, cur) { const L = Card.line || W.view; return addCard({ kind: 'word', w, cur, wi: L && L.words ? L.words.indexOf(w) : -1 }, L); }
 // every card carries the sentence's AI breakdown (his rule); without one (AI not connected, error, only Google) ask first
