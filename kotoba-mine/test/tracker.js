@@ -123,6 +123,18 @@ const overlaps = pg => pg.evaluate(() => {
   check('Anki per deck: new cards (first answered today) and reviews', dayAnki.decks.Mining && dayAnki.decks.Mining.nw === 1 && dayAnki.decks.Mining.rv === 2 && dayAnki.decks['Clips::K-On Ep 01'].nw === 1 && dayAnki.newWords === 2 && dayAnki.types && dayAnki.types.X && dayAnki.types.X.nw === 2, JSON.stringify(dayAnki));
   const akTxt = await comp.textContent('#deckCard');
   check('Anki today: new words, new cards, reviews, and per deck New / Reviews / Time with a total', !(await comp.evaluate(() => document.getElementById('deckCard').hidden)) && /Anki today/.test(akTxt) && /new words/.test(akTxt) && /reviews/.test(akTxt) && /DeckNewReviewsTime/.test(akTxt) && /K-On Ep 01/.test(akTxt) && /All/.test(akTxt), akTxt);
+  { // his ask: hover "New words" → new cards and reviews by deck; "By deck ↓" jumps to the Anki card
+    const tile = comp.locator('#tiles .tile[data-pop]').filter({ hasText: 'New words' });
+    await tile.locator('span').first().hover(); await comp.waitForTimeout(200);
+    const pop = await comp.evaluate(() => { const p = document.getElementById('deckPop'); return p.hidden ? '' : p.textContent; });
+    check('hover New words: pop-up with new cards and reviews per deck + total', /by deck/.test(pop) && /DeckNewReviews/.test(pop) && /K-On Ep 01/.test(pop) && /All/.test(pop), pop);
+    await comp.screenshot({ path: shots + 'comp_deckpop.png' });
+    await comp.mouse.move(5, 5); await comp.waitForTimeout(150);
+    check('pop-up hides when the mouse leaves', await comp.evaluate(() => document.getElementById('deckPop').hidden));
+    await tile.locator('.tlink').click(); await comp.waitForTimeout(900);
+    check('By deck ↓ scrolls to the Anki card', await comp.evaluate(() => { const r = document.getElementById('deckCard').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; }));
+    await comp.evaluate(() => scrollTo(0, 0));
+  }
   check('Anki time shown apart from the immersion goal', /in Anki/.test(await comp.textContent('#tSplit')), await comp.textContent('#tSplit'));
   check('summary has the Anki time', sm.ankiMin >= 0 && Array.isArray(sm.decks) && sm.decks.length === 2, JSON.stringify(sm.decks));
   let ov = await overlaps(comp); check('desktop tracker: nothing overlaps', !ov.length, ov.join(' · '));
