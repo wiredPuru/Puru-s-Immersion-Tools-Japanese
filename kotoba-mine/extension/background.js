@@ -5,7 +5,8 @@ try { importScripts('lib/lame.js', 'js/audio.js', 'lib/jszip.min.js', 'js/subsea
 try { Tracker.startBackground(); } catch (e) { console.warn('tracker off', e); }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== 'km-track-push' || sender.id !== chrome.runtime.id) return false;
-  Tracker.refreshOthers().then(() => Tracker.push(true)).then(reply, e => reply({ ok: false, why: e.message }));
+  // force (the companion's "Get from Anki" button): ask Anki again now, not the 5-minute cache
+  Tracker.refreshOthers(!!msg.force).then(o => Tracker.push(true).then(r => ({ ...r, anki: o && o.anki }))).then(reply, e => reply({ ok: false, why: e.message }));
   return true;
 });
 

@@ -2,6 +2,13 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.3: Update the tracker page on demand
+
+A claude.ai page can't reach Anki on your computer; Kotoba Mine can, so it collects the numbers and hands them to the companion page. Two buttons now make that happen right away instead of waiting:
+
+- **↻ Get from Anki** on the companion's tracker tab (above the number tiles). Kotoba Mine asks Anki again (not its 5-minute copy) and sends the day to the page; the line beside it says when it last arrived. In the Claude app (no Kotoba Mine there) it says to open the page in Helium.
+- **↻ Update tracker** in Kotoba Mine's tracker panel (top bar), next to Open tracker ↗.
+
 ## 0.49.2: Anki per-deck numbers actually arrive
 
 The tracker never got per-deck Anki numbers on a real Anki (the deck list was empty every day, so the "By deck" button and the Anki-by-deck card stayed hidden). Cause: card ids were sent to AnkiConnect's `getReviewsOfCards` as strings, and real AnkiConnect then answers with empty review lists and no error. They are sent as numbers now. The test mock now behaves like the real one, so this can't come back unnoticed. Reload Kotoba Mine; per-deck numbers fill in within 5 minutes while Anki is open.

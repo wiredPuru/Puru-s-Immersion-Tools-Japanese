@@ -5964,7 +5964,7 @@ function renderTrackPanel(x) {
       <select id="tkType" aria-label="Type">${Object.entries(TRACK_TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
     <div class="tk-log"><input id="tkNote" placeholder="Note (optional)" maxlength="80"><button type="button" class="btn small" data-tk="log">Log</button></div>
     <div class="tk-nums"><span><b>${num(km.words)}</b> words read</span><span><b>${num(km.lookups)}</b> looked up</span><span><b>${num(km.cards)}</b> cards</span>${x.t.anki ? `<span><b>${num(x.t.anki.reviews)}</b> Anki reviews</span>` : ''}${x.t.yt && (x.t.yt.activeSec || x.t.yt.passiveSec) ? `<span><b>${fmtMin(((x.t.yt.activeSec || 0) + (x.t.yt.passiveSec || 0)) / 60)}</b> on YouTube</span>` : ''}</div>
-    <div class="tk-row"><button type="button" class="btn small ghost" data-tk="open">Open tracker ↗</button><span class="hint tk-st" id="tkSt"></span></div>`;
+    <div class="tk-row"><button type="button" class="btn small ghost" data-tk="open">Open tracker ↗</button><button type="button" class="btn small ghost" data-tk="update" title="Ask Anki for today's numbers now and send everything to the tracker page">↻ Update tracker</button><span class="hint tk-st" id="tkSt">${tkStMsg}</span></div>`;
   if (keep) { $('#tkMin').value = keep.min; $('#tkType').value = keep.type; $('#tkNote').value = keep.note; if (keep.focus && $('#' + keep.focus)) $('#' + keep.focus).focus(); }
 }
 async function trackFreeToggle() {
@@ -5973,7 +5973,9 @@ async function trackFreeToggle() {
   renderTrackChip();
 }
 chrome.storage.local.get('trackFree').then(st => { if (st.trackFree) { S.trk.free = st.trackFree; S.trk.free.start = Date.now(); renderTrackChip(); } }); // after a reload: keep going from now
-function trackPush() { try { chrome.runtime.sendMessage({ type: 'km-track-push' }, r => { void chrome.runtime.lastError; const el = $('#tkSt'); if (el) el.textContent = r && r.ok ? '✓ Sent to the tracker' : r && r.why === 'companion tab not open' ? 'Open the companion to send' : ''; }); } catch {} }
+let tkStMsg = ''; // status line of the tracker panel: kept when the panel re-renders (counts change while it waits for Anki)
+function setTkSt(m) { tkStMsg = m; const el = $('#tkSt'); if (el) el.textContent = m; }
+function trackPush(force) { try { chrome.runtime.sendMessage({ type: 'km-track-push', force: !!force }, r => { void chrome.runtime.lastError; setTkSt(r && r.ok ? '✓ Sent to the tracker' : r && r.why === 'companion tab not open' ? 'Open the companion to send' : ''); }); } catch {} }
 $('#trackChip').onclick = e => { e.stopPropagation(); const p = $('#trackPanel'); p.hidden = !p.hidden; if (!p.hidden) { trackSave(true); renderTrackChip(); trackPush(); } };
 $('#trackPanel').addEventListener('click', async e => {
   const b = e.target.closest('[data-tk]'); if (!b) return;
@@ -5985,6 +5987,14 @@ $('#trackPanel').addEventListener('click', async e => {
     await Tracker.logTime(min, $('#tkType').value, $('#tkNote').value.trim());
     $('#tkNote').value = ''; toast(`Logged ${fmtMin(min)} of ${TRACK_TYPES[$('#tkType').value].toLowerCase()}`, 'ok', 2500);
     await renderTrackChip(); trackPush();
+  }
+  else if (a === 'update') { // his ask: update the tracker page now (Anki asked again, not the 5-minute cache)
+    setTkSt('Getting numbers from Anki…'); trackSave(true);
+    chrome.runtime.sendMessage({ type: 'km-track-push', force: true }, r => {
+      void chrome.runtime.lastError;
+      setTkSt(!r || !r.ok ? (r && r.why === 'companion tab not open' ? 'Open the tracker first (Open tracker ↗), then update' : 'Not sent: ' + ((r && r.why) || 'no answer'))
+        : r.anki === true ? '✓ Tracker updated from Anki' : '✓ Sent, but Anki didn\'t answer (is it open?)');
+    });
   }
   else if (a === 'open') {
     if (!S.settings.companionUrl) { toast('The tracker lives in the Claude companion page: set it up in Settings → AI', 'err', 5000); return; }

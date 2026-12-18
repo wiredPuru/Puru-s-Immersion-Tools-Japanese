@@ -135,6 +135,25 @@ const overlaps = pg => pg.evaluate(() => {
     check('By deck ↓ scrolls to the Anki card', await comp.evaluate(() => { const r = document.getElementById('deckCard').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; }));
     await comp.evaluate(() => scrollTo(0, 0));
   }
+  { // his ask: a button to update the page now: on the page (↻ Get from Anki) and in Kotoba Mine's tracker panel
+    await comp.click('#pullBtn');
+    await comp.waitForFunction(() => /Updated from Anki|didn't|couldn't|isn't|took/.test(document.getElementById('pullSt').textContent), null, { timeout: 30000 }).catch(() => {});
+    const st = await comp.textContent('#pullSt');
+    check('page ↻ Get from Anki: Kotoba Mine fetches from Anki and the page says so', /✓ Updated from Anki at/.test(st), st);
+    await comp.screenshot({ path: shots + 'comp_pull.png', clip: await comp.evaluate(() => { const r = document.querySelector('.pullRow').getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top + scrollY - 20), width: innerWidth, height: 420 }; }) });
+    if (await page.evaluate(() => $('#trackPanel').hidden)) await page.click('#trackChip');
+    await page.click('#trackPanel [data-tk=update]');
+    await page.waitForFunction(() => /✓|Not sent|Open the tracker/.test(($('#tkSt') || {}).textContent || ''), null, { timeout: 30000 }).catch(() => {});
+    const kst = await page.evaluate(() => $('#tkSt').textContent);
+    check('Kotoba Mine ↻ Update tracker: updated from Anki', /✓ Tracker updated from Anki/.test(kst), kst);
+    await page.screenshot({ path: shots + 'km_update.png' });
+    const bare = await require('playwright').chromium.launch({ executablePath: require('./pw').executablePath }); const bp = await bare.newPage();
+    await bp.goto('http://127.0.0.1:8766/companion.html'); await bp.waitForTimeout(400); await bp.click('#pullBtn'); await bp.waitForTimeout(1900);
+    const bst = await bp.textContent('#pullSt');
+    check('page without Kotoba Mine (Claude app): says to open it in Helium', /Open this page in Helium/.test(bst), bst);
+    check('button usable again after that', !(await bp.evaluate(() => document.getElementById('pullBtn').disabled)));
+    await bare.close();
+  }
   check('Anki time shown apart from the immersion goal', /in Anki/.test(await comp.textContent('#tSplit')), await comp.textContent('#tSplit'));
   check('summary has the Anki time', sm.ankiMin >= 0 && Array.isArray(sm.decks) && sm.decks.length === 2, JSON.stringify(sm.decks));
   let ov = await overlaps(comp); check('desktop tracker: nothing overlaps', !ov.length, ov.join(' · '));
