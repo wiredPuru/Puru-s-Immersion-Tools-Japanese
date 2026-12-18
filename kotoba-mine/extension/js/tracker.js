@@ -78,7 +78,7 @@ const Tracker = (() => {
     }
     const decks = {}, types = {}, words = new Set();
     for (let i = 0; i < cards.length; i += 200) {
-      const revs = (await Anki.invoke('getReviewsOfCards', { cards: cards.slice(i, i + 200).map(String) })) || {};
+      const revs = (await Anki.invoke('getReviewsOfCards', { cards: cards.slice(i, i + 200).map(Number) })) || {}; // ids as NUMBERS: real AnkiConnect silently returns empty lists for string ids
       for (const [cid, list] of Object.entries(revs)) {
         const today = (list || []).filter(r => r.id >= start); if (!today.length) continue;
         const isNew = (list || []).every(r => r.id >= start), inf = infoOf.get(+cid) || { deck: '?', type: '?', word: '' };

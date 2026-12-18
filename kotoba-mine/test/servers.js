@@ -13,7 +13,7 @@ http.createServer((req, res) => {
     const p = j.params || {};
     if (j.action === 'modelNames') result = ['Basic'];
     else if (j.action === 'getNumCardsReviewedToday') result = 42;
-    else if (j.action === 'getReviewsOfCards') { const now = Date.now(); result = Object.fromEntries(p.cards.map(c => [c, [{ id: now - 600000, time: +c === 5003 ? 45000 : 6000, ease: 3, type: 1 }].concat(+c === 5002 || +c === 5003 ? [] : [{ id: now - 86400000 * 3, time: 9000, ease: 3, type: 1 }])])); } // 5002 + 5003: first answered today = new
+    else if (j.action === 'getReviewsOfCards') { const now = Date.now(); result = Object.fromEntries(p.cards.map(c => [String(c), typeof c === 'string' ? [] : [{ id: now - 600000, time: +c === 5003 ? 45000 : 6000, ease: 3, type: 1 }].concat(+c === 5002 || +c === 5003 ? [] : [{ id: now - 86400000 * 3, time: 9000, ease: 3, type: 1 }])])); } // like real AnkiConnect: string ids get empty lists, no error // 5002 + 5003: first answered today = new
     else if (j.action === 'deckNames') result = ['Default'];
     else if (j.action === 'findNotes' && /"deck:/.test(p.query)) { const d = p.query.match(/"deck:(.*)"$/)[1].replace(/\\(.)/g, '$1'); result = notes.map((n, k) => n.deckName === d || n.deckName.startsWith(d + '::') ? 1235 + k : -1).filter(x => x > 0); }
     // 0.45.2 rmanki.js: notes tagged rmtest are found by Word with real ids, have cards with decks, and can be deleted

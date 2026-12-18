@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.2: Anki per-deck numbers actually arrive
+
+The tracker never got per-deck Anki numbers on a real Anki (the deck list was empty every day, so the "By deck" button and the Anki-by-deck card stayed hidden). Cause: card ids were sent to AnkiConnect's `getReviewsOfCards` as strings, and real AnkiConnect then answers with empty review lists and no error. They are sent as numbers now. The test mock now behaves like the real one, so this can't come back unnoticed. Reload Kotoba Mine; per-deck numbers fill in within 5 minutes while Anki is open.
+
 ## 0.49.1: Anki numbers by deck on the tracker page
 
 On the companion's tracker tab, hover (or tap, or tab to) the **New words** or **Anki reviews** tile, or a number in "Anki today", to see a small table of new cards and reviews per deck, with a total. A **By deck ↓** button on those tiles scrolls to the full Anki card. If Anki's own "new today" count differs from the deck total (Anki's day vs the 4 AM day), the pop-up says so.
