@@ -4,7 +4,7 @@
 //  - translates (built-in Chrome translation runs in the page; DeepL, Google and Kotoba Mine AI here)
 //  - talks to Kotoba Mine for the dictionary, pitch, audio, known words and breakdowns
 'use strict';
-importScripts('lib/breakdown.js', 'lib/hotkeys.js', 'lib/noise.js');
+importScripts('lib/curedolly.js', 'lib/breakdown.js', 'lib/hotkeys.js', 'lib/noise.js');
 
 const DEFAULTS = {
   translator: 'auto', deeplKey: '', quality: 'fast', modalFuri: 'on',

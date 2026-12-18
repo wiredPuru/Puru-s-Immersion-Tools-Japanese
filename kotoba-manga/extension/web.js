@@ -66,7 +66,7 @@
     .bdp table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bdp td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
     .bdp td.c { font-size: 17px; white-space: nowrap; font-weight: 600; } .bdp td.n { color: #a9abb6; font-size: 12.5px; } .bdp tr.hit td { background: rgba(106,168,255,.13); }
     .bdp .hint { color: #8b8d99; } .bdp .err { color: #ff8a8a; }
-    .bdp tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; opacity: .85; }
+    .bdp tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; opacity: .85; } .bd-form-cd, .cd-link { font-size: 12px; opacity: .8; margin: 4px 0 2px; } .bd-form-cd a, .cd-link a { color: inherit; text-decoration: underline; }
     .gram-all { margin: 4px 0 6px; padding: 3px 10px; border-radius: 6px; border: 1px solid #3a3c48; background: #23242c; color: #7cc4ff; font: 600 12px system-ui, sans-serif; cursor: pointer; } .gram-all:hover { background: #2c2e38; }
     .hint.busy::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kwspin .8s linear infinite; }
     @keyframes kwspin { to { transform: rotate(360deg); } }`;

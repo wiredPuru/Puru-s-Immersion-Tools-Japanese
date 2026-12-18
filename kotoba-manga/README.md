@@ -20,6 +20,11 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Cure Dolly grammar style, 1.25.0 (with Kotoba Mine 0.49)
+
+- Every AI breakdown, Parts & pattern, and grammar card explains grammar the way Cure Dolly's "Organic Japanese" lessons do. That means the core sentence, the zero pronoun, は as the topic flag, helper verbs instead of "conjugation", and "receptive" instead of passive. See GRAMMAR-STYLE.md.
+- Grammar rows in the Mine tab, ▸ Pattern toggles and grammar cards link the Cure Dolly lesson video for that point (📺 Lesson N).
+
 ## Better grammar cards, 1.24.1 (needs Kotoba Mine 0.48.1)
 
 - Grammar cards now carry the line's **sentence audio** (still only the sentence cloze card type, no word audio).

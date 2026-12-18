@@ -57,6 +57,7 @@ rt{font-size:.55em}
 .km-gram{background:rgba(124,196,255,.2);border-bottom:2px solid #7cc4ff;border-radius:4px;padding:0 2px}
 .card:not(.nightMode) .km-gram{background:rgba(10,102,194,.12);border-bottom-color:#0a66c2}
 .km-gram-name{font-weight:bold}.km-gram-pt{margin-bottom:4px}
+.km-form-cd,.km-cd{font-size:13px;opacity:.75;margin:4px 0}.km-form-cd a,.km-cd a{color:inherit}
 .km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}`;
 
   const FRONT = `<div class="km-pic">{{Picture}}</div>

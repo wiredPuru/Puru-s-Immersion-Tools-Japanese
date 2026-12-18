@@ -253,7 +253,7 @@
     .ask button { background: #2c2d33; color: #eee; border: 1px solid #44464f; border-radius: 7px; font: 600 12.5px system-ui, sans-serif; padding: 5px 12px; cursor: pointer; } .ask button.yes { background: #1f4e86; border-color: #3a78c2; }
     .bd .row { margin: 2px 0; } .bd .lab { display: inline-block; min-width: 16px; color: #8b8d99; font-weight: 700; margin-right: 6px; }
     .bd table { border-collapse: collapse; width: 100%; margin: 4px 0; } .bd td { padding: 3px 6px; border-top: 1px solid #2c2d35; vertical-align: top; }
-    .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
+    .bd td.c { font-size: 18px; white-space: nowrap; font-weight: 600; } .bd td.n { color: #a9abb6; font-size: 12.5px; } .bd tr.tg td { border-top: 0; padding: 0 6px 6px; } .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; } .gm .cdl { color: inherit; opacity: .8; font-size: 12px; } .bd-form-cd, .cd-link { font-size: 12px; opacity: .8; margin: 4px 0 2px; } .bd-form-cd a, .cd-link a { color: inherit; text-decoration: underline; }
     .gram-all { margin: 4px 0 6px; padding: 3px 10px; border-radius: 6px; border: 1px solid #3a3c48; background: #23242c; color: #7cc4ff; font: 600 12px system-ui, sans-serif; cursor: pointer; } .gram-all:hover { background: #2c2e38; }
     .bd tr.hit td { background: rgba(76,157,255,.14); } .bd tr.hit td.c { box-shadow: inset 3px 0 0 #4c9dff; }
     .bd .hint { color: #8b8d99; } .bd .hint.busy::before, .busy-dot::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid #6aa8ff; border-right-color: transparent; vertical-align: -1px; animation: kmgspin .8s linear infinite; } @keyframes kmgspin { to { transform: rotate(360deg); } } .bd .err { color: #ff8a8a; }
@@ -1719,7 +1719,13 @@
       tags.append(...[nm, badge(pt.level, 'lv'), hits.length > 1 ? badge('×' + hits.length, '', `In ${hits.length} lines of this video`) : null, known ? badge('Known', 'kn', 'Marked "I know this" in Kotoba Mine') : null].filter(Boolean));
       const kb = btn(known ? 'Unmark' : 'I know this', 'sb', async b => { b.disabled = true; const r2 = await send({ type: 'mm-grammar-known', id: pt.id, known: !known }); if (!r2.error) { known ? G.known.delete(pt.id) : G.known.add(pt.id); } renderMine(); }, known ? 'Not known any more' : 'Grey it out here and in Kotoba Mine');
       bs.append(kb, gCardBtn(pt, hits[0])); top.append(tags, bs);
-      r.append(top, el('div', 'gm', pt.meaning), gLine(pt, hits[0]));
+      const gm = el('div', 'gm', pt.meaning);
+      if (typeof CureDolly !== 'undefined') CureDolly.find(pt.name).slice(0, 2).forEach(l => { // 📺 the Cure Dolly lesson for it (GRAMMAR-STYLE.md)
+        const a = el('a', 'cdl', l.n ? 'Lesson ' + l.n : 'Cure Dolly video');
+        a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Cure Dolly · ' + CureDolly.label(l);
+        gm.append(el('span', 'cdl', gm.childNodes.length > 1 ? ' · ' : ' · 📺 '), a);
+      });
+      r.append(top, gm, gLine(pt, hits[0]));
       if (hits.length > 1) {
         const open = Y.gOpen.has(pt.id), more = btn(open ? '▾ Fewer lines' : `▸ ${hits.length - 1} more line${hits.length > 2 ? 's' : ''}`, 'lk', () => { open ? Y.gOpen.delete(pt.id) : Y.gOpen.add(pt.id); renderMine(); });
         r.appendChild(more);

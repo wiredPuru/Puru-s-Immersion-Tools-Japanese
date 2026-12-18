@@ -216,7 +216,8 @@ const KMExt = (() => {
     if (gram) Object.assign(fields, { // the grammar point on the back: its name and level, what it does here, 1–2 simple examples
       PitchGraph: `<span class="km-gram-name">${esc(gram.name)}</span>`, Reading: '', PitchPattern: esc(gram.level ? gram.level + ' grammar' : 'Grammar'),
       AIExplanation: `<div class="km-gram-pt"><b>${esc(gram.name)}</b>${gram.meaning ? ' — ' + esc(gram.meaning) : ''}</div>` +
-        (gram.here ? `<div>${furiText(gram.here)}</div>` : '') + (gram.note ? `<div class="km-bd-x">${furiText(gram.note)}</div>` : ''),
+        (gram.here ? `<div>${furiText(gram.here)}</div>` : '') + (gram.note ? `<div class="km-bd-x">${furiText(gram.note)}</div>` : '') +
+        (typeof CureDolly !== 'undefined' ? CureDolly.linkHTML(gram.name, 'km-cd', 2) : ''), // 📺 the Cure Dolly lesson(s) for it
       Examples: gram.examples.map(x => `<div class="km-ex km-gex"><div>${x.bits.map((b, k) => k === 1 ? `<span class="km-gram">${furiText(b)}</span>` : furiText(b)).join('')}</div><div class="km-gex-en">${esc(x.en)}</div></div>`).join(''),
     });
     // every card type you turned on, if this card has what it needs (no voice → no listening cards)
@@ -332,7 +333,7 @@ Check it and fix any mistake:
 - "here": what it does in this line, one short English sentence.
 - "note": how it's built here (e.g. 食べ + てしまう → 食べちゃった, casual), short; "" if obvious.
 - "examples": 1 or 2 NEW very simple everyday sentences (N5 words, under 15 characters each) that use this point, with "part" = the exact piece showing it and "en" = a simple English translation.
-Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":"…","examples":[{"ja":"…","part":"…","en":"…"}]}`;
+Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":"…","examples":[{"ja":"…","part":"…","en":"…"}]}${typeof CureDolly !== 'undefined' ? '\n\nHow "here" and "note" explain it:\n' + CureDolly.STYLE : ''}`;
   }
   function gramFix(msg, a) {
     const byName = new Map(Grammar.list.map(g => [g.level + ': ' + g.name, g]));

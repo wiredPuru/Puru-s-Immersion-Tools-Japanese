@@ -36,7 +36,7 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
 
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
-    return `${BREAKDOWN_RULES}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
+    return `${BREAKDOWN_RULES}${styleNote()}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
   }
 
   // Parse T:/L:/N: lines and "#1 chunk / #2 meaning / #3 note" groups.
@@ -76,20 +76,22 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
     return (m ? m[1] : src.split('\n')[0] || '').trim();
   }
   // 0.44: Parts + Pattern of one grammar chunk, asked only when you open its toggle (keeps the breakdown itself short)
+  // Cure Dolly is his grammar reference (GRAMMAR-STYLE.md): every explanation follows its way of explaining.
+  function styleNote() { return typeof CureDolly !== 'undefined' ? '\n\nHow meanings, notes and patterns explain grammar:\n' + CureDolly.STYLE : ''; }
   function deepPrompt(chunk, sentence, name) {
     return `A Japanese learner is looking at the chunk 「${chunk}」 in this sentence: ${sentence}${name ? `\nIts grammar pattern: ${name}` : ''}
 
 Reply with exactly these three lines and nothing else:
-#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name
+#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), what it is (te-form, helper verb, helper adjective…)
 #5 a word-for-word literal English of the chunk
 #6 pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one SUPER short, basic example with easy N5 words = its English
 
 Example for 話してもらえますか:
-#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
+#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor) + potential helper る (is possible) ; ます (polite) ; か (question)
 #5 can I receive the favor of you speaking?
 #6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 来てもらえますか？ = Could you come?
 
-No readings, romaji or furigana.`;
+No readings, romaji or furigana.${styleNote()}`;
   }
   function parseDeep(chunk, text) {
     const c = parseBreakdown('#1 ' + chunk + '\n' + String(text || '').replace(/^\s*#4/m, '#4 PARTS')).chunks[0] || {};

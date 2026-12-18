@@ -76,6 +76,7 @@ body.reading #pickView { position: absolute; width: 1px; height: 1px; overflow: 
 #ankiBar button { font-size: 12px; padding: 2px 8px; }
 #bd td.a { width: 28px; } #bd .mk { padding: 1px 7px; font-size: 13px; }
 .bd-form { margin: 3px 0 0; font-size: 12px; color: #c9cad3; } .bd-form summary { cursor: pointer; color: #7cc4ff; } .bd-form div { margin: 2px 0 0 12px; } .bd-form-ex { font-style: italic; }
+.bd-form-cd, .cd-link { font-size: 12px; opacity: .8; margin: 4px 0 2px; } .bd-form-cd a, .cd-link a { color: inherit; text-decoration: underline; }
 .fixbar { background: #2b2410; border: 1px solid #5a4a1c; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
 .fixrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .fixrow button { font-size: 11px; padding: 2px 8px; }
