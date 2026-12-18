@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.1: Anki numbers by deck on the tracker page
+
+On the companion's tracker tab, hover (or tap, or tab to) the **New words** or **Anki reviews** tile, or a number in "Anki today", to see a small table of new cards and reviews per deck, with a total. A **By deck ↓** button on those tiles scrolls to the full Anki card. If Anki's own "new today" count differs from the deck total (Anki's day vs the 4 AM day), the pop-up says so.
+
 ## 0.49.0: Cure Dolly grammar style
 
 AI breakdowns, Parts & pattern, card notes, grammar cards and the Level tab's Explain button all follow the Cure Dolly style (GRAMMAR-STYLE.md). The fixed form explanations (forms.js) were rewritten the same way, and "Passive" is now "Receptive (passive)". Grammar points and patterns link their Cure Dolly lesson (js/curedolly.js).
