@@ -17,6 +17,10 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.5.0: explains grammar the Cure Dolly way
+
+The tutor's breakdown explains grammar in Cure Dolly's "Organic Japanese" style (see GRAMMAR-STYLE.md), and each ▸ Pattern links its Cure Dolly lesson video.
+
 ## 0.4.0 — richer breakdown for grammar chunks
 
 - His format (agreed in the "Speed up AI breakdowns" thread, same for every Kotoba tool): short words keep the one-line row; a chunk whose grammar is the hard part (e.g. 話してもらえますか) also gets two folded sections:

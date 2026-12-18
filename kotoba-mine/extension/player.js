@@ -3355,7 +3355,7 @@ async function renderLevel() {
   const later = gs.filter(x => x.li > ti && x.hits.length).sort((a, b) => a.li - b.li || b.hits.length - a.hits.length);
   const fo = k => (S.settings.levelFold || {})[k] === false ? '' : ' open';
   const gRow = x => `<div class="gr-row" data-g="${esc(x.g.id)}"><div class="gr-top"><b>${esc(x.g.name)}</b><span class="badge n">${x.g.level}</span>${x.hits.length ? xnBadge(x.hits, null, `×${x.hits.length} here`, 'badge') : ''}<span class="mr-mean">${esc(x.g.meaning)}</span></div>
-    <div class="gr-act">${x.hits.length ? `<button class="btn small ghost" type="button" data-gex>Examples (${x.hits.length}) ▾</button>` : ''}<button class="btn small ghost" type="button" data-gai>Explain</button><button class="btn small ghost" type="button" data-gknow>I know this</button></div><div class="gr-ex" hidden></div><div class="gr-ai"></div></div>`;
+    <div class="gr-act">${x.hits.length ? `<button class="btn small ghost" type="button" data-gex>Examples (${x.hits.length}) ▾</button>` : ''}<button class="btn small ghost" type="button" data-gai>Explain</button><button class="btn small ghost" type="button" data-gknow>I know this</button></div>${CureDolly.linkHTML(x.g.name, 'cd-link', 2)}<div class="gr-ex" hidden></div><div class="gr-ai"></div></div>`;
   box.innerHTML = `<div class="lv-sec">
       <div class="lv-big">${esc(levelTxt)}</div>
       <div><b>${L.knownCount.toLocaleString()}</b> of ${esc(freqName(L.dict))}'s 30,000 most common words are known in Migaku${L.est !== L.knownCount ? ` (score ${L.est.toLocaleString()}, with learning words counted as half)` : ''}.</div>
@@ -3443,7 +3443,7 @@ $('#level').addEventListener('click', async e => {
     out.textContent = 'Asking Claude…';
     const prompt = `Explain the Japanese grammar point 「${g.name}」 (${g.meaning}, JLPT ${g.level}) for a learner around ${S.level && S.level.passed || 'N5'}. ` +
       `Plain text, English, at most 4 short lines: what it means, how to form it, one simple example sentence with its English.` +
-      (ex != null ? ` Then one line on how it is used in this line from the show: ${S.cues[ex].text}` : '') + ' No romaji, no markdown.';
+      (ex != null ? ` Then one line on how it is used in this line from the show: ${S.cues[ex].text}` : '') + ' No romaji, no markdown.\n\n' + CureDolly.STYLE;
     try { const t = await AI.ask(prompt); out.innerHTML = furiText(String(t).trim()).replace(/\n/g, '<br>'); }
     catch (err) { out.textContent = 'Could not ask Claude: ' + err.message; }
   }

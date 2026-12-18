@@ -237,7 +237,7 @@ Break the sentence into small, contiguous chunks, in order, covering the whole s
 Usually one chunk is one word with its particle. When several words work together as one phrase or set expression, keep them together as one chunk.
 'Chunk' MUST be in its original language, copied exactly from the sentence.
 'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
-'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise. When the note names a verb or adjective form, use its common English name (non-past, past, te-form, negative, passive, causative, potential, volitional, imperative, ba-conditional, tara-conditional, polite masu form, contraction).
+'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise. When the note names a verb or adjective form, use its common English name (non-past, past, te-form, negative, receptive (passive), causative, potential, volitional, imperative, ba-conditional, tara-conditional, polite masu form, contraction).
 Do NOT give parts of speech, grammar lessons, or grammar labels.
 ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... only for grammar chunks. DO NOT count higher than #4.
 
@@ -252,7 +252,7 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
 
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');
-    return `${BREAKDOWN_RULES}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
+    return `${BREAKDOWN_RULES}${styleNote()}\n\n${ctx ? 'Context, for meaning only, do not break these down:\n' + ctx + '\n\n' : ''}TARGET: ${sentence}`;
   }
 
   // The fast first step: only the translation, so it can show while the breakdown is still coming.
@@ -261,20 +261,22 @@ Apart from the chunks themselves and the pattern names in #4, ONLY output Englis
     return `Translate the Japanese TARGET line into natural English.${ctx ? ' The context is only there to get the meaning right; do not translate it.\n\n' + ctx : ''}\n\nReply with exactly one line and nothing else:\nT: the English translation\n\nTARGET: ${sentence}`;
   }
   // 0.44: Parts + Pattern of one grammar chunk, asked only when you open its toggle (keeps the breakdown itself short)
+  // Cure Dolly is his grammar reference (GRAMMAR-STYLE.md): every explanation follows its way of explaining.
+  function styleNote() { return typeof CureDolly !== 'undefined' ? '\n\nHow meanings, notes and patterns explain grammar:\n' + CureDolly.STYLE : ''; }
   function deepPrompt(chunk, sentence, name) {
     return `A Japanese learner is looking at the chunk 「${chunk}」 in this sentence: ${sentence}${name ? `\nIts grammar pattern: ${name}` : ''}
 
 Reply with exactly these three lines and nothing else:
-#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), form name
+#4 the parts, separated by " ; ", each as: piece = dictionary form (English meaning), what it is (te-form, helper verb, helper adjective…)
 #5 a word-for-word literal English of the chunk
 #6 pattern | what it does, in one short sentence | other forms and how they differ, separated by " ; " | one SUPER short, basic example with easy N5 words = its English
 
 Example for 話してもらえますか:
-#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor), potential form ; ます (polite) ; か (question)
+#4 話して = 話す (to speak), te-form ; もらえ = もらう (to receive a favor) + potential helper る (is possible) ; ます (polite) ; か (question)
 #5 can I receive the favor of you speaking?
 #6 〜てもらえますか | asks someone to do something for you, politely | politer: 〜てもらえませんか？ ; casual: 〜てもらえる？ ; softer than 〜てください, which sounds more like an instruction | 来てもらえますか？ = Could you come?
 
-No readings, romaji or furigana.`;
+No readings, romaji or furigana.${styleNote()}`;
   }
   function parseDeep(chunk, text) {
     const c = parseBreakdown('#1 ' + chunk + '\n' + String(text || '').replace(/^\s*#4/m, '#4 PARTS')).chunks[0] || {};
@@ -342,8 +344,8 @@ Return a JSON object:
   "definition_en": "${jaDef ? 'a faithful English translation of the Japanese definition above, keeping its sense numbering' : 'an English definition of the word'}",
   "meaning_here": "what the word means in this sentence, in a few English words",
   "sentence_en": "natural English translation of the sentence",
-  "note": "one sentence on how the word is used or conjugated here"
-}`;
+  "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)"
+}${styleNote()}`;
   }
 
   function translateDefPrompt(word, jaDef) {

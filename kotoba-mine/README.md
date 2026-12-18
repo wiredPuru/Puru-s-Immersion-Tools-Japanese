@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.0: Cure Dolly grammar style
+
+AI breakdowns, Parts & pattern, card notes, grammar cards and the Level tab's Explain button all follow the Cure Dolly style (GRAMMAR-STYLE.md). The fixed form explanations (forms.js) were rewritten the same way, and "Passive" is now "Receptive (passive)". Grammar points and patterns link their Cure Dolly lesson (js/curedolly.js).
+
 ## 0.48.1: better grammar cards from Kotoba Web
 
 `km-add-card` kind `grammar`: the AI checks the point and the hidden part (`gramCardPrompt` / `gramFix`), the part is wrapped in `.km-gram` (highlighted on the back), AIExplanation gets the point + what it does here, Examples gets 1–2 simple sentences with furigana and English, and the sentence audio is kept. The card back hides 【reading】 when a card has no reading.
