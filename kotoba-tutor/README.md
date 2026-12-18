@@ -17,6 +17,10 @@ This folder is the master copy of the page (`index.html`). After changing it, re
 - ⚙: mic key, furigana on / hover / off, Claude voice or the computer's Japanese voice, speed, read aloud by itself, send when the mic stops.
 - The dot by the title: green = Claude connected; hover for mic / voice status.
 
+## 0.5.1: notes say what the main word is
+
+A breakdown chunk that is a word plus grammar now has a note that starts with the main word and its meaning (切る = to cut; スタートを切る = to make a start), then what the grammar adds.
+
 ## 0.5.0: explains grammar the Cure Dolly way
 
 The tutor's breakdown explains grammar in Cure Dolly's "Organic Japanese" style (see GRAMMAR-STYLE.md), and each ▸ Pattern links its Cure Dolly lesson video.
