@@ -27,6 +27,20 @@
     });
   }
 
+  // The companion's "Get from Anki" button: the page asks, Kotoba Mine fetches from Anki and sends the day back.
+  // 'pulling' answers at once so the page knows Kotoba Mine is here; 'pulled' comes when it is done.
+  window.addEventListener('message', e => {
+    if (e.source !== window || !e.data || e.data.km !== 'pull' || !isCompanion()) return;
+    const id = e.data.id;
+    window.postMessage({ km: 'pulling', id }, '*');
+    try {
+      chrome.runtime.sendMessage({ type: 'km-track-push', force: true }, r => {
+        const err = chrome.runtime.lastError;
+        window.postMessage({ km: 'pulled', id, ok: !err && !!(r && r.ok), why: err ? err.message : r && r.why, anki: r && r.anki }, '*');
+      });
+    } catch (err) { window.postMessage({ km: 'pulled', id, ok: false, why: 'Reload this page: Kotoba Mine was updated.' }, '*'); }
+  });
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai' && msg.type !== 'km-track')) return false;
     if (!isCompanion()) return false; // let the frame that is the companion answer

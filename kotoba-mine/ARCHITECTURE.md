@@ -11,7 +11,7 @@ Feature history (what each version added and why) is in README.md. UI rules are 
 | `extension/player.js` | All app logic (~5,900 lines, plain script, everything global). Sections start with `// ---------- name ----------`; `grep -n "^// ----------" player.js` gives the table of contents. |
 | `extension/player.css` | All styles. |
 | `extension/background.js` | Service worker: toolbar button, omnibox `jimaku`, Migaku capture (webRequest), and `importScripts` of the js/ modules for the Kotoba Everywhere / Manga link (incl. anki.js + forms.js for `km-add-card`). Keep `js/external.js` imported. |
-| `extension/bridge.js` | Content script on every page, active only on the Claude companion artifact (`<meta name="kotoba-mine-companion">`); relays AI requests via `postMessage`. |
+| `extension/bridge.js` | Content script on every page, active only on the Claude companion artifact (`<meta name="kotoba-mine-companion">`); relays AI requests and tracker days via `postMessage`; the page can send `{km:"pull"}` (Get from Anki) → `km-track-push` with `force` → bridge answers `pulling` then `pulled {ok, why, anki}`. |
 | `extension/migaku-sync.js`, `migaku-hook.js` | Content scripts on study.migaku.com: read Migaku's IndexedDB word list; capture its writes. |
 | `extension/data/config.json` | `defaultCompanion`: the shared companion artifact link every new install uses. |
 | `extension/js/*.js` | Modules, each an IIFE that defines one global (below). Loaded by player.html before player.js. |

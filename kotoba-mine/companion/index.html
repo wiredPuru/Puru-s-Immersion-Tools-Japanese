@@ -125,6 +125,7 @@ table.at td.z{color:var(--mute)}
 #deckPop{position:fixed;z-index:10;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.28);width:min(340px,calc(100vw - 24px));max-height:60vh;overflow:auto}
 #deckPop h3{font-size:13px;margin:0;color:var(--mute);font-weight:600}#deckPop table.at{margin-top:4px}
 [data-pop]{cursor:help}[data-pop]:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.pullRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px}.pullRow .tlink{margin-top:0}#pullSt{flex:1;min-width:180px}
 .tlink{display:inline-block;margin-top:6px;font:600 12px Inter,system-ui;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 10px;min-height:28px;cursor:pointer}
 .tlink:hover{background:var(--h0)}
 #deckCard.flash{animation:flash 1.2s ease-out}@keyframes flash{0%{box-shadow:0 0 0 3px var(--lamp)}100%{box-shadow:0 0 0 0 transparent}}
@@ -159,6 +160,7 @@ h2.t{font-size:17px;margin:0 0 10px}
       <div class="timer"><span class="clock" id="tmClock">0:00:00</span><button class="ghost" id="tmBtn">▶ Start timer</button><span class="note" id="tmNote">A stopwatch for time away from the computer: it logs itself when you stop.</span></div>
       <ul class="logs" id="logs"></ul>
     </div>
+    <div class="pullRow"><button class="tlink" id="pullBtn" type="button">↻ Get from Anki</button><span class="note" id="pullSt" role="status"></span></div>
     <div class="tiles" id="tiles"></div>
     <div class="card" id="deckCard" hidden><h2 class="t" id="ankiTitle">Anki</h2><div class="ankiSum" id="ankiSum"></div><div id="ankiTypes"></div><div id="decks"></div><p class="ankiNote" id="ankiNote"></p></div>
     <div class="card"><h2 class="t" id="wTitle">Immersion time, last 7 days</h2><svg class="chart" id="week" role="img"></svg></div>
@@ -456,6 +458,29 @@ window.Track = (() => {
   const allDays = () => Object.keys(days).sort();
 
   // ---------- from the extension (Kotoba Mine sends its counts every ~15 s while you use it) ----------
+  // A claude.ai page can't reach Anki on the computer; Kotoba Mine can. "Get from Anki" asks it (via bridge.js) to fetch now.
+  let lastFrom = 0, pulling = false;
+  const hm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  function pullNote(msg) { if (pulling && !msg) return; $('pullSt').textContent = msg || (lastFrom ? 'Last from Kotoba Mine: ' + hm(lastFrom) : ''); }
+  function pull() {
+    if (pulling) return; pulling = true;
+    const id = 'p' + Date.now(), btn = $('pullBtn'); let heard = false;
+    btn.disabled = true; pullNote('Asking Kotoba Mine…');
+    const done = msg => { pulling = false; btn.disabled = false; removeEventListener('message', on); clearTimeout(t1); clearTimeout(t2); pullNote(msg); };
+    const on = e => {
+      const d = e.data; if (e.source !== window || !d || d.id !== id) return;
+      if (d.km === 'pulling') { heard = true; pullNote('Getting numbers from Anki…'); }
+      if (d.km === 'pulled') {
+        if (!d.ok) return done(d.why === 'companion tab not open' || d.why === 'no companion' ? 'Kotoba Mine sends to a different tab. In Kotoba Mine, open the tracker in the top bar and press Open tracker ↗, then use that tab.' : 'Kotoba Mine couldn\'t send: ' + (d.why || 'no answer') + '.');
+        done(d.anki === true ? '✓ Updated from Anki at ' + hm(Date.now()) : 'Anki didn\'t answer (is it open?). Other numbers updated at ' + hm(Date.now()) + '.');
+      }
+    };
+    addEventListener('message', on);
+    const t1 = setTimeout(() => { if (!heard) done('Kotoba Mine isn\'t on this page. Open this page in Helium, where Kotoba Mine runs, then press it again.'); }, 1500);
+    const t2 = setTimeout(() => done('Kotoba Mine took too long. Is Anki busy (a sync or an open window)?'), 120000);
+    window.postMessage({ km: 'pull', id }, '*');
+  }
+
   async function fromExtension(m) {
     await Promise.race([ready, new Promise(r => setTimeout(r, 5000))]);
     if (mode === 'loading') return { ok: false, error: 'tracker not ready' };
@@ -471,7 +496,7 @@ window.Track = (() => {
         const add = list.filter(l => !ids.has(l.id)).map(l => ({ id: String(l.id), min: Math.min(1440, +l.min), type: TYPES[l.type] ? l.type : 'other', note: String(l.note || '').slice(0, 80), at: +l.at || Date.now(), from: 'Kotoba Mine' }));
         if (add.length) await writeDay(d, { logs: have.concat(add) });
       }
-      const t = dayOf();
+      const t = dayOf(); lastFrom = Date.now(); pullNote();
       return { ok: true, today: { day: t, logMin: logsOf(t).reduce((a, l) => a + (+l.min || 0), 0), goalMin: S().goalMin } };
     } catch (e) { return { ok: false, error: (e && e.message) || 'tracker save failed' }; }
   }
@@ -788,6 +813,7 @@ window.Track = (() => {
       $(id).addEventListener('click', e => { const t = popT(e); if (!t || e.target.closest('.tlink')) return; popFor === t ? hidePop() : showPop(t); });
     }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+    $('pullBtn').onclick = pull;
     addEventListener('scroll', () => { if (popFor) { if (popFor.isConnected) showPop(popFor); else hidePop(); } }, { passive: true });
     for (const id of ['week', 'heat']) { $(id).addEventListener('pointermove', show); $(id).addEventListener('pointerleave', () => tip.hidden = true); $(id).addEventListener('click', e => { const t = e.target.closest('[data-day]'); if (t) { view = t.dataset.day; render(); show(e); } }); }
     setInterval(() => { if (S().timer && S().timer.start) $('tmClock').textContent = clock((Date.now() - S().timer.start) / 1000); }, 1000);

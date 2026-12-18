@@ -91,7 +91,9 @@ const Tracker = (() => {
     decksAt = Date.now(); decksCache = { decks, types, newWords: words.size };
     return decksCache;
   }
-  async function refreshOthers() {
+  async function refreshOthers(force) {
+    let anki = null; // true: Anki answered; an error text: it didn't (shown by the companion's Get from Anki button)
+    if (force) decksCache = null;
     try {
       if (typeof Anki !== 'undefined') {
         const reviews = await Anki.invoke('getNumCardsReviewedToday');
@@ -102,11 +104,13 @@ const Tracker = (() => {
         if (by) { nu.types = by.types; nu.newWords = by.newWords; } else if (a.types) { nu.types = a.types; nu.newWords = a.newWords; }
         nu.sec = Object.values(nu.decks).reduce((x, o) => x + o.sec, 0);
         if (JSON.stringify(a) !== JSON.stringify(nu)) await set('anki', nu);
+        anki = true;
       }
-    } catch {} // Anki closed: keep what we had
+    } catch (e) { anki = (e && e.message) || 'Anki did not answer'; } // Anki closed: keep what we had
     try {
       if (typeof Migaku !== 'undefined') { await Migaku.load(); if (Migaku.has()) { const c = Migaku.combined(); await set('migakuKnown', c.known); await set('migakuLearning', c.learning); } }
     } catch {}
+    return { anki };
   }
   async function push(force) {
     await flush();
