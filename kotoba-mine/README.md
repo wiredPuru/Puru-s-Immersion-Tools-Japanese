@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.4: breakdowns say what the main word is
+
+A chunk like 切ることになった used to get a note about the grammar only ("past tense, a decided outcome") and never said what 切る means. Now, when a chunk is a verb, adjective or noun with grammar attached, its note starts with the main word and its meaning, then the grammar, and names a set phrase it makes with a nearby chunk: "切る = to cut; スタートを切る = to make a start; past of 〜ことになる". The companion page's manual box uses the same rule.
+
 ## 0.49.3: Update the tracker page on demand
 
 A claude.ai page can't reach Anki on your computer; Kotoba Mine can, so it collects the numbers and hands them to the companion page. Two buttons now make that happen right away instead of waiting:

@@ -238,6 +238,7 @@ Usually one chunk is one word with its particle. When several words work togethe
 'Chunk' MUST be in its original language, copied exactly from the sentence.
 'Meaning' MUST be in English and markedly different from the chunk (reworded, definition, synonyms).
 'Note' is optional: at most 12 English words, only if it helps (for example a conjugation or what a particle is doing). Leave #3 empty otherwise. When the note names a verb or adjective form, use its common English name (non-past, past, te-form, negative, receptive (passive), causative, potential, volitional, imperative, ba-conditional, tara-conditional, polite masu form, contraction).
+MAIN WORD (his rule): when a chunk is a verb, adjective or noun WITH grammar attached (endings, helper verbs, patterns such as 〜ことになった, 〜てしまった, 〜たい), #3 MUST start with that main word in dictionary form = its own English meaning, then what the rest adds. If it forms a set phrase with a nearby chunk, give that too. This note may be up to 20 words. Example: #1 切ることになった #2 it was decided they would make (the start) #3 切る = to cut; スタートを切る = to make a start; past of 〜ことになる
 Do NOT give parts of speech, grammar lessons, or grammar labels.
 ALWAYS count like so: #1 ... #2 ... #3 ..., then #4 ... only for grammar chunks. DO NOT count higher than #4.
 
@@ -248,7 +249,7 @@ DO NOT OUTPUT dot-points, dashes, or titles like 'Chunk:'.
 DO NOT OUTPUT readings or romaji/furigana/pronunciations anywhere except the R: line.
 DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
-Apart from the chunks themselves and the pattern names in #4, ONLY output English.`;
+Apart from the chunks themselves, the main words in #3 and the pattern names in #4, ONLY output English.`;
 
   function breakdownPrompt(sentence, before, after) {
     const ctx = [before.length ? 'Previous lines: ' + before.join(' / ') : '', after.length ? 'Following lines: ' + after.join(' / ') : ''].filter(Boolean).join('\n');

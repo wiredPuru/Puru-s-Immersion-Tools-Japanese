@@ -78,6 +78,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   const TXT = ['T: Could you speak (to me)?', 'L: speaking, can I receive?', '#1 話してもらえますか？', '#2 could you speak (to me)?', '#3 polite request: te-form + もらえますか', '#4 〜てもらえますか',
     '#1 ね', '#2 right?', '#3', 'N: Polite.', 'R: none'].join('\n');
   const bd = await v(t => AI.parseBreakdown(t), TXT);
+  check('the breakdown rules make #3 name the main word first (his ask: 切ることになった must say what 切る is)', await v(() => { const p = AI.breakdownPrompt('x', [], []); return /MAIN WORD/.test(p) && /切る = to cut; スタートを切る = to make a start/.test(p) && /the main words in #3/.test(p); }));
   check('parser: #4 is the pattern name', bd.chunks.length === 2 && bd.chunks[0].gram === '〜てもらえますか' && !bd.chunks[1].gram, JSON.stringify(bd.chunks));
   check('the breakdown rules ask only for the name', await v(() => { const p = AI.breakdownPrompt('x', [], []); return /#4 only for a chunk whose meaning depends on grammar/.test(p) && /DO NOT count higher than #4/.test(p) && !/#6/.test(p); }));
   await comp.evaluate(() => localStorage.setItem('km-test-deepms', '1200'));

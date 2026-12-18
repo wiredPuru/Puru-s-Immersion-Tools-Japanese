@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Breakdowns say what the main word is, 1.25.1 (with Kotoba Mine 0.49.4)
+
+- A chunk that is a word plus grammar (切ることになった) now gets a note that starts with the main word and its meaning (切る = to cut; スタートを切る = to make a start), then the grammar. Same rule as Kotoba Mine.
+
 ## Cure Dolly grammar style, 1.25.0 (with Kotoba Mine 0.49)
 
 - Every AI breakdown, Parts & pattern, and grammar card explains grammar the way Cure Dolly's "Organic Japanese" lessons do. That means the core sentence, the zero pronoun, は as the topic flag, helper verbs instead of "conjugation", and "receptive" instead of passive. See GRAMMAR-STYLE.md.
