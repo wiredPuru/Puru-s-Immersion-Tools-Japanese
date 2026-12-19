@@ -2,6 +2,9 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.5: Settings never slides off the screen
+If you scrolled down in Settings and the window then changed size (full screen, zoom, resizing), or you closed and reopened Settings while scrolled, it slid down by the scroll amount each time until it sat at the bottom of the screen. Its title had scrolled out of sight, so it couldn't be dragged back. Now the title, search box and tabs stay at the top while the settings scroll, so you can always grab it, and Settings always stays fully inside the window, even when dragged. Other windows keep the old rule (their title bar stays on screen), measured correctly now. Test: settingsfixed.js.
+
 ## 0.49.4: breakdowns say what the main word is
 
 A chunk like 切ることになった used to get a note about the grammar only ("past tense, a decided outcome") and never said what 切る means. Now, when a chunk is a verb, adjective or noun with grammar attached, its note starts with the main word and its meaning, then the grammar, and names a set phrase it makes with a nearby chunk: "切る = to cut; スタートを切る = to make a start; past of 〜ことになる". The companion page's manual box uses the same rule.

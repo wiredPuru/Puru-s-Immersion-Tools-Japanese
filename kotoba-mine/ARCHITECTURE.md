@@ -81,7 +81,7 @@ Also `apiModels` {at, key: last 6 chars, ids} (Settings › AI model list from G
 - **Folder**: `pickVideoFolder` → `folderFromHandles` → `renderFolder(box)` (table, `subOptions`, embedded-track probe `epTracks`), `importSubs(files, {eps, preset})`, Jimaku whole-folder `folderAutoSubs` / `folderSubsOnline`.
 - **Side tabs**: `PANELS[tab]()` renders (`renderMine`, `renderLevel`, `renderQueue`, `renderLibrary`, `renderStats`). `showTab(tab)`.
 - **Sync**: `#btnSync` → Migaku read (study.migaku.com tab) + Anki known (`ivl≥21`) → `showSyncState`.
-- **Settings dialog**: `SET_ORDER` tabs; closing saves via the form; `PREVIEW` keys apply live.
+- **Settings dialog**: `SET_ORDER` tabs; closing saves via the form; `PREVIEW` keys apply live. `.set-head` (title, search, tabs) is sticky. Dialog drag/clamp (`makeDraggable`, `clampDialog`): the title bar is measured as if its form were scrolled to the top (`handleBox`); dialogs in `KEEP_IN` (Settings) stay fully inside the window.
 
 Companion health (0.37.2): `AI.status()` {lastOk,lastErr,failing}; `ensureCompanion` sets autoDiscardable false, reloads a discarded tab / 3 missed pings / pong.lastOkAt older than 30 min; `askCompanion` reloads + retries once on timeout (settings.aiTimeoutMs, default 120 s) unless the error came from Claude; `AI.reconnect()`; checkAI red when failing (status panel Reconnect). Test aiheal.js (stub hangs on window.__hang / localStorage km-test-hang).
 
