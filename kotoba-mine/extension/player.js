@@ -1573,6 +1573,46 @@ async function saveLineFixes(i, list) {
   for (const f of list) own[f.surface] = f.fix;
   await saveFixes();
 }
+// 0.49.6: the AI's kana for the card's lines (AI.kana) → a line fix for every word the tokenizer read differently,
+// saved per line so the player shows it too. The card's own word keeps its dictionary form (info.word: 生 → 生む).
+// Returns {notes, keys}: keys give the same furigana to the same words elsewhere on the card (S.cardRuby, furiText).
+async function kanaLineFixes(idx, kana, ci, headWord, info) {
+  const keys = [], notes = []; let headOut = null;
+  for (let j = 0; j < idx.length; j++) {
+    const i = idx[j], words = wordsFor(i) || [];
+    const fx = kana[j] ? JP.kanaFix(words, kana[j]) : null;
+    if (!fx || !fx.length) continue;
+    const list = [];
+    for (const { k, reading } of fx) {
+      const w = words[k];
+      keys.push(...JP.rubyKeys(w.surface, reading, (words[k + 1] || {}).surface));
+      if (list.some(o => o.surface === w.surface)) continue;
+      const fix = { reading, kind: 'word', meaning: '', auto: 'kana' };
+      const head = i === ci && headWord && w === headWord && info && info.word;
+      let base = head ? info.word : w.base, br = w.isContent && base ? JP.shiftReading(w.surface, base, reading) : null, pos = w.pos;
+      // the parser cut a verb in two (生 + んで): find the verb whose reading the kana starts with (生む うむ, not 生る なる)
+      const vb = head ? await verbFromSplit(w.surface, reading, (words[k + 1] || {}).surface) : null;
+      if (vb) { base = vb.word; br = vb.reading; pos = '動詞'; headOut = vb; }
+      if (br && (head || JP.pitchEntries(base, br).some(e => e.reading === br))) Object.assign(fix, { base, baseReading: JP.hiraToKata(br), pos });
+      list.push({ surface: w.surface, have: JP.kataToHira(w.reading), fix });
+      notes.push(`${w.surface} ${JP.kataToHira(w.reading)} → ${reading}`);
+    }
+    await saveLineFixes(i, list);
+  }
+  return { keys, notes, head: headOut };
+}
+// 生 (kanji only) read う, followed by ん: a godan verb's stem → 生む / 生ぶ / 生ぬ in the dictionary, reading starting with う
+async function verbFromSplit(surface, reading, next) {
+  const ENDS = { ん: 'むぶぬ', っ: 'うつる', い: 'くぐ', し: 'す' }, ends = ENDS[(next || '').charAt(0)];
+  if (!ends || !/^[\u4e00-\u9fff\u3400-\u4dbf々]+$/.test(surface)) return null;
+  const cands = [...ends].map(e => surface + e);
+  const rows = await DictDB.lookup(cands).catch(() => []);
+  for (const c of cands) {
+    const r = rows.find(r => r.e === c && r.r && JP.kataToHira(r.r).startsWith(reading) && JP.kataToHira(r.r).length === reading.length + 1);
+    if (r) return { word: c, reading: JP.kataToHira(r.r), rows: rows.filter(x => x.e === c) };
+  }
+  return null;
+}
 // Readings Claude gave (R: line) that differ from what the subtitles show
 function readingMismatches(i, bd) {
   const out = [];
@@ -1597,10 +1637,11 @@ function readingMismatches(i, bd) {
 function furiText(str, on = S.settings.furiganaCards) {
   str = String(str || '');
   if (!on || !S.tokenizer) return esc(str);
-  return str.split(/([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆ヶー]+)/).map((part, k) => {
+  const h = str.split(/([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆ヶー]+)/).map((part, k) => {
     if (k % 2 === 0 || !JP.hasKanji(part)) return esc(part);
     return applyFixes(JP.groupTokens(S.tokenizer.tokenize(part))).map(w => JP.furiganaHTML(w)).join('');
   }).join('');
+  return S.cardRuby ? JP.patchRuby(h, S.cardRuby) : h; // while a card is made: the same readings as its fixed sentence (0.49.6)
 }
 // Same for rendered HTML (dictionary definitions): walks text nodes.
 function furiHTML(html) {
@@ -1730,33 +1771,55 @@ async function makeCard(target, withContext, pick, opt = {}) {
       }
     }
 
-    // AI: the line's breakdown + card details, in parallel
-    let ai = null, bd = null;
+    const before = withContext ? +s.ctxBeforeExt : +s.ctxBefore;
+    const after = withContext ? +s.ctxAfterExt : +s.ctxAfter;
+    const lineIdx = [];
+    for (let k = Math.max(0, ci - before); k <= Math.min(S.cues.length - 1, ci + after); k++) lineIdx.push(k);
+    // AI: the line's breakdown + card details + every card line in kana (0.49.6), in parallel
+    let ai = null, bd = null, kana = null;
     if (s.aiMode !== 'off') {
       working.textContent = 'Making card… asking Claude for the breakdown and English';
       const wordForPrompt = chunk ? chunk.chunk : info.word;
-      [bd, ai] = await Promise.all([
+      [bd, ai, kana] = await Promise.all([
         withTimeout(getBreakdown(ci), 60000),
-        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null
+        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null,
+        s.autoFixReadings !== false && S.tokenizer ? withTimeout(AI.kana(lineIdx.map(k => S.cues[k].text)), 60000) : null
       ]);
       // every card explains its grammar points (Parts + Pattern), not just names them (0.45.5, his ask)
       if (bd && bd.chunks.some(c => c.gram && !(c.pattern && c.pattern.name))) { working.textContent = 'Making card… explaining the grammar'; await withTimeout(AI.fillGrammar(bd, cue.text), 60000); saveBdCache(); }
     }
     // the breakdown or the dictionary reads a word differently than the line: fix the line first, so the card's furigana match
     let fixedNote = '';
+    S.cardRuby = null;
     if (s.autoFixReadings !== false && S.tokenizer) {
       const fx = cardReadingFixes(ci, bd, target.line || target.chunk ? null : headWord, info);
+      const notes = fx.map(f => `${f.surface} ${f.have} → ${f.fix.reading}`);
+      let hk = words.indexOf(headWord);
       if (fx.length) {
-        const hk = words.indexOf(headWord);
         await saveLineFixes(ci, fx);
         words = wordsFor(ci) || [];
         if (hk >= 0) headWord = words[hk];
-        if (headWord && headWord.fix && !target.line && !target.chunk) {
-          const r = JP.kataToHira(headWord.baseReading || headWord.reading);
-          info = { ...info, reading: r, pitch: JP.pitchFor(info.word, r, headWord.pos) || headWord.pitch || null };
+      }
+      // 0.49.6: then the AI's kana of every card line has the last word, so the sentence, its furigana, the reading
+      // and the explanation all agree (his ask: 生んでない showed な over 生 while the note said 生む うむ)
+      if (kana) {
+        hk = words.indexOf(headWord);
+        const kx = await kanaLineFixes(lineIdx, kana, ci, target.line || target.chunk ? null : headWord, info);
+        if (kx.notes.length) {
+          notes.push(...kx.notes.filter(n => !notes.includes(n)));
+          words = wordsFor(ci) || [];
+          if (hk >= 0) headWord = words[hk];
         }
-        fixedNote = fx.map(f => `${f.surface} ${f.have} → ${f.fix.reading}`).join(', ');
-        if (!opt.batch) toast(`Fixed the reading on this line: ${fixedNote}`, 'ok', 5000);
+        S.cardRuby = kx.keys.length ? kx.keys : null;
+        if (kx.head) info = { ...info, word: kx.head.word, reading: kx.head.reading, rows: kx.head.rows, ja: kx.head.rows.filter(r => r.kind === 'ja'), en: kx.head.rows.filter(r => r.kind !== 'ja') };
+      }
+      if (headWord && headWord.fix && !target.line && !target.chunk) {
+        const r = JP.kataToHira(headWord.baseReading || headWord.reading);
+        info = { ...info, reading: r, pitch: JP.pitchFor(info.word, r, headWord.pos) || headWord.pitch || null };
+      }
+      if (notes.length) {
+        fixedNote = notes.join(', ');
+        if (!opt.batch) toast(`Fixed the reading on this card: ${fixedNote}`, 'ok', 5000);
       }
     }
     if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
@@ -1769,10 +1832,8 @@ async function makeCard(target, withContext, pick, opt = {}) {
       if (target.scene) hint = (bd && bd.translation) || hint; // scene line cards: the whole line's English
     } else if (s.clozeHint === 'reading') hint = info.reading;
 
-    const before = withContext ? +s.ctxBeforeExt : +s.ctxBefore;
-    const after = withContext ? +s.ctxAfterExt : +s.ctxAfter;
     const lines = [];
-    for (let k = Math.max(0, ci - before); k <= Math.min(S.cues.length - 1, ci + after); k++) {
+    for (const k of lineIdx) {
       let set = null;
       if (k === ci) set = target.line ? null : targetSet;
       else if (!target.chunk && !target.line && headWord) set = new Set((wordsFor(k) || []).map((w, j) => (w.base === headWord.base && w.pos === headWord.pos && w.isContent) ? j : -1).filter(j => j >= 0));
@@ -1905,7 +1966,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     toast('Card failed: ' + e.message, 'err', 8000);
     if (/reach Anki|HTTP 403/.test(e.message)) checkAnki();
     console.error(e);
-  } finally { cardBusy = false; }
+  } finally { cardBusy = false; S.cardRuby = null; }
 }
 // Undo: delete the notes the last mine made (and forget it as mined)
 async function undoLastCard() {

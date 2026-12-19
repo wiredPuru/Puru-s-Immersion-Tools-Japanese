@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Cards and subtitles agree on readings, 1.25.2 (with Kotoba Mine 0.49.6)
+
+A card now checks every line's reading with Claude before it goes to Anki (生んでない is うんでない, not なんでない), so the sentence, its furigana, the Reading and the explanation match. Kotoba Mine sends the fixed readings back and Kotoba Web saves them for that line, so the YouTube subtitles and transcript show the same furigana as the card.
+
 ## Breakdowns say what the main word is, 1.25.1 (with Kotoba Mine 0.49.4)
 
 - A chunk that is a word plus grammar (切ることになった) now gets a note that starts with the main word and its meaning (切る = to cut; スタートを切る = to make a start), then the grammar. Same rule as Kotoba Mine.

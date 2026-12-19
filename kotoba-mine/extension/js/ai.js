@@ -349,9 +349,28 @@ Return a JSON object:
 }${styleNote()}`;
   }
 
+  // 0.49.6 (his ask: a card's furigana must never disagree with its explanation): every line on a card, in kana, read
+  // the way it is said here. JP.kanaFix lines this up with the tokenizer's words and fixes the ones it read wrong.
+  function kanaPrompt(lines) {
+    return `Write each Japanese line below in hiragana, exactly as it is read aloud in this context (think about which word each kanji is part of: 誤解生んでない → ごかいうんでない).
+Keep every kana that is already in the line unchanged (write the particles は, へ, を as は, へ, を), keep katakana words in katakana, and leave out punctuation and spaces. Numbers in words: write how they are read (3人 → さんにん).
+
+${lines.map((t, k) => (k + 1) + '. ' + t).join('\n')}
+
+Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
+  }
+  // [kana per line] or null (no AI, error, wrong answer)
+  async function kana(lines, ms = 45000) {
+    lines = (lines || []).map(t => String(t || '').trim());
+    if (!lines.some(t => /[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ0-9０-９]/.test(t))) return lines.map(() => null);
+    const r = await Promise.race([ask(kanaPrompt(lines), { json: true, tier: tiers()[1] }).catch(() => null), new Promise(res => setTimeout(() => res(null), ms))]);
+    const out = r && Array.isArray(r.kana) ? r.kana : null;
+    return out && out.length === lines.length ? out.map(x => typeof x === 'string' ? x : null) : null;
+  }
+
   function translateDefPrompt(word, jaDef) {
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, kanaPrompt, kana, translateDefPrompt };
 })();

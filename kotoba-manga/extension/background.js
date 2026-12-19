@@ -85,6 +85,17 @@ async function cardFixed(card) {
   return card;
 }
 let curCardFix = null;
+// 1.25.2: Kotoba Mine read the card's line from the AI's kana (km-add-card answers kana {surface: {reading, baseReading}}):
+// keep those readings for the line, so the subtitles and transcript show what the card shows
+async function keepCardKana(card, res) {
+  const fx = res && res.kana;
+  if (card && card.plain && fx && Object.keys(fx).length) {
+    const all = await readFixAll(), own = all[card.plain] = { ...(all[card.plain] || {}) };
+    for (const [k, f] of Object.entries(fx)) if (f && f.reading) own[k] = { reading: f.reading, baseReading: f.baseReading || '' };
+    await chrome.storage.local.set({ readFix: all });
+  }
+  return res;
+}
 
 // ---------------- Kotoba Mine link ----------------
 let kmIdCache = null;
@@ -407,7 +418,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case 'mm-open-km': return go(km({ type: 'km-open' }));
     case 'mm-anki-find': return go(km({ type: 'km-anki-find', word: msg.word }, 15000).catch(e => ({ error: e.message })));
     case 'mm-anki-open': return go(km({ type: 'km-anki-open', word: msg.word }, 15000).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.40.1 or newer.' : e.message); }));
-    case 'mm-anki': return go(cardFixed(msg.card).then(card => km({ type: 'km-add-card', ...card }, 180000)).finally(() => { curCardFix = null; }).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
+    case 'mm-anki': return go(cardFixed(msg.card).then(card => km({ type: 'km-add-card', ...card }, 180000).then(res => keepCardKana(card, res))).finally(() => { curCardFix = null; }).catch(e => { throw new Error(/unknown request/.test(e.message) ? 'Update Kotoba Mine to 0.36 or newer for Add to Anki.' : e.message); }));
     case 'mm-tutor-libs': { // Kotoba Tutor frame (tutor.js): the dictionary card code, into that frame only
       const files = [msg.need && msg.need[0] ? 'lib/japanese.js' : null, msg.need && msg.need[1] ? 'lib/card.js' : null].filter(Boolean);
       if (!tab || !files.length) { reply({ ok: true }); return false; }
