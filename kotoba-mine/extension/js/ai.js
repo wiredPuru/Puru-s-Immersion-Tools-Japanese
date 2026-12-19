@@ -346,8 +346,24 @@ Return a JSON object:
   "meaning_here": "what the word means in this sentence, in a few English words",
   "hint": "shown in the blank where 「${word}」 is hidden in the sentence: 1 to 5 English words for 「${word}」 itself, in the sense and form it has here. Never repeat what the words around it already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese, no brackets",
   "sentence_en": "natural English translation of the sentence",
-  "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)"
-}${styleNote()}`;
+  "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)",
+  "word_check": {
+    "surface": "the exact text of the word as written in the sentence where 「${word}」 was picked, with its endings (放っておけ, 立て, 向いてん, おっと)",
+    "dictionary_form": "the dictionary form of THAT word as it is really used here. A word splitter picked 「${word}」 and can be wrong: 放っておけ is 放っておく (not 放つ), そこに立て is 立つ (not 立てる), 向いてる is 向く (not 向かう), 足りてない is 足りる (not 足る), おっと is おっと (not 織る). If 「${word}」 is right, repeat it exactly",
+    "reading": "the dictionary form in hiragana"
+  }
+}
+If the dictionary form differs from 「${word}」, write definition_en, meaning_here, hint and note for the real word.${styleNote()}`;
+  }
+  // 0.50.0 (his ask: cards taught 放つ for 放っておけ, 立てる for そこに立て): the card's word as Claude reads it in the
+  // sentence, or null when it agrees with the splitter's pick. {word, reading, surface}
+  function wordCheck(ai, picked) {
+    const c = ai && typeof ai === 'object' && ai.word_check;
+    if (!c || typeof c !== 'object') return null;
+    const word = String(c.dictionary_form || '').trim(), reading = String(c.reading || '').trim(), surface = String(c.surface || '').trim();
+    if (!word || word.length > 20 || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word) || word === String(picked || '').trim()) return null;
+    if (reading && !/^[\u3040-\u309fー]+$/.test(reading)) return null;
+    return { word, reading, surface };
   }
 
   // 0.49.6 (his ask: a card's furigana must never disagree with its explanation): every line on a card, in kana, read
@@ -394,5 +410,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, shortHint, kanaPrompt, kana, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
 })();

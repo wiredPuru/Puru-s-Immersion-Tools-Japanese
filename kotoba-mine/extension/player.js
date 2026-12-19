@@ -1744,6 +1744,19 @@ function cardLineHTML(i, targetSet, hint) {
   });
   return html;
 }
+// 0.50.0: where Claude's surface (放っておけ) sits in the line, around word k → [start, end] in characters, or null
+function spanOf(words, k, surface) {
+  if (k < 0 || !surface) return null;
+  const text = words.map(w => w.surface).join(''), hs = words.slice(0, k).map(w => w.surface).join('').length, he = hs + words[k].surface.length;
+  for (let a = text.indexOf(surface); a >= 0; a = text.indexOf(surface, a + 1)) if (a < he && a + surface.length > hs) return [a, a + surface.length];
+  return null;
+}
+// the words of a line that overlap a character span
+function spanSet(words, [a, b]) {
+  const out = new Set(); let p = 0;
+  words.forEach((w, k) => { const e = p + w.surface.length; if (e > a && p < b) out.add(k); p = e; });
+  return out;
+}
 function withTimeout(p, ms) { return Promise.race([p.catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]); }
 let cardBusy = false;
 // target: a hover {cue, idx, w}, or {cue, chunk} from the breakdown, or {cue, line:true}
@@ -1787,7 +1800,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     const lineIdx = [];
     for (let k = Math.max(0, ci - before); k <= Math.min(S.cues.length - 1, ci + after); k++) lineIdx.push(k);
     // AI: the line's breakdown + card details + every card line in kana (0.49.6), in parallel
-    let ai = null, bd = null, kana = null;
+    let ai = null, bd = null, kana = null, wc = null, wcSpan = null;
     if (s.aiMode !== 'off') {
       working.textContent = 'Making card… asking Claude for the breakdown and English';
       const wordForPrompt = chunk ? chunk.chunk : info.word;
@@ -1796,6 +1809,18 @@ async function makeCard(target, withContext, pick, opt = {}) {
         s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null,
         s.autoFixReadings !== false && S.tokenizer ? withTimeout(AI.kana(lineIdx.map(k => S.cues[k].text)), 60000) : null
       ]);
+      // 0.50.0 (his ask): Claude says which word this really is (放っておけ → 放っておく, そこに立て → 立つ, おっと);
+      // when it differs from the splitter's pick, the card teaches Claude's word and hides all of it in the sentence
+      wc = !chunk && !target.line && headWord ? AI.wordCheck(ai, info.word) : null;
+      if (wc) {
+        const rows = (await DictDB.lookup([wc.word, wc.reading].filter(Boolean)).catch(() => [])).filter(r => r.e === wc.word);
+        const reading = wc.reading || (rows[0] && rows[0].r ? JP.kataToHira(rows[0].r) : '');
+        const pos = /[うくすつぬむるぐぶ]$/.test(wc.word) && headWord.pos === '動詞' ? '動詞' : headWord.pos;
+        info = { ...info, word: wc.word, reading, rows, ja: rows.filter(r => r.kind === 'ja'), en: rows.filter(r => r.kind !== 'ja'), pitch: JP.pitchFor(wc.word, reading, pos) || null, fix: null, wasWord: info.word };
+        if (ai) delete ai.definition_en; // it translated the wrong word's dictionary entry
+        wcSpan = spanOf(words, words.indexOf(headWord), wc.surface);
+        if (wcSpan) targetSet = spanSet(words, wcSpan);
+      }
       // every card explains its grammar points (Parts + Pattern), not just names them (0.45.5, his ask)
       if (bd && bd.chunks.some(c => c.gram && !(c.pattern && c.pattern.name))) { working.textContent = 'Making card… explaining the grammar'; await withTimeout(AI.fillGrammar(bd, cue.text), 60000); saveBdCache(); }
     }
@@ -1822,9 +1847,9 @@ async function makeCard(target, withContext, pick, opt = {}) {
           if (hk >= 0) headWord = words[hk];
         }
         S.cardRuby = kx.keys.length ? kx.keys : null;
-        if (kx.head) info = { ...info, word: kx.head.word, reading: kx.head.reading, rows: kx.head.rows, ja: kx.head.rows.filter(r => r.kind === 'ja'), en: kx.head.rows.filter(r => r.kind !== 'ja') };
+        if (kx.head && !wc) info = { ...info, word: kx.head.word, reading: kx.head.reading, rows: kx.head.rows, ja: kx.head.rows.filter(r => r.kind === 'ja'), en: kx.head.rows.filter(r => r.kind !== 'ja') };
       }
-      if (headWord && headWord.fix && !target.line && !target.chunk) {
+      if (headWord && headWord.fix && !target.line && !target.chunk && !wc) {
         const r = JP.kataToHira(headWord.baseReading || headWord.reading);
         info = { ...info, reading: r, pitch: JP.pitchFor(info.word, r, headWord.pos) || headWord.pitch || null };
       }
@@ -1834,7 +1859,8 @@ async function makeCard(target, withContext, pick, opt = {}) {
       }
     }
     // a fix can join words (生 + ん + で + ない → 生んでない): mark the card's word again on the fixed line
-    if (fixedNote && !target.chunk && !target.line && headWord) targetSet = new Set(words.map((w, k) => (w === headWord || (w.base === headWord.base && w.pos === headWord.pos && w.isContent)) ? k : -1).filter(k => k >= 0));
+    if (wcSpan) targetSet = spanSet(words, wcSpan);
+    else if (fixedNote && !target.chunk && !target.line && headWord) targetSet = new Set(words.map((w, k) => (w === headWord || (w.base === headWord.base && w.pos === headWord.pos && w.isContent)) ? k : -1).filter(k => k >= 0));
     if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
 
     // English meaning for the cloze brackets

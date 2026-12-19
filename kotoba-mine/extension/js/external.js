@@ -96,9 +96,9 @@ const KMExt = (() => {
     }
     await pitch(); await Migaku.load();
     const single = kind === 'word' || (kind === 'chunk' && msg.pos); // a chunk that is one word gets pitch too
-    const lookFor = kind === 'chunk' && msg.base ? msg.base : word;
-    const rows = isLine || isGram ? [] : await DictDB.lookup([lookFor, msg.reading].filter(Boolean)).catch(() => []);
-    const ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
+    let lookFor = kind === 'chunk' && msg.base ? msg.base : word;
+    let rows = isLine || isGram ? [] : await DictDB.lookup([lookFor, msg.reading].filter(Boolean)).catch(() => []);
+    let ja = rows.filter(r => r.kind === 'ja').slice(0, 2), en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
     // 0.45.5 (his ask: Kotoba Web cards up to the player's): the AI card note (meaning here, how it's used, English of the
     // Japanese definition) like the player's makeCard, and every grammar chunk explained (Parts + Pattern), at the same time
     const bd0 = msg.breakdown ? JSON.parse(JSON.stringify(msg.breakdown)) : null;
@@ -119,6 +119,28 @@ const KMExt = (() => {
         s.autoFixReadings !== false && kanaLines.length ? tmo(AI.kana(kanaLines.map(x => x.ws.map(w => w.surface).join(''))), 60000) : null,
       ]).then(r => { gai = r[2] && typeof r[2] === 'object' ? r[2] : null; kana = Array.isArray(r[3]) ? r[3] : null; return r; });
       if (ai && typeof ai !== 'object') ai = null;
+    }
+    // 0.50.0 (his ask: 放っておけ made a 放つ card, そこに立て a 立てる card): Claude says which word it really is; a different
+    // one replaces the splitter's pick (meaning, reading, pitch, audio) and the blank covers all of it (放っておけ)
+    const wcx = kind === 'word' && !isLine && !isGram ? AI.wordCheck(ai, lookFor) : null;
+    if (wcx) {
+      rows = (await DictDB.lookup([wcx.word, wcx.reading].filter(Boolean)).catch(() => [])).filter(r => r.e === wcx.word);
+      ja = rows.filter(r => r.kind === 'ja').slice(0, 2); en = rows.filter(r => r.kind !== 'ja').slice(0, 2);
+      const reading = wcx.reading || (rows[0] && rows[0].r ? JP.kataToHira(rows[0].r) : '');
+      const verb = /[うくすつぬむるぐぶ]$/.test(wcx.word) && /動詞/.test(msg.pos || '');
+      msg = { ...msg, word: wcx.word, reading, pos: verb ? '動詞' : (/^[\u3040-\u309f]+$/.test(wcx.word) && !verb ? '' : msg.pos), wasWord: lookFor };
+      word = lookFor = wcx.word;
+      if (ai) delete ai.definition_en; // it translated the wrong word's dictionary entry
+      const ws = Array.isArray(msg.words) ? msg.words : [], k0 = (msg.target || [])[0];
+      if (wcx.surface && ws.length && k0 >= 0) {
+        const text = ws.map(w => w.surface).join(''), hs = ws.slice(0, k0).map(w => w.surface).join('').length, he = hs + ws[k0].surface.length;
+        for (let a = text.indexOf(wcx.surface); a >= 0; a = text.indexOf(wcx.surface, a + 1)) {
+          if (a >= he || a + wcx.surface.length <= hs) continue;
+          const b = a + wcx.surface.length, t = []; let p = 0;
+          ws.forEach((w, k) => { const e = p + w.surface.length; if (e > a && p < b) t.push(k); p = e; });
+          msg.target = t; break;
+        }
+      }
     }
     // the kana fixes the words the parser read wrong (生 せい → う), and the card word's reading with it (なる → うむ);
     // rubyKeys give the same furigana to those words in the breakdown and notes; the main line's fixes go back to
