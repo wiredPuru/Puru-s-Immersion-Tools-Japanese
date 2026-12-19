@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.8: blurred subtitles can't be read
+
+With subtitles on Blur you could still make out the characters, most of all at big sizes, because the blur was a fixed 7-8 px. It now grows with the subtitle size (.32em) and the blurred line is also see-through (60%), for Japanese and English. Hover still shows the line. Kotoba Web does the same.
+
 ## 0.49.7: the card splits a cut verb the way the breakdown does
 
 The word splitter cut 生んでない into 生 + ん + で + ない, so on the card only 生 was the word (and ん looked like a word of its own) while the breakdown had 生んでないか. When the kana check finds such a cut verb (a kanji read う followed by ん, っ, い or し, and the dictionary has 生む うむ), it joins the pieces back into one word 生んでない, base 生む: the cloze, colours and hover cover the whole verb. Kotoba Web gets the join too and splits its subtitles the same way.
