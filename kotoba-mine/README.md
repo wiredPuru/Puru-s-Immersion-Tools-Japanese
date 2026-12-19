@@ -2,6 +2,12 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.6: a card's sentence always reads the way its explanation does
+
+A card for 生む showed 生(な)んでない in the sentence while the explanation under it said 生む (うむ). The word splitter had cut 生んでない into 生 (せい) + ん, and the breakdown's chunk 生んでないか, read on its own, came out as 生る (なる), which then "fixed" the line the wrong way.
+
+Now, while a card is made (in the player or from Kotoba Web / YouTube / games), Claude writes every line on the card in kana at the same time as the other card questions, so it adds no waiting. Each word whose reading doesn't match is fixed before the card goes to Anki: the sentence and context lines, their furigana, the Word and Reading (生む【うむ】, not なる), the word audio and pitch, and the same word anywhere in the breakdown and notes. The fix is saved for that line, so the player's subtitles show it too, and Kotoba Web keeps it for its subtitles and transcript. Lines whose kana don't fit (Claude wrote something else) are left as they were. Settings › Cards › "Fix readings" turns it off along with the other reading fixes.
+
 ## 0.49.5: Settings never slides off the screen
 If you scrolled down in Settings and the window then changed size (full screen, zoom, resizing), or you closed and reopened Settings while scrolled, it slid down by the scroll amount each time until it sat at the bottom of the screen. Its title had scrolled out of sight, so it couldn't be dragged back. Now the title, search box and tabs stay at the top while the settings scroll, so you can always grab it, and Settings always stays fully inside the window, even when dragged. Other windows keep the old rule (their title bar stays on screen), measured correctly now. Test: settingsfixed.js.
 

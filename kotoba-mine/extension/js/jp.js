@@ -185,6 +185,77 @@ const JP = (() => {
     return word.tokens.map(t => rubyFor(t.surface_form, t.reading)).join('');
   }
 
+  // ---------- the AI's kana for a whole line (0.49.6, his ask: no card may show a reading that differs from its explanation) ----------
+  // The tokenizer sometimes reads a word wrong (誤解生んでない → 生 せい + ん). The AI writes the whole line in kana
+  // (it knows the context); kanaFix lines that up with the words and returns the ones whose reading must change.
+  // words: [{surface, reading}] in order (reading in kana); kana: the line as read.
+  // Returns [{k, reading (hiragana)}] (empty = all right), or null when the kana doesn't fit the line's own kana.
+  const NEEDS = /[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ0-9０-９]/;
+  const kanaOnly = s => kataToHira(String(s || '')).replace(/[^ぁ-ゖー]/g, '');
+  const lineOnly = s => kataToHira(String(s || '')).replace(/[^ぁ-ゖー\u4e00-\u9fff\u3400-\u4dbf々〆ヶ0-9０-９]/g, '');
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function kanaFix(words, kana) {
+    const K = kanaOnly(kana);
+    if (!K || !Array.isArray(words) || !words.length) return null;
+    const pats = words.map(w => {
+      const s = lineOnly(w.surface);
+      if (!NEEDS.test(s)) return { lit: s };
+      const gen = new RegExp('^' + (s.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ0-9０-９]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ0-9０-９]+/g) || [])
+        .map(p => NEEDS.test(p) ? '[ぁ-ゖー]+' : reEsc(p)).join('') + '$');
+      return { cur: kanaOnly(w.reading), gen };
+    });
+    const m = pats.length, n = K.length, BIG = 1e9;
+    // cost[i][p]: fewest words to re-read so that words i.. read exactly K[p..] (BIG = can't)
+    const cost = Array.from({ length: m + 1 }, () => new Float64Array(n + 1).fill(BIG)); cost[m][n] = 0;
+    const fits = (P, p, e) => P.gen.test(K.slice(p, e));
+    for (let i = m - 1; i >= 0; i--) {
+      const P = pats[i], nx = cost[i + 1];
+      for (let p = 0; p <= n; p++) {
+        if (P.lit != null) { if (K.startsWith(P.lit, p)) cost[i][p] = nx[p + P.lit.length]; continue; }
+        let best = P.cur && K.startsWith(P.cur, p) ? nx[p + P.cur.length] : BIG;
+        for (let e = p + 1; e <= n && best > 1; e++) if (nx[e] + 1 < best && fits(P, p, e)) best = nx[e] + 1;
+        cost[i][p] = best;
+      }
+    }
+    if (cost[0][0] >= BIG) return null;
+    // walk the cheapest way: the tokenizer's reading wherever it fits, else the shortest reading that still works
+    const out = []; let p = 0;
+    for (let i = 0; i < m; i++) {
+      const P = pats[i], c = cost[i][p], nx = cost[i + 1];
+      if (P.lit != null) { p += P.lit.length; continue; }
+      if (P.cur && K.startsWith(P.cur, p) && nx[p + P.cur.length] === c) { p += P.cur.length; continue; }
+      let e = p + 1; while (e <= n && !(nx[e] + 1 === c && fits(P, p, e))) e++;
+      if (e > n) return null;
+      out.push({ k: i, reading: K.slice(p, e) }); p = e;
+    }
+    return out;
+  }
+  // Each kanji run of a word with its reading, and the character after it (生んで, うんで → [['生', 'ん', 'う']];
+  // after = the line's next character, for a run that ends the word): patchRuby uses them to give the same furigana
+  // to the same word anywhere else on the card.
+  function rubyKeys(surface, reading, after = '') {
+    const html = rubyFor(surface, reading), out = [];
+    const re = /<ruby>([^<]+)<rt>([^<]*)<\/rt><\/ruby>/g, strip = h => h.replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '');
+    const text = strip(html) + (after || '').charAt(0); let m;
+    while ((m = re.exec(html))) out.push([m[1], text.charAt(strip(html.slice(0, m.index)).length + m[1].length), m[2]]);
+    return out;
+  }
+  function patchRuby(html, keys) {
+    if (!html || !keys || !keys.length) return html;
+    return String(html).replace(/<ruby>([^<]+)<rt>([^<]*)<\/rt><\/ruby>(?=((?:<[^>]+>)*)([^<]?))/g, (all, base, rt, _t, next) => {
+      const k = keys.find(([b, nx]) => b === base && nx === (next || ''));
+      return k && k[2] !== rt ? `<ruby>${base}<rt>${k[2]}</rt></ruby>` : all;
+    });
+  }
+  // Move a reading from one form of a word to another, keeping the kanji's part (生んで うんで → 生む うむ)
+  function shiftReading(from, to, reading) {
+    let p = 0; while (p < from.length && p < to.length && from[p] === to[p]) p++;
+    const a = kataToHira(from.slice(p)), b = kataToHira(to.slice(p));
+    reading = kataToHira(reading || '');
+    if (hasKanji(a) || hasKanji(b) || !reading.endsWith(a)) return null;
+    return reading.slice(0, reading.length - a.length) + b || null;
+  }
+
   return { rubyFor, furiganaHTML, kataToHira, hiraToKata, hasKanji, isKana, hasJapanese, morae, loadPitch, pitchEntries,
-    pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel };
+    pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel, kanaFix, rubyKeys, patchRuby, shiftReading };
 })();

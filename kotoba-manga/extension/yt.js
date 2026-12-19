@@ -985,6 +985,10 @@
     if (r.skipped) return r;
     if (r.dup) { forced.add(key); return { error: `Already in Anki (${r.dup}) · click to add anyway` }; }
     forced.delete(key);
+    if (!r.error && r.kana && Object.keys(r.kana).length && Y.cues[i] && Y.cues[i].text === c.text) { // 1.25.2: the card's kana fixed readings: show them here too
+      const x = await send({ type: 'mm-words', texts: [c.text] });
+      if (x.words && x.words[0]) { Y.words.set(i, x.words[0]); Y.pitch.delete(i); if (S.ytPitch !== 'off') await pitchFor(i).catch(() => {}); const row = txRowsEl && txRowsEl.querySelector(`.r[data-i="${i}"]`); if (row) row.replaceWith(txRow(i)); }
+    }
     if (!r.error) { await statusesFor(i); if (Y.cur === i) render(); }
     return r;
   }

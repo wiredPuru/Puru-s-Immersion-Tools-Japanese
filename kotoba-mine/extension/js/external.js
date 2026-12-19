@@ -91,6 +91,10 @@ const KMExt = (() => {
     // Japanese definition) like the player's makeCard, and every grammar chunk explained (Parts + Pattern), at the same time
     const bd0 = msg.breakdown ? JSON.parse(JSON.stringify(msg.breakdown)) : null;
     let ai = null, gai = null; // gai: 1.24.1 the AI's check of a grammar card (right point? which part? examples)
+    // 0.49.6 (his ask: nothing on a card may read differently from its explanation): every line on the card in kana
+    const kanaLines = [...(msg.before || []).map((ws, k) => ({ ws, at: 'before', k })), { ws: msg.words, at: 'main' }, ...(msg.after || []).map((ws, k) => ({ ws, at: 'after', k }))]
+      .filter(x => Array.isArray(x.ws) && x.ws.length);
+    let kana = null;
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
       const tmo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
@@ -100,8 +104,35 @@ const KMExt = (() => {
         s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
         bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
         isGram && sentence ? tmo(AI.ask(gramCardPrompt(msg, sentence), { json: true, tier: AI.tiers()[1] }), 60000) : null,
-      ]).then(r => { gai = r[2] && typeof r[2] === 'object' ? r[2] : null; return r; });
+        s.autoFixReadings !== false && kanaLines.length ? tmo(AI.kana(kanaLines.map(x => x.ws.map(w => w.surface).join(''))), 60000) : null,
+      ]).then(r => { gai = r[2] && typeof r[2] === 'object' ? r[2] : null; kana = Array.isArray(r[3]) ? r[3] : null; return r; });
       if (ai && typeof ai !== 'object') ai = null;
+    }
+    // the kana fixes the words the parser read wrong (生 せい → う), and the card word's reading with it (なる → うむ);
+    // rubyKeys give the same furigana to those words in the breakdown and notes; the main line's fixes go back to
+    // Kotoba Web (kana in the answer) so its subtitles show them too
+    const rubyKeys = [], kanaFixes = {};
+    if (kana) {
+      msg = { ...msg, before: (msg.before || []).slice(), after: (msg.after || []).slice() };
+      kanaLines.forEach((x, j) => {
+        const fx = kana[j] ? JP.kanaFix(x.ws, kana[j]) : null;
+        if (!fx || !fx.length) return;
+        const ws = x.ws.slice(), main = x.at === 'main';
+        for (const { k, reading } of fx) {
+          const w = ws[k], head = main && !isLine && !isGram && (msg.target || []).includes(k) && !!w.content;
+          rubyKeys.push(...JP.rubyKeys(w.surface, reading, (ws[k + 1] || {}).surface));
+          const br = w.content ? JP.shiftReading(w.surface, head && kind === 'word' ? lookFor : (w.base || w.surface), reading) : null;
+          ws[k] = { ...w, reading, furi: [[w.surface, reading]], fix: true, ...(br ? { baseReading: br } : {}) };
+          if (head && kind === 'word' && br) msg.reading = br;
+          if (main) kanaFixes[w.surface] = { reading, baseReading: br || '' };
+        }
+        if (main) msg.words = ws; else msg[x.at][x.k] = ws;
+      });
+    }
+    // the Reading must be a reading of the Word: if the dictionary knows the word only with another one, use that
+    if (single && msg.reading && lookFor) {
+      const known = [...new Set(rows.filter(r => r.e === lookFor && r.r).map(r => JP.kataToHira(r.r)))];
+      if (known.length === 1 && known[0] !== JP.kataToHira(msg.reading)) msg = { ...msg, reading: known[0] };
     }
     const gram = isGram ? gramFix(msg, gai) : null; // {name, level, meaning, target, here, note, examples, fixed}
     if (gram) { msg = { ...msg, word: gram.name, meaning: gram.meaning, target: gram.target }; word = gram.name; }
@@ -133,7 +164,7 @@ const KMExt = (() => {
       if (jpRuns.size) {
         const list = [...jpRuns];
         const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list }).catch(() => null);
-        if (r && r.words) list.forEach((t, i) => { if (r.words[i]) runHTML.set(t, r.words[i].map(ruby).join('')); });
+        if (r && r.words) list.forEach((t, i) => { if (r.words[i]) runHTML.set(t, JP.patchRuby(r.words[i].map(ruby).join(''), rubyKeys)); });
       }
     }
     // a line: furigana + pitch colours on content words, like cardLineHTML in the player
@@ -239,7 +270,7 @@ const KMExt = (() => {
     }
     if (!made.length) return { error: failed.join(' · ') || 'No card made.' };
     if (word && kind !== 'chunk' && !isGram) await Migaku.markMined(lookFor).catch(() => {});
-    return { ok: true, made: made.length, ids: made, types: names, skipped, failed, audio: !!audio, mined: kind !== 'chunk' && !isGram ? lookFor : '',
+    return { ok: true, made: made.length, ids: made, types: names, skipped, failed, audio: !!audio, mined: kind !== 'chunk' && !isGram ? lookFor : '', kana: kanaFixes,
       ...(gram ? { grammar: { name: gram.name, fixed: gram.fixed, examples: gram.examples.length, checked: !!gai } } : {}) };
   }
 
