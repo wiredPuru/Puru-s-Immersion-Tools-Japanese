@@ -14,7 +14,7 @@ const WordAudio = (() => {
       const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return null;
       const b = await r.blob();
-      if (b.size === JPOD_MISSING_SIZE || b.size < 2000) return null;
+      if (b.size === JPOD_MISSING_SIZE || b.size < 400) return null; // 0.50.0: a real short word (向く) can be under 2 KB; only an empty answer is that small
       return new Blob([b], { type: 'audio/mpeg' });
     } catch { return null; }
   }

@@ -36,7 +36,10 @@ const Grammar = (() => {
     ['N4', 'たら', 'if / when', /[たっだ]ら/],
     ['N4', 'なら', 'if it is the case', /なら/],
     ['N4', 'と (conditional)', 'whenever / if', /[うくすつぬむるぐぶ]と[、]/],
-    ['N4', 'potential form', 'can do', /(られる|れる|える|ける|せる|てる|める|べる|げる)/],
+    // 0.50.0 (his card 遊んでてくれる came out as potential form): never くれる / 入れる / 忘れる…, never てる (= ている), and
+    // only after a verb stem it fits: 食べられる, 来れる, 行ける, 話せる, 読める, 遊べる, 泳げる, 会える, 死ねる. Words that only
+    // look like it (食べる, 見せる, 調べる) are skipped; a card made from it is still checked by Claude (gramCardPrompt).
+    ['N4', 'potential form', 'can do', /(?:られ|(?<=[来見寝出居])れ|(?<=[\u4e00-\u9fff])け|(?<=[\u4e00-\u9fff])(?<![食見調比並述載乗寄混任浴])[せめべげねえ])(?:る|ない|ます|ません|た|なかった)/],
     ['N4', 'volitional', "let's / I'll", /(よう|ろう|こう|そう|とう|もう|ぼう|ごう)[。！!か]/],
     ['N4', 'ようと思う', 'thinking of doing', /[おこそとのもろぼご]うと(思|おも)/],
     ['N4', 'てしまう / ちゃう', 'end up / do completely', /(てしま|でしま|ちゃ[うっ]|じゃ[うっ])/],
