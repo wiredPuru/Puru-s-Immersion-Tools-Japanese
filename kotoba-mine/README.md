@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.7: the card splits a cut verb the way the breakdown does
+
+The word splitter cut 生んでない into 生 + ん + で + ない, so on the card only 生 was the word (and ん looked like a word of its own) while the breakdown had 生んでないか. When the kana check finds such a cut verb (a kanji read う followed by ん, っ, い or し, and the dictionary has 生む うむ), it joins the pieces back into one word 生んでない, base 生む: the cloze, colours and hover cover the whole verb. Kotoba Web gets the join too and splits its subtitles the same way.
+
 ## 0.49.6: a card's sentence always reads the way its explanation does
 
 A card for 生む showed 生(な)んでない in the sentence while the explanation under it said 生む (うむ). The word splitter had cut 生んでない into 生 (せい) + ん, and the breakdown's chunk 生んでないか, read on its own, came out as 生る (なる), which then "fixed" the line the wrong way.

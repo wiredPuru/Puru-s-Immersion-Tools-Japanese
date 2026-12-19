@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Cut verbs joined like the breakdown, 1.25.3 (with Kotoba Mine 0.49.7)
+
+When a card finds a verb the splitter had cut in two (生 + ん + で + ない), Kotoba Mine sends back where the whole word 生んでない sits, and Kotoba Web saves that split for the line, so the subtitles and transcript show 生んでない as one word, like the card and the breakdown.
+
 ## Cards and subtitles agree on readings, 1.25.2 (with Kotoba Mine 0.49.6)
 
 A card now checks every line's reading with Claude before it goes to Anki (生んでない is うんでない, not なんでない), so the sentence, its furigana, the Reading and the explanation match. Kotoba Mine sends the fixed readings back and Kotoba Web saves them for that line, so the YouTube subtitles and transcript show the same furigana as the card.

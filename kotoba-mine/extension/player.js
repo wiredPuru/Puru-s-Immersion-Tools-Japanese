@@ -1582,20 +1582,30 @@ async function kanaLineFixes(idx, kana, ci, headWord, info) {
     const i = idx[j], words = wordsFor(i) || [];
     const fx = kana[j] ? JP.kanaFix(words, kana[j]) : null;
     if (!fx || !fx.length) continue;
-    const list = [];
+    const list = []; let skipTo = -1;
     for (const { k, reading } of fx) {
+      if (k <= skipTo) continue;
       const w = words[k];
-      keys.push(...JP.rubyKeys(w.surface, reading, (words[k + 1] || {}).surface));
-      if (list.some(o => o.surface === w.surface)) continue;
       const fix = { reading, kind: 'word', meaning: '', auto: 'kana' };
       const head = i === ci && headWord && w === headWord && info && info.word;
       let base = head ? info.word : w.base, br = w.isContent && base ? JP.shiftReading(w.surface, base, reading) : null, pos = w.pos;
-      // the parser cut a verb in two (生 + んで): find the verb whose reading the kana starts with (生む うむ, not 生る なる)
-      const vb = head ? await verbFromSplit(w.surface, reading, (words[k + 1] || {}).surface) : null;
-      if (vb) { base = vb.word; br = vb.reading; pos = '動詞'; headOut = vb; }
-      if (br && (head || JP.pitchEntries(base, br).some(e => e.reading === br))) Object.assign(fix, { base, baseReading: JP.hiraToKata(br), pos });
-      list.push({ surface: w.surface, have: JP.kataToHira(w.reading), fix });
-      notes.push(`${w.surface} ${JP.kataToHira(w.reading)} → ${reading}`);
+      let surface = w.surface, rd = reading;
+      // the parser cut a verb in two (生 + ん + で + ない): find the verb whose reading the kana starts with (生む うむ,
+      // not 生る なる) and make the pieces one word again, so the sentence splits like the breakdown (his ask)
+      const vb = w.isContent ? await verbFromSplit(w.surface, reading, (words[k + 1] || {}).surface) : null;
+      if (vb) {
+        const e = JP.splitVerbEnd(words, k);
+        surface = words.slice(k, e + 1).map(x => x.surface).join('');
+        rd = reading + words.slice(k + 1, e + 1).map(x => JP.kataToHira(x.reading)).join('');
+        base = vb.word; br = vb.reading; pos = '動詞'; skipTo = e;
+        if (head) headOut = vb;
+      }
+      keys.push(...JP.rubyKeys(surface, rd, (words[(vb ? skipTo : k) + 1] || {}).surface));
+      if (list.some(o => o.surface === surface)) continue;
+      fix.reading = rd;
+      if (br && (head || vb || JP.pitchEntries(base, br).some(e => e.reading === br))) Object.assign(fix, { base, baseReading: JP.hiraToKata(br), pos });
+      list.push({ surface, have: words.slice(k, (vb ? skipTo : k) + 1).map(x => JP.kataToHira(x.reading)).join(''), fix });
+      notes.push(`${surface} ${list[list.length - 1].have} → ${rd}`);
     }
     await saveLineFixes(i, list);
   }
@@ -1822,6 +1832,8 @@ async function makeCard(target, withContext, pick, opt = {}) {
         if (!opt.batch) toast(`Fixed the reading on this card: ${fixedNote}`, 'ok', 5000);
       }
     }
+    // a fix can join words (生 + ん + で + ない → 生んでない): mark the card's word again on the fixed line
+    if (fixedNote && !target.chunk && !target.line && headWord) targetSet = new Set(words.map((w, k) => (w === headWord || (w.base === headWord.base && w.pos === headWord.pos && w.isContent)) ? k : -1).filter(k => k >= 0));
     if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
 
     // English meaning for the cloze brackets

@@ -60,7 +60,9 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('context lines too: 受け取って read うけと', /<ruby>受<rt>う<\/rt><\/ruby>け<ruby>取<rt>と<\/rt><\/ruby>/.test(n1.Sentence));
   check('Word 生む, Reading うむ (not なる)', n1.Word === '生む' && n1.Reading === 'うむ', n1.Reading + ' / Word ' + n1.Word);
   check('breakdown chunk 生んでないか: う, not な', /<ruby>生<rt>う<\/rt><\/ruby>んでないか/.test(n1.Breakdown) && !/<ruby>生<rt>な<\/rt>/.test(n1.Breakdown), (n1.Breakdown.match(/<b>[^]*?<\/b>/g) || []).join(' '));
-  check('the player line is fixed too (saved for this line)', /生=う/.test(await read(1)) && !/せい|なん/.test(await read(1)), await read(1));
+  check('the player line is fixed too (saved for this line)', /生んでない=うんでない/.test(await read(1)) && !/せい|なん/.test(await read(1)), await read(1));
+  check('split verb joined again: 生んでない is one word, base 生む (like the breakdown)', await v(() => { const w = wordsFor(1).find(w => w.surface === '生んでない'); return !!w && w.base === '生む' && JP.kataToHira(w.baseReading) === 'うむ'; }));
+  check('cloze covers 生んでない, not just 生', /\{\{c1::[^}]*生[^}]*んでない[^}]*\}\}/.test(n1.Text), n1.Text.match(/\{\{c1::[^]*?\}\}/));
   check('kana asked for all 3 card lines', await comp.evaluate(() => (window.__tiers || []).some(([t, p]) => /^Write each Japanese line/.test(p))));
 
   // a Kotoba Web card (km-add-card), words as Kotoba Web sends them, reading なる from its parser
@@ -79,7 +81,8 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('Kotoba Web card made', r2 && r2.ok, JSON.stringify(r2).slice(0, 200));
   check('Kotoba Web card: 生 is う in the sentence', /<ruby>生<rt>う<\/rt><\/ruby>/.test(n2.Text) && !/<rt>(な|せい)<\/rt>/.test(n2.Text));
   check('Kotoba Web card: Reading うむ (it sent なる)', n2.Reading === 'うむ', n2.Reading);
-  check('Kotoba Web gets the fix back for its subtitles', r2 && r2.kana && r2.kana['生'] && r2.kana['生'].reading === 'う', JSON.stringify(r2 && r2.kana));
+  check('Kotoba Web card: cloze covers 生んでない', /\{\{c1::[^}]*生[^}]*んでない[^}]*\}\}/.test(n2.Text), n2.Text.match(/\{\{c1::[^]*?\}\}/));
+  check('Kotoba Web gets the fix back for its subtitles (one word, where it starts)', r2 && r2.kana && r2.kana['生んでない'] && r2.kana['生んでない'].reading === 'うんでない' && r2.kana['生んでない'].at === 4 && r2.kana['生んでない'].base === '生む', JSON.stringify(r2 && r2.kana));
 
   // AI off: nothing asked, card still made
   await v(() => { window.__km.settings.autoFixReadings = false; });
