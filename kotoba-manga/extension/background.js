@@ -91,7 +91,15 @@ async function keepCardKana(card, res) {
   const fx = res && res.kana;
   if (card && card.plain && fx && Object.keys(fx).length) {
     const all = await readFixAll(), own = all[card.plain] = { ...(all[card.plain] || {}) };
-    for (const [k, f] of Object.entries(fx)) if (f && f.reading) own[k] = { reading: f.reading, baseReading: f.baseReading || '' };
+    for (const [k, f] of Object.entries(fx)) {
+      if (!f || !f.reading) continue;
+      own[k] = { reading: f.reading, baseReading: f.baseReading || '' };
+      // 1.25.3: a verb the parser had cut in two (生 + ん) is one word on the card: split the line there too
+      if (f.base && f.at >= 0 && card.plain.substr(f.at, k.length) === k) {
+        const p = own.__parse || { cuts: [], names: [] };
+        own.__parse = { cuts: [...new Set([...(p.cuts || []), f.at, f.at + k.length])].filter(n => n > 0 && n < card.plain.length).sort((a, b) => a - b), names: p.names || [] };
+      }
+    }
     await chrome.storage.local.set({ readFix: all });
   }
   return res;

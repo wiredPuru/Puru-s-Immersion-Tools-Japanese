@@ -256,6 +256,17 @@ const JP = (() => {
     return reading.slice(0, reading.length - a.length) + b || null;
   }
 
+  // a verb the parser cut in two (生 + ん + で + ない): the index of its last piece (ん/っ/い/し, then helpers like で, ない, た)
+  function splitVerbEnd(words, k) {
+    const nx = words[k + 1]; if (!nx || !/^[んっいし]/.test(nx.surface) || !isKana(nx.surface)) return k;
+    let e = k + 1;
+    while (e + 1 < words.length) {
+      const w = words[e + 1], pd = w.pd || (w.head && w.head.pos_detail_1) || '';
+      if (isKana(w.surface) && (w.pos === '助動詞' || (w.pos === '助詞' && pd === '接続助詞' && /^(て|で)$/.test(w.surface)))) e++; else break;
+    }
+    return e;
+  }
+
   return { rubyFor, furiganaHTML, kataToHira, hiraToKata, hasKanji, isKana, hasJapanese, morae, loadPitch, pitchEntries,
-    pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel, kanaFix, rubyKeys, patchRuby, shiftReading };
+    pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel, kanaFix, rubyKeys, patchRuby, shiftReading, splitVerbEnd };
 })();

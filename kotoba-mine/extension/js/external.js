@@ -65,6 +65,18 @@ const KMExt = (() => {
     return { url: 'data:' + (r.blob.type || 'audio/mpeg') + ';base64,' + btoa(bin), source: r.source };
   }
 
+  // 0.49.7: 生 (kanji only) read う, followed by ん: a verb the parser cut in two → 生む / 生ぶ / 生ぬ whose reading starts with う
+  async function verbFromSplit(surface, reading, next) {
+    const ENDS = { ん: 'むぶぬ', っ: 'うつる', い: 'くぐ', し: 'す' }, ends = ENDS[(next || '').charAt(0)];
+    if (!ends || !/^[\u4e00-\u9fff\u3400-\u4dbf々]+$/.test(surface)) return null;
+    const cands = [...ends].map(e => surface + e), rows = await DictDB.lookup(cands).catch(() => []);
+    for (const c of cands) {
+      const r = rows.find(r => r.e === c && r.r && JP.kataToHira(r.r).startsWith(reading) && JP.kataToHira(r.r).length === reading.length + 1);
+      if (r) return { word: c, reading: JP.kataToHira(r.r) };
+    }
+    return null;
+  }
+
   // Kotoba Manga's Game window: make Kotoba Mine cards for a line read from the screen.
   // msg: { kind: 'word' | 'chunk' | 'line', word, reading, surface, pos (single word), words (the line, tokenized by
   //        Kotoba Manga) + target (indices to cloze), before / after (context lines as word lists), hint, meaning,
@@ -114,20 +126,35 @@ const KMExt = (() => {
     const rubyKeys = [], kanaFixes = {};
     if (kana) {
       msg = { ...msg, before: (msg.before || []).slice(), after: (msg.after || []).slice() };
-      kanaLines.forEach((x, j) => {
-        const fx = kana[j] ? JP.kanaFix(x.ws, kana[j]) : null;
-        if (!fx || !fx.length) return;
-        const ws = x.ws.slice(), main = x.at === 'main';
-        for (const { k, reading } of fx) {
-          const w = ws[k], head = main && !isLine && !isGram && (msg.target || []).includes(k) && !!w.content;
-          rubyKeys.push(...JP.rubyKeys(w.surface, reading, (ws[k + 1] || {}).surface));
-          const br = w.content ? JP.shiftReading(w.surface, head && kind === 'word' ? lookFor : (w.base || w.surface), reading) : null;
-          ws[k] = { ...w, reading, furi: [[w.surface, reading]], fix: true, ...(br ? { baseReading: br } : {}) };
+      for (let j = 0; j < kanaLines.length; j++) {
+        const x = kanaLines[j], fx = kana[j] ? JP.kanaFix(x.ws, kana[j]) : null;
+        if (!fx || !fx.length) continue;
+        const main = x.at === 'main', at = new Map(fx.map(f => [f.k, f.reading])), ws = [], map = [];
+        let target = main ? new Set(msg.target || []) : null;
+        for (let k = 0; k < x.ws.length; k++) {
+          const w = x.ws[k];
+          map[k] = ws.length;
+          if (!at.has(k)) { ws.push(w); continue; }
+          let reading = at.get(k), surface = w.surface, end = k, br = null, vb = null;
+          // the parser cut a verb in two (生 + ん + で + ない): the verb whose reading the kana starts with (生む うむ), one word again
+          if (w.content) vb = await verbFromSplit(w.surface, reading, (x.ws[k + 1] || {}).surface);
+          if (vb) {
+            end = JP.splitVerbEnd(x.ws, k);
+            surface = x.ws.slice(k, end + 1).map(y => y.surface).join('');
+            reading += x.ws.slice(k + 1, end + 1).map(y => JP.kataToHira(y.reading || y.surface)).join('');
+            br = vb.reading;
+          }
+          const head = main && !isLine && !isGram && target.has(k) && !!w.content;
+          if (!br && w.content) br = JP.shiftReading(w.surface, head && kind === 'word' ? lookFor : (w.base || w.surface), reading);
+          rubyKeys.push(...JP.rubyKeys(surface, reading, (x.ws[end + 1] || {}).surface));
+          ws.push({ ...w, surface, reading, furi: [[surface, reading]], fix: true, ...(vb ? { base: vb.word, pos: '動詞', pd: '自立' } : {}), ...(br ? { baseReading: br } : {}) });
           if (head && kind === 'word' && br) msg.reading = br;
-          if (main) kanaFixes[w.surface] = { reading, baseReading: br || '' };
+          if (main) kanaFixes[surface] = { reading, baseReading: br || '', ...(vb ? { base: vb.word, at: x.ws.slice(0, k).map(y => y.surface).join('').length } : {}) };
+          for (let m = k + 1; m <= end; m++) map[m] = ws.length - 1;
+          k = end;
         }
-        if (main) msg.words = ws; else msg[x.at][x.k] = ws;
-      });
+        if (main) { msg.words = ws; msg.target = [...new Set([...target].map(k => map[k]))]; } else msg[x.at][x.k] = ws;
+      }
     }
     // the Reading must be a reading of the Word: if the dictionary knows the word only with another one, use that
     if (single && msg.reading && lookFor) {
