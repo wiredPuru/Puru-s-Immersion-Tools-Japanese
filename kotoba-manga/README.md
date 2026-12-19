@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Better cloze hints, 1.25.5 (with Kotoba Mine 0.49.9)
+
+Cards made from Kotoba Web get a hint of 1 to 5 words about only the hidden word, never cut in the middle of a phrase. The fuller meaning stays on the back. The change is in Kotoba Mine, which makes the cards, so reload both.
+
 ## Blurred subtitles can't be read, 1.25.4 (with Kotoba Mine 0.49.8)
 
 The blur on the subtitles over a video now grows with their size and the line is also see-through, so you can't make out the characters at any size. Hover still shows the line.

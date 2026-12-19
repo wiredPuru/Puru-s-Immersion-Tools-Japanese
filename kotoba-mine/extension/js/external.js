@@ -178,10 +178,10 @@ const KMExt = (() => {
       const txt = DictDB.toText(en[0].g).split('\n').map(x => x.trim()).filter(Boolean);
       let f = txt.find(x => /[a-z]/i.test(x) && !/^[\[(（]/.test(x)) || txt[0] || '';
       f = f.replace(/^\d+[.)]\s*/, '').split(/[;；]/)[0].replace(/\(.*?\)/g, '').trim();
-      return f.split(/\s+/).slice(0, 4).join(' ');
+      return f;
     };
-    const meaning = isLine ? '' : String(msg.meaning || (ai && ai.meaning_here) || firstEn() || '').split(/\s+/).slice(0, 6).join(' ');
-    const hint = isLine ? '' : s.clozeHint === 'english' ? meaning : s.clozeHint === 'reading' ? (msg.reading || '') : '';
+    const meaning = isLine ? '' : String(msg.meaning || (ai && ai.meaning_here) || firstEn() || '').trim();
+    const hint = isLine ? '' : s.clozeHint === 'english' ? AI.shortHint(ai && ai.hint, meaning) : s.clozeHint === 'reading' ? (msg.reading || '') : '';
     const bd = bd0;
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {

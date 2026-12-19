@@ -1163,12 +1163,13 @@ async function lookupWord(w) {
   return { word, reading: JP.kataToHira(reading), ja, en, pitch, rows };
 }
 
-function shortEnglish(en) {
+function shortEnglish(en) { return firstGloss(en).split(/\s+/).slice(0, 4).join(' '); } // lists: 4 words at most
+function firstGloss(en) {
   if (!en.length) return '';
   const txt = DictDB.toText(en[0].g).split('\n').map(s => s.trim()).filter(Boolean);
   let first = txt.find(s => /[a-z]/i.test(s) && !/^[\[(（]/.test(s)) || txt[0] || '';
   first = first.replace(/^\d+[.)]\s*/, '').split(/[;；]/)[0].replace(/\(.*?\)/g, '').trim();
-  return first.split(/\s+/).slice(0, 4).join(' ');
+  return first;
 }
 
 async function showPopup(h) {
@@ -1839,8 +1840,8 @@ async function makeCard(target, withContext, pick, opt = {}) {
     // English meaning for the cloze brackets
     let hint = '';
     if (s.clozeHint === 'english') {
-      hint = (target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || shortEnglish(info.en) || (chunk && chunk.meaning) || '';
-      hint = hint.split(/\s+/).slice(0, 6).join(' ');
+      // 0.49.9: only the hidden word's meaning, as a whole phrase; the fuller meaning is on the back (WordMeaning, AIExplanation)
+      hint = AI.shortHint(!target.chunk && info.fix && info.fix.meaning, ai && ai.hint, target.chunk && target.chunk.meaning, ai && ai.meaning_here, firstGloss(info.en), chunk && chunk.meaning);
       if (target.scene) hint = (bd && bd.translation) || hint; // scene line cards: the whole line's English
     } else if (s.clozeHint === 'reading') hint = info.reading;
 
@@ -1905,7 +1906,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       Sentence: target.line ? lines.join('<br>') : unCloze(text, false),
       SentenceFront: target.line ? lines.join('<br>') : unCloze(text, true),
       Hint: esc(hint || ''),
-      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || shortEnglish(info.en) || (chunk && chunk.meaning) || '')),
+      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || firstGloss(info.en) || (chunk && chunk.meaning) || '')),
       WordSound: wordSound,
       Frequency: freqTxt,
       Text: text,

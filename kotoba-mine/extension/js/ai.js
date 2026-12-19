@@ -344,6 +344,7 @@ Return a JSON object:
 {
   "definition_en": "${jaDef ? 'a faithful English translation of the Japanese definition above, keeping its sense numbering' : 'an English definition of the word'}",
   "meaning_here": "what the word means in this sentence, in a few English words",
+  "hint": "shown in the blank where 「${word}」 is hidden in the sentence: 1 to 5 English words for 「${word}」 itself, in the sense and form it has here. Never repeat what the words around it already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese, no brackets",
   "sentence_en": "natural English translation of the sentence",
   "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)"
 }${styleNote()}`;
@@ -368,9 +369,30 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return out && out.length === lines.length ? out.map(x => typeof x === 'string' ? x : null) : null;
   }
 
+  // The English shown in a cloze blank. The first source that works, as whole phrases: alternatives ("a / b; c") that
+  // don't fit in 5 words are dropped, but a phrase is never cut in the middle. Skips sources with Japanese in them
+  // (they would give the answer away).
+  function shortHint(...sources) {
+    const MAX = 5, count = t => t.split(/\s+/).filter(Boolean).length;
+    for (const src of sources) {
+      const raw = String(src || '').replace(/\s+/g, ' ').trim();
+      if (!raw || /[\u3040-\u30ff\u3400-\u9fff々〆ヶ]/.test(raw)) continue;
+      const bare = raw.replace(/\s*[(（\[][^()（）\[\]]*[)）\]]/g, '').trim();
+      const text = /[a-z0-9]/i.test(bare) ? bare : raw.replace(/[()（）\[\]]/g, '');
+      const tidy = list => list.map(x => x.trim().replace(/^[,;\s]+|[,;.\s]+$/g, '')).filter(Boolean);
+      let parts = tidy(text.split(/[;；]|\s\/\s/));
+      if (parts.length && count(parts[0]) > MAX) parts = tidy(text.split(/[,;；]|\s\/\s/));
+      if (!parts.length) continue;
+      const out = [parts[0]];
+      for (const p of parts.slice(1)) { if (count([...out, p].join(' ')) > MAX) break; out.push(p); }
+      return out.join('; ');
+    }
+    return '';
+  }
+
   function translateDefPrompt(word, jaDef) {
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, kanaPrompt, kana, translateDefPrompt };
+  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, shortHint, kanaPrompt, kana, translateDefPrompt };
 })();

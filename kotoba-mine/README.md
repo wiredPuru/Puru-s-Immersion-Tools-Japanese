@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.49.9: cloze hints are short, whole, and about the hidden word only
+
+The card お互い [a good thing for both; mutually]ってやつだ had two problems: the hint was cut after 6 words, and it described お互い, which was already showing. Now Claude writes a separate hint of 1 to 5 words for the hidden word only (ありがたい → "welcome; appreciated"). If there is no such hint (AI off), the meaning or the dictionary's first gloss is used: extra alternatives are dropped, but a phrase is never cut in the middle. The fuller "meaning here" stays on the back, uncut. Kotoba Web, YouTube and game cards do the same. Test: hints.js.
+
 ## 0.49.8: blurred subtitles can't be read
 
 With subtitles on Blur you could still make out the characters, most of all at big sizes, because the blur was a fixed 7-8 px. It now grows with the subtitle size (.32em) and the blurred line is also see-through (60%), for Japanese and English. Hover still shows the line. Kotoba Web does the same.
