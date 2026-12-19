@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Blurred subtitles can't be read, 1.25.4 (with Kotoba Mine 0.49.8)
+
+The blur on the subtitles over a video now grows with their size and the line is also see-through, so you can't make out the characters at any size. Hover still shows the line.
+
 ## Cut verbs joined like the breakdown, 1.25.3 (with Kotoba Mine 0.49.7)
 
 When a card finds a verb the splitter had cut in two (生 + ん + で + ない), Kotoba Mine sends back where the whole word 生んでない sits, and Kotoba Web saves that split for the line, so the subtitles and transcript show 生んでない as one word, like the card and the breakdown.

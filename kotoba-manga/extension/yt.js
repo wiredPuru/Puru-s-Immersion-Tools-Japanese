@@ -392,7 +392,7 @@
     .en { position: fixed; box-sizing: border-box; pointer-events: auto; text-align: center; transform: translateX(-50%); padding: .1em .45em; border-radius: 6px;
       color: #f3f3f3; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; line-height: 1.35; white-space: pre-line; paint-order: stroke fill; transition: filter .15s; }
     .en[hidden] { display: none; }
-    .blur { filter: blur(7px); } .blur:hover { filter: none; }
+    .blur { filter: blur(.32em) opacity(.6); } .blur:hover { filter: none; }
     .line.prime-hide { visibility: hidden; }
     .modes { position: fixed; pointer-events: none; padding: 3px 9px; border-radius: 8px; background: rgba(16,16,20,.72); color: #dfe3ea; font: 600 12px/1.3 system-ui, -apple-system, sans-serif;
       text-shadow: none; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
