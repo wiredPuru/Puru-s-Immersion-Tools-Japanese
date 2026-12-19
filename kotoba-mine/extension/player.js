@@ -6510,12 +6510,37 @@ for (const d of document.querySelectorAll('dialog')) {
 // ---------- dialogs move: drag them by their title (double-click the title puts it back) ----------
 // 0.32.5 (his ask): a dialog can be dragged partly off screen, but its title bar (the handle) always stays fully
 // on screen, so it can never get stuck where you can't grab it. Double-click the title to put it back.
+// 0.49.5 (his ask): the title sits inside the scrolling form, so after scrolling down it was measured above the
+// dialog, and every resize / reopen pushed the dialog down by the scroll amount until Settings sat at the bottom,
+// with the title hidden so it couldn't be dragged back. Now the handle is measured where it sits when the form is
+// scrolled to the top, and Settings (KEEP_IN) always stays fully inside the window.
+const KEEP_IN = new Set(['dlgSettings']);
+function handleBox(d, handle) {
+  const h = handle.getBoundingClientRect();
+  let sc = 0;
+  for (let el = handle.parentElement; el && el !== d; el = el.parentElement) sc += el.scrollTop;
+  return { left: h.left, right: h.right, top: h.top + sc, bottom: h.bottom + sc, width: h.width };
+}
+// the area that must stay inside the window: the title bar, or the whole dialog for KEEP_IN
+function keepBox(d, handle) {
+  const h = handleBox(d, handle);
+  if (!KEEP_IN.has(d.id)) return h;
+  const r = d.getBoundingClientRect();
+  return { left: Math.min(r.left, h.left), right: Math.max(r.right, h.right), top: Math.min(r.top, h.top), bottom: Math.max(r.bottom, h.bottom), width: r.width };
+}
+// how far to move so box b is inside the window (top-left wins when it's bigger than the window)
+function inside(b, dx = 0, dy = 0) {
+  const m = 4;
+  if (b.right + dx > innerWidth - m) dx = innerWidth - m - b.right;
+  if (b.left + dx < m) dx = m - b.left;
+  if (b.bottom + dy > innerHeight - m) dy = innerHeight - m - b.bottom;
+  if (b.top + dy < m) dy = m - b.top;
+  return [dx, dy];
+}
 function clampDialog(d) {
   const handle = d.querySelector('h2.dlg-drag'); if (!handle || !d.open) return;
-  const h = handle.getBoundingClientRect(); if (!h.width) return;
-  let dx = 0, dy = 0;
-  if (h.left < 4) dx = 4 - h.left; else if (h.right > innerWidth - 4) dx = innerWidth - 4 - h.right;
-  if (h.top < 4) dy = 4 - h.top; else if (h.bottom > innerHeight - 4) dy = innerHeight - 4 - h.bottom;
+  const b = keepBox(d, handle); if (!b.width) return;
+  const [dx, dy] = inside(b);
   if (dx || dy) { const [x, y] = d._pos || [0, 0]; d._pos = [x + dx, y + dy]; d.style.translate = `${d._pos[0]}px ${d._pos[1]}px`; }
 }
 function makeDraggable(d) {
@@ -6524,12 +6549,11 @@ function makeDraggable(d) {
   handle.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
-    const [x0, y0] = d._pos || [0, 0], sx = e.clientX, sy = e.clientY, h = handle.getBoundingClientRect();
+    const [x0, y0] = d._pos || [0, 0], sx = e.clientX, sy = e.clientY, b = keepBox(d, handle);
     handle.setPointerCapture(e.pointerId);
     const move = ev => {
-      // keep the whole title bar inside the window
-      const dx = Math.max(4 - h.left, Math.min(innerWidth - 4 - h.right, ev.clientX - sx));
-      const dy = Math.max(4 - h.top, Math.min(innerHeight - 4 - h.bottom, ev.clientY - sy));
+      // keep the title bar (Settings: the whole dialog) inside the window
+      const [dx, dy] = inside(b, ev.clientX - sx, ev.clientY - sy);
       d._pos = [x0 + dx, y0 + dy];
       d.style.translate = `${d._pos[0]}px ${d._pos[1]}px`;
     };
