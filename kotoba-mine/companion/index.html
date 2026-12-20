@@ -236,7 +236,9 @@ DO NOT OUTPUT readings or romaji/furigana/pronunciations of any kind.
 DO NOT OUTPUT the original sentence.
 DO NOT OUTPUT quotation marks in the chunk or meaning.
 Apart from the chunks themselves, the main words in #3 and the pattern names in #4, ONLY output English.`;
-  let sample = null, connected = false, busy = 0, lastText = '', lastOkAt = 0;
+  let sample = null, connected = false, busy = 0, lastText = '', lastOkAt = 0, lastActAt = 0;
+  // lastActAt (Kotoba Mine 0.50.1): the last sign of life from Claude (a question started, text streaming in, an
+  // answer). Kotoba Mine reads it with busy instead of sending test questions that wait behind the real ones.
   const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); $('dot2').className = 'dot ' + (cls || ''); $('connBanner').hidden = !sample || (connected && cls !== 'bad') || cls === 'busy'; };
   try { connected = localStorage.getItem('km-connected') === '1'; } catch {}
 
@@ -262,11 +264,11 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   const TIERS = ['quick', 'default', 'complex'];
   async function ask(prompt, json, tier) {
     if (!sample) throw new Error('Claude is not available on this page view.');
-    busy++; setStatus('Asking Claude…', 'busy');
+    busy++; lastActAt = Date.now(); setStatus('Asking Claude…', 'busy');
     try {
       const full = json ? prompt + '\n\nReply with only the JSON object.' : prompt;
-      const r = await sample(full, { modelTier: TIERS.includes(tier) ? tier : 'default' });
-      connected = true; lastOkAt = Date.now(); try { localStorage.setItem('km-connected', '1'); } catch {}
+      const r = await sample(full, { modelTier: TIERS.includes(tier) ? tier : 'default', onText: () => { lastActAt = Date.now(); } });
+      connected = true; lastOkAt = lastActAt = Date.now(); try { localStorage.setItem('km-connected', '1'); } catch {}
       return json ? parseJSON(r.text) : r.text;
     } finally {
       busy--; if (!busy) setStatus('Connected. The player can ask Claude through this tab.', 'on');
@@ -296,7 +298,7 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || typeof e.data !== 'object') return;
     const d = e.data;
-    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample, lastOkAt }, '*'); return; }
+    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample, lastOkAt, busy, lastActAt }, '*'); return; }
     if (d.km === 'track') { window.postMessage(Object.assign({ km: 'tracked', id: d.id }, await Track.fromExtension(d)), '*'); return; }
     if (d.km !== 'req') return;
     const isQuick = /^Translate the Japanese TARGET line/.test(d.prompt), isBreakdown = !isQuick && /TARGET:/.test(d.prompt);

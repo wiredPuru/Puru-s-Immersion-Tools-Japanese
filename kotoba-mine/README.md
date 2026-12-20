@@ -2,6 +2,18 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.50.1: the AI companion stays connected
+
+The companion kept "disconnecting" because Kotoba Mine itself was reloading it. Every so often, and whenever an answer took more than 10 seconds, it sent the companion a tiny test question ("Reply with OK") and gave it 5 seconds. Claude answers one question at a time, so the test question waited behind your real ones (a breakdown, the card questions) or behind a slow first answer after a quiet spell, missed its 5 seconds, and the working tab was reloaded. That cut off every question in flight, and the status went red. Kotoba Web's AI goes through Kotoba Mine too, so either one could reload the tab under the other.
+
+- While an answer is coming, Kotoba Mine no longer sends a test question. The companion page now says how many questions it is working on and when Claude last showed a sign of life (an answer starting or text streaming in). Only a page that is gone, lost the question, or heard nothing from Claude for 45 seconds counts as stuck.
+- The every-10-minutes check only asks when the companion is idle, and waits 25 seconds. One slow answer isn't a disconnect: it asks again a minute later, and only two misses in a row reload the tab.
+- At most 2 automatic reloads in 3 minutes, shared by the player, the other Kotoba Mine tabs and Kotoba Web, so there are no reload loops. Your Reconnect button always works and resets that count.
+- If Claude still doesn't answer after Reconnect, the companion tab comes to the front, so you can see a Claude sign-in or permission prompt there (a pinned background tab hides it).
+- The companion artifact is updated too (it reports how busy it is). An older companion page still works: Kotoba Mine falls back to one test question with 25 seconds to wait its turn.
+
+Test: aidrop.js (Claude answering one question at a time, 4 card questions at once, a slow first answer, status checks during a long answer, a really stuck page reloaded once and no reload loop).
+
 ## 0.50.0: cards teach the word the sentence really uses
 
 Some cards taught the wrong word: 放っておけ made a 放つ (to release) card instead of 放っておく (to leave alone), そこに立て a 立てる card instead of 立つ, 向いてる a 向う card instead of 向く, and おっと a 織る card. The word splitter picked a different dictionary word with the same written form.

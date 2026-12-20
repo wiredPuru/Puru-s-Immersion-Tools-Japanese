@@ -60,7 +60,18 @@ const FDB = (() => {
   return { doc, collection };
 })();
 const FUSER = { id: async () => 'u-test', isOwner: async () => true, canEdit: async () => true, can: async () => true };
-window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(async (input, opts) => {
+// aidrop test: km-test-loads counts page loads (= reloads); km-test-serial = Claude answers one call at a time,
+// km-test-serialms long each (like a busy link); km-test-cold = the first call after a load waits that long
+localStorage.setItem('km-test-loads', String(+(localStorage.getItem('km-test-loads') || 0) + 1));
+let __queue = Promise.resolve(), __first = true;
+const __sample = async (input, opts) => {
+  if (localStorage.getItem('km-test-serial')) { const mine = __queue.then(() => new Promise(r => setTimeout(r, +localStorage.getItem('km-test-serial')))); __queue = mine.catch(() => {}); await mine; }
+  if (__first && localStorage.getItem('km-test-cold')) { __first = false; await new Promise(r => setTimeout(r, +localStorage.getItem('km-test-cold'))); }
+  __first = false;
+  if (opts && opts.onText) opts.onText({ text: 'Thinking...', delta: '' });
+  return __sampleInner(input, opts);
+};
+const __sampleInner = async (input, opts) => {
   const p = typeof input === 'string' ? input : input[input.length-1].content;
   (window.__tiers = window.__tiers || []).push([(opts && opts.modelTier) || '', p.slice(0, 40)]); localStorage.setItem('km-test-tiers', JSON.stringify(window.__tiers.slice(-40)));
   await new Promise(r => setTimeout(r, 300));
@@ -82,7 +93,8 @@ window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.ge
   if (/NOT vocabulary a learner/.test(p)) return { text: (p.match(/^\\S+(?= ←)/gm) || []).filter(w => /^(ケンタ|ガタン|ガタンッ|うわあ)$/.test(w)).map(w => w + ' | ' + (w === 'ケンタ' ? 'name' : w === 'うわあ' ? 'cry' : 'sound')).join('\\n') || 'NONE' };
   if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
   return { text: 'English translation of the definition.' };
-}, {}) : null };
+};
+window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(__sample, {}) : null };
 </script>`;
 http.createServer((req, res) => {
   const html = fs.readFileSync(path.join(__dirname, '../companion/index.html'), 'utf8').replace('<head>', '<head>' + stub);
