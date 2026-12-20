@@ -30,9 +30,8 @@ const overlaps = pg => pg.evaluate(() => {
   check('companion opens on the tracker', await comp.evaluate(() => !document.getElementById('viewTrack').hidden && document.getElementById('viewComp').hidden));
   await comp.waitForFunction(() => window.Track && window.Track.mode === 'db');
   check('tracker uses the private database', /Only you can see them/.test(await comp.textContent('#storeNote')));
-  check('Connect banner on the tracker tab until connected', await comp.isVisible('#connBanner'));
+  // 0.53.0: the page connects by itself, so no Connect banner unless Claude refuses
   await comp.screenshot({ path: shots + 'comp_banner.png', clip: { x: 300, y: 0, width: 700, height: 300 } });
-  await comp.click('#connect');
   await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
   check('banner gone once connected', !(await comp.isVisible('#connBanner')));
 

@@ -6,7 +6,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   const ctx = await chromium.launchPersistentContext('/tmp/km-sa-' + Date.now(), { channel: 'chromium', executablePath: require('./pw').executablePath, headless: true, viewport: { width: 1400, height: 900 }, args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
-  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack)); page.on('console', m => /speaker|AI/i.test(m.text()) && console.log('  console:', m.text().slice(0, 300)));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
   await page.evaluate(() => chrome.storage.local.set({ settings: { companionUrl: 'http://127.0.0.1:8766/companion.html', autoBreakdownAI: false } })); await page.reload();
