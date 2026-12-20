@@ -2,6 +2,14 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.50.0: cards teach the word the sentence really uses
+
+Some cards taught the wrong word: 放っておけ made a 放つ (to release) card instead of 放っておく (to leave alone), そこに立て a 立てる card instead of 立つ, 向いてる a 向う card instead of 向く, and おっと a 織る card. The word splitter picked a different dictionary word with the same written form.
+
+- When a card is made, Claude now also says which word it is, as used in the sentence (same question as the hint, no extra wait). If that differs from the splitter's pick, the card uses Claude's word: its dictionary meaning, reading, pitch and word audio, and the blank covers all of it (放っておけ, not just 放っ). Player cards and Kotoba Web / YouTube / game cards (they're made by Kotoba Mine) both do this.
+- The grammar pattern "potential form" no longer fires on くれる, 入れる, 忘れる, てる (= ている) or plain verbs like 食べる and 見せる (遊んでてくれる came out as potential form). A grammar card is still checked by Claude too.
+- Short word recordings are kept: anything over 400 bytes counts (it was 2 KB, which threw away real short words like 向く).
+
 ## 0.49.9: cloze hints are short, whole, and about the hidden word only
 
 The card お互い [a good thing for both; mutually]ってやつだ had two problems: the hint was cut after 6 words, and it described お互い, which was already showing. Now Claude writes a separate hint of 1 to 5 words for the hidden word only (ありがたい → "welcome; appreciated"). If there is no such hint (AI off), the meaning or the dictionary's first gloss is used: extra alternatives are dropped, but a phrase is never cut in the middle. The fuller "meaning here" stays on the back, uncut. Kotoba Web, YouTube and game cards do the same. Test: hints.js.
