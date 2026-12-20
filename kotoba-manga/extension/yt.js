@@ -25,6 +25,7 @@
   const Y = { vid: '', title: '', track: null, cues: [], words: new Map(), stats: new Map(), pitch: new Map(), bd: new Map(), noise: { skip: {}, asked: [] }, channel: '', prepping: false, cur: -1, on: true, video: null, pausedByUs: false, busy: false,
     en: [], enTrack: null, enMap: new Map(),            // the English line (1.12.0)
     stopAt: null, ap: -1, apDone: -1,                   // stop at a line's end · pause after each line
+    skipOwn: false, skipNot: -1, // skip silence (1.26.0)
     prime: null, primeDone: -1, primeMax: -1, primeBack: null, primeOwnSeek: false, // prime listening
     run: null, txQuery: '', sync: true, inAnki: new Set(), off: 0, fix: {},
     queue: [], hist: [], qBusy: null, qMsg: '', bdP: new Map(), rank: new Map(), rankOk: null, gloss: new Map() }; // Mine / Queue tabs (1.13)               // transcript: play in a row, search, follow the video
@@ -563,6 +564,7 @@
     const out = [];
     if (S.ytListen === 'prime') out.push('Prime listening'); else if (S.ytListen === 'primePlus') out.push('Prime + i+1');
     if (S.ytAutoPause) out.push('Pause after each line');
+    if (S.ytSkip) out.push('Skip silence');
     if (Y.run) out.push(`In a row ${Y.run.k + 1}/${Y.run.list.length}`);
     return out.join(' · ');
   }
@@ -1985,9 +1987,40 @@
       const c = Y.cues[Y.ap];
       if (c && Y.apDone !== Y.ap && t >= c.end - 0.06 && t < c.end + 1) { Y.apDone = Y.ap; v.pause(); return; }
     }
+    if (S.ytSkip && skipTick(t)) return;
     if (S.ytListen === 'prime' || S.ytListen === 'primePlus') primeTick(i, t);
   }
   setInterval(() => { if (!dead) playTick(); }, 40); // also between frames, so a slow frame can't run past a line's end
+
+  // skip silence (1.26.0, his ask): when nobody talks for longer than ytSkipSec (3 s), jump to just before the next line.
+  // The subtitles say where the talking is, so it jumps as soon as the line before has ended (no waiting out the 3 s).
+  // A gap you went into yourself (seek, ← 5 s) is left alone; after the last line nothing is skipped (endings, previews).
+  const SKIP_TAIL = 0.3, SKIP_LEAD = 0.5;
+  const skipSec = () => Math.max(1, Math.min(10, +S.ytSkipSec || 3));
+  // the gap t is in: { from: end of the talking before, next: line after }; null while a line is on
+  function gapAt(t) {
+    let from = 0, next = -1;
+    for (let k = 0; k < Y.cues.length; k++) {
+      if (lineStart(k) > t) { next = k; break; }
+      from = Math.max(from, lineEnd(k));
+    }
+    return t < from ? null : { from, next };
+  }
+  function skipTick(t) {
+    if (Y.run || Y.stopAt || Y.prime || Y.busy) return false;
+    const g = gapAt(t); if (!g || g.next < 0 || g.next === Y.skipNot) return false;
+    const to = lineStart(g.next) - SKIP_LEAD;
+    if (t < g.from + (g.from ? SKIP_TAIL : 0) || lineStart(g.next) - g.from <= skipSec() || to - t < 0.5) return false;
+    Y.skipOwn = true; Y.primeOwnSeek = true;
+    Y.video.currentTime = to;
+    say(`⏭ Skipped ${Math.round(to - t)} s with no talking`, 1200);
+    return true;
+  }
+  function setSkip(on, announce) {
+    S.ytSkip = !!on; setS({ ytSkip: S.ytSkip }); Y.skipNot = -1;
+    if (announce) say(S.ytSkip ? `Skip silence: on (jumps over ${skipSec()} s+ with no talking)` : 'Skip silence: off', 2200);
+    if (Y.video) placeModes(picRect(Y.video));
+  }
 
   // prime listening (Kotoba Mine 0.29.7): each line's English shows first, paused, for a short pause plus reading time;
   // then the line plays. Prime + i+1: on a line with one word you don't know it stops on the Japanese, that word's card open, until you press play.
@@ -2086,6 +2119,8 @@
     v.addEventListener('seeking', () => {
       if (Y.busy) return;
       const t = v.currentTime, near = i => { const c = Y.cues[i]; return c && t >= Math.min(c.start, lineStart(i)) - 0.4 && t <= Math.max(c.end, lineEnd(i)) + 0.4; };
+      if (Y.skipOwn) Y.skipOwn = false;
+      else { const g = gapAt(t); Y.skipNot = g ? g.next : -1; } // you went into a quiet part yourself: stay there
       if (Y.primeOwnSeek) Y.primeOwnSeek = false;
       else { Y.primeDone = -1; if (Y.primeMax >= 0) Y.primeBack = Math.max(Y.primeBack ?? -1, Y.primeMax); } // you jumped: prime that line again, fully
       if (Y.prime && !near(Y.prime.i)) endPrime(false);
@@ -2185,6 +2220,7 @@
     else if (is('ytEn')) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytEn || 'show') + 1) % 3]; S.ytEn = m; setS({ ytEn: m }); render(); say('English subtitles: ' + m + (Y.en.length ? '' : ' (no English on this video)'), 1800); };
     else if (is('ytJa')) fn = () => { const o = ['show', 'blur', 'hide'], m = o[(o.indexOf(S.ytJa || 'show') + 1) % 3]; S.ytJa = m; setS({ ytJa: m }); render(); say('Japanese subtitles: ' + m, 1800); };
     else if (is('ytListen')) fn = () => { const o = ['normal', 'prime', 'primePlus']; setListen(o[(o.indexOf(S.ytListen || 'normal') + 1) % 3], true); };
+    else if (is('ytSkip')) fn = () => setSkip(!S.ytSkip, true);
     else if (is('ytAutoPause')) fn = () => { S.ytAutoPause = !S.ytAutoPause; Y.ap = cueAt(v.currentTime); Y.apDone = -1; setS({ ytAutoPause: S.ytAutoPause }); say('Pause after each line: ' + (S.ytAutoPause ? 'on' : 'off'), 1800); placeModes(picRect(v)); };
     else if (is('ytReplay') && !bdEl.hidden) fn = () => bdReplay(bdFor);
     else if (is('ytReplay')) fn = () => { const j = Y.cur >= 0 ? Y.cur : cueAt(v.currentTime); if (j >= 0) { Y.stopAt = null; Y.hold = null; v.currentTime = Y.cues[j].start + 0.01; v.play().catch(() => {}); } };
@@ -2239,6 +2275,8 @@
     ['ytListen', 'Listening mode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']], null, 'ytListen'],
     ['ytPrimeSec', 'Prime: extra pause (s)', 'num', [0, 5, 0.5]],
     ['ytAutoPause', 'Pause after each line', 'sw', null, 'ytAutoPause'],
+    ['ytSkip', 'Skip silence (no talking)', 'sw', null, 'ytSkip'],
+    ['ytSkipSec', 'Skip silence: longer than (s)', 'num', [1, 10, 0.5]],
     ['ytTxClick', 'Click a transcript line', [['once', 'Play it once'], ['continue', 'Play on']]],
     ['ytRunGap', 'Play in a row: pause between (s)', 'num', [0, 10, 0.5]],
     ['ytRunRepeat', 'Play in a row: times per line', 'num', [1, 5, 1]],

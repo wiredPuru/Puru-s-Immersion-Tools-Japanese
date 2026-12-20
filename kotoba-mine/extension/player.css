@@ -685,6 +685,8 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 #stopDot{position:absolute;top:14px;left:14px;z-index:30;width:8px;height:8px;border-radius:50%;background:#ffb547;box-shadow:0 0 6px rgba(255,181,71,.6);pointer-events:none;animation:stopBlink 2.4s ease-in-out infinite}
 @keyframes stopBlink{0%,100%{opacity:.15}50%{opacity:.7}}
 @media (prefers-reduced-motion:reduce){#stopDot{animation:none;opacity:.5}}
+#skipDot{position:absolute;top:14px;left:28px;z-index:30;width:8px;height:8px;border-radius:50%;background:#4fd1c5;box-shadow:0 0 6px rgba(79,209,197,.5);opacity:.8;pointer-events:none}
+#stopDot[hidden]+#skipDot{left:14px}
 
 /* 0.29.8 ×N badges: every line on hover */
 button.xn{border:0;cursor:pointer;font:inherit;font-size:10px}
