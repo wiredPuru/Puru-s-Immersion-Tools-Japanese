@@ -27,6 +27,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['yt', 'ytJa', 'Japanese show / blur / hide', [sh('j')]],
     ['yt', 'ytListen', 'Listening mode', [sh('n')]],
     ['yt', 'ytAutoPause', 'Pause after each line', [sh('p')]],
+    ['yt', 'ytSkip', 'Skip silence (jump over parts with no talking)', [sh('z')]],
     ['yt', 'ytEarlier', 'Subtitles earlier', [k('[')]],
     ['yt', 'ytLater', 'Subtitles later', [k(']')]],
     ['game', 'vnBd', 'Breakdown', [sh('b'), k('ArrowUp')]],

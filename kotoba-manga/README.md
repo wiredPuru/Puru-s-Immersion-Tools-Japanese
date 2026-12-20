@@ -20,6 +20,17 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Skip silence, 1.26.0
+
+On YouTube and bettermelon, a new mode jumps over parts where nobody talks (no subtitle line) for longer than 3 s, to half a second before the next line. It works on its own or with Prime listening.
+
+- **Shift+Z** turns it on and off (change the keys in the popup's hotkey list). It's also in the 字 menu › Playback and in the popup, with "longer than (s)", 3 by default (1 to 10).
+- It knows from the subtitles where the next line starts, so it jumps right after a line ends instead of waiting out the 3 s. Shorter gaps play. A short note says how much it skipped, and the mode tag on the video says "Skip silence".
+- A quiet part you go into yourself is left alone; nothing is skipped after the last line. It doesn't run during Play in a row or Listen.
+- Videos with no Japanese subtitles: nothing to go by, so nothing is skipped (Kotoba Mine listens to the sound for those, see its README).
+
+Test: `node kotoba-manga/test/skipsilence.js`.
+
 ## Better cloze hints, 1.25.5 (with Kotoba Mine 0.49.9)
 
 Cards made from Kotoba Web get a hint of 1 to 5 words about only the hidden word, never cut in the middle of a phrase. The fuller meaning stays on the back. The change is in Kotoba Mine, which makes the cards, so reload both.

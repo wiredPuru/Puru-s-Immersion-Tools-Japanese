@@ -10,13 +10,13 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
   aiMode: 'companion', aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
-    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's' }
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
-  pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1',
+  pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1', skipSilence: 'Skip silence: jump over parts with no talking (on / off)',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
   card: 'Make card from hovered word (types + context from the Make card window / Settings → Cards)',
   breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
@@ -26,7 +26,7 @@ const HOTKEY_LABELS = {
 const HOTKEY_GROUPS = [
   ['Cards', ['card', 'chooseCard', 'queue', 'undoCard']],
   ['Words', ['playWord', 'markKnown', 'markIgnore', 'breakdown']],
-  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode']],
+  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode', 'skipSilence']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
   ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
@@ -75,6 +75,7 @@ function applySettings() {
   if ($('#skipNoiseTx')) $('#skipNoiseTx').checked = !!S.settings.skipNoise;
   S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
+  if ($('#skipDot')) showSkipDot();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
   document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
   document.documentElement.style.setProperty('--sub-bottom', S.settings.subBottom + '%');
@@ -150,6 +151,7 @@ function subMenuHTML() {
     <div class="mi"><span>English timing</span>${step('enOff', 's', 0.1)}</div>
     ${S.enCues && S.enCues.length ? `<div class="mi"><span>Match timings</span><span class="seg"><button type="button" data-act="matchEn" title="Move the English so its lines start with the Japanese ones">English → Japanese</button><button type="button" data-act="matchJa" title="Move the Japanese so its lines start with the English ones">Japanese → English</button></span></div>` : ''}
     <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
+    <div class="mi"><span>Skip silence</span>${seg('skipSilence', [['false', 'Off'], ['true', 'On']])}</div>
     <hr>
     <div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${speakerPref() === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="mi"><span title="${esc((S.speakerNames || []).join(', ') || 'none found yet')}">Names found: ${S.speakerNames && S.speakerNames.length ? esc(S.speakerNames.slice(0, 4).join('、') + (S.speakerNames.length > 4 ? ' …' : '')) : 'none'}</span><span class="seg"><button type="button" data-act="spkAI" title="Ask AI again which bracketed texts are speaker names">Find with AI</button></span></div>
@@ -222,6 +224,7 @@ $('#subMenu').addEventListener('click', e => {
   const lim = { subSize: [16, 90], subEnSize: [12, 70], subBottom: [0, 85], enOffset: [-10, 10] };
   if (b.dataset.step === 'jpOff') { nudge(+b.dataset.d, true).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.step === 'enOff') { setEnShift(enShift() + +b.dataset.d).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
+  if (b.dataset.set === 'skipSilence') { setSkipSilence(b.dataset.val === 'true', true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set === 'listenMode') { setListenMode(b.dataset.val, true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set) s[b.dataset.set] = b.dataset.val;
   else if (b.dataset.step) { const k = b.dataset.step, [lo, hi] = lim[k]; s[k] = Math.round(Math.max(lo, Math.min(hi, (+s[k] || 0) + +b.dataset.d)) * 10) / 10; }
@@ -1048,13 +1051,14 @@ function checkStopAt() {
   S.stopAt = null;
   if (run) runLineDone();
 }
-setInterval(() => { if (S.cues.length) { stopModeArm(); checkStopAt(); } }, 40);
+setInterval(() => { if (S.cues.length) { stopModeArm(); checkStopAt(); skipTick(); } }, 40);
 function loop() {
   if (S.cues.length) {
     if (S.stopAt && video.currentTime < cueStartVideo(S.cues[S.stopAt.i]) - 0.5) S.stopAt = null; // user jumped away
     checkStopAt();
     stopModeArm();
     sceneTick();
+    skipTick();
     primeTick();
     renderSubtitle(false);
     renderEnglish(false);
@@ -4184,6 +4188,78 @@ video.addEventListener('seeking', () => {
   if ((S.primeMax ?? -1) >= 0) S.primeBack = Math.max(S.primeBack ?? -1, S.primeMax); // lines up to here are "gone back to"
 });
 
+// ---------- skip silence (0.51.0, his ask): parts with no talking longer than skipSilenceSec (3 s) are jumped over ----------
+// With subtitles, the lines say where the talking is: as soon as the line before ends, it jumps to just before the next
+// line (no waiting out the 3 s). A quiet part you go into yourself (seek, A, the scrub bar) is left alone; after the last
+// line nothing is skipped. Without subtitles it listens instead: quiet for that long → 4× until there's sound again.
+const SKIP_TAIL = 0.3, SKIP_LEAD = 0.5;
+const skipSec = () => Math.max(1, Math.min(10, +S.settings.skipSilenceSec || 3));
+// the quiet part subtitle time st is in: { from: end of the talking before, next: line after }; null while a line is on
+function gapAt(st) {
+  let from = 0, next = -1;
+  for (let k = 0; k < S.cues.length; k++) {
+    if (S.cues[k].start > st) { next = k; break; }
+    from = Math.max(from, S.cues[k].end);
+  }
+  return st < from ? null : { from, next };
+}
+function skipTick() {
+  if (!S.settings.skipSilence || video.paused || video.seeking || S.imm || S.stopAt || S.prime || S.run || S.recording || S.shadowBusy || S.shadowWait) return;
+  const st = subTime(), g = gapAt(st);
+  if (!g || g.next < 0 || g.next === S.skipNot) return;
+  const nx = S.cues[g.next].start, to = nx - SKIP_LEAD;
+  if (st < g.from + (g.from ? SKIP_TAIL : 0) || nx - g.from <= skipSec() || to - st < 0.5) return;
+  S.skipOwn = true; S.primeOwnSeek = true;
+  video.currentTime = Math.max(0, to + S.offset);
+  toast(`⏭ Skipped ${Math.round(to - st)} s with no talking`, 'info', 1200);
+}
+function setSkipSilence(on, announce) {
+  S.settings.skipSilence = !!on; S.skipNot = -1;
+  if (!on) quietStop();
+  saveSettings();
+  if (announce) toast(on ? `Skip silence: on (jumps over ${skipSec()} s+ with no talking)` : 'Skip silence: off', 'info', 2200);
+}
+function showSkipDot() { $('#skipDot').hidden = !S.settings.skipSilence || S.settings.stopDot === false; }
+video.addEventListener('seeking', () => {
+  if (S.skipOwn) { S.skipOwn = false; return; }
+  const g = S.cues.length ? gapAt(subTime()) : null;
+  S.skipNot = g ? g.next : -1; // you went into a quiet part yourself: stay there
+  if (Quiet.ff) quietStop(); Quiet.since = 0;
+});
+// no subtitles: listen to the video (captureStream → analyser; the sound you hear is untouched)
+const Quiet = { ac: null, an: null, src: null, url: '', buf: null, since: 0, ff: false, rate: 1 };
+function quietLevel() {
+  try {
+    if (!Quiet.ac) Quiet.ac = new AudioContext();
+    if (Quiet.ac.state === 'suspended') Quiet.ac.resume().catch(() => {});
+    if (!Quiet.src || Quiet.url !== video.currentSrc) {
+      const stream = video.captureStream(); if (!stream.getAudioTracks().length) return null;
+      if (Quiet.src) Quiet.src.disconnect();
+      Quiet.src = Quiet.ac.createMediaStreamSource(stream); Quiet.url = video.currentSrc;
+      if (!Quiet.an) { Quiet.an = Quiet.ac.createAnalyser(); Quiet.an.fftSize = 2048; Quiet.buf = new Float32Array(2048); const mute = Quiet.ac.createGain(); mute.gain.value = 0; Quiet.an.connect(mute); mute.connect(Quiet.ac.destination); }
+      Quiet.src.connect(Quiet.an);
+    }
+    Quiet.an.getFloatTimeDomainData(Quiet.buf);
+    let sum = 0; for (const x of Quiet.buf) sum += x * x;
+    return Math.sqrt(sum / Quiet.buf.length);
+  } catch (e) { return null; }
+}
+function quietStop() { if (!Quiet.ff) return; Quiet.ff = false; video.playbackRate = Quiet.rate; }
+function quietTick() {
+  const on = S.settings && S.settings.skipSilence && !S.cues.length && video.currentSrc && !video.paused && !video.seeking && !S.imm && !S.recording;
+  if (!on) { if (Quiet.ff && (!S.settings.skipSilence || S.cues.length)) quietStop(); Quiet.since = 0; return; }
+  const lv = quietLevel(); if (lv == null) return;
+  const now = performance.now();
+  if (lv < 0.006) { // about -45 dB: nothing to hear
+    if (!Quiet.since) Quiet.since = now;
+    if (!Quiet.ff && now - Quiet.since >= skipSec() * 1000) { Quiet.ff = true; Quiet.rate = video.playbackRate; video.playbackRate = 4; }
+  } else {
+    Quiet.since = 0;
+    if (Quiet.ff) { quietStop(); S.skipOwn = true; video.currentTime = Math.max(0, video.currentTime - 0.6); } // sound again: back to where it starts
+  }
+}
+setInterval(quietTick, 100);
+
 // ---------- episode folders: open a video folder (+ subtitle folders), subtitles matched by name ----------
 const canPickDir = typeof window.showDirectoryPicker === 'function';
 async function scanFolders(h) {
@@ -5739,6 +5815,7 @@ document.addEventListener('keydown', e => {
   else if (is('prevLine')) { const i = Subs.activeIndex(S.cues, subTime() - 0.3); seekCue(activeCue() >= 0 ? Math.max(0, activeCue() - 1) : i); }
   else if (is('nextLine')) { const i = Subs.activeIndex(S.cues, subTime()); seekCue(i + 1); }
   else if (is('stopAtEnd')) stopAtLineEnd();
+  else if (is('skipSilence')) setSkipSilence(!S.settings.skipSilence, true);
   else if (is('replay') && S.shadowWait && S.shadowDone != null) playLineOnce(S.shadowDone);
   else if (is('replay')) { const i = activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()); seekCue(i); }
   else if (is('back5')) video.currentTime = Math.max(0, video.currentTime - 5);
@@ -6334,7 +6411,7 @@ $('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
   $('#vFwd').onclick = () => { video.currentTime = Math.min(dur() || 1e9, video.currentTime + 5); };
   $('#vFull').onclick = toggleFullscreen;
   $('#vRate').onchange = e => { video.playbackRate = +e.target.value; e.target.blur(); };
-  video.addEventListener('ratechange', () => { $('#vRate').value = String(video.playbackRate); });
+  video.addEventListener('ratechange', () => { if (!Quiet.ff) $('#vRate').value = String(video.playbackRate); }); // not the 4× of skip silence
   $('#vVol').oninput = e => { video.volume = +e.target.value; video.muted = video.volume === 0; };
   $('#vVol').onchange = e => e.target.blur();
   $('#vMute').onclick = () => { video.muted = !video.muted; };

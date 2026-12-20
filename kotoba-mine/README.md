@@ -2,6 +2,20 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.51.0: skip silence
+
+A new mode that jumps over the parts where nobody talks, so a long scene with no dialogue doesn't eat your listening time. It works on its own or together with Prime listening.
+
+- **Z** turns it on and off. It's also in the right-click subtitle menu (Skip silence: Off / On) and in Settings › Player, with the length: "parts with no talking longer than" 3 s by default (1 to 10).
+- **With subtitles** the lines say where the talking is. As soon as a line ends and the next one is more than 3 s away, it jumps to half a second before the next line, so you don't wait out the 3 s first. Gaps of 3 s or less play as normal. A short note says how much it skipped.
+- A quiet part you go into yourself (scrub bar, A, the transcript) is left alone, and nothing is skipped after the last line (endings, next-episode previews).
+- **Without subtitles** it listens to the sound instead: quiet for 3 s, it plays at 4× until there's sound again, then steps back a little and plays at your speed.
+- A small teal dot top left shows it's on (next to S's dot). The "Show a small dot" setting hides both.
+- It doesn't run during Play in a row, Play here, shadowing turns or recording.
+
+Not tested on a real episode: the subtitle-gap part is exact, the no-subtitles part uses a fixed quiet level (about −45 dB), so background music between lines counts as sound there.
+Test: `node test/run-tests.js skipsilence`.
+
 ## 0.50.1: the AI companion stays connected
 
 The companion kept "disconnecting" because Kotoba Mine itself was reloading it. Every so often, and whenever an answer took more than 10 seconds, it sent the companion a tiny test question ("Reply with OK") and gave it 5 seconds. Claude answers one question at a time, so the test question waited behind your real ones (a breakdown, the card questions) or behind a slow first answer after a quiet spell, missed its 5 seconds, and the working tab was reloaded. That cut off every question in flight, and the status went red. Kotoba Web's AI goes through Kotoba Mine too, so either one could reload the tab under the other.

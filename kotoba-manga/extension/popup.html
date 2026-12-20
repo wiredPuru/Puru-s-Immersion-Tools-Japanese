@@ -130,6 +130,8 @@
   <label class="row">Listening mode <select id="ytListen"><option value="normal">Normal</option><option value="prime">Prime: English first</option><option value="primePlus">Prime + i+1</option></select></label>
   <label class="row">Prime: pause before reading time <span><input type="number" id="ytPrimeSec" min="0" max="5" step="0.5"> s</span></label>
   <label class="row">Pause after each line <input type="checkbox" id="ytAutoPause"></label>
+  <label class="row">Skip silence (no talking) <input type="checkbox" id="ytSkip"></label>
+  <label class="row">Skip silence: longer than <span><input type="number" id="ytSkipSec" min="1" max="10" step="0.5"> s</span></label>
   <label class="row">Clicking a transcript line <select id="ytTxClick"><option value="once">Plays it once</option><option value="continue">Plays on from it</option></select></label>
   <label class="row">Play in a row: pause between lines <span><input type="number" id="ytRunGap" min="0" max="10" step="0.5"> s</span></label>
   <label class="row">Play in a row: times each line <input type="number" id="ytRunRepeat" min="1" max="5" step="1"></label>
