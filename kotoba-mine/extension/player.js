@@ -1265,7 +1265,7 @@ function aiError(e, box) {
     box.appendChild(b);
   } else if (e.needsReconnect) {
     const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = 'Reconnect';
-    b.onclick = () => { b.disabled = true; AI.reconnect().then(st => { toast(st.connected ? 'Companion reconnected. Try again.' : 'Press Connect in the companion tab once.', st.connected ? 'ok' : 'err', 3000); checkAI(); }).catch(err => toast(err.message, 'err')).finally(() => { b.disabled = false; }); };
+    b.onclick = () => { b.disabled = true; AI.reconnect().then(st => { toast(st.connected ? 'Companion reconnected. Try again.' : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); checkAI(); }).catch(err => toast(err.message, 'err')).finally(() => { b.disabled = false; }); };
     box.appendChild(b);
   }
   checkAI();
@@ -5947,6 +5947,9 @@ async function checkAnki() {
   try { const v = await Anki.invoke('version'); setStatus('anki', 'ok', 'Connected' + (v != null ? ` (AnkiConnect v${v})` : '')); if (!S.rootMoved) { S.rootMoved = true; moveRootCards().catch(e => console.warn('moveRootCards', e)); } }
   catch (e) { setStatus('anki', 'bad', /forbidden|403/.test(e.message) ? 'AnkiConnect refused this extension (add it to webCorsOriginList)' : 'Not reachable: is Anki open with AnkiConnect installed?'); }
 }
+// 0.50.1: after Reconnect, the companion tab comes to the front when Claude still doesn't answer (a sign-in or
+// permission prompt there can't be seen while it is a pinned tab in the background)
+const reconnectHelp = st => st.noAnswer ? 'Claude did not answer in the companion tab. Look there for a sign-in or permission prompt.' : 'Press Connect in the companion tab once.';
 async function checkAI() {
   const s = S.settings;
   if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
@@ -5989,7 +5992,7 @@ $('#statusPanel').addEventListener('click', async e => {
   const a = b.dataset.sp;
   if (a === 'anki') checkAnki();
   else if (a === 'aiopen') AI.focusCompanion().then(checkAI).catch(err => setStatus('ai', 'bad', err.message));
-  else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? 'Companion reconnected' : 'Companion reloaded: press Connect in it once', st.connected ? 'ok' : 'err', 3000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
+  else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? 'Companion reconnected' : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
   else if (a === 'aiset') { $('#statusPanel').hidden = true; $('#btnSettings').click(); setTab('AI'); }
   else if (a === 'sync') { $('#statusPanel').hidden = true; $('#btnSync').click(); }
   else if (a === 'dicts') { $('#statusPanel').hidden = true; $('#btnDicts').click(); }

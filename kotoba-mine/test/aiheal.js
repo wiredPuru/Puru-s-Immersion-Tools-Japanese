@@ -54,7 +54,7 @@ const EXT = path.join(__dirname, '../extension');
   await v(() => { const p = document.getElementById('statusPanel'); if (p.hidden) document.getElementById('statusChip').click(); }); await page.waitForTimeout(500);
   await page.screenshot({ path: __dirname + '/shot_aistatus.png', clip: await v(() => { const r = document.getElementById('statusPanel').getBoundingClientRect(); return { x: Math.max(0, r.x - 8), y: Math.max(0, r.y - 8), width: r.width + 16, height: r.height + 16 }; }) });
   // 0.45.3 (his ask): no 2-minute hangs. Long time limit, short watch: a stuck link is found by a tiny test question
-  await v(() => { S.settings.aiTimeoutMs = 60000; S.settings.aiWatchMs = 1500; AI.configure(S.settings); });
+  await v(() => { S.settings.aiTimeoutMs = 60000; S.settings.aiWatchMs = 1500; S.settings.aiStuckMs = 3000; AI.configure(S.settings); });
   await compPage().evaluate(() => { window.__hang = true; });
   const t4 = Date.now(); const a4 = await ask(), took4 = Date.now() - t4;
   check('stuck link: found in seconds (test question), tab reloaded, answered', a4 === 'OK' && took4 < 25000, a4 + ' in ' + took4 + ' ms');

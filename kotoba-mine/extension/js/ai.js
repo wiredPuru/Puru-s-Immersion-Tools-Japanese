@@ -35,10 +35,33 @@ const AI = (() => {
 
   // How the companion has really been doing (0.37.2): a ping only says the page is there, so failed or
   // stuck requests count too. lastOk / lastErr are times; the status is "not answering" while lastErr > lastOk.
-  const health = { lastOk: 0, lastErr: 0, err: '', reloads: 0, lastProbe: 0 };
+  const health = { lastOk: 0, lastErr: 0, err: '', reloads: 0, lastProbe: 0, probeFails: 0 };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const STALE_MS = 30 * 60000;
-  const WATCH_MS = 10000, PROBE_MS = 5000, QUICK_MS = 10000, MAX_MS = 90000;
+  // 0.50.1 (his report: "my AI companion keeps disconnecting"): Kotoba Mine itself was reloading a WORKING companion
+  // tab. Its test question had 5 s, but it waits behind the real questions (and a slow first answer after a quiet
+  // spell), so it missed, the tab was reloaded and every question in flight died. Now the companion says how busy it
+  // is and when Claude last showed a sign of life (busy, lastActAt), test questions only go to an idle companion and
+  // get 25 s, one miss is not a dead link, and automatic reloads are capped for every Kotoba Mine page together.
+  const WATCH_MS = 10000, PROBE_MS = 25000, QUICK_MS = 10000, MAX_MS = 90000, STUCK_MS = 45000;
+  const RELOAD_GAP = 3 * 60000, RELOAD_MAX = 2;
+  const stuckMs = () => (settings && settings.aiStuckMs) || STUCK_MS;
+  const knowsBusy = p => !!p && typeof p.busy === 'number'; // companion pages before 0.50.1 don't say
+  const activeAt = p => Math.max(p.lastActAt || 0, p.lastOkAt || 0);
+  // the companion is answering questions right now and Claude showed a sign of life recently
+  const isWorking = p => knowsBusy(p) && p.busy > 0 && Date.now() - activeAt(p) < stuckMs();
+  async function ping(tab) { try { const r = await sendToTab(tab.id, { type: 'km-ping' }, 2500); return r && r.ok ? r : null; } catch { return null; } }
+  // every Kotoba Mine page and the background (Kotoba Web's AI) share this: at most RELOAD_MAX automatic reloads in
+  // RELOAD_GAP, so they can't keep reloading the tab under each other's questions
+  async function mayReload() {
+    try {
+      const k = 'kmCompanionReloads', now = Date.now();
+      const list = ((await chrome.storage.session.get(k))[k] || []).filter(t => now - t < RELOAD_GAP);
+      if (list.length >= RELOAD_MAX) return false;
+      list.push(now); await chrome.storage.session.set({ [k]: list }); return true;
+    } catch { return true; }
+  }
+  async function clearReloads() { try { await chrome.storage.session.remove('kmCompanionReloads'); } catch {} }
   // a tiny real question (quick model): the only sure way to know the companion can still reach Claude
   async function probe(tab, ms) {
     try {
@@ -47,33 +70,43 @@ const AI = (() => {
     } catch {}
     health.lastProbe = Date.now(); return false;
   }
-  // checked by the player every few seconds: is the tab there, and (at most every 10 min, or after a failure) can it reach Claude?
-  // A dead link is reloaded at once, so the next breakdown doesn't hang.
+  // checked by the player every few seconds: is the tab there, and (at most every 10 min while idle, or after a
+  // failure) can it reach Claude? 0.50.1: no test question while the companion is busy answering (that IS the answer);
+  // one missed test question is tested again a minute later; only two misses in a row reload the tab.
   async function liveCheck() {
     const tab = await findCompanionTab();
     if (!tab) return { state: 'closed' };
     if (tab.discarded || tab.status === 'unloaded') return { state: 'asleep' };
-    let pong = null; try { pong = await sendToTab(tab.id, { type: 'km-ping' }, 2500); } catch {}
-    if (!pong || !pong.ok) return { state: 'silent' };
+    const pong = await ping(tab);
+    if (!pong) return { state: 'silent' };
     if (!pong.connected) return { state: 'needsConnect' };
-    const last = Math.max(health.lastOk, pong.lastOkAt || 0);
+    if ((pong.lastOkAt || 0) > health.lastOk) health.lastOk = pong.lastOkAt; // Claude answered someone through it: it works
+    const last = Math.max(health.lastOk, pong.lastOkAt || 0) - testShift; testShift = 0;
+    const working = isWorking(pong);
     const due = Date.now() - last > 10 * 60000 && Date.now() - (health.lastProbe || 0) > 10 * 60000;
     const failing = health.lastErr > health.lastOk;
-    if ((due || (failing && Date.now() - (health.lastProbe || 0) > 60000)) && !checking) { // broken: test again once a minute, not every 5 s
+    if ((due || (failing && Date.now() - (health.lastProbe || 0) > 2 * 60000)) && !working && !checking) {
       checking = true;
       try {
         let ok = await probe(tab, PROBE_MS);
-        if (!ok) { await reloadCompanion(tab); const st = await ensureCompanion(false, 8000).catch(() => null); ok = !!(st && st.connected) && await probe(st.tab, PROBE_MS); }
-        if (ok) { health.lastErr = 0; health.err = ''; } else { health.lastErr = Date.now(); health.err = 'Claude did not answer a test question, even after reloading the companion tab.'; }
+        if (!ok && ++health.probeFails < 2 && !failing) health.lastProbe = Date.now() - 9 * 60000; // one slow answer: ask again in a minute
+        else if (!ok) {
+          if (await reloadCompanion(tab)) { const st = await ensureCompanion(false, 10000).catch(() => null); ok = !!(st && st.connected) && await probe(st.tab, PROBE_MS); }
+          if (!ok) { health.lastErr = Date.now(); health.err = 'Claude did not answer two test questions, a minute apart.'; }
+        }
+        if (ok) { health.lastErr = 0; health.err = ''; health.probeFails = 0; }
       } finally { checking = false; }
     }
     return { state: health.lastErr > health.lastOk ? 'failing' : 'ok', lastOk: Math.max(health.lastOk, pong.lastOkAt || 0) };
   }
-  let checking = false;
-  async function reloadCompanion(tab) {
+  let checking = false, testShift = 0;
+  // force: a tab Chrome put to sleep, or his Reconnect. Otherwise capped (mayReload); false = not reloaded.
+  async function reloadCompanion(tab, force) {
+    if (!force && !(await mayReload())) return false;
     health.reloads++;
     await chrome.tabs.reload(tab.id).catch(() => {});
     await sleep(1500);
+    return true;
   }
   // Returns {tab, connected} or throws with a friendly message.
   // A tab Chrome put to sleep (memory saver) or a page that stopped answering is reloaded once by itself.
@@ -86,7 +119,7 @@ const AI = (() => {
     }
     chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {}); // keep Chrome from putting it to sleep
     let reloaded = false;
-    if (tab.discarded || tab.status === 'unloaded') { await reloadCompanion(tab); reloaded = true; }
+    if (tab.discarded || tab.status === 'unloaded') { await reloadCompanion(tab, true); reloaded = true; }
     const t0 = Date.now();
     let lastErr = null, misses = 0;
     while (Date.now() - t0 < wait) {
@@ -95,21 +128,25 @@ const AI = (() => {
         if (r && r.ok) {
           // the companion says when it last got an answer from Claude: after a long quiet spell its link to Claude
           // often goes stale, so a fresh page is loaded before asking (a few seconds instead of a hang)
-          if (openIfMissing && !reloaded && r.lastOkAt && Date.now() - r.lastOkAt > STALE_MS) { await reloadCompanion(tab); reloaded = true; continue; }
+          if (openIfMissing && !reloaded && r.lastOkAt && Date.now() - activeAt(r) > STALE_MS && !r.busy) { reloaded = true; if (await reloadCompanion(tab)) continue; }
           return { tab, connected: !!r.connected, available: r.available !== false, reloaded };
         }
       } catch (e) { lastErr = e; }
-      if (++misses === 3 && !reloaded && openIfMissing) { await reloadCompanion(tab); reloaded = true; }
+      if (++misses === 3 && !reloaded && openIfMissing) { reloaded = true; await reloadCompanion(tab); }
       await sleep(800);
     }
     throw new Error('The companion tab did not answer. Open it, make sure you are signed in to Claude, and reload the tab. (' + (lastErr && lastErr.message) + ')');
   }
   // Reload the companion tab and wait until it answers again.
+  // His button: also resets the cap on automatic reloads. If Claude still doesn't answer, the companion tab is
+  // brought to the front: a Claude sign-in or permission prompt there can't be seen in a pinned background tab.
   async function reconnect() {
+    await clearReloads();
     const tab = await findCompanionTab();
-    if (tab) await reloadCompanion(tab);
+    if (tab) await reloadCompanion(tab, true);
     const st = await ensureCompanion(true);
-    if (st.connected) { const ok = await probe(st.tab, PROBE_MS); if (ok) { health.lastErr = 0; health.err = ''; } else { health.lastErr = Date.now(); health.err = 'Reloaded, but Claude did not answer a test question.'; st.connected = false; st.noAnswer = true; } }
+    if (st.connected) { const ok = await probe(st.tab, PROBE_MS); if (ok) { health.lastErr = 0; health.err = ''; health.probeFails = 0; } else { health.lastErr = Date.now(); health.err = 'Reloaded, but Claude did not answer a test question.'; st.connected = false; st.noAnswer = true; } }
+    if (!st.connected) { try { await chrome.tabs.update(st.tab.id, { active: true }); if (st.tab.windowId != null) await chrome.windows.update(st.tab.windowId, { focused: true }); st.shown = true; } catch {} }
     return st;
   }
   function status() { return { ...health, failing: health.lastErr > health.lastOk }; }
@@ -137,15 +174,32 @@ const AI = (() => {
     const once = async tab => {
       const id = Math.random().toString(36).slice(2);
       const main = sendToTab(tab.id, { type: 'km-ai', id, prompt, json: !!json, tier: tier || 'default' }, light ? QUICK_MS : settings.aiTimeoutMs || MAX_MS);
-      // 0.45.3 (his ask: "connected" while it isn't, 2 min waits): no answer after WATCH_MS → a tiny test question.
-      // It answers: Claude is just busy with a long answer, keep waiting. It doesn't: the link is stale, give up now
-      // (the caller reloads the tab and asks again) instead of hanging until the long timeout.
-      const watch = light ? null : sleep(settings.aiWatchMs || WATCH_MS).then(async () => {
-        const ok = await probe(tab, PROBE_MS);
-        if (!ok) throw new Error('timeout (the companion stopped answering)');
-        return new Promise(() => {}); // alive: let the real answer win
-      });
-      const r = await (watch ? Promise.race([main, watch]) : main);
+      // 0.45.3 (his ask: "connected" while it isn't, 2 min waits): no answer after WATCH_MS → is the link stale?
+      // 0.50.1: asked without a test question (it waited behind this very question and got the tab reloaded):
+      // the companion says it is still working and Claude showed a sign of life lately = keep waiting. The page is
+      // gone, lost the question (reloaded) or Claude went silent for STUCK_MS = give up now (the caller asks again).
+      let done = false;
+      const watch = light ? null : (async () => {
+        await sleep(settings.aiWatchMs || WATCH_MS);
+        let misses = 0, probed = false;
+        while (!done) {
+          const p = await ping(tab);
+          if (done) break;
+          if (!p) { if (++misses >= 3) throw new Error('timeout (the companion tab stopped answering)'); }
+          else if (knowsBusy(p)) {
+            misses = 0;
+            if (p.busy === 0) { await sleep(1500); if (done) break; const e = new Error('timeout (the companion tab lost the question)'); e.lost = true; throw e; }
+            if (Date.now() - activeAt(p) > stuckMs()) throw new Error('timeout (Claude stopped answering)');
+          } else if (!probed) { // a companion page from before 0.50.1: one test question, with time to wait its turn
+            probed = true;
+            if (!(await probe(tab, PROBE_MS)) && !done) throw new Error('timeout (the companion stopped answering)');
+          }
+          await sleep(3000);
+        }
+        return new Promise(() => {}); // the real answer won
+      })();
+      let r;
+      try { r = await (watch ? Promise.race([main, watch]) : main); } finally { done = true; }
       if (!r.ok) { const e = new Error(r.error || 'The companion could not get an answer.'); e.fromClaude = /rate limit|declined|not_granted|Press Connect/i.test(r.error || ''); throw e; }
       return json ? r.value : r.text;
     };
@@ -155,9 +209,13 @@ const AI = (() => {
     } catch (e) {
       if (light) throw e;
       if (e.fromClaude) { health.lastErr = Date.now(); health.err = e.message; throw e; }
-      // the page went quiet (sleep, lost its connection to Claude, stuck): reload it and try once more
+      // the page went quiet (sleep, lost its connection to Claude, stuck): reload it and try once more.
+      // 0.50.1: not if someone else just reloaded it (it lost the question: just ask again), and not past the cap
       try {
-        await reloadCompanion(st.tab);
+        if (!e.lost && !(await reloadCompanion(st.tab))) {
+          const n = new Error('The companion tab is not answering and was already reloaded twice in the last few minutes. Press Reconnect, or open the companion tab and check it.');
+          n.needsReconnect = true; throw n;
+        }
         const again = await ensureCompanion(true);
         if (!again.connected) { const n = new Error('Open the Claude companion tab once and press "Connect" so it may ask Claude for you.'); n.needsConnect = true; throw n; }
         const out = await once(again.tab);
@@ -410,5 +468,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
+  return { __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
 })();

@@ -45,7 +45,7 @@
     if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai' && msg.type !== 'km-track')) return false;
     if (!isCompanion()) return false; // let the frame that is the companion answer
     if (msg.type === 'km-ping') {
-      askPage({ km: 'ping' }, 2000).then(d => sendResponse({ ok: d.km === 'pong', connected: !!d.connected, available: d.available, lastOkAt: d.lastOkAt || 0 }));
+      askPage({ km: 'ping' }, 2000).then(d => sendResponse({ ok: d.km === 'pong', connected: !!d.connected, available: d.available, lastOkAt: d.lastOkAt || 0, busy: d.busy, lastActAt: d.lastActAt || 0 }));
       return true;
     }
     if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 7000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }
