@@ -1,5 +1,5 @@
 // 0.35.0: ▶ Play here — queued / mined lines back to back in the player (with lines around them, repeats, gap),
-// saved as playlists in Library › My clips; lines from another episode open that video from a saved folder.
+// saved as playlists in Clips tab; lines from another episode open that video from a saved folder.
 const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
@@ -48,10 +48,10 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
     const st = await chrome.storage.local.get('immLists'); const l = st.immLists[0];
     l.lines.push({ ...mineSegOf(1, 'x', ''), video: 'other.webm', sub: 'other.srt' }); l.o.repeat = 1;
     await chrome.storage.local.set({ immLists: st.immLists }); }, fs.readFileSync(out + 'clips.webm').toString('base64'));
-  await v(() => { window.__log = []; window.__vids = []; setInterval(() => { if (S.imm && !__vids.includes(S.videoName)) __vids.push(S.videoName); }, 50); showTab('library'); });
-  await page.waitForSelector('#libMyClips [data-pl]', { timeout: 15000 });
-  check('Library › My clips lists the playlist', /Queue test/.test(await page.textContent('#libMyClips')));
-  await page.click('#libMyClips [data-pl]');
+  await v(() => { window.__log = []; window.__vids = []; setInterval(() => { if (S.imm && !__vids.includes(S.videoName)) __vids.push(S.videoName); }, 50); showTab('clips'); });
+  await page.waitForSelector('#clips [data-pl]', { timeout: 15000 });
+  check('Clips tab lists the playlist', /Queue test/.test(await page.textContent('#clips')));
+  await page.click('#clips [data-pl]');
   await page.waitForFunction(() => !S.imm && window.__vids.length >= 2, null, { timeout: 60000 }).catch(() => {});
   const vids = await v(() => window.__vids);
   check('plays the open episode, then opens the other episode for its line', vids[0] === 'clips.webm' && vids.includes('other.webm'), JSON.stringify(vids));

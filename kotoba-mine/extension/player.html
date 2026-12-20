@@ -76,7 +76,7 @@
   <aside id="side">
     <div id="sideGrip" title="Drag to resize. Double-click to reset."></div>
     <div id="transcriptHead">
-      <div class="tabs"><button type="button" class="tab on" data-tab="transcript">Transcript</button><button type="button" class="tab" data-tab="mine" title="Words to mine, from your Migaku level (M)">Mine</button><button type="button" class="tab" data-tab="queue" title="Words waiting to become cards (W adds the hovered word)">Queue <span id="queueCount"></span></button><button type="button" class="tab" data-tab="level" title="Your estimated level, and words and grammar to learn next (L)">Level</button><button type="button" class="tab" data-tab="library" title="Your episodes, comprehension, search across episodes">Library</button><button type="button" class="tab" data-tab="stats" title="Streak, time watched, cards made, words known over time">Stats</button></div>
+      <div class="tabs"><button type="button" class="tab on" data-tab="transcript">Transcript</button><button type="button" class="tab" data-tab="mine" title="Words to mine, from your Migaku level (M)">Mine</button><button type="button" class="tab" data-tab="queue" title="Words waiting to become cards (W adds the hovered word)">Queue <span id="queueCount"></span></button><button type="button" class="tab" data-tab="level" title="Your estimated level, and words and grammar to learn next (L)">Level</button><button type="button" class="tab" data-tab="library" title="Your episodes, comprehension, search across episodes">Library</button><button type="button" class="tab" data-tab="clips" title="Clips you made, immersion videos and playlists">Clips</button><button type="button" class="tab" data-tab="stats" title="Streak, time watched, cards made, words known over time">Stats</button></div>
       <span id="followWrap"><button type="button" id="syncBtn" class="on" title="Sync: keep the line being played near the top of the transcript, with the line before it above. Scrolling or clicking a line turns it off.">⟳<span class="sync-word"> Synced</span></button><input type="checkbox" id="followToggle" checked hidden></span>
     </div>
     <div id="lineFilterWrap"><select id="lineFilter" title="Show all lines, only lines where you know every word (to test your reading), or i+1 lines"><option value="all">All lines</option><option value="known">Known lines</option><option value="i1">i+1 lines</option><option value="learning">Learning words</option><option value="anki">Words in Anki</option></select>
@@ -92,6 +92,7 @@
     <div id="level" hidden></div>
     <div id="queue" hidden><div id="queueHead"></div><div id="queueList"></div></div>
     <div id="library" hidden></div>
+    <div id="clips" hidden></div>
     <div id="stats" hidden></div>
     <div id="mine" hidden>
       <div id="mineHead"></div>
@@ -160,7 +161,7 @@
 <div class="pack-sub"><label>Size <select id="imSize"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label></div>
 <label class="chk"><input type="checkbox" id="imMp3"> Audio only (MP3)</label>
 <div class="clip-where"><span>Save to</span> <input id="imOut" placeholder="~/Movies/Kotoba Mine/Immersion"></div>
-<p class="hint">The files are made on your Mac, not inside Kotoba Mine: “Make script” copies a script, you paste it into Terminal, and ffmpeg saves the video, MP3 and .ja/.en.srt in this folder. Any folder works: in Finder, select it and press ⌥⌘C to copy its path, then paste it here. Library › My clips plays them once you choose that folder there.</p>
+<p class="hint">The files are made on your Mac, not inside Kotoba Mine: “Make script” copies a script, you paste it into Terminal, and ffmpeg saves the video, MP3 and .ja/.en.srt in this folder. Any folder works: in Finder, select it and press ⌥⌘C to copy its path, then paste it here. The Clips tab plays them once you choose that folder there.</p>
 <div id="imCmdBox" hidden><p class="hint">Copied. Paste into Terminal: it finds each episode's video by itself and saves the files in the folder above.</p><textarea id="imCmd" rows="5" readonly></textarea>
 <div class="clip-where"><button type="button" class="btn small ghost" id="imCmdCopy">Copy</button><button type="button" class="btn small ghost" id="imCmdSave">Save as .sh</button></div></div>
 <p class="hint" id="imMsg"></p>
