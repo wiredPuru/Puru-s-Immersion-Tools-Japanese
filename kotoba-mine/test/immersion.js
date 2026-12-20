@@ -71,11 +71,11 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
     await v(async files => { const root = await navigator.storage.getDirectory(); const d = await root.getDirectoryHandle('My immersion', { create: true });
       for (const { f, b64 } of files) { const w = await (await d.getFileHandle(f, { create: true })).createWritable(); await w.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); await w.close(); }
       await Folders.saveKey('clipLib', root); }, files);
-    await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); showTab('library'); });
-    await page.waitForSelector('#libMyClips [data-mc]', { timeout: 15000 }).catch(() => {});
-    const row = await page.textContent('#libMyClips').catch(() => '');
-    check('Library › My clips lists it with ▶', /Immersion/.test(row) && await page.$('#libMyClips [data-mc]') !== null, row.slice(0, 200));
-    await page.click('#libMyClips [data-mc]').catch(() => {});
+    await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); showTab('clips'); });
+    await page.waitForSelector('#clips [data-mc]', { timeout: 15000 }).catch(() => {});
+    const row = await page.textContent('#clips').catch(() => '');
+    check('Clips tab lists it with ▶', /Immersion/.test(row) && await page.$('#clips [data-mc]') !== null, row.slice(0, 200));
+    await page.click('#clips [data-mc]').catch(() => {});
     await page.waitForFunction(n => window.__km.videoName === n + '.mp4', name, { timeout: 15000 }).catch(() => {});
     const st = await v(() => ({ video: S.videoName, sub: S.subName, cues: S.cues.length, en: S.enCues && S.enCues.length }));
     check('▶ opens the video with both subtitle files', st.video === name + '.mp4' && st.cues === 8 && st.en >= 8, JSON.stringify(st));

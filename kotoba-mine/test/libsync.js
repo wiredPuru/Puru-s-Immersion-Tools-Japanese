@@ -1,5 +1,5 @@
 // 0.32.6: a subtitle picked in the Library table applies to the open episode at once (and Subs ▾ picks show in the table);
-// saved shows are one collapsible, searchable, scrolling section
+// saved shows: chips inside the Episode folder fold (0.52.0)
 const { chromium } = require('./pw');
 const path = require('path'), fs = require('fs');
 const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
@@ -51,13 +51,15 @@ fs.writeFileSync(SUBS + '/Show - 01.en.srt', '1\n00:00:01,000 --> 00:00:03,000\n
   // saved shows: one collapsible section, searchable, scrolls
   await v(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Show'); const list = Array.from({ length: 50 }, (_, i) => ({ name: 'Show number ' + (i + 1), handle: d, at: Date.now() - i, opened: Date.now() - i, eps: 12 })); await Folders.saveSaved(list); renderLibrary(); });
   await page.waitForSelector('#fdShows');
-  check('saved shows start folded', await v(() => !document.getElementById('fdShows').open && /Saved shows/.test(document.querySelector('#fdShows summary').textContent)));
-  await page.click('#fdShows summary'); await page.waitForTimeout(200);
+  // 0.52.0: saved shows are chips right inside the Episode folder fold (no fold of their own), search box when there are many
+  check('saved shows are not a fold of their own', await v(() => document.getElementById('fdShows').tagName === 'DIV' && !!document.querySelector('details.lib-fd #fdShows')));
   const sh = await v(() => { const l = document.getElementById('fdShowList'); return { rows: l.querySelectorAll('[data-show]').length, h: l.clientHeight, sh: l.scrollHeight }; });
-  check('opened: all 50 listed in a scrolling box', sh.rows === 50 && sh.h <= 270 && sh.sh > sh.h, JSON.stringify(sh));
+  check('all 50 listed as chips in a scrolling box', sh.rows === 50 && sh.h <= 130 && sh.sh > sh.h, JSON.stringify(sh));
+  check('chips show the short show name', await v(() => document.querySelector('#fdShowList [data-show] b').textContent === 'Show number 1'));
   await page.fill('#fdFind', 'number 4'); await page.waitForTimeout(150);
   check('search narrows the list', await v(() => document.querySelectorAll('#fdShowList [data-show]').length) === 11);
-  check('open/closed is remembered', await v(async () => (await chrome.storage.local.get('settings')).settings.savedOpen === true));
+  await page.click('details.lib-fd > summary'); await page.waitForTimeout(200);
+  check('Episode folder folds, remembered', await v(async () => !document.querySelector('details.lib-fd').open && (await chrome.storage.local.get('settings')).settings.libFold.folder === false));
   check('no page errors', !errors.length, errors.join('\n'));
   await ctx.close();
 })();

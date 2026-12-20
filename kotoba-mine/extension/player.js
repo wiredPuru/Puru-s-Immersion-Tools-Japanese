@@ -1711,13 +1711,13 @@ $('#setCheckMedia') && ($('#setCheckMedia').onclick = async () => {
 function blobToB64(blob) {
   return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(blob); });
 }
-async function frameAt(t) {
+async function frameAt(t, maxW) {
   if (!S.frameVideo) { S.frameVideo = document.createElement('video'); S.frameVideo.muted = true; S.frameVideo.preload = 'auto'; }
   const v = S.frameVideo;
   const wait = (setup, ms) => new Promise(r => { const to = setTimeout(() => r(false), ms); setup(() => { clearTimeout(to); r(true); }); });
   if (v.dataset.url !== S.videoUrl) { v.src = S.videoUrl; v.dataset.url = S.videoUrl; if (!await wait(done => v.onloadeddata = done, 15000)) { v.dataset.url = ''; return null; } }
   if (!await wait(done => { v.onseeked = done; v.currentTime = t; }, 10000)) return null; // no picture rather than a stuck job
-  return Clipper.frameFromVideo(v);
+  return Clipper.frameFromVideo(v, maxW);
 }
 // Character ranges of each word in a line.
 function wordRanges(words) { let p = 0; return words.map(w => { const r = [p, p + w.surface.length]; p += w.surface.length; return r; }); }
@@ -2223,7 +2223,7 @@ function refreshStatus() {
   if (S.cues.length) renderTranscript();
   if (S.tab === 'mine') renderMine();
 }
-const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary(), stats: () => renderStats() };
+const PANELS = { transcript: () => {}, mine: () => renderMine(), queue: () => renderQueue(), level: () => renderLevel(), library: () => renderLibrary(), clips: () => renderClipsTab(), stats: () => renderStats() };
 $('#transcriptHead .tabs').addEventListener('wheel', e => { const t = e.currentTarget; if (t.scrollWidth > t.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { t.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 function showTab(tab) {
   S.tab = tab;
@@ -3146,7 +3146,7 @@ async function renderLibrary() {
   ensureShowTitles(eps.slice(0, 60).map(e => e.name), () => S.tab === 'library' && renderLibrary());
   const thisEp = S.videoFile ? `<div class="lv-sec"><h4>This episode</h4><div class="mine-acts">
       ${S.cues.length ? '<button class="btn small" type="button" id="libClips" title="Cut this episode into clips of N lines: a deck per clip, a card per line, audio or video files">Episode → clips</button>' : ''}
-      <button class="btn small ghost" type="button" id="libCondensed">Condensed audio</button></div><div id="libMsg" class="hint"></div></div>` : '';
+      <button class="btn small ghost" type="button" id="libCondensed">Condensed audio</button><button class="btn small ghost" type="button" id="libMyClipsGo">My clips ▸</button></div><div id="libMsg" class="hint"></div></div>` : '';
   const histInner = `<p class="hint">Every subtitle file you open is kept here. Add more to check them before you watch.</p>
       <div class="mine-acts"><label class="btn small">Add subtitle files<input type="file" id="libAdd" multiple accept=".srt,.ass,.ssa,.vtt" hidden></label><label class="btn small ghost">Add a folder<input type="file" id="libAddDir" webkitdirectory hidden></label>
       ${eps.length && Migaku.has() ? '<button class="btn small ghost" type="button" id="libComp">Check comprehension</button>' : ''}</div>
@@ -3159,7 +3159,10 @@ async function renderLibrary() {
   // with a folder open, the folder's episodes are the list; the subtitle-file history folds away
   const hist = S.folder ? `<details class="lv-sec lib-hist"><summary><h4>All subtitle files you've opened (${eps.length})</h4></summary>${histInner}</details>`
     : `<div class="lv-sec"><h4>Episodes (${eps.length})</h4>${histInner}</div>`;
-  box.innerHTML = `<div class="lv-sec" id="libCont" hidden><h4>Continue watching</h4><div class="cw-list"></div></div>` + thisEp + `<div class="lv-sec"><h4>Episode folder</h4><div id="libFolder"></div></div>
+  // 0.52.0 (his ask): Continue watching folds to the newest one; the episode folder (saved shows included) is one fold
+  const lf = S.settings.libFold || {};
+  box.innerHTML = `<div class="lv-sec lib-cont${lf.cont ? ' open' : ''}" id="libCont" hidden><h4 class="lib-foldh" data-lfold="cont" role="button" tabindex="0">Continue watching <span class="hint cw-more"></span></h4><div class="cw-list"></div></div>` + thisEp +
+    `<details class="lv-sec lib-hist lib-fd" data-lfold="folder"${lf.folder === false ? '' : ' open'}><summary><h4>Episode folder</h4> <span class="hint" id="libFdSum"></span></summary><div id="libFolder"></div></details>
     <div class="lv-sec"><h4>Today</h4>
       <div>${td.cards || 0} cards mined · ${Math.round((td.watchSec || 0) / 60)} min watched${streak > 1 ? ` · ${streak}-day streak` : ''} · ${totalCards.toLocaleString()} cards in total <button type="button" class="linkish" id="libStats">All stats ▸</button></div>
     </div>
@@ -3167,13 +3170,17 @@ async function renderLibrary() {
       <div class="lib-search"><input id="libQ" placeholder="A word, or part of a line"><select id="libG"><option value="">or pick a grammar point…</option>${Grammar.LEVELS.map(l => `<optgroup label="${l}">${Grammar.list.filter(g => g.level === l).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div id="libResults"></div>
     </div>
-    <div class="lv-sec"><h4>My clips</h4><div id="libMyClips"></div></div>
     <div class="lv-sec"><h4>Scenes</h4><div id="libScenes"></div></div>
     ${hist}`;
-  renderContinue($('#libCont'));
+  renderContinue($('#libCont'), true);
   renderLibraryScenes($('#libScenes'));
-  renderMyClips($('#libMyClips')).catch(e => console.warn('my clips', e));
   renderFolder($('#libFolder'));
+  const setFold = (k, open) => { S.settings.libFold = { ...(S.settings.libFold || {}), [k]: open }; saveSettings(); };
+  box.querySelector('details.lib-fd').addEventListener('toggle', e => setFold('folder', e.target.open));
+  const ch = box.querySelector('#libCont .lib-foldh');
+  ch.onclick = () => { const c = $('#libCont'); c.classList.toggle('open'); setFold('cont', c.classList.contains('open')); renderContinue(c, true); };
+  ch.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ch.click(); } };
+  $('#libMyClipsGo') && ($('#libMyClipsGo').onclick = () => showTab('clips'));
   $('#libStats').onclick = () => showTab('stats');
   const search = () => librarySearch($('#libQ').value.trim(), $('#libG').value);
   $('#libQ').oninput = () => { clearTimeout(S.libT); S.libT = setTimeout(search, 300); };
@@ -4418,7 +4425,9 @@ addEventListener('pagehide', () => savePos());
 async function continueList(n = 5) {
   const all = (await chrome.storage.local.get('watchPos')).watchPos || {}, seen = new Set(), out = [];
   for (const [name, p] of Object.entries(all).sort((a, b) => b[1].at - a[1].at)) {
-    const key = p.show || name; if (seen.has(key)) continue; seen.add(key);
+    // the same episode saved under two file names (two releases) shows once
+    const key = p.show || name, e = Folders.parseEp(name), pk = e.ep != null ? `p:${SubSearch.guessTitle(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')}:${e.season || 1}:${e.ep}` : 'p:' + name;
+    if (seen.has(key) || seen.has(pk)) continue; seen.add(key); seen.add(pk);
     out.push({ name, ...p, done: p.dur > 0 && p.t >= p.dur - 45 });
     if (out.length >= n) break;
   }
@@ -4437,11 +4446,15 @@ async function continueAt(x) {
   if (!S.folder.eps[nk]) { toast('That was the last episode in the folder.', 'ok', 4000); return; }
   await openEpisode(nk);
 }
-async function renderContinue(box) {
+async function renderContinue(box, fold) {
   if (!box) return;
   const list = (await continueList()).filter(x => x.show || x.name === S.videoName);
   box.hidden = !list.length;
-  const rows = list.map((x, i) => {
+  // Library (0.52.0, his ask): only the newest shows until you open the fold
+  const open = !fold || box.classList.contains('open'), more = box.querySelector('.cw-more');
+  if (more) more.textContent = list.length > 1 && !open ? `· ${list.length - 1} more` : '';
+  if (fold) box.querySelector('.lib-foldh').classList.toggle('none', list.length < 2);
+  const rows = (open ? list : list.slice(0, 1)).map((x, i) => {
     const left = Math.max(1, Math.round((x.dur - x.t) / 60)), pct = x.dur ? Math.min(100, Math.round(100 * x.t / x.dur)) : 0, here = x.name === S.videoName;
     return `<div class="cw-row${here ? ' cur' : ''}" data-cw="${i}"><div class="cw-main"><b title="${esc(x.name)}">${esc(prettyName(x.name))}</b>
       <span class="hint">${x.done ? 'Finished' : `${clockOf(x.t)} · ${left} min left`}</span><div class="cw-bar"><i style="width:${pct}%"></i></div></div>
@@ -4476,6 +4489,14 @@ function subOptions(ep, list, imp) {
   const grp = (label, xs) => xs.length ? `<optgroup label="${esc(label)}">${xs.sort(order).map(opt).join('')}</optgroup>` : '';
   return grp(`Episode ${ep.ep}`, top) + grp('Folder', rest.filter(x => !x.imp)) + grp('Imported', rest.filter(x => x.imp));
 }
+// a saved show's folder name, short: "Oreimo.S01.1080p.BluRay.10-Bit…" → "Oreimo S1", "[B-Bass] Seitokai Yakuindomo S1v2" → "Seitokai Yakuindomo S1"
+function savedShowTitle(name) {
+  let n = String(name || '').replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】/g, ' ').replace(/[._]/g, ' ');
+  const se = n.match(/\bS(\d{1,2})(?:\s*E\d+)?(?:v\d)?\b/i) || n.match(/\bSeason\s*(\d+)/i);
+  n = n.replace(/\b(?:S\d{1,2}(?:\s*E\d+)?(?:v\d)?|Season\s*\d+|\d{3,4}p|Blu-?Ray|BD(?:Rip)?|WEB(?:-?DL|Rip)?|HEVC|x26[45]|10-?bit|AAC|FLAC\S*|Complete|Batch)\b.*$/i, '');
+  n = n.replace(/\s+/g, ' ').replace(/[\s\-–:~]+$/, '').trim();
+  return n ? n + (se ? ' S' + +se[1] : '') : name;
+}
 async function renderFolder(box) {
   if (!S.folder && canPickDir && !S.folderTried) {
     S.folderTried = true;
@@ -4487,8 +4508,10 @@ async function renderFolder(box) {
   const saved = canPickDir ? await Folders.loadSaved().catch(() => []) : [];
   if (!box.isConnected) return;
   const isSaved = F && saved.some(x => x.name === F.label);
-  // 0.32.6 (his ask): saved shows fold into one collapsible section with search; the list scrolls, it never grows the page
-  const shows = saved.length ? `<details class="fd-shows" id="fdShows"${S.settings.savedOpen ? ' open' : ''}><summary>Saved shows <span class="hint">(${saved.length})</span></summary><input id="fdFind" type="search" placeholder="Search ${saved.length} saved show${saved.length === 1 ? '' : 's'}" autocomplete="off"><div id="fdShowList"></div></details>` : '';
+  // 0.52.0 (his ask): saved shows are a row of show chips right in the Episode folder fold (no folder inside a folder); search only when there are many
+  const shows = saved.length ? `<div class="fd-shows" id="fdShows">${saved.length > 8 ? `<input id="fdFind" type="search" placeholder="Search ${saved.length} saved shows" autocomplete="off">` : ''}<div id="fdShowList"></div></div>` : '';
+  const sum = document.getElementById('libFdSum');
+  if (sum) sum.textContent = [F ? `${folderTitle(F) === F.label ? savedShowTitle(F.label) : folderTitle(F)} · ${F.eps.length} episodes` : '', saved.length ? `${saved.length} saved show${saved.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
   const acts = `<div class="mine-acts"><button class="btn small" type="button" id="fdVid">${F ? 'Change video folder' : 'Open video folder'}</button>
     ${F ? '<label class="btn small ghost" title="Pick a folder of subtitle files: each one is matched to its episode (by its number, then by AI). Or drop files / a folder on this list.">Import subtitles<input type="file" id="fdSubIn" webkitdirectory hidden></label>' : ''}
     ${F && F.handle ? `<button class="btn small ghost" type="button" id="fdSave" title="${isSaved ? 'Saved: find it again with the search box. Click to remove it.' : 'Keep this show in your list, with its subtitles, to open it again later'}">${isSaved ? '★ Saved' : '☆ Save show'}</button>` : ''}
@@ -4552,18 +4575,17 @@ async function renderFolder(box) {
       renderFolder(box);
     });
   }
-  // saved shows: search as you type (all local), click to open
-  const find = box.querySelector('#fdFind');
-  if (find) {
-    const list = box.querySelector('#fdShowList');
+  // saved shows: one chip each (newest first), the open one highlighted; search as you type (all local), click to open
+  const list = box.querySelector('#fdShowList');
+  if (list) {
+    const find = box.querySelector('#fdFind');
     const show = () => {
-      const q = find.value.trim().toLowerCase(), hits = saved.filter(x => !q || x.name.toLowerCase().includes(q)).sort((a, b) => (b.opened || 0) - (a.opened || 0));
-      list.innerHTML = (hits.length ? '' : '<p class="hint">No saved show matches.</p>') + hits.map(x => `<div class="fd-show${F && x.name === F.label ? ' cur' : ''}" data-show="${esc(x.name)}"><b>${esc(x.name)}</b><span class="hint">${x.eps ? x.eps + ' episodes · ' : ''}opened ${new Date(x.opened || x.at).toLocaleDateString()}</span><button class="icon" type="button" data-unsave title="Remove from saved shows">×</button></div>`).join('') || '<p class="hint">No saved show matches.</p>';
+      const q = find ? find.value.trim().toLowerCase() : '', hits = saved.filter(x => !q || x.name.toLowerCase().includes(q)).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+      list.innerHTML = hits.map(x => `<span class="fd-show${F && x.name === F.label ? ' cur' : ''}" data-show="${esc(x.name)}" role="button" tabindex="0" title="${esc(x.name)}${x.eps ? ' · ' + x.eps + ' episodes' : ''} · opened ${new Date(x.opened || x.at).toLocaleDateString()}"><b>${esc(savedShowTitle(x.name))}</b>${x.eps ? `<span class="hint">${x.eps}</span>` : ''}<button class="icon" type="button" data-unsave title="Remove from saved shows">×</button></span>`).join('') || '<p class="hint">No saved show matches.</p>';
     };
-    find.oninput = show; show();
-    const det = box.querySelector('#fdShows');
-    det.ontoggle = () => { if (!!S.settings.savedOpen !== det.open) { S.settings.savedOpen = det.open; saveSettings(); } };
-    det.querySelector('summary').addEventListener('click', () => setTimeout(() => { if (det.open) find.focus(); }, 0));
+    if (find) find.oninput = show;
+    show();
+    list.onkeydown = e => { const r = e.target.closest('[data-show]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } };
     list.onclick = async e => {
       const row = e.target.closest('[data-show]'); if (!row) return;
       const all = await Folders.loadSaved().catch(() => []), it = all.find(x => x.name === row.dataset.show); if (!it) return;
@@ -5246,9 +5268,9 @@ async function renderLibraryScenes(box) {
 
 // ---------- episode → clips: every N lines become a clip (own Anki deck, one card per line, audio/video files) ----------
 const pad2 = n => String(n).padStart(2, '0');
-function clipSplit(n) {
+function clipSplit(n, cues = S.cues) {
   n = Math.max(2, Math.min(60, Math.round(+n) || 10));
-  const idx = []; for (let i = 0; i < S.cues.length; i++) if (JP.hasJapanese(S.cues[i].text)) idx.push(i);
+  const idx = []; for (let i = 0; i < cues.length; i++) if (JP.hasJapanese(cues[i].text)) idx.push(i);
   const out = [];
   for (let k = 0; k < idx.length; k += n) out.push(idx.slice(k, k + n));
   // a tiny leftover at the end joins the clip before it
@@ -5690,7 +5712,8 @@ async function makeClips() {
       }
       let clipMp3 = null, cap = null;
       if (doAudio || doCards) { msg(`${tag}: reading its audio…`, fr(0)); cap = await clipCapture(t0, t1); clipMp3 = Clipper.encodeMp3(cap.pcm, cap.rate); }
-      const record = { at: Date.now(), n, deck: prev.deck, cards: prev.cards || 0, files: [...prevFiles] };
+      const record = { at: Date.now(), n, deck: prev.deck, cards: prev.cards || 0, files: [...prevFiles], label: clipLabel(c), custom: !!c.custom, a: c.a, b: c.b, t0: S.cues[c.a].start, t1: S.cues[c.b].end, first: S.cues[c.a].text.replace(/\n/g, ' '), base, thumb: prev.thumb };
+      if (!record.thumb) record.thumb = await clipThumbHere(c.a).catch(() => null); // the Clips tab's picture
       if (doCards) {
         if (want.bd && !run.aiDead) await clipBreakdowns(run, c.lines, m => msg(`${tag}: ${m}`, fr(0.05)));
         if (run.stop) break;
@@ -5778,6 +5801,7 @@ async function makeClips() {
     $('#clipCancel').hidden = false;
     document.querySelectorAll('#clipList .clip-row.run').forEach(r => r.classList.remove('run'));
     S.clipRun = null; clipSummary();
+    if (S.tab === 'clips') renderClipsTab();
   }
 }
 
@@ -6932,7 +6956,7 @@ $('#imGo').onclick = async () => {
   const secs = segs.reduce((t, g) => t + (g.dur + o.gap) * o.repeat, 0);
   made.unshift({ name: safeName(name), at: Date.now(), n: lines.length, min: Math.max(1, Math.round(secs / 60)), mp4: o.mp4, mp3: o.mp3, out: o.out });
   await chrome.storage.local.set({ immersionMade: made.slice(0, 200) });
-  if (S.tab === 'library') renderLibrary();
+  if (S.tab === 'clips') renderClipsTab();
 };
 $('#imCmdCopy').onclick = () => navigator.clipboard.writeText($('#imCmd').value).then(() => toast('Commands copied. Paste them into Terminal.', 'ok', 3000));
 $('#imCmdSave').onclick = () => download(new Blob([$('#imCmd').value], { type: 'text/x-shellscript' }), safeName($('#imName').value || 'Immersion') + '.sh');
@@ -6972,47 +6996,153 @@ async function playClipFile(it) {
   const ja = await sib(b + '.ja.srt'), en = await sib(b + '.en.srt');
   S.skipAuto = !!ja; openVideo(file); if (ja) { await S.mkvProbe; await openSubs(ja); } if (en) await openSubs(en, true);
 }
-async function renderMyClips(box, ask) {
-  const st = await chrome.storage.local.get('immersionMade'), imm = st.immersionMade || [];
-  const eps = (await Library.all()).filter(e => e.clips && e.clips.made && Object.keys(e.clips.made).length);
-  const roots = await clipRoots(ask), lib = roots.find(r => r.label === 'clips folder');
-  const locked = roots.filter(r => !r.ok);
-  box.innerHTML = `<div class="mine-acts"><button class="btn small" type="button" id="mcImm">Immersion (lines back to back)…</button>
-      <button class="btn small ghost" type="button" id="mcPick">${lib ? 'Clips folder: ' + esc(lib.h.name) : 'Choose clips folder…'}</button>
+// ---------- Clips tab (0.52.0, his ask: "its own tab, with thumbnails, so I know what they are") ----------
+// a small picture of the clip's first line, from the open episode's video
+async function clipThumbHere(i) {
+  const c = S.cues[i]; if (!c || !S.videoUrl) return null;
+  const blob = await frameAt((c.start + c.end) / 2 + S.offset, 320); if (!blob) return null;
+  return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+}
+// the made clips of one Library episode, in clip order, with what each card shows (older records only have files + deck)
+function clipCardsOf(ep) {
+  const made = ep.clips.made, cues = Library.toCues(ep), auto = new Map(clipSplit(ep.clips.n || S.settings.clipLines || 10, cues).map(c => [c.key, c]));
+  const scenes = new Map((ep.scenes || []).map(sc => ['s-' + sc.id, sc]));
+  return Object.entries(made).map(([key, r]) => {
+    const c = auto.get(key), sc = scenes.get(key), m = /^(\d+)-(\d+)$/.exec(key);
+    const a = r.a ?? (c ? c.a : sc ? sc.a : m ? +m[1] : null), b = r.b ?? (c ? c.b : sc ? sc.b : m ? +m[2] : null);
+    const label = r.label || (c ? `Clip ${pad2(c.no)}` : sc ? sc.name : 'Clip');
+    const first = r.first || (cues[a] ? cues[a].text.replace(/\n/g, ' ') : '');
+    const base = r.base || (ep.clips.name ? (sc ? `${safeName(ep.clips.name)} ${safeName(label)}` : `${safeName(ep.clips.name)} ${label}`) : '');
+    return { key, r, label, custom: r.custom ?? !!sc, a, b, t0: r.t0 ?? (cues[a] || {}).start, t1: r.t1 ?? (cues[b] || {}).end, first, base, order: sc ? -1 : c ? c.no : a ?? 1e9 };
+  }).sort((x, y) => x.order - y.order || (x.a ?? 0) - (y.a ?? 0));
+}
+async function renderClipsTab(ask) {
+  const box = $('#clips'); if (!box) return;
+  const run = S.clipsTabRun = (S.clipsTabRun || 0) + 1, stale = () => run !== S.clipsTabRun || !box.isConnected;
+  const st = await chrome.storage.local.get(['immersionMade', 'immLists']), imm = st.immersionMade || [], pls = st.immLists || [];
+  const eps = (await Library.all()).filter(e => e.clips && e.clips.made && Object.keys(e.clips.made).length)
+    .sort((x, y) => Math.max(0, ...Object.values(y.clips.made).map(r => r.at || 0)) - Math.max(0, ...Object.values(x.clips.made).map(r => r.at || 0)));
+  const roots = await clipRoots(ask), lib = roots.find(r => r.label === 'clips folder'), locked = roots.filter(r => !r.ok);
+  if (stale()) return;
+  const fold = S.settings.clipFold || {}, isOpen = (k, i) => fold[k] ?? i < 3; // newest three episodes open
+  const total = eps.reduce((t, e) => t + Object.keys(e.clips.made).length, 0);
+  const groups = eps.map((ep, i) => ({ ep, cards: clipCardsOf(ep) }));
+  box.innerHTML = `<div class="lv-sec"><div class="mine-acts">
+      ${S.cues.length && S.videoFile ? '<button class="btn small" type="button" id="ctMake">Episode → clips</button>' : ''}
+      <button class="btn small ghost" type="button" id="mcImm">Immersion (lines back to back)…</button>
+      <button class="btn small ghost" type="button" id="mcPick" title="${lib ? 'Change the folder your clip files are in' : 'Pick Movies › Kotoba Mine (or wherever your clips are) once, so they play here'}">${lib ? 'Clips folder: ' + esc(lib.h.name) : 'Choose clips folder…'}</button>
       ${locked.length ? '<button class="btn small ghost" type="button" id="mcAllow">Allow access to play</button>' : ''}</div>
-    ${lib ? '' : '<p class="hint">Pick Movies › Kotoba Mine (or wherever your clips are) once, so they play here.</p>'}
-    <div id="mcList"></div>`;
+      ${total ? `<p class="hint">${total} clip${total === 1 ? '' : 's'} from ${eps.length} episode${eps.length === 1 ? '' : 's'}</p>` : ''}</div>
+    ${groups.map(({ ep, cards }, i) => `<details class="lv-sec lib-hist ct-ep" data-cfold="${esc(ep.name)}"${isOpen(ep.name, i) ? ' open' : ''}><summary><h4 title="${esc(ep.name)}">${esc(prettyName(ep.name))}</h4> <span class="hint">· ${cards.length} clip${cards.length === 1 ? '' : 's'}</span></summary>
+      <div class="ct-grid">${cards.map(c => `<div class="ct-card" data-ep="${esc(ep.name)}" data-key="${esc(c.key)}" title="${esc(c.first)}">
+        <div class="ct-pic">${c.r.thumb ? `<img src="${c.r.thumb}" alt="">` : `<span>${esc(c.custom ? '★' : c.label.replace(/^Clip\s*/, ''))}</span>`}<button type="button" class="ct-play" data-ctplay title="Play this clip">▶</button></div>
+        <div class="ct-txt"><b>${c.custom ? '★ ' : ''}${esc(c.label)}</b><span class="hint">${c.t0 != null ? `${fmt(c.t0)}–${fmt(c.t1)}` : ''}${c.r.cards ? ` · ${c.r.cards} card${c.r.cards === 1 ? '' : 's'}` : ''}</span>
+          <span class="ct-first">${esc(c.first)}</span></div>
+        <div class="ct-acts">${c.r.deck ? '<button type="button" class="btn small ghost" data-ctanki title="Show this clip\'s cards in Anki">Anki ↗</button>' : ''}<span class="ct-files"></span></div></div>`).join('')}</div></details>`).join('')}
+    ${!eps.length ? `<div class="lv-sec"><p class="hint">No clips yet. Open an episode, then Episode → clips.</p></div>` : ''}
+    <div class="lv-sec" id="mcList"></div>`;
   box.querySelector('#mcImm').onclick = () => openImm();
-  box.querySelector('#mcPick').onclick = async () => { try { const h = await showDirectoryPicker({ id: 'kmClipLib', mode: 'read' }); await Folders.saveKey('clipLib', h); renderMyClips(box); } catch (e) {} };
-  if (locked.length) box.querySelector('#mcAllow').onclick = () => renderMyClips(box, true);
+  box.querySelector('#ctMake') && (box.querySelector('#ctMake').onclick = openClips);
+  box.querySelector('#mcPick').onclick = async () => { try { const h = await showDirectoryPicker({ id: 'kmClipLib', mode: 'read' }); await Folders.saveKey('clipLib', h); renderClipsTab(); } catch (e) {} };
+  if (locked.length) box.querySelector('#mcAllow').onclick = () => renderClipsTab(true);
+  box.querySelectorAll('details.ct-ep').forEach(d => d.addEventListener('toggle', () => { S.settings.clipFold = { ...(S.settings.clipFold || {}), [d.dataset.cfold]: d.open }; saveSettings(); }));
   const ok = roots.filter(r => r.ok).map(r => r.h);
+  // immersion videos + playlists (as before, under the clips)
   const files = new Map(); // row id → media files
-  const find = async name => { for (const h of ok) { const d = await findDir(h, name); if (d) return mediaIn(d); } return []; };
   const immNames = new Set(imm.flatMap(x => [x.name + '.mp4', x.name + '.mp3']));
   const immFiles = []; for (const h of ok) await findFiles(h, immNames, 3, immFiles);
+  if (stale()) return;
   const rows = [];
-  const pls = (await chrome.storage.local.get('immLists')).immLists || [];
-  if (pls.length) rows.push(`<h5>Playlists (play here)</h5>` + pls.map(x => `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.lines.length} lines · ${new Date(x.at).toLocaleDateString()}</span><button class="btn small ghost" type="button" data-pl="${x.id}">▶ Play</button><button class="icon" type="button" data-plrm="${x.id}" title="Remove">×</button></div>`).join(''));
-  if (imm.length) rows.push(`<h5>Immersion videos</h5>` + imm.map((x, k) => {
+  if (pls.length) rows.push(`<h4>Playlists (play here)</h4>` + pls.map(x => `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.lines.length} lines · ${new Date(x.at).toLocaleDateString()}</span><button class="btn small ghost" type="button" data-pl="${x.id}">▶ Play</button><button class="icon" type="button" data-plrm="${x.id}" title="Remove">×</button></div>`).join(''));
+  if (imm.length) rows.push(`<h4>Immersion videos</h4>` + imm.map((x, k) => {
     const got = immFiles.filter(f => f.name.replace(/\.[^.]+$/, '') === x.name); files.set('i' + k, got);
     return `<div class="q-hist-row"><b>${esc(x.name)}</b> <span class="hint">${x.n} lines · ${x.min} min · ${new Date(x.at).toLocaleDateString()}${got.length ? '' : ' · in ' + esc(x.out || '~/Movies/Kotoba Mine/Immersion')}</span>${got.map((f, n) => `<button class="btn small ghost" type="button" data-mc="i${k}:${n}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('')}</div>`;
   }).join(''));
-  for (const [k, ep] of eps.entries()) {
-    const got = await find(safeName(ep.clips.name || '')); files.set('e' + k, got);
-    const count = Object.keys(ep.clips.made).length;
-    rows.push(`<details class="mc-ep"><summary>${esc(prettyName(ep.name))} · ${count} clip${count === 1 ? '' : 's'}${got.length ? '' : ' <span class="hint">(files not in a folder I can see)</span>'}</summary>` +
-      (got.length ? got.map((f, n) => `<div class="q-hist-row"><span>${esc(f.name)}</span><button class="btn small ghost" type="button" data-mc="e${k}:${n}">▶</button></div>`).join('')
-        : `<p class="hint">With ffmpeg they're in the folder “${esc(safeName(ep.clips.name || ''))}” next to the video.</p>`) + '</details>');
-  }
   const list = box.querySelector('#mcList');
-  list.innerHTML = rows.join('') || '<p class="hint">Nothing made yet.</p>';
+  list.innerHTML = rows.join(''); list.hidden = !rows.length;
   list.onclick = async e => {
     const pl = e.target.closest('[data-pl]'); if (pl) { playImmList(pl.dataset.pl).catch(err => toast('Could not play: ' + err.message, 'err')); return; }
     const rm = e.target.closest('[data-plrm]');
-    if (rm) { const st = await chrome.storage.local.get('immLists'); await chrome.storage.local.set({ immLists: (st.immLists || []).filter(x => x.id !== rm.dataset.plrm) }); renderMyClips(box); return; }
+    if (rm) { const st = await chrome.storage.local.get('immLists'); await chrome.storage.local.set({ immLists: (st.immLists || []).filter(x => x.id !== rm.dataset.plrm) }); renderClipsTab(); return; }
     const b = e.target.closest('[data-mc]'); if (!b) return; const [id, n] = b.dataset.mc.split(':'); const f = (files.get(id) || [])[+n]; if (f) playClipFile(f).catch(err => toast('Could not play it: ' + err.message, 'err')); };
+  // each episode's clip files (in its "<name>" folder under a folder you gave)
+  const clipFiles = new Map(); // ep name → media files
+  for (const { ep, cards } of groups) {
+    let got = [];
+    for (const h of ok) { const d = ep.clips.name && await findDir(h, safeName(ep.clips.name)); if (d) { got = await mediaIn(d); break; } }
+    if (stale()) return;
+    clipFiles.set(ep.name, got);
+    for (const c of cards) {
+      const mine = got.filter(f => c.base && f.name.replace(/\.[^.]+$/, '') === c.base), el = box.querySelector(`.ct-card[data-ep="${CSS.escape(ep.name)}"][data-key="${CSS.escape(c.key)}"]`);
+      if (!el) continue;
+      el._files = mine; el._clip = c; el._ep = ep;
+      el.querySelector('.ct-files').innerHTML = mine.map((f, n) => `<button type="button" class="btn small ghost" data-ctfile="${n}" title="${esc(f.name)}">▶ ${/mp3$/i.test(f.name) ? 'MP3' : 'Video'}</button>`).join('');
+    }
+  }
+  box.querySelectorAll('.ct-card').forEach(el => { if (!el._clip) { const g = groups.find(g => g.ep.name === el.dataset.ep); el._ep = g.ep; el._clip = g.cards.find(c => c.key === el.dataset.key); el._files = []; } });
+  box.onclick = e => {
+    const card = e.target.closest('.ct-card'); if (!card || !card._clip) return;
+    const f = e.target.closest('[data-ctfile]');
+    if (f) { playClipFile(card._files[+f.dataset.ctfile]).catch(err => toast('Could not play it: ' + err.message, 'err')); return; }
+    if (e.target.closest('[data-ctanki]')) { Anki.guiBrowse(`deck:"${card._clip.r.deck}"`).catch(err => toast('Anki: ' + err.message, 'err')); return; }
+    if (e.target.closest('[data-ctplay]') || e.target.closest('.ct-pic')) playClipCard(card._ep, card._clip, card._files);
+  };
+  clipThumbsFill(groups, clipFiles, stale).catch(e => console.warn('clip thumbs', e));
 }
-
+// ▶ on a clip: the open episode plays the range here; else its video file; else open the episode
+async function playClipCard(ep, c, files) {
+  const here = ep.name === S.subName && S.videoFile;
+  if (here && c.t0 != null) {
+    S.ctOwn = performance.now(); video.currentTime = Math.max(0, c.t0 + S.offset - 0.3); video.play().catch(() => {});
+    S.ctStop = c.t1 + S.offset + 0.4;
+    return;
+  }
+  const vid = (files || []).find(f => !/mp3$/i.test(f.name)) || (files || [])[0];
+  if (vid) { await playClipFile(vid); return; }
+  // the episode's own video, through a saved show / folder you gave
+  const v = ep.clips.video, roots = v ? await immVideoRoots() : [], got = [];
+  for (const h of roots) { await findFiles(h, new Set([v]), 3, got); if (got.length) break; }
+  if (!got.length) { toast(`I can't reach ${v ? prettyName(v) : 'this episode'}'s video or the clip's files. Save the show's folder in Library › Episode folder, or choose your clips folder.`, 'err', 7000); return; }
+  openVideo(await got[0].fh.getFile());
+  const t = Date.now(); while ((S.videoName !== v || video.readyState < 1 || ep.name !== S.subName) && Date.now() - t < 15000) await sleep(100);
+  if (c.t0 != null && S.videoName === v) { S.ctOwn = performance.now(); video.currentTime = Math.max(0, c.t0 + S.offset - 0.3); video.play().catch(() => {}); S.ctStop = c.t1 + S.offset + 0.4; }
+}
+video.addEventListener('timeupdate', () => { if (S.ctStop != null && video.currentTime >= S.ctStop) { S.ctStop = null; video.pause(); } });
+video.addEventListener('seeking', () => { if (S.ctStop != null && performance.now() - (S.ctOwn || 0) > 500) S.ctStop = null; }); // you jumped yourself: play on
+// pictures for clips made before 0.52 (or when no video was reachable): from the clip's video file, else the open episode, else the episode's video in a folder you gave; saved with the clip
+async function clipThumbsFill(groups, clipFiles, stale) {
+  if (S.clipRun) return; // the clips job is writing these records
+  let vroots = null;
+  for (const { ep, cards } of groups) for (const c of cards) {
+    if (c.r.thumb || c.t0 == null || stale()) continue;
+    let url = null;
+    const vf = (clipFiles.get(ep.name) || []).find(f => c.base && f.name.startsWith(c.base) && !/mp3$/i.test(f.name));
+    if (vf) url = await thumbFromFile(await vf.fh.getFile(), 1);
+    else if (ep.name === S.subName && S.videoUrl && c.a != null) url = await clipThumbHere(c.a);
+    else if (ep.clips.video) {
+      if (!vroots) { vroots = []; for (const sv of await Folders.loadSaved().catch(() => [])) if (sv.handle && await sv.handle.queryPermission({ mode: 'read' }).catch(() => '') === 'granted') vroots.push(sv.handle); if (S.folder && S.folder.handle) vroots.push(S.folder.handle); }
+      if (!ep._vfile) { const got = []; for (const h of vroots) { await findFiles(h, new Set([ep.clips.video]), 3, got); if (got.length) break; } ep._vfile = got[0] ? await got[0].fh.getFile() : false; }
+      if (ep._vfile) { const cue = Library.toCues(ep)[c.a]; url = cue ? await thumbFromFile(ep._vfile, (cue.start + cue.end) / 2, true) : null; }
+    }
+    if (!url || stale()) continue;
+    c.r.thumb = url;
+    await Library.update(ep.name, x => { if (x.clips && x.clips.made && x.clips.made[c.key]) x.clips.made[c.key].thumb = url; return {}; });
+    const el = document.querySelector(`.ct-card[data-ep="${CSS.escape(ep.name)}"][data-key="${CSS.escape(c.key)}"] .ct-pic`);
+    if (el) { const s = el.querySelector('span'); if (s) s.outerHTML = `<img src="${url}" alt="">`; }
+  }
+  if (S.thumbVideo) { URL.revokeObjectURL(S.thumbVideo.src); S.thumbVideo.removeAttribute('src'); S.thumbVideo.dataset.f = ''; }
+}
+async function thumbFromFile(file, t, keep) {
+  const v = S.thumbVideo || (S.thumbVideo = Object.assign(document.createElement('video'), { muted: true, preload: 'auto' }));
+  const id = file.name + file.size;
+  const wait = (setup, ms) => new Promise(r => { const to = setTimeout(() => r(false), ms); setup(() => { clearTimeout(to); r(true); }); });
+  if (v.dataset.f !== id) { if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(file); v.dataset.f = id; if (!await wait(d => v.onloadeddata = d, 15000)) { v.dataset.f = ''; return null; } }
+  if (!await wait(d => { v.onseeked = d; v.currentTime = Math.min(t, (v.duration || t + 1) - 0.1); }, 10000)) return null;
+  const blob = await Clipper.frameFromVideo(v, 320); if (!blob) return null;
+  const url = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+  if (!keep) { URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.dataset.f = ''; }
+  return url;
+}
 
 // ---------- 0.35.0 ▶ Play here: the immersion lines back to back in this player, saved as playlists ----------
 async function immPlayClick() {

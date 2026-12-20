@@ -2,6 +2,16 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.52.0: a tidier Library and a Clips tab
+
+Anthony's ask: the Library was getting messy, and clips he made were hard to find.
+
+- **Continue watching** folds: only the newest episode shows, with "· N more" beside the heading. Click the heading to see the rest (remembered, `settings.libFold.cont`). The same episode saved under two file names (two releases) shows once.
+- **Episode folder** is one fold (`settings.libFold.folder`). Saved shows are no longer a fold inside it: they're chips with short names ("Oreimo S1", "Seitokai Yakuindomo S1"; full name on hover), the open one highlighted, × removes one. A search box appears when there are more than 8.
+- New **Clips** side tab (My clips moved out of the Library; the Library's This episode has a "My clips ▸" button). Every clip you made, grouped by episode (newest first, the newest three open, folds remembered in `settings.clipFold`), each as a card with a picture, its label, times, card count and first line. ▶ (or a click on the picture) plays the clip: in the open episode it plays that range and stops at its end; otherwise its video file from your clips folder, or it opens the episode's video from a saved show. Anki ↗ shows the clip's cards; ▶ MP3 / ▶ Video play its files when your clips folder can reach them. Immersion videos and playlists are under the clips.
+- Pictures: new clips get one when they're made (`ep.clips.made[key].thumb`, a 320 px JPEG, plus label, times, first line, file base name). Older clips get theirs the first time the Clips tab can reach a video: the clip's own video file, the open episode, or the episode's video in a saved show you've given access to. Then they're saved.
+- Test: `test/libclips.js` (20 checks; screenshots `shot_lib_folded/lib_open/clips_tab/clips_tab_1024/lib_1024.png`). libsync, v028, immersion, immplay updated. Not tested on his Mac: pictures from real MKV files (H.264/HEVC through Chrome) and saved-show folders on an external drive.
+
 ## 0.51.0: skip silence
 
 A new mode that jumps over the parts where nobody talks, so a long scene with no dialogue doesn't eat your listening time. It works on its own or together with Prime listening.

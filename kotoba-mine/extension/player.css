@@ -650,12 +650,6 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 .calc-now b{font-size:17px;color:var(--ink)}
 .calc-now span{display:block;line-height:1.3;margin-top:2px}
 .calc-table tr.cur td{color:var(--accent);font-weight:600}
-.fd-shows{margin-bottom:8px}
-.fd-shows input{width:100%;box-sizing:border-box;background:var(--bg,#111);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
-.fd-show{display:flex;gap:8px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer}
-.fd-show:hover{background:rgba(255,255,255,.04)}
-.fd-show.cur b{color:var(--accent)}
-.fd-show .hint{margin-left:auto;font-size:11px}
 #libFolder.drop{outline:2px dashed var(--accent);outline-offset:4px}
 .fd-table select.fd-none{opacity:.6}
 
@@ -765,7 +759,7 @@ button.xn:hover{color:var(--ink)}
 #dlgSettings > form{height:100%;max-height:none}
 
 /* 0.32.6 saved shows: collapsible, searchable, scrolls */
-.fd-shows{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0 0 8px}.fd-shows summary{cursor:pointer;font-weight:600}.fd-shows[open] summary{margin-bottom:6px}#fdShowList{max-height:260px;overflow-y:auto}
+
 
 /* 0.33.0 mixed English: known Japanese words inside the English line */
 #subEn .en-ja{color:#ffd58a}#subEn .en-ja rt{font-size:.5em}#subEn .en-ja.furi-hover rt{visibility:hidden}#subEn .en-ja.furi-hover:hover rt{visibility:visible}
@@ -848,3 +842,39 @@ dialog form, #settingsForm fieldset{container-type:inline-size}
 #waveLen{color:#aaa;margin-left:auto;white-space:nowrap}
 
 .bd-gram-all{margin:6px 0 2px}
+
+/* 0.52.0 Library: Continue watching folds to the newest; Episode folder is one fold with saved shows as chips */
+.lib-foldh{cursor:pointer;user-select:none}
+.lib-foldh::before{content:'▸ ';color:var(--mute)}
+.lib-cont.open .lib-foldh::before{content:'▾ '}
+.lib-foldh.none{cursor:default}.lib-foldh.none::before{content:''}
+.lib-foldh .hint{font-weight:400}
+.lib-fd>summary .hint{font-size:12px}
+.fd-shows{margin:4px 0 8px}
+.fd-shows input{width:100%;box-sizing:border-box;background:var(--bg,#111);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+.fd-show:hover{background:rgba(255,255,255,.04)}
+#fdShowList{display:flex;flex-wrap:wrap;gap:6px;max-height:120px;overflow-y:auto}
+.fd-show{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 4px 3px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.fd-show b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fd-show .hint{margin:0!important;font-size:11px}
+.fd-show.cur{border-color:var(--accent);background:rgba(255,181,71,.12)}.fd-show.cur b{color:var(--accent)}
+.fd-show .icon{width:20px;height:20px;min-width:20px;padding:0;font-size:12px;opacity:.55}
+.fd-show:hover .icon{opacity:1}
+.fd-shows input{margin-bottom:6px}
+
+/* 0.52.0 Clips tab: a picture per clip */
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.ct-card{display:flex;flex-direction:column;gap:4px;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(255,255,255,.02)}
+.ct-pic{position:relative;aspect-ratio:16/9;background:#000;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ct-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.ct-pic span{color:var(--mute);font-size:22px;font-weight:700}
+.ct-play{position:absolute;inset:auto auto 6px 6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.ct-pic:hover .ct-play{background:var(--accent);color:#000}
+.ct-txt{display:grid;gap:1px;padding:0 8px;min-width:0}
+.ct-txt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-txt .hint{margin:0!important;font-size:11px}
+.ct-first{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ct-acts{display:flex;flex-wrap:wrap;gap:4px;padding:0 8px 8px}
+.ct-acts:empty,.ct-acts:has(> .ct-files:empty:only-child){display:none}
+.ct-files{display:contents}
+#mcList h4{margin:8px 0 4px}

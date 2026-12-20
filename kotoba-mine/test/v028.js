@@ -63,9 +63,7 @@ fs.writeFileSync(SUBS + '/mystery.srt', '1\n00:00:01,000 --> 00:00:03,000\n本�
   await page.click('#fdSave'); await page.waitForTimeout(300);
   check('★ Saved', /Saved/.test(await page.textContent('#fdSave')));
   await page.click('#fdClear'); await page.waitForTimeout(400);
-  await v(() => { document.getElementById('fdShows').open = true; }); // 0.32.6: saved shows are a collapsible section
-  await page.fill('#fdFind', 'sho'); await page.waitForTimeout(200);
-  check('search finds the saved show', await v(() => document.querySelectorAll('#fdShowList [data-show]').length === 1));
+  check('the saved show is listed (a chip)', await v(() => document.querySelectorAll('#fdShowList [data-show]').length === 1));
   await page.click('#fdShowList [data-show] b'); await page.waitForSelector('.fd-table tr[data-k="2"]');
   check('opening it brings back the episodes and subtitles', await v(() => document.querySelector('.fd-table select[data-lang=ja]').selectedOptions[0].textContent === 'sub ep01'));
 
