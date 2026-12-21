@@ -2,6 +2,18 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.55.0: the immersion tracker works without the companion tab
+
+Your ask: since 0.54.0 you use Claude Code on the Mac and the companion tab stays closed, so the tracker stopped getting your numbers (time, words, Anki reviews and new cards). Kotoba Mine still counted them, but only the tracker page can save them to your Claude account, where your phone page and the iPhone widget read them, and Kotoba Mine only sent them to an open tab.
+
+- When no tracker tab is open, Kotoba Mine opens the tracker page for a few seconds in a pinned background tab, sends the numbers, waits for the widget summary to save, and closes the tab. It does this at most once an hour, and only when something changed. It never takes you away from what you're on.
+- Anki is checked every 15 minutes even when the player is closed, so Anki-only days reach the tracker too.
+- It sends every day since the last one the tracker confirmed (up to 60 days), not only the last 3, so days with the tracker closed aren't lost.
+- ↻ Update tracker in the player's tracker panel sends at once, also with no tracker tab open. The panel says when it last sent, or why it couldn't (for example, not signed in to Claude in this browser; it tries again after 3 hours).
+- An open tracker tab is used as before and left open.
+
+Needs one new permission (alarms, for the 15-minute check). Test: tracksync.js.
+
 ## 0.54.0: Claude Code on your Mac, no browser tab
 
 Your ask: use your Claude subscription through Claude Code on the Mac instead of a browser tab, and no API key. The new **Kotoba helper** (`kotoba-mine/helper/`) is a small program that runs Claude Code for Kotoba Mine. Install it once with `bash kotoba-mine/helper/install.sh` (see helper/README.md); it starts at every login.
