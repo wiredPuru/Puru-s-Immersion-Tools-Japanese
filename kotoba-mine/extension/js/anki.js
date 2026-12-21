@@ -5,7 +5,7 @@ const Anki = (() => {
   const MODEL = 'Kotoba Mine';
   const FIELDS = ['Text', 'Word', 'Reading', 'PitchPattern', 'PitchGraph', 'MeaningJA', 'MeaningEN',
     'SentenceEN', 'AIExplanation', 'Breakdown', 'WordAudio', 'PitchAudio', 'Picture', 'Audio', 'Source', 'Timestamp', 'Frequency',
-    'Sentence', 'SentenceFront', 'Hint', 'WordSound', 'Examples', 'WordMeaning', 'ClipContext', 'ClipAudio'];
+    'Sentence', 'SentenceFront', 'Hint', 'WordSound', 'Examples', 'WordMeaning', 'ClipContext', 'ClipAudio', 'MeaningHere'];
 
   const CSS = `.card{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;font-size:22px;text-align:center;color:#e8e6e3;background:#1e1f22;line-height:1.6}
 .km-pic img{max-width:100%;max-height:45vh;border-radius:6px}
@@ -58,8 +58,21 @@ rt{font-size:.55em}
 .card:not(.nightMode) .km-gram{background:rgba(10,102,194,.12);border-bottom-color:#0a66c2}
 .km-gram-name{font-weight:bold}.km-gram-pt{margin-bottom:4px}
 .km-form-cd,.km-cd{font-size:13px;opacity:.75;margin:4px 0}.km-form-cd a,.km-cd a{color:inherit}
-.km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}`;
+.km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}
+.km-aex-use{font-size:13px;opacity:.55;font-style:italic;line-height:1.4}
+.km-here{font-size:18px;max-width:720px;margin:-6px auto 10px;opacity:.9}.km-here-k{font-size:12px;letter-spacing:.05em;opacity:.55;margin-right:6px;font-weight:600}.km-here-ph{color:#ffd479;font-weight:600}
+.card:not(.nightMode) .km-meaning,.card:not(.nightMode) .km-here-ph{color:#9a6a00}
+.km-top-ex{max-width:720px;margin:8px auto 4px;text-align:left;font-size:18px;padding:4px 14px;border-left:3px solid rgba(124,196,255,.45)}.km-top-ex .km-gex{margin:4px 0}`;
 
+  // 0.56.0 (his ask, 並べる card said "to sit side by side (at desks)"): at a glance, near the top of the back: what the
+  // word means in general, then what it means HERE (naming the set phrase when one makes that meaning: 机を並べる),
+  // and at the very bottom, 1–2 simple sentences that use it elsewhere (Examples; sentences you add from videos land there too)
+  const MEANTOP = `{{#WordMeaning}}<div class="km-meaning">{{WordMeaning}}</div>{{/WordMeaning}}{{^WordMeaning}}{{#MeaningEN}}<div class="km-meaning km-meaning-long">{{MeaningEN}}</div>{{/MeaningEN}}{{/WordMeaning}}`;
+  const HERETOP = `{{#MeaningHere}}<div class="km-here"><span class="km-here-k">HERE</span>{{MeaningHere}}</div>{{/MeaningHere}}`;
+  // his ask (preview deck): the example sentences at the very bottom, shown open ("we don't need a drop down if it's
+  // all the way at the bottom")
+  const EXAMPLES = `{{#Examples}}<div class="km-top-ex km-exs">{{Examples}}</div>{{/Examples}}`;
+  const WORDTOP = `{{#Word}}{{#WordMeaning}}<div class="km-meaning">{{WordMeaning}}</div>{{/WordMeaning}}{{/Word}}\n${HERETOP}`; // (the long English fallback only on the word-audio card: it repeats ENGLISH below)
   const FRONT = `<div class="km-pic">{{Picture}}</div>
 <div class="km-text">{{cloze:Text}}</div>`;
   const BACK = `<div class="km-pic">{{Picture}}</div>
@@ -71,13 +84,14 @@ rt{font-size:.55em}
 {{#WordAudio}}<div class="km-word-audio km-wa-top">{{WordAudio}}</div>{{/WordAudio}}
 <div class="km-pattern">{{PitchPattern}}</div>
 {{#Frequency}}<div class="km-freq">{{Frequency}}</div>{{/Frequency}}
+${WORDTOP}
 {{#PitchAudio}}<details class="km-more"><summary>Pitch patterns</summary>{{PitchAudio}}</details>{{/PitchAudio}}
 {{#SentenceEN}}<div class="km-sec"><h4>SENTENCE</h4>{{SentenceEN}}</div>{{/SentenceEN}}
 {{#MeaningJA}}<div class="km-sec"><h4>国語辞典</h4>{{MeaningJA}}</div>{{/MeaningJA}}
 {{#MeaningEN}}<div class="km-sec"><h4>ENGLISH</h4>{{MeaningEN}}</div>{{/MeaningEN}}
 {{#AIExplanation}}<div class="km-sec"><h4>IN THIS SENTENCE</h4>{{AIExplanation}}</div>{{/AIExplanation}}
 {{#Breakdown}}<div class="km-sec"><h4>BREAKDOWN</h4>{{Breakdown}}</div>{{/Breakdown}}
-{{#Examples}}<div class="km-sec"><h4>MORE EXAMPLES</h4>{{Examples}}</div>{{/Examples}}
+${EXAMPLES}
 <div class="km-src">{{Source}} · {{Timestamp}}</div>`;
 
   // Shared bottom half of the back of every card
@@ -87,14 +101,15 @@ rt{font-size:.55em}
 {{#MeaningEN}}<div class="km-sec"><h4>ENGLISH</h4>{{MeaningEN}}</div>{{/MeaningEN}}
 {{#AIExplanation}}<div class="km-sec"><h4>IN THIS SENTENCE</h4>{{AIExplanation}}</div>{{/AIExplanation}}
 {{#Breakdown}}<div class="km-sec"><h4>BREAKDOWN</h4>{{Breakdown}}</div>{{/Breakdown}}
-{{#Examples}}<div class="km-sec"><h4>MORE EXAMPLES</h4>{{Examples}}</div>{{/Examples}}
 {{#ClipContext}}<div class="km-sec"><h4>CLIP</h4>{{#ClipAudio}}<div class="km-word-audio">{{ClipAudio}}</div>{{/ClipAudio}}<div class="km-clip">{{ClipContext}}</div></div>{{/ClipContext}}
+${EXAMPLES}
 <div class="km-src">{{Source}} · {{Timestamp}}</div>`;
-  const WORDHEAD = `<div class="km-word">{{PitchGraph}}</div>
+  const WORDHEAD0 = `<div class="km-word">{{PitchGraph}}</div>
 {{#Reading}}<div class="km-reading">{{Word}}【{{Reading}}】</div>{{/Reading}}
 {{#WordAudio}}<div class="km-word-audio km-wa-top">{{WordAudio}}</div>{{/WordAudio}}
 <div class="km-pattern">{{PitchPattern}}</div>
 {{#Frequency}}<div class="km-freq">{{Frequency}}</div>{{/Frequency}}`;
+  const WORDHEAD = WORDHEAD0 + '\n' + WORDTOP;
 
   // Card types. Every type uses the same fields, so one mine can make any of them.
   const TYPES = {
@@ -111,7 +126,7 @@ rt{font-size:.55em}
       back: `<div class="km-big">{{Word}}</div><div class="km-text">{{Sentence}}</div>{{WordSound}}{{Audio}}<hr>${WORDHEAD}\n<div class="km-pic">{{Picture}}</div>\n${DETAILS}` },
     wordListen: { model: 'Kotoba Mine Word Listening', cloze: false, deck: 'Word Audio', label: 'Word listening (hear the word on its own, recall it and its meaning)',
       front: `{{WordSound}}<div class="km-q">🎧 Which word is this? What does it mean?</div>`,
-      back: `{{WordSound}}<div class="km-big">{{Word}}</div>{{#WordMeaning}}<div class="km-meaning">{{WordMeaning}}</div>{{/WordMeaning}}{{^WordMeaning}}{{#MeaningEN}}<div class="km-meaning km-meaning-long">{{MeaningEN}}</div>{{/MeaningEN}}{{/WordMeaning}}<div class="km-text">{{Sentence}}</div>{{Audio}}<hr>${WORDHEAD}\n<div class="km-pic">{{Picture}}</div>\n${DETAILS}` },
+      back: `{{WordSound}}<div class="km-big">{{Word}}</div>${MEANTOP}${HERETOP}<div class="km-text">{{Sentence}}</div>{{Audio}}<hr>${WORDHEAD0}\n<div class="km-pic">{{Picture}}</div>\n${DETAILS}` },
     production: { model: 'Kotoba Mine Production', cloze: false, deck: 'Production', label: 'Production (English line, say it in Japanese)',
       front: `<div class="km-en">{{SentenceEN}}</div><div class="km-q">Say it in Japanese</div>{{#Word}}<details class="km-hint"><summary>Hint ▸</summary>{{Word}}{{#Hint}} = {{Hint}}{{/Hint}}</details>{{/Word}}`,
       back: `<div class="km-en">{{SentenceEN}}</div><div class="km-text">{{Sentence}}</div>{{Audio}}<div class="km-pic">{{Picture}}</div><hr>${WORDHEAD}\n${DETAILS}` },
@@ -241,5 +256,5 @@ rt{font-size:.55em}
   async function guiBrowse(query) { return invoke('guiBrowse', { query }); }
   async function guiBrowseNote(id) { return invoke('guiBrowse', { query: `nid:${id}` }); }
 
-  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS };
+  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS, CSS };
 })();

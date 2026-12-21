@@ -557,7 +557,10 @@ ${jaDef ? `\nMonolingual (Japanese) dictionary definition:\n${jaDef.slice(0, 150
 Return a JSON object:
 {
   "definition_en": "${jaDef ? 'a faithful English translation of the Japanese definition above, keeping its sense numbering' : 'an English definition of the word'}",
+  "meaning_core": "what 「${word}」 means in general, on its own, NOT tied to this sentence: 2 to 6 English words, its main dictionary sense (並べる = to line up; to place side by side)",
   "meaning_here": "what the word means in this sentence, in a few English words",
+  "set_phrase": "if the meaning here comes from a set phrase or idiom that 「${word}」 is part of in this sentence (机を並べる = sit side by side at desks; 気が付く), that phrase in its dictionary form, else an empty string",
+  "set_phrase_meaning": "the set phrase's meaning in a few English words, plus what it implies when that differs (sit side by side at desks → study or work together), else an empty string",
   "hint": "shown in the blank where 「${word}」 is hidden in the sentence: 1 to 5 English words for 「${word}」 itself, in the sense and form it has here. Never repeat what the words around it already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese, no brackets",
   "sentence_en": "natural English translation of the sentence",
   "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)",
@@ -578,6 +581,53 @@ If the dictionary form differs from 「${word}」, write definition_en, meaning_
     if (!word || word.length > 20 || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word) || word === String(picked || '').trim()) return null;
     if (reading && !/^[\u3040-\u309fー]+$/.test(reading)) return null;
     return { word, reading, surface };
+  }
+
+  // 0.56.0 (his ask: "a simple sentence with words I already know … other example uses and context … one or two at the
+  // bottom of the card"): Claude writes a few short everyday sentences that use the card's word in OTHER situations,
+  // built from words he knows (a sample of his known words goes in the prompt). The caller parses each one, counts the
+  // words he doesn't know yet and keeps the simplest (pickExamples). kana = the whole sentence in hiragana, so the
+  // furigana on the card come from Claude's reading of it, same as the card's own lines (his card-readings rule).
+  function examplesPrompt(word, reading, meaning, sentence, known, n = 4) {
+    const list = (known || []).slice(0, 300).join('、');
+    return `A Japanese learner is making a flashcard for 「${word}」${reading && reading !== word ? `（${reading}）` : ''}${meaning ? ` = ${meaning}` : ''}. They met it in this sentence:
+${sentence}
+
+Write ${n} NEW, very simple everyday Japanese sentences that use 「${word}」 in other situations, so the learner sees how else it is used and its nuance.
+- Each sentence is short (under 20 characters) and natural; plain or polite style is fine.
+- Build them from very common words, ideally only words from the learner's known words below (any form of them). Apart from 「${word}」, avoid words that are not in that list.
+- Show different uses or contexts: not the same situation as the sentence above, and not the same use twice.
+- Use 「${word}」 itself (any form: 食べた, 食べない…) in the same meaning or a closely related common one.
+${list ? `\nThe learner's known words (a sample):\n${list}\n` : ''}
+For each sentence give:
+"ja": the sentence; "kana": the whole sentence in hiragana, read the way it is said (keep the kana it already has, katakana words stay katakana, no spaces or punctuation); "part": the exact text of 「${word}」 as written in the sentence, with its endings; "en": natural English; "use": what this sentence shows about the word, in 3 to 8 English words.
+
+Answer with JSON only: {"examples":[{"ja":"…","kana":"…","part":"…","en":"…","use":"…"}]}`;
+  }
+  // 0.56.0: the card's top lines from the cardPrompt answer: core = the word in general, phrase + phraseMeaning = the
+  // set phrase that makes its meaning here (机を並べる), here = its meaning in this sentence
+  function meanings(ai) {
+    const t = v => String(v || '').replace(/\s+/g, ' ').trim();
+    if (!ai || typeof ai !== 'object') return { core: '', here: '', phrase: '', phraseMeaning: '' };
+    const phrase = t(ai.set_phrase), pm = t(ai.set_phrase_meaning);
+    return { core: /[\u3040-\u30ff\u4e00-\u9fff]/.test(t(ai.meaning_core)) ? '' : t(ai.meaning_core).slice(0, 80), here: t(ai.meaning_here),
+      phrase: phrase && pm && phrase.length <= 20 && /[\u3040-\u30ff\u4e00-\u9fff]/.test(phrase) ? phrase : '', phraseMeaning: phrase && pm ? pm : '' };
+  }
+  // [{ja, kana, part, en, use}] with "part" really in "ja"; [] when the answer doesn't fit
+  function parseExamples(a) {
+    const list = a && typeof a === 'object' && Array.isArray(a.examples) ? a.examples : [];
+    const seen = new Set();
+    return list.map(x => x && typeof x === 'object' ? {
+      ja: String(x.ja || '').trim(), kana: String(x.kana || '').trim(), part: String(x.part || '').trim(),
+      en: String(x.en || '').trim(), use: String(x.use || '').trim() } : null)
+      .filter(x => x && x.ja && x.ja.length <= 40 && /[\u3040-\u30ff\u4e00-\u9fff]/.test(x.ja) && x.en && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(x.en)
+        && x.part && x.ja.includes(x.part) && !seen.has(x.ja) && seen.add(x.ja));
+  }
+  // the n simplest: fewest words he doesn't know yet (unknown[i]), then the shortest; Claude's order breaks ties
+  function pickExamples(list, unknown, n) {
+    return list.map((x, i) => ({ x, i, u: unknown[i] || 0 }))
+      .sort((a, b) => a.u - b.u || (a.u ? a.x.ja.length - b.x.ja.length : 0) || a.i - b.i)
+      .slice(0, Math.max(0, n)).sort((a, b) => a.i - b.i).map(o => ({ ...o.x, unknown: o.u }));
   }
 
   // 0.49.6 (his ask: a card's furigana must never disagree with its explanation): every line on a card, in kana, read
@@ -624,5 +674,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
+  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples, meanings };
 })();
