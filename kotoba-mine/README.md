@@ -2,6 +2,24 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.53.0: the AI companion reconnects by itself
+
+After 0.50.1 the companion still dropped and needed a refresh plus Connect by hand. The causes:
+
+- Every time the companion artifact is updated, claude.ai reloads your open companion tab, and the reloaded page had forgotten that you pressed Connect (it kept that in page storage, which a claude.ai page may not keep). From then on Kotoba Mine was told "press Connect" and stopped asking.
+- A reload under a running question looked like a dead page to Kotoba Mine, so it reloaded the tab once more on top.
+
+What it does now:
+
+- The companion page connects by itself every time it loads (one tiny question). No Connect press is needed after an update, a browser restart or a reload.
+- A question cut off by a reload is simply asked again on the fresh page. Kotoba Mine doesn't reload the tab again for that.
+- Kotoba Mine no longer reloads a quiet companion before asking (each reload was another chance to need you).
+- If Claude really does want your OK (it says "not allowed", or the page's first question gets no answer for 10 seconds, which is what an unseen permission prompt looks like), the companion tab comes to the front by itself with its Connect button showing. After your one click the question goes on and you're taken back to the tab you were on. The companion page shows its Connect banner in that case too.
+- A companion page that can't reach Claude at all after loading is reloaded by itself.
+- New: Status panel › AI › **Copy AI log**. Kotoba Mine notes every drop and why (reloads and who did them, questions that failed, Claude's error codes, when the page needed you). If it ever drops again, paste the log to Claude and the cause is in it.
+
+The companion artifact is updated too. Test: aireconnect.js.
+
 ## 0.52.0: a tidier Library and a Clips tab
 
 Anthony's ask: the Library was getting messy, and clips he made were hard to find.

@@ -8,7 +8,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
   await comp.evaluate(() => { localStorage.setItem('km-test-slowbd', '2500'); localStorage.removeItem('km-test-tiers'); });
-  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
   await page.evaluate(() => chrome.storage.local.set({ settings: { companionUrl: 'http://127.0.0.1:8766/companion.html', autoBreakdownAI: true, bdDisplay: 'side' } })); await page.reload();

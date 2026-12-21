@@ -15,7 +15,7 @@ const JA = n => `1\n00:00:01,000 --> 00:00:03,000\n猫が好きです。第${n}�
     r.fulfill({ status: 404, body: '' });
   });
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
-  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.stack));
   await page.goto(`chrome-extension://${sw.url().split('/')[2]}/player.html`);
   await page.evaluate(() => chrome.storage.local.set({ jimakuKey: 'k', settings: { companionUrl: 'http://127.0.0.1:8766/companion.html', autoBreakdownAI: false } })); await page.reload();

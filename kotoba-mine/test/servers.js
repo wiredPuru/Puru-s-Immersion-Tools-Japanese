@@ -64,7 +64,18 @@ const FUSER = { id: async () => 'u-test', isOwner: async () => true, canEdit: as
 // km-test-serialms long each (like a busy link); km-test-cold = the first call after a load waits that long
 localStorage.setItem('km-test-loads', String(+(localStorage.getItem('km-test-loads') || 0) + 1));
 let __queue = Promise.resolve(), __first = true;
+// 0.53.0 aireconnect test: km-test-consent = 'refuse' (calls without a click are refused, not_granted, until one call
+// from a click on this page load) or 'hidden' (they hang until then: a permission prompt nobody sees);
+// km-test-nosample = claude.use('sample') gives null on the next N loads
+let __granted = false; const __waiters = [];
+const __consent = async () => {
+  const m = localStorage.getItem('km-test-consent'); if (!m || __granted) return;
+  if (navigator.userActivation && navigator.userActivation.isActive) { __granted = true; __waiters.splice(0).forEach(f => f()); return; }
+  if (m === 'refuse') throw { code: 'not_granted', message: 'This page is not allowed to ask Claude.' };
+  await new Promise(r => __waiters.push(r));
+};
 const __sample = async (input, opts) => {
+  await __consent();
   if (localStorage.getItem('km-test-serial')) { const mine = __queue.then(() => new Promise(r => setTimeout(r, +localStorage.getItem('km-test-serial')))); __queue = mine.catch(() => {}); await mine; }
   if (__first && localStorage.getItem('km-test-cold')) { __first = false; await new Promise(r => setTimeout(r, +localStorage.getItem('km-test-cold'))); }
   __first = false;
@@ -94,7 +105,7 @@ const __sampleInner = async (input, opts) => {
   if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
   return { text: 'English translation of the definition.' };
 };
-window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? Object.assign(__sample, {}) : null };
+window.claude = { use: async n => n === 'db' ? (window.__noDb || localStorage.getItem('km-test-nodb') ? null : FDB) : n === 'user' ? FUSER : n === 'sample' ? (+(localStorage.getItem('km-test-nosample') || 0) > 0 ? (localStorage.setItem('km-test-nosample', String(+localStorage.getItem('km-test-nosample') - 1)), null) : Object.assign(__sample, {})) : null };
 </script>`;
 http.createServer((req, res) => {
   const html = fs.readFileSync(path.join(__dirname, '../companion/index.html'), 'utf8').replace('<head>', '<head>' + stub);

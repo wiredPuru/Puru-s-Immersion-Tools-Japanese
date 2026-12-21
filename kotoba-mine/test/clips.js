@@ -11,7 +11,7 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
     args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/companion.html'); await comp.waitForTimeout(800);
-  await comp.click('#connect'); await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
+  await comp.waitForFunction(() => /Connected/.test(document.getElementById('status').textContent));
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', e => errors.push(e.stack));
   const downloads = []; page.on('download', async d => { const p = out + 'out_dl_' + d.suggestedFilename(); await d.saveAs(p); downloads.push([d.suggestedFilename(), fs.statSync(p).size]); });

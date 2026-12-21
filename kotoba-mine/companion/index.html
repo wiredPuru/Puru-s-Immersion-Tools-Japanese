@@ -239,8 +239,17 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   let sample = null, connected = false, busy = 0, lastText = '', lastOkAt = 0, lastActAt = 0;
   // lastActAt (Kotoba Mine 0.50.1): the last sign of life from Claude (a question started, text streaming in, an
   // answer). Kotoba Mine reads it with busy instead of sending test questions that wait behind the real ones.
-  const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); $('dot2').className = 'dot ' + (cls || ''); $('connBanner').hidden = !sample || (connected && cls !== 'bad') || cls === 'busy'; };
-  try { connected = localStorage.getItem('km-connected') === '1'; } catch {}
+  // 0.53.0 (his report: still disconnecting, has to refresh + press Connect): "connected" no longer comes from
+  // localStorage, which a claude.ai page may not keep, and every new version of this page reloads it. Now the page
+  // connects by itself on load (one tiny question); only Claude saying "not allowed" (refused) needs the button.
+  // waitingSince: the first question after a load has been waiting this long without any answer (a permission
+  // prompt on this page, or Claude not reachable yet).
+  const loadedAt = Date.now();
+  let refused = false, lastErr = '', lastErrCode = '', lastErrAt = 0, useMs = 0;
+  const waitingSince = () => !lastOkAt && busy ? loadedAt : 0;
+  const stuckFirst = () => !!waitingSince() && Date.now() - loadedAt > 8000; // nothing from Claude yet: maybe it wants your OK
+  const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); $('dot2').className = 'dot ' + (cls || ''); $('connBanner').hidden = !sample || !(refused || stuckFirst() || (cls === 'bad' && !lastOkAt)); };
+  setInterval(() => { if (stuckFirst() && $('connBanner').hidden) setStatus('Claude has not answered yet. Press Connect (Claude may ask for your OK).', 'bad'); }, 2000);
 
   function log(kind, text) {
     const ol = $('log');
@@ -268,8 +277,12 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
     try {
       const full = json ? prompt + '\n\nReply with only the JSON object.' : prompt;
       const r = await sample(full, { modelTier: TIERS.includes(tier) ? tier : 'default', onText: () => { lastActAt = Date.now(); } });
-      connected = true; lastOkAt = lastActAt = Date.now(); try { localStorage.setItem('km-connected', '1'); } catch {}
+      connected = true; refused = false; lastOkAt = lastActAt = Date.now();
       return json ? parseJSON(r.text) : r.text;
+    } catch (err) {
+      lastErr = (err && err.message) || String(err); lastErrCode = (err && err.code) || ''; lastErrAt = Date.now();
+      if (lastErrCode === 'not_granted') { refused = true; connected = false; }
+      throw err;
     } finally {
       busy--; if (!busy) setStatus('Connected. The player can ask Claude through this tab.', 'on');
     }
@@ -298,7 +311,7 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || typeof e.data !== 'object') return;
     const d = e.data;
-    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: connected && !!sample, available: !!sample, lastOkAt, busy, lastActAt }, '*'); return; }
+    if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: !!sample && !refused, available: !!sample, refused, lastOkAt, busy, lastActAt, loadedAt, waitingSince: waitingSince(), lastErr, lastErrCode, lastErrAt, useMs, visible: document.visibilityState }, '*'); return; }
     if (d.km === 'track') { window.postMessage(Object.assign({ km: 'tracked', id: d.id }, await Track.fromExtension(d)), '*'); return; }
     if (d.km !== 'req') return;
     const isQuick = /^Translate the Japanese TARGET line/.test(d.prompt), isBreakdown = !isQuick && /TARGET:/.test(d.prompt);
@@ -317,9 +330,9 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
       window.postMessage({ km: 'res', id: d.id, ok: true, value: d.json ? out : undefined, text: d.json ? undefined : out }, '*');
     } catch (err) {
       const msg = err && err.code === 'rate_limited' ? 'Claude is rate limiting requests. Wait a minute and try again.' : (err && err.message) || 'Request failed';
-      if (err && err.code === 'not_granted') { connected = false; try { localStorage.removeItem('km-connected'); } catch {} setStatus('Press Connect to let this page ask Claude.', 'bad'); }
+      if (err && err.code === 'not_granted') setStatus('Press Connect to let this page ask Claude.', 'bad');
       $('liveRes').textContent = msg; log('Error', msg);
-      window.postMessage({ km: 'res', id: d.id, ok: false, error: msg }, '*');
+      window.postMessage({ km: 'res', id: d.id, ok: false, error: msg, code: (err && err.code) || '' }, '*');
     }
   });
 
@@ -345,9 +358,13 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
 
   setStatus('Loading…');
   const startUse = () => window.claude.use('sample').then(s => {
-    sample = s;
+    sample = s; useMs = Date.now() - loadedAt;
     if (!s) { setStatus('This view cannot ask Claude. Open the artifact on claude.ai while signed in.', 'bad'); $('connect').disabled = $('connect2').disabled = true; return; }
-    setStatus(connected ? 'Connected. The player can ask Claude through this tab.' : 'Press Connect once to let this page ask Claude for you.', connected ? 'on' : '');
+    // connect by itself (0.53.0): one tiny question on load. If Claude asks for permission, the Connect banner shows.
+    setStatus('Connecting…', 'busy');
+    ask('Reply with the single word OK.', false, 'quick')
+      .then(() => { log('Connected', 'by itself'); setStatus('Connected. The player can ask Claude through this tab.', 'on'); })
+      .catch(err => { log('Error', (err && err.message) || 'Could not connect'); setStatus(refused ? 'Press Connect once to let this page ask Claude for you.' : (err && err.message) || 'Could not connect.', 'bad'); });
   });
   let tries = 0;
   const wait = () => {

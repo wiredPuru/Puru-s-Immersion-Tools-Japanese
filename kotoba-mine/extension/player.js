@@ -6066,7 +6066,9 @@ async function checkAI() {
     closed: ['warn', 'Companion tab not open (opens by itself when needed)'],
     asleep: ['warn', 'Companion tab asleep (wakes up when needed)'],
     silent: ['bad', 'Companion tab not answering. Press Reconnect.'],
-    needsConnect: ['bad', 'Press Connect in the companion tab once'],
+    needsConnect: ['bad', 'Press Connect in the companion tab once (it opens by itself when you ask for AI)'],
+    waiting: ['bad', 'Claude is not answering in the companion tab (it may want your OK there). It opens by itself when you ask for AI; press Connect in it, or Reconnect.'],
+    noSample: ['warn', 'Companion page could not reach Claude: reloading it'],
     failing: ['bad', 'Claude is not answering through the companion (' + (h.err || 'no reply').slice(0, 80) + '). Press Reconnect.'],
     ok: ['ok', r.lastOk ? 'Connected · Claude answered ' + ago(r.lastOk) + ' ago' : 'Companion open · checking Claude…'],
   }[r.state] || ['warn', 'Checking…'];
@@ -6083,7 +6085,7 @@ function checkAll() { checkAnki(); checkAI(); checkMigaku(); checkDicts(); track
 function renderStatusPanel() {
   const row = (k, name, acts) => `<div class="sp-row"><i class="sd ${STATUS[k].s}"></i><div><b>${name}</b><div class="hint">${esc(STATUS[k].t)}</div></div><div class="sp-acts">${acts}</div></div>`;
   $('#statusPanel').innerHTML = row('anki', 'Anki', '<button class="btn small ghost" type="button" data-sp="anki">Check again</button>') +
-    row('ai', 'AI', `${S.settings.aiMode === 'companion' && S.settings.companionUrl ? '<button class="btn small ghost" type="button" data-sp="aire">Reconnect</button><button class="btn small ghost" type="button" data-sp="aiopen">Open companion</button>' : ''}<button class="btn small ghost" type="button" data-sp="aiset">Settings</button>`) +
+    row('ai', 'AI', `${S.settings.aiMode === 'companion' && S.settings.companionUrl ? '<button class="btn small ghost" type="button" data-sp="aire">Reconnect</button><button class="btn small ghost" type="button" data-sp="aiopen">Open companion</button><button class="btn small ghost" type="button" data-sp="ailog">Copy AI log</button>' : ''}<button class="btn small ghost" type="button" data-sp="aiset">Settings</button>`) +
     row('migaku', 'Migaku', '<button class="btn small ghost" type="button" data-sp="sync">Sync now</button>') +
     row('dict', 'Dictionaries', '<button class="btn small ghost" type="button" data-sp="dicts">Manage</button>');
 }
@@ -6093,6 +6095,8 @@ $('#statusPanel').addEventListener('click', async e => {
   const a = b.dataset.sp;
   if (a === 'anki') checkAnki();
   else if (a === 'aiopen') AI.focusCompanion().then(checkAI).catch(err => setStatus('ai', 'bad', err.message));
+  // 0.53.0: every drop and why, for pasting into a chat with Claude
+  else if (a === 'ailog') AI.logText().then(t => navigator.clipboard.writeText(t)).then(() => toast('AI log copied', 'ok', 2500)).catch(err => toast('Could not copy: ' + err.message, 'err'));
   else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? 'Companion reconnected' : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
   else if (a === 'aiset') { $('#statusPanel').hidden = true; $('#btnSettings').click(); setTab('AI'); }
   else if (a === 'sync') { $('#statusPanel').hidden = true; $('#btnSync').click(); }
