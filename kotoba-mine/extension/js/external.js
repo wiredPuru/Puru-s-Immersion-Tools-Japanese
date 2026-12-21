@@ -89,7 +89,7 @@ const KMExt = (() => {
     const list = AI.parseExamples(a);
     if (!list.length) return '';
     const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list.map(x => x.ja) }).catch(() => null);
-    const parsed = list.map((x, i) => (r && Array.isArray(r.words) && Array.isArray(r.words[i]) && r.words[i].length ? r.words[i] : (x.ja.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+/g) || [x.ja]).map(t => ({ surface: t, reading: '' }))));
+    const parsed = list.map((x, i) => (r && Array.isArray(r.words) && Array.isArray(r.words[i]) && r.words[i].length ? r.words[i] : (x.ja.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]/g) || [x.ja]).map(t => ({ surface: t, reading: '' }))));
     // (Kotoba Web not there to split them: kanji runs and the rest, so Claude's kana still gives each kanji run its reading)
     const unknown = parsed.map((ws, i) => {
       const x = list[i], text = ws.map(w => w.surface).join(''), pa = text.indexOf(x.part), pb = pa + x.part.length;
@@ -213,7 +213,7 @@ const KMExt = (() => {
     // 0.56.0: example sentences, written while the card's audio and furigana are made
     const exN = Math.min(2, Math.max(0, +(s.cardExamples == null ? 2 : s.cardExamples) || 0));
     const exP = exN && !isLine && !isGram && word && (s.aiMode || 'companion') !== 'off' && String(msg.plain || '')
-      ? Promise.race([examplesFor(word, kind === 'chunk' ? '' : (msg.reading || ''), String(msg.meaning || (ai && ai.meaning_here) || ''), String(msg.plain), s.furiganaCards !== false, exN).catch(() => ''), new Promise(r => setTimeout(() => r(''), 60000))])
+      ? Promise.race([examplesFor(word, kind === 'chunk' ? '' : (msg.reading || ''), String((kind === 'word' && AI.meanings(ai).core) || msg.meaning || (ai && ai.meaning_here) || ''), String(msg.plain), s.furiganaCards !== false, exN).catch(() => ''), new Promise(r => setTimeout(() => r(''), 60000))])
       : null;
     const gram = isGram ? gramFix(msg, gai) : null; // {name, level, meaning, target, here, note, examples, fixed}
     if (gram) { msg = { ...msg, word: gram.name, meaning: gram.meaning, target: gram.target }; word = gram.name; }
@@ -240,7 +240,7 @@ const KMExt = (() => {
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
       if (gram) [gram.here, gram.note, ...gram.examples.flatMap(x => x.bits)].forEach(collect);
-      [msg.meaning, bd && bd.nuance, ...ja.map(jaText), ai && ai.meaning_here, ai && ai.note, ai && ai.definition_en].forEach(collect);
+      [msg.meaning, bd && bd.nuance, ...ja.map(jaText), ai && ai.meaning_here, ai && ai.note, ai && ai.definition_en, ai && ai.set_phrase, ai && ai.set_phrase_meaning].forEach(collect);
       if (bd) (bd.chunks || []).forEach(c => { collect(c.chunk); collect(c.meaning); collect(c.explanation); (c.parts || []).forEach(collect); collect(c.lit); collect(c.gram); if (c.pattern) [c.pattern.name, c.pattern.use, ...(c.pattern.variants || []), c.pattern.example].forEach(collect); });
       if (jpRuns.size) {
         const list = [...jpRuns];
@@ -314,8 +314,12 @@ const KMExt = (() => {
       if (bd.nuance) bdHTML += `<div class="km-bd-nu">${furiText(bd.nuance)}</div>`;
     }
     const freq = word ? await DictDB.freqOf(lookFor, reading).catch(() => []) : [];
+    // 0.56.0: the word in general on top, then HERE: (the set phrase that makes this meaning, 机を並べる)
+    const mn = AI.meanings(ai), coreTxt = mn.core || firstEn();
+    const hereHTML = isLine || isGram || kind !== 'word' ? '' : mn.phrase ? `<span class="km-here-ph">${furiText(mn.phrase)}</span> <span class="km-here-k">set phrase</span>= ${furiText(mn.phraseMeaning)}`
+      : (msg.meaning || mn.here) && String(msg.meaning || mn.here).toLowerCase() !== String(coreTxt).toLowerCase() ? furiText(msg.meaning || mn.here) : '';
     const fields = {
-      Text: [...ctx(msg.before), text, ...ctx(msg.after)].join('<br>'), Sentence: unCloze(false), SentenceFront: unCloze(true), Hint: esc(hint), WordMeaning: esc(meaning), WordSound: wordSound,
+      Text: [...ctx(msg.before), text, ...ctx(msg.after)].join('<br>'), Sentence: unCloze(false), SentenceFront: unCloze(true), Hint: esc(hint), WordMeaning: esc(isLine ? '' : (kind === 'word' && (mn.core || firstEn())) || meaning), MeaningHere: hereHTML, WordSound: wordSound,
       Frequency: freq.filter(f => f.rank != null).map(f => `${String(f.dict).replace(/[_\s]?v?\d.*$/i, '')} ${f.mode === 'occurrence-based' ? '' : '#'}${Math.round(f.rank).toLocaleString()}`).join(' · '),
       Word: esc(word), Reading: esc(reading),
       PitchPattern: p ? `${JP.PATTERN_LABEL[p.pattern]} [${p.accent}]` : '',

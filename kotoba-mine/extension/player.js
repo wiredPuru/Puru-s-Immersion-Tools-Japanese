@@ -1829,7 +1829,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       // 0.56.0: simple example sentences for the bottom of the card, written while the rest of the card is made
       if (!target.line && !target.scene && +s.cardExamples > 0) {
         const exWord = target.chunk ? target.chunk.chunk : info.word;
-        exP = withTimeout(cardExamples(exWord, target.chunk ? '' : info.reading, (target.chunk && target.chunk.meaning) || (ai && ai.meaning_here) || firstGloss(info.en) || '', cue.text), 60000);
+        exP = withTimeout(cardExamples(exWord, target.chunk ? '' : info.reading, (target.chunk && target.chunk.meaning) || AI.meanings(ai).core || firstGloss(info.en) || (ai && ai.meaning_here) || '', cue.text), 60000);
       }
       if (bd && bd.chunks.some(c => c.gram && !(c.pattern && c.pattern.name))) { working.textContent = 'Making card… explaining the grammar'; await withTimeout(AI.fillGrammar(bd, cue.text), 60000); saveBdCache(); }
     }
@@ -1937,11 +1937,15 @@ async function makeCard(target, withContext, pick, opt = {}) {
     // the sentence without cloze markup, target highlighted (front version: no furigana on the target)
     const unCloze = (html, front) => html.replace(/\{\{c1::([\s\S]*?)(?:::([^}]*))?\}\}/g, (_, t) =>
       `<span class="km-target">${front ? t.replace(/<rt>[\s\S]*?<\/rt>/g, '') : t}</span>`);
+    const mn = AI.meanings(ai);
     const fields = {
       Sentence: target.line ? lines.join('<br>') : unCloze(text, false),
       SentenceFront: target.line ? lines.join('<br>') : unCloze(text, true),
       Hint: esc(hint || ''),
-      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || (ai && ai.meaning_here) || firstGloss(info.en) || (chunk && chunk.meaning) || '')),
+      // 0.56.0 (his ask, 並べる showed "to sit side by side (at desks)"): the word's general meaning on top, then HERE:
+      // its meaning in this line, naming the set phrase that makes it (机を並べる (set phrase) = sit side by side at desks)
+      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || mn.core || firstGloss(info.en) || (ai && ai.meaning_here) || (chunk && chunk.meaning) || '')),
+      MeaningHere: target.line || target.chunk ? '' : mn.phrase ? `<span class="km-here-ph">${furiText(mn.phrase)}</span> <span class="km-here-k">set phrase</span>= ${furiText(mn.phraseMeaning)}` : mn.here && mn.here.toLowerCase() !== String(mn.core || firstGloss(info.en)).toLowerCase() ? furiText(mn.here) : '',
       WordSound: wordSound,
       Frequency: freqTxt,
       Text: text,

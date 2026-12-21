@@ -46,7 +46,7 @@ const load = (names, extra = {}) => {
   const full = 'a good thing for both; mutually beneficial';
   let c = await card({ meaning_here: full, hint: 'welcome; appreciated', note: 'x' });
   check('card: the blank shows the hint', /\{\{c1::.*ありがたい.*::welcome; appreciated\}\}/.test(c.note.Text || ''), c.note.Text || JSON.stringify(c.r));
-  eq('card: the back keeps the whole meaning', c.note.WordMeaning, full);
+  eq('card: the back keeps the whole meaning (0.56.0: on the HERE line, the general meaning on top)', c.note.MeaningHere, full);
   eq('card: Hint field', c.note.Hint, 'welcome; appreciated');
   c = await card({ meaning_here: full, note: 'x' });
   eq('no hint in the answer → the meaning, not cut', c.note.Hint, 'a good thing for both');

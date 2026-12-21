@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.56.0: the word's meaning at a glance, and simple example sentences on cards
+
+Your asks: one or two extra simple sentences on new cards, made of words you already know, so you see how else a word is used; and the 並べる card, whose top line said "to sit side by side (at desks)" although 並べる means "to line up".
+
+- **Top of the back** (every card type): the word's **general meaning** in the yellow line (Claude's `meaning_core`, else the dictionary's first meaning), then a **HERE** line with what it means in this line. When a set phrase makes that meaning, the HERE line names it: 机を並べる *set phrase* = sit side by side at desks → study or work together. New note field `MeaningHere`.
+- **Example sentences** right under that: Claude writes 4 short everyday sentences that use the word in other situations, built from a sample of your known words (Migaku, mature Anki cards, your marks); Kotoba Mine splits each one, counts the words you don't know yet and keeps the simplest. Furigana come from Claude's kana of each sentence (家 うち), the word is highlighted, with the English and a few words on what the sentence shows. Settings › Anki › Extra example sentences: 2 (default) / 1 / Off. Kotoba Web cards (Add to Anki) get the same.
+- Sentences you add to a card from another video ("Add this sentence to it") show in the same place.
+- `tools/preview-cards.js` copies some of your cards into a "Kotoba Mine Preview" deck with "(Preview)" note types, so the new layout can be tried without changing your real cards.
+
+Tests: examples.js (prompt carries your known words, simplest 2 kept, kana furigana, Off / 1, Kotoba Web card, top-of-card meaning lines), hints.js updated. Not tried against real claude.ai answers yet.
+
 ## 0.55.1: "Kotoba Mine couldn't send: companion did not answer"
 
 Your screenshot: the tracker page's Get from Anki said Kotoba Mine couldn't send. Two causes, both fixed:

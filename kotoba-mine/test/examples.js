@@ -57,7 +57,11 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('the simplest two (all words known): 手紙 and 荷物, not 気持ち / お金', /手紙/.test(n1.Examples) && /荷物/.test(n1.Examples) && !/気持/.test(n1.Examples) && !/金/.test(n1.Examples));
   check('furigana from Claude\'s kana: 家 うち', /<ruby>家<rt>うち<\/rt><\/ruby>/.test(n1.Examples));
   check('the word is highlighted, English + what it shows under it', /km-target/.test(n1.Examples) && /I got a letter at home\./.test(n1.Examples) && /picking up a delivery/.test(n1.Examples));
-  check('card template shows Examples at the bottom', await v(() => /MORE EXAMPLES/.test(Anki.TYPES.cloze.back) && /\{\{Examples\}\}/.test(Anki.TYPES.word.back)));
+  check('top of the card: general meaning, then HERE: this line\'s meaning', n1.WordMeaning === 'to receive; to accept' && /take \(this gift\)/.test(n1.MeaningHere), n1.WordMeaning + ' | ' + n1.MeaningHere);
+  const mm = await v(() => [AI.meanings({ meaning_core: 'to line up; to place side by side', meaning_here: 'to sit side by side (at desks)', set_phrase: '机を並べる', set_phrase_meaning: 'sit side by side at desks → study together' }), AI.meanings({ meaning_core: '並ぶ', set_phrase: 'x', set_phrase_meaning: '' })]);
+  check('AI.meanings: core + set phrase 机を並べる; Japanese core / phrase without meaning dropped', mm[0].core === 'to line up; to place side by side' && mm[0].phrase === '机を並べる' && !mm[1].core && !mm[1].phrase, JSON.stringify(mm));
+  check('templates: meaning, HERE and examples near the top, examples not repeated at the bottom', await v(() => Object.values(Anki.TYPES).filter(T => /\{\{Examples\}\}/.test(T.back)).every(T => (T.back.match(/\{\{Examples\}\}/g) || []).length === 1 && T.back.indexOf('{{Examples}}') < T.back.indexOf('SENTENCE</h4>'))));
+  
 
   // setting off: no examples
   await v(() => { window.__km.settings.cardExamples = '0'; });

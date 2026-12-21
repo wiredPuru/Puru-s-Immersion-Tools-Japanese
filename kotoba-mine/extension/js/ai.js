@@ -557,7 +557,10 @@ ${jaDef ? `\nMonolingual (Japanese) dictionary definition:\n${jaDef.slice(0, 150
 Return a JSON object:
 {
   "definition_en": "${jaDef ? 'a faithful English translation of the Japanese definition above, keeping its sense numbering' : 'an English definition of the word'}",
+  "meaning_core": "what 「${word}」 means in general, on its own, NOT tied to this sentence: 2 to 6 English words, its main dictionary sense (並べる = to line up; to place side by side)",
   "meaning_here": "what the word means in this sentence, in a few English words",
+  "set_phrase": "if the meaning here comes from a set phrase or idiom that 「${word}」 is part of in this sentence (机を並べる = sit side by side at desks; 気が付く), that phrase in its dictionary form, else an empty string",
+  "set_phrase_meaning": "the set phrase's meaning in a few English words, plus what it implies when that differs (sit side by side at desks → study or work together), else an empty string",
   "hint": "shown in the blank where 「${word}」 is hidden in the sentence: 1 to 5 English words for 「${word}」 itself, in the sense and form it has here. Never repeat what the words around it already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese, no brackets",
   "sentence_en": "natural English translation of the sentence",
   "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)",
@@ -600,6 +603,15 @@ For each sentence give:
 "ja": the sentence; "kana": the whole sentence in hiragana, read the way it is said (keep the kana it already has, katakana words stay katakana, no spaces or punctuation); "part": the exact text of 「${word}」 as written in the sentence, with its endings; "en": natural English; "use": what this sentence shows about the word, in 3 to 8 English words.
 
 Answer with JSON only: {"examples":[{"ja":"…","kana":"…","part":"…","en":"…","use":"…"}]}`;
+  }
+  // 0.56.0: the card's top lines from the cardPrompt answer: core = the word in general, phrase + phraseMeaning = the
+  // set phrase that makes its meaning here (机を並べる), here = its meaning in this sentence
+  function meanings(ai) {
+    const t = v => String(v || '').replace(/\s+/g, ' ').trim();
+    if (!ai || typeof ai !== 'object') return { core: '', here: '', phrase: '', phraseMeaning: '' };
+    const phrase = t(ai.set_phrase), pm = t(ai.set_phrase_meaning);
+    return { core: /[\u3040-\u30ff\u4e00-\u9fff]/.test(t(ai.meaning_core)) ? '' : t(ai.meaning_core).slice(0, 80), here: t(ai.meaning_here),
+      phrase: phrase && pm && phrase.length <= 20 && /[\u3040-\u30ff\u4e00-\u9fff]/.test(phrase) ? phrase : '', phraseMeaning: phrase && pm ? pm : '' };
   }
   // [{ja, kana, part, en, use}] with "part" really in "ja"; [] when the answer doesn't fit
   function parseExamples(a) {
@@ -662,5 +674,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples };
+  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples, meanings };
 })();
