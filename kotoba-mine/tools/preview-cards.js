@@ -19,10 +19,11 @@ const { Anki, JP, AI } = ctx;
 const DECK = 'Kotoba Mine Preview', TAG = 'km-preview';
 const plain = v => String(v || '').replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/\{\{c\d+::(.*?)(::.*?)?\}\}/g, '$1').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const esc = JP.esc;
-const typeOf = model => Object.keys(Anki.TYPES).find(k => Anki.TYPES[k].model === model);
+const REAL = Object.fromEntries(Object.entries(Anki.TYPES).map(([k, t]) => [k, t.model])); // names before "(Preview)" is added
+const typeOf = model => Object.keys(REAL).find(k => REAL[k] === model);
 
 async function list(n = 5) {
-  const real = Object.values(Anki.TYPES).map(t => `"note:${t.model}"`).join(' OR ');
+  const real = Object.values(REAL).map(m => `"note:${m}"`).join(' OR ');
   const ids = (await Anki.invoke('findNotes', { query: `(${real}) -tag:${TAG}` })).sort((a, b) => b - a).slice(0, 400);
   const out = [], seen = new Set();
   for (let i = 0; i < ids.length && out.length < n; i += 50) {
