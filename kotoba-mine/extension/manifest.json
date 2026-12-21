@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kotoba Mine",
-  "version": "0.53.0",
+  "version": "0.53.1",
   "description": "Watch local Japanese videos with .srt/.ass subtitles, look words up with pitch accent, break sentences down with Claude, and mine Anki cards in one key.",
   "icons": {
     "16": "icons/icon16.png",
@@ -16,6 +16,7 @@
     "service_worker": "background.js"
   },
   "permissions": [
+    "webNavigation",
     "storage",
     "unlimitedStorage",
     "tabs",
@@ -28,6 +29,9 @@
     "http://localhost:8765/*",
     "https://api.anthropic.com/*",
     "https://claude.ai/*",
+    "https://*.claude.ai/*",
+    "https://*.claudeusercontent.com/*",
+    "http://127.0.0.1:8766/*",
     "https://github.com/*",
     "https://*.githubusercontent.com/*",
     "https://huggingface.co/*",

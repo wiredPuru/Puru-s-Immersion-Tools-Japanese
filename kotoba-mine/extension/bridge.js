@@ -2,7 +2,16 @@
 // artifact. It does nothing on any page that is not the companion: the companion
 // marks itself with <meta name="kotoba-mine-companion">.
 (() => {
+  // 0.53.1: Kotoba Mine can put this script back into an open page (after it was reloaded or updated, the old copy
+  // is cut off). Only one live copy works; a cut-off copy (no chrome.runtime.id) is replaced.
+  const alive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch { return false; } };
+  try { const prev = window.__kmBridge; if (prev && prev.alive && prev.alive()) return; } catch {}
+  const me = { alive }; window.__kmBridge = me;
+  const mine = () => window.__kmBridge === me && alive();
   const isCompanion = () => !!document.querySelector('meta[name="kotoba-mine-companion"]');
+  // live feedback on the companion page: "Kotoba Mine is linked" / "lost its link" (beat every 5 s)
+  const beat = () => { if (isCompanion() && window.__kmBridge === me) window.postMessage({ km: 'beat', ok: alive() }, '*'); };
+  beat(); setInterval(beat, 5000);
   const pending = new Map();
   let listening = false;
 
@@ -30,7 +39,7 @@
   // The companion's "Get from Anki" button: the page asks, Kotoba Mine fetches from Anki and sends the day back.
   // 'pulling' answers at once so the page knows Kotoba Mine is here; 'pulled' comes when it is done.
   window.addEventListener('message', e => {
-    if (e.source !== window || !e.data || e.data.km !== 'pull' || !isCompanion()) return;
+    if (e.source !== window || !e.data || e.data.km !== 'pull' || !isCompanion() || !mine()) return;
     const id = e.data.id;
     window.postMessage({ km: 'pulling', id }, '*');
     try {
@@ -43,9 +52,9 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai' && msg.type !== 'km-track')) return false;
-    if (!isCompanion()) return false; // let the frame that is the companion answer
+    if (!isCompanion() || !mine()) return false; // let the frame that is the companion answer
     if (msg.type === 'km-ping') {
-      askPage({ km: 'ping' }, 2000).then(d => { const { km, id, ...rest } = d; sendResponse({ ...rest, ok: km === 'pong', connected: !!d.connected, lastOkAt: d.lastOkAt || 0, lastActAt: d.lastActAt || 0 }); }); // 0.53.0: everything the page says (refused, loadedAt, waitingSince, lastErr…)
+      askPage({ km: 'ping', kmState: msg.kmState }, 2000).then(d => { const { km, id, ...rest } = d; sendResponse({ ...rest, ok: km === 'pong', connected: !!d.connected, lastOkAt: d.lastOkAt || 0, lastActAt: d.lastActAt || 0 }); }); // 0.53.0: everything the page says (refused, loadedAt, waitingSince, lastErr…)
       return true;
     }
     if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 7000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }

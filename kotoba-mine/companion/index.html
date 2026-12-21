@@ -49,6 +49,8 @@ ol.log time{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowr
 :root{--h0:light-dark(#efe9dc,#2a2a31);--h1:light-dark(#f6e2bd,#4a3512);--h2:light-dark(#efc27a,#7a5418);--h3:light-dark(#dd9a35,#b07a22);--h4:light-dark(#b8741a,#e1a33b);--h5:light-dark(#7a4a0c,#f7cf86)}
 .banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;margin:0 0 14px;border-radius:12px;background:color-mix(in srgb,var(--lamp) 18%,var(--card));border:1px solid color-mix(in srgb,var(--lamp) 45%,var(--line));font-size:14px}
 .banner span{flex:1;min-width:200px}
+.kmlink{display:flex;align-items:center;gap:10px;margin:-6px 0 14px;font-size:13px;color:var(--mute)}
+.kmlink .dot{width:9px;height:9px;box-shadow:none}
 .tabs{display:flex;gap:6px;margin:0 0 18px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;color:var(--mute);border-radius:0;border-bottom:2px solid transparent;padding:10px 12px;display:flex;align-items:center;gap:8px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--lamp)}
@@ -144,6 +146,7 @@ h2.t{font-size:17px;margin:0 0 10px}
   </nav>
 
   <div class="banner" id="connBanner" hidden><span>Press <b>Connect</b> once so Kotoba Mine can ask Claude through this tab.</span><button id="connect">Connect</button></div>
+  <div class="kmlink" id="kmLink"><span class="dot" id="dot3"></span><span id="kmLinkTxt">Waiting for Kotoba Mine…</span></div>
 
   <section id="viewTrack">
     <div class="dayNav"><button class="ghost" id="dPrev" aria-label="Day before">‹</button><h1 id="dTitle">Today</h1><button class="ghost" id="dNext" aria-label="Day after">›</button></div>
@@ -249,6 +252,23 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   const waitingSince = () => !lastOkAt && busy ? loadedAt : 0;
   const stuckFirst = () => !!waitingSince() && Date.now() - loadedAt > 8000; // nothing from Claude yet: maybe it wants your OK
   const setStatus = (txt, cls) => { $('status').textContent = txt; $('dot').className = 'dot ' + (cls || ''); $('dot2').className = 'dot ' + (cls || ''); $('connBanner').hidden = !sample || !(refused || stuckFirst() || (cls === 'bad' && !lastOkAt)); };
+  // 0.53.1 (his ask: "no live feedback, it still says Connected"): Connected above is about Claude. This line is
+  // about Kotoba Mine's link into this page: kmSeen = Kotoba Mine last reached it, kmBeat = its bridge script says
+  // it is here (ok false = Kotoba Mine was reloaded or updated and this page lost its link).
+  let kmSeen = 0, kmBeat = 0, kmBeatOk = false, kmState = 'ok';
+  const ago = t => { const x = Math.round((Date.now() - t) / 1000); return x < 60 ? x + ' s' : Math.round(x / 60) + ' min'; };
+  function showLink() {
+    const now = Date.now(), lost = kmBeat && !kmBeatOk && kmBeat > kmSeen;
+    const [cls, txt] = lost ? ['bad', 'Kotoba Mine was reloaded or updated, so this page lost its link. It reconnects by itself the next time the player checks (or reload this page).']
+      : kmSeen && now - kmSeen < 60000 && kmState === 'failing' ? ['bad', 'Kotoba Mine reaches this page, but its last questions to Claude through it failed. It tries again by itself; if this stays red, reload this page.']
+      : kmSeen && now - kmSeen < 60000 && kmState !== 'ok' ? ['bad', 'Kotoba Mine reaches this page but says ' + ({ needsConnect: 'it needs Connect pressed here', waiting: 'Claude has not answered here yet (look for a prompt)', noSample: 'this page cannot reach Claude' }[kmState] || 'it is not ready') + '. It retries by itself.']
+      : kmSeen && now - kmSeen < 60000 ? ['on', 'Kotoba Mine is linked to this page (checked in the last minute).']
+      : kmSeen ? ['', 'Kotoba Mine is linked, last checked ' + ago(kmSeen) + ' ago (it checks while its player is open).']
+      : kmBeat ? ['', 'Kotoba Mine is attached to this page and will use it when you ask for AI.']
+      : now - loadedAt > 15000 ? ['bad', 'Kotoba Mine has not reached this page. Open its player: it reconnects by itself (or reload this page).'] : ['', 'Waiting for Kotoba Mine…'];
+    if ($('kmLinkTxt').textContent !== txt) { $('dot3').className = 'dot ' + cls; $('kmLinkTxt').textContent = txt; } // no redraw when nothing changed
+  }
+  setInterval(showLink, 2000);
   setInterval(() => { if (stuckFirst() && $('connBanner').hidden) setStatus('Claude has not answered yet. Press Connect (Claude may ask for your OK).', 'bad'); }, 2000);
 
   function log(kind, text) {
@@ -284,7 +304,7 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
       if (lastErrCode === 'not_granted') { refused = true; connected = false; }
       throw err;
     } finally {
-      busy--; if (!busy) setStatus('Connected. The player can ask Claude through this tab.', 'on');
+      busy--; if (!busy) setStatus('Connected to Claude. The player can ask Claude through this tab.', 'on');
     }
   }
 
@@ -311,6 +331,9 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || typeof e.data !== 'object') return;
     const d = e.data;
+    if (d.km === 'beat') { kmBeat = Date.now(); kmBeatOk = !!d.ok; showLink(); return; }
+    if (d.km === 'ping' || d.km === 'req' || d.km === 'track') { kmSeen = Date.now(); kmBeatOk = true; }
+    if (d.km === 'ping' && d.kmState) { kmState = d.kmState; showLink(); }
     if (d.km === 'ping') { window.postMessage({ km: 'pong', id: d.id, connected: !!sample && !refused, available: !!sample, refused, lastOkAt, busy, lastActAt, loadedAt, waitingSince: waitingSince(), lastErr, lastErrCode, lastErrAt, useMs, visible: document.visibilityState }, '*'); return; }
     if (d.km === 'track') { window.postMessage(Object.assign({ km: 'tracked', id: d.id }, await Track.fromExtension(d)), '*'); return; }
     if (d.km !== 'req') return;
@@ -338,7 +361,7 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
 
   $('connect').onclick = $('connect2').onclick = async () => {
     $('connect').disabled = $('connect2').disabled = true;
-    try { await ask('Reply with the single word OK.', false); setStatus('Connected. The player can ask Claude through this tab.', 'on'); }
+    try { await ask('Reply with the single word OK.', false); setStatus('Connected to Claude. The player can ask Claude through this tab.', 'on'); }
     catch (err) { setStatus((err && err.message) || 'Could not connect.', 'bad'); }
     $('connect').disabled = $('connect2').disabled = false;
   };
@@ -363,7 +386,7 @@ Apart from the chunks themselves, the main words in #3 and the pattern names in 
     // connect by itself (0.53.0): one tiny question on load. If Claude asks for permission, the Connect banner shows.
     setStatus('Connecting…', 'busy');
     ask('Reply with the single word OK.', false, 'quick')
-      .then(() => { log('Connected', 'by itself'); setStatus('Connected. The player can ask Claude through this tab.', 'on'); })
+      .then(() => { log('Connected', 'by itself'); setStatus('Connected to Claude. The player can ask Claude through this tab.', 'on'); })
       .catch(err => { log('Error', (err && err.message) || 'Could not connect'); setStatus(refused ? 'Press Connect once to let this page ask Claude for you.' : (err && err.message) || 'Could not connect.', 'bad'); });
   });
   let tries = 0;

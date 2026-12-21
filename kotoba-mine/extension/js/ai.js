@@ -14,11 +14,14 @@ const AI = (() => {
     try { const x = new URL(u); return `${x.origin}${x.pathname}*`; } catch { return null; }
   }
 
+  // 0.53.1: with several companion tabs open, use the one that last answered (then an awake one), not just the first
+  let goodTab = 0, tabCount = 0;
   async function findCompanionTab() {
     const pat = companionPattern();
     if (!pat) return null;
     const tabs = await chrome.tabs.query({ url: pat });
-    return tabs[0] || null;
+    if (tabs.length !== tabCount) { if (tabs.length > 1) note(tabs.length + ' companion tabs are open', 'using the one that answers'); tabCount = tabs.length; }
+    return tabs.find(t => t.id === goodTab) || tabs.find(t => !t.discarded && t.status !== 'unloaded') || tabs[0] || null;
   }
 
   function sendToTab(tabId, msg, timeoutMs) {
@@ -68,14 +71,37 @@ const AI = (() => {
   }
   // the page reloaded without Kotoba Mine doing it (a new version of the artifact, the browser, you): logged once
   let seenLoad = 0, ourReload = 0;
+  let pingErr = '';
   async function ping(tab) {
-    let r = null; try { r = await sendToTab(tab.id, { type: 'km-ping' }, 2500); } catch {}
+    // kmState: what Kotoba Mine's own status says, shown on the companion page too (0.53.1, his ask)
+    const kmState = health.lastErr > health.lastOk ? 'failing' : lastState || 'ok';
+    let r = null; try { r = await sendToTab(tab.id, { type: 'km-ping', kmState }, 2500); } catch (e) { pingErr = e.message; }
+    if (!r || !r.ok) { if (await reattach(tab)) { try { r = await sendToTab(tab.id, { type: 'km-ping' }, 2500); } catch (e) { pingErr = e.message; } } }
     if (!r || !r.ok) return null;
+    goodTab = tab.id;
     if (r.loadedAt && r.loadedAt !== seenLoad) {
       if (seenLoad && Math.abs(r.loadedAt - ourReload) > 15000) note('companion page reloaded (not by Kotoba Mine: a new artifact version, the browser or you)');
       seenLoad = r.loadedAt;
     }
     return r;
+  }
+  // 0.53.1 (his log after 0.53.0: "status: silent" while the companion page itself said Connected): Kotoba Mine's
+  // link INTO the page (bridge.js, a content script) was gone, e.g. after Kotoba Mine was reloaded or updated, so
+  // nothing reached the page until a refresh. Now Kotoba Mine puts the bridge back into the open page by itself
+  // (no reload, nothing lost), at most every 20 s, and logs what it found (frames, errors) the first times.
+  let lastAttach = 0, attachNotes = 0;
+  async function reattach(tab) {
+    if (Date.now() - lastAttach < 20000 || !chrome.scripting || reloading || Date.now() - ourReload < 15000) return false;
+    lastAttach = Date.now();
+    let frames = '', res = '', ok = false;
+    try { const t = await chrome.tabs.get(tab.id); frames = `tab ${t.status}${t.discarded ? ' discarded' : ''}${t.frozen ? ' frozen' : ''}`; } catch (e) { frames = 'tab gone'; }
+    try { if (chrome.webNavigation) { const fs = await chrome.webNavigation.getAllFrames({ tabId: tab.id }); frames += ' · frames: ' + (fs || []).map(f => { try { const u = new URL(f.url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.host : u.protocol; } catch { return '?'; } }).join(', '); } } catch {}
+    try {
+      const out = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['bridge.js'] });
+      ok = (out || []).length > 0; res = 'bridge put back in ' + (out || []).length + ' frame(s)';
+    } catch (e) { res = 'could not put the bridge back: ' + e.message; }
+    if (attachNotes++ < 6) note('companion not answering (' + (pingErr || 'no reply') + '): ' + res, frames);
+    return ok;
   }
   // 0.53.0: the companion page needs you once (Claude said "not allowed", or its first question has waited 10 s with no
   // answer: a permission prompt nobody can see in a pinned background tab). Brings it to the front, waits up to
@@ -152,12 +178,22 @@ const AI = (() => {
   }
   let checking = false, testShift = 0, lastState = '';
   // force: a tab Chrome put to sleep, or his Reconnect. Otherwise capped (mayReload); false = not reloaded.
+  // 0.53.1: one reload at a time (his log had 3 at the same second), none within 30 s of the last one, and the
+  // page gets time to load (claude.ai is slow) before anyone counts it as not answering again
+  let reloading = null;
   async function reloadCompanion(tab, force, why) {
+    if (reloading) { await reloading; return true; }
+    if (!force && /did not answer 3 pings/.test(why || '') && Date.now() - ourReload < 30000) return false; // still loading from the last reload
     if (!force && !(await mayReload())) { note('reload skipped (already reloaded twice in 3 min)', why); return false; }
     note('reloading the companion tab', why || (force ? 'tab asleep or Reconnect' : ''));
     health.reloads++; ourReload = Date.now();
-    await chrome.tabs.reload(tab.id).catch(() => {});
-    await sleep(1500);
+    reloading = (async () => {
+      await chrome.tabs.reload(tab.id).catch(() => {});
+      await sleep(1500);
+      for (let i = 0; i < 40; i++) { const t = await chrome.tabs.get(tab.id).catch(() => null); if (!t || t.status === 'complete') break; await sleep(500); }
+      await sleep(1500);
+    })();
+    try { await reloading; } finally { reloading = null; }
     return true;
   }
   // Returns {tab, connected} or throws with a friendly message.
@@ -184,7 +220,7 @@ const AI = (() => {
         if (knowsBusy(r) && 'refused' in r && !r.lastOkAt && !r.refused && r.busy && !waiting(r) && Date.now() - t0 < wait - 1000) { await sleep(800); continue; }
         return { tab, connected: !!r.connected && !r.refused, available: r.available !== false, reloaded, pong: r };
       }
-      if (++misses === 3 && !reloaded && openIfMissing) { reloaded = true; await reloadCompanion(tab, false, 'tab did not answer 3 pings'); }
+      if (++misses === 3 && !reloaded && openIfMissing) { reloaded = true; if (await reloadCompanion(tab, false, 'tab did not answer 3 pings (' + (pingErr || 'no reply') + ')')) misses = 0; }
       await sleep(800);
     }
     note('companion tab did not answer', Math.round(wait / 1000) + ' s');
