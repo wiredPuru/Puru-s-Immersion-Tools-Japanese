@@ -52,7 +52,7 @@ const FDB = (() => {
   const snap = (id, v) => ({ id, exists: v !== undefined, data: () => v, metadata: { fromCache: false, hasPendingWrites: false } });
   const q = c => { const o = load(), n = c.split('/').length + 1; const docs = Object.keys(o).filter(k => k.startsWith(c + '/') && k.split('/').length === n).sort().map(k => snap(k.split('/').pop(), o[k])); return { docs, size: docs.length, empty: !docs.length, docChanges: () => [], metadata: { fromCache: false, hasPendingWrites: false } }; };
   const doc = p => ({ id: p.split('/').pop(), path: p, get: async () => snap(p.split('/').pop(), load()[p]),
-    set: async v => { if (window.__dbReadOnly) throw { code: 'invalid_argument', message: 'no write' }; const o = load(); o[p] = JSON.parse(JSON.stringify(v)); save(o); window.__dbWrites = (window.__dbWrites || 0) + 1; fire(); },
+    set: async v => { if (localStorage.getItem('km-test-slowdb')) await new Promise(r => setTimeout(r, +localStorage.getItem('km-test-slowdb'))); if (window.__dbReadOnly) throw { code: 'invalid_argument', message: 'no write' }; const o = load(); o[p] = JSON.parse(JSON.stringify(v)); save(o); window.__dbWrites = (window.__dbWrites || 0) + 1; fire(); },
     update: async v => { const o = load(); if (!o[p]) throw { code: 'invalid_argument' }; o[p] = { ...o[p], ...JSON.parse(JSON.stringify(v)) }; save(o); fire(); },
     delete: async () => { const o = load(); delete o[p]; save(o); fire(); } });
   const collection = c => ({ path: c, doc: id => doc(c + '/' + id), get: async () => q(c),

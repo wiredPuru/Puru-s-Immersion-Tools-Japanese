@@ -53,11 +53,13 @@ const Tracker = (() => {
 
   // ---------- background: refresh Anki / Migaku numbers and send the last days to the companion ----------
   let pushT = null, lastSent = '';
-  function companionTab(url) {
-    try { const x = new URL(url); return chrome.tabs.query({ url: `${x.origin}${x.pathname}*` }).then(t => t[0] || null); } catch { return Promise.resolve(null); }
+  // every open tracker tab (0.55.1: not just the first: a stale or asleep one first in the list made "did not answer")
+  function companionTabs(url) {
+    try { const x = new URL(url); return chrome.tabs.query({ url: `${x.origin}${x.pathname}*` }); } catch { return Promise.resolve([]); }
   }
-  function sendTab(id, msg) {
-    return new Promise(res => { const t = setTimeout(() => res(null), 8000); chrome.tabs.sendMessage(id, msg, r => { clearTimeout(t); res(chrome.runtime.lastError ? null : r); }); });
+  // 0.55.1: the page saves each changed day one after another, which can take longer than 8 s
+  function sendTab(id, msg, ms = 50000) {
+    return new Promise(res => { const t = setTimeout(() => res(null), ms); chrome.tabs.sendMessage(id, msg, r => { clearTimeout(t); res(chrome.runtime.lastError ? null : r); }); });
   }
   // Anki: reviews and new cards today, per deck and per card type, and how long they took (Anki's own timing per answer).
   // A card is NEW today when its first answer ever was today; the others are reviews. Kotoba Mine makes several
@@ -122,20 +124,32 @@ const Tracker = (() => {
   const daysAgo = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - n); return x.toLocaleDateString('en-CA'); };
   let syncing = null;
   // open: 'now' (his button), 'auto' (the background, throttled) or false (only an open tab)
-  async function push(force, open = false) {
+  // preferTab: the tab whose "Get from Anki" asked (it is the one that answers)
+  async function push(force, open = false, preferTab = 0) {
     await flush();
     const st = await chrome.storage.local.get(['track', 'trackLogs', 'settings', 'trackSync']);
     const s = st.settings || {}, sync = st.trackSync || {};
     const url = (s.companionUrl || '').trim(); if (!url) return { ok: false, why: 'no companion' };
     // every day since the last one the tracker page confirmed (it may have been closed for days), at least the last 3
     const tr = st.track || {}, all = Object.keys(tr).sort(), from = sync.okDay ? daysAgo(sync.okDay, 1) : '';
-    let keys = all.filter(k => k >= from); if (keys.length < 3) keys = all.slice(-3); keys = keys.slice(-MAX_DAYS);
+    let keys = sync.okDay ? all.filter(k => k >= from) : all.slice(-14); if (keys.length < 3) keys = all.slice(-3); keys = keys.slice(-MAX_DAYS);
     const days = Object.fromEntries(keys.map(k => [k, tr[k]]));
     const logs = st.trackLogs || [];
     const body = JSON.stringify({ days, logs });
     if (!force && body === lastSent) return { ok: true, same: true };
-    const tab = await companionTab(url);
-    if (!tab) {
+    let tabs = await companionTabs(url);
+    if (preferTab && !tabs.some(t => t.id === preferTab)) { const t = await chrome.tabs.get(preferTab).catch(() => null); if (t) tabs.push(t); } // a tracker opened from another link
+    tabs.sort((a, b) => (b.id === preferTab) - (a.id === preferTab) || (a.discarded || a.status === 'unloaded') - (b.discarded || b.status === 'unloaded'));
+    let r = null;
+    for (const t of tabs) { r = await send(t, days, logs, body); if (r.ok) return r; }
+    // no tab answered: its link script may be a cut-off copy (Kotoba Mine was reloaded or updated): put it back, once
+    for (const t of tabs.filter(t => !t.discarded && t.status !== 'unloaded').slice(0, 2)) {
+      try { await chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ['bridge.js'] }); } catch { continue; }
+      await new Promise(res => setTimeout(res, 500));
+      r = await send(t, days, logs, body); if (r.ok) return { ...r, reattached: true };
+    }
+    if (tabs.length && !open) return r || { ok: false, why: 'companion did not answer' };
+    {
       if (!open || s.trackAutoSync === false) return { ok: false, why: 'companion tab not open' };
       if (open === 'auto') {
         if (sync.body === hash(body)) return { ok: true, same: true }; // the page already has exactly this
@@ -144,7 +158,6 @@ const Tracker = (() => {
       if (syncing) return syncing;
       return (syncing = syncByTab(url, days, logs, body).finally(() => { syncing = null; }));
     }
-    return send(tab, days, logs, body);
   }
   async function send(tab, days, logs, body) {
     const r = await sendTab(tab.id, { type: 'km-track', days, logs });

@@ -2,6 +2,15 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.55.1: "Kotoba Mine couldn't send: companion did not answer"
+
+Your screenshot: the tracker page's Get from Anki said Kotoba Mine couldn't send. Two causes, both fixed:
+
+- Kotoba Mine only tried the first tracker tab it found. If that one was an old or asleep copy, nothing got through, even though the page you pressed the button on was fine. Now it sends to the page that asked first, then tries every open tracker tab, and puts its link back into a page whose link was cut off by a Kotoba Mine reload.
+- It gave the page 7 seconds to save. The page saves each changed day one after another, which can take longer on a slow connection, so a working save was reported as no answer. It now waits up to 45 seconds. The first send after this update covers at most the last 14 days.
+
+Test: tracksync.js (a dead tab first in the list, and a save that takes 3 s per day).
+
 ## 0.55.0: the immersion tracker works without the companion tab
 
 Your ask: since 0.54.0 you use Claude Code on the Mac and the companion tab stays closed, so the tracker stopped getting your numbers (time, words, Anki reviews and new cards). Kotoba Mine still counted them, but only the tracker page can save them to your Claude account, where your phone page and the iPhone widget read them, and Kotoba Mine only sent them to an open tab.
