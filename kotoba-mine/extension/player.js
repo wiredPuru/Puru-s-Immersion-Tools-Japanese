@@ -8,7 +8,7 @@ const esc = JP.esc;
 const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
-  clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
+  clozeHint: 'english', colorCards: true, aiOnCards: true, cardExamples: '2', openAfterAdd: false,
   aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
@@ -1804,7 +1804,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     const lineIdx = [];
     for (let k = Math.max(0, ci - before); k <= Math.min(S.cues.length - 1, ci + after); k++) lineIdx.push(k);
     // AI: the line's breakdown + card details + every card line in kana (0.49.6), in parallel
-    let ai = null, bd = null, kana = null, wc = null, wcSpan = null;
+    let ai = null, bd = null, kana = null, wc = null, wcSpan = null, exP = null;
     if (s.aiMode !== 'off') {
       working.textContent = 'Making card… asking Claude for the breakdown and English';
       const wordForPrompt = chunk ? chunk.chunk : info.word;
@@ -1826,6 +1826,11 @@ async function makeCard(target, withContext, pick, opt = {}) {
         if (wcSpan) targetSet = spanSet(words, wcSpan);
       }
       // every card explains its grammar points (Parts + Pattern), not just names them (0.45.5, his ask)
+      // 0.56.0: simple example sentences for the bottom of the card, written while the rest of the card is made
+      if (!target.line && !target.scene && +s.cardExamples > 0) {
+        const exWord = target.chunk ? target.chunk.chunk : info.word;
+        exP = withTimeout(cardExamples(exWord, target.chunk ? '' : info.reading, (target.chunk && target.chunk.meaning) || (ai && ai.meaning_here) || firstGloss(info.en) || '', cue.text), 60000);
+      }
       if (bd && bd.chunks.some(c => c.gram && !(c.pattern && c.pattern.name))) { working.textContent = 'Making card… explaining the grammar'; await withTimeout(AI.fillGrammar(bd, cue.text), 60000); saveBdCache(); }
     }
     // the breakdown or the dictionary reads a word differently than the line: fix the line first, so the card's furigana match
@@ -1957,6 +1962,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       Source: esc(S.videoName.replace(/\.[^.]+$/, '')),
       Timestamp: fmt(cue.start)
     };
+    if (exP) { working.textContent = 'Making card… writing example sentences'; fields.Examples = (await exP) || ''; }
     if (opt.extra) Object.assign(fields, opt.extra); // e.g. the clip around the line (episode clips)
     const tags = [...(s.tags || '').split(/\s+/).filter(Boolean), ...(opt.tags || [])];
     // every card type you turned on in Settings, if this mine has what it needs
@@ -2022,6 +2028,34 @@ async function undoLastCard() {
     S.lastMade = null;
     toast(`Removed ${L.ids.length} card${L.ids.length > 1 ? 's' : ''} for ${L.word}.`, 'ok', 3000);
   } catch (e) { toast('Undo failed: ' + e.message, 'err'); }
+}
+// 0.56.0 (his ask): 1–2 extra simple sentences at the bottom of the card that use the word in other situations, made of
+// words he already knows. Claude writes 4; each is split here, the words he doesn't know yet (apart from the card's
+// word) are counted, and the simplest ones go on the card. Readings come from Claude's kana of each sentence.
+async function cardExamples(word, reading, meaning, sentence) {
+  const n = Math.min(2, Math.max(0, +S.settings.cardExamples || 0));
+  if (!n || !word || !S.tokenizer || S.settings.aiMode === 'off') return '';
+  const a = await AI.ask(AI.examplesPrompt(word, reading, meaning, sentence, Migaku.knownSample(300), 4), { json: true, tier: AI.tiers()[1] }).catch(() => null);
+  const list = AI.parseExamples(a);
+  if (!list.length) return '';
+  const parsed = list.map(x => applyFixes(JP.groupTokens(S.tokenizer.tokenize(x.ja))));
+  const unknown = parsed.map((ws, i) => {
+    const x = list[i], text = ws.map(w => w.surface).join(''), pa = text.indexOf(x.part), pb = pa + x.part.length;
+    let p = 0, u = 0;
+    for (const w of ws) {
+      const e = p + w.surface.length, inPart = pa >= 0 && e > pa && p < pb; p = e;
+      if (inPart || !isMineable(w)) continue;
+      const st = Migaku.status(wordKey(w), w.surface);
+      if (st !== 'KNOWN' && st !== 'IGNORED') u++;
+    }
+    return u;
+  });
+  const furi = S.settings.furiganaCards;
+  return AI.pickExamples(list, unknown, n).map(x => {
+    const ws = parsed[list.findIndex(y => y.ja === x.ja)];
+    const { html } = JP.exampleHTML(ws, furi ? x.kana : null, x.part, w => furi ? JP.furiganaHTML(w) : esc(w.surface));
+    return `<div class="km-ex km-gex km-aex"><div>${html}</div><div class="km-gex-en">${esc(x.en)}</div>${x.use ? `<div class="km-aex-use">${esc(x.use)}</div>` : ''}</div>`;
+  }).join('');
 }
 // Add the current line as another example on the existing card(s)
 async function addExample(target, info, query) {

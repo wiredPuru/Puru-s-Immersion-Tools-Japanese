@@ -580,6 +580,44 @@ If the dictionary form differs from 「${word}」, write definition_en, meaning_
     return { word, reading, surface };
   }
 
+  // 0.56.0 (his ask: "a simple sentence with words I already know … other example uses and context … one or two at the
+  // bottom of the card"): Claude writes a few short everyday sentences that use the card's word in OTHER situations,
+  // built from words he knows (a sample of his known words goes in the prompt). The caller parses each one, counts the
+  // words he doesn't know yet and keeps the simplest (pickExamples). kana = the whole sentence in hiragana, so the
+  // furigana on the card come from Claude's reading of it, same as the card's own lines (his card-readings rule).
+  function examplesPrompt(word, reading, meaning, sentence, known, n = 4) {
+    const list = (known || []).slice(0, 300).join('、');
+    return `A Japanese learner is making a flashcard for 「${word}」${reading && reading !== word ? `（${reading}）` : ''}${meaning ? ` = ${meaning}` : ''}. They met it in this sentence:
+${sentence}
+
+Write ${n} NEW, very simple everyday Japanese sentences that use 「${word}」 in other situations, so the learner sees how else it is used and its nuance.
+- Each sentence is short (under 20 characters) and natural; plain or polite style is fine.
+- Build them from very common words, ideally only words from the learner's known words below (any form of them). Apart from 「${word}」, avoid words that are not in that list.
+- Show different uses or contexts: not the same situation as the sentence above, and not the same use twice.
+- Use 「${word}」 itself (any form: 食べた, 食べない…) in the same meaning or a closely related common one.
+${list ? `\nThe learner's known words (a sample):\n${list}\n` : ''}
+For each sentence give:
+"ja": the sentence; "kana": the whole sentence in hiragana, read the way it is said (keep the kana it already has, katakana words stay katakana, no spaces or punctuation); "part": the exact text of 「${word}」 as written in the sentence, with its endings; "en": natural English; "use": what this sentence shows about the word, in 3 to 8 English words.
+
+Answer with JSON only: {"examples":[{"ja":"…","kana":"…","part":"…","en":"…","use":"…"}]}`;
+  }
+  // [{ja, kana, part, en, use}] with "part" really in "ja"; [] when the answer doesn't fit
+  function parseExamples(a) {
+    const list = a && typeof a === 'object' && Array.isArray(a.examples) ? a.examples : [];
+    const seen = new Set();
+    return list.map(x => x && typeof x === 'object' ? {
+      ja: String(x.ja || '').trim(), kana: String(x.kana || '').trim(), part: String(x.part || '').trim(),
+      en: String(x.en || '').trim(), use: String(x.use || '').trim() } : null)
+      .filter(x => x && x.ja && x.ja.length <= 40 && /[\u3040-\u30ff\u4e00-\u9fff]/.test(x.ja) && x.en && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(x.en)
+        && x.part && x.ja.includes(x.part) && !seen.has(x.ja) && seen.add(x.ja));
+  }
+  // the n simplest: fewest words he doesn't know yet (unknown[i]), then the shortest; Claude's order breaks ties
+  function pickExamples(list, unknown, n) {
+    return list.map((x, i) => ({ x, i, u: unknown[i] || 0 }))
+      .sort((a, b) => a.u - b.u || (a.u ? a.x.ja.length - b.x.ja.length : 0) || a.i - b.i)
+      .slice(0, Math.max(0, n)).sort((a, b) => a.i - b.i).map(o => ({ ...o.x, unknown: o.u }));
+  }
+
   // 0.49.6 (his ask: a card's furigana must never disagree with its explanation): every line on a card, in kana, read
   // the way it is said here. JP.kanaFix lines this up with the tokenizer's words and fixes the ones it read wrong.
   function kanaPrompt(lines) {
@@ -624,5 +662,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
+  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples };
 })();

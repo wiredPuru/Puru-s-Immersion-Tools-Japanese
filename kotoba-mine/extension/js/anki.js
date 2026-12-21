@@ -58,7 +58,8 @@ rt{font-size:.55em}
 .card:not(.nightMode) .km-gram{background:rgba(10,102,194,.12);border-bottom-color:#0a66c2}
 .km-gram-name{font-weight:bold}.km-gram-pt{margin-bottom:4px}
 .km-form-cd,.km-cd{font-size:13px;opacity:.75;margin:4px 0}.km-form-cd a,.km-cd a{color:inherit}
-.km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}`;
+.km-gex{line-height:2;margin:8px 0}.km-gex-en{font-size:15px;opacity:.75;line-height:1.4}
+.km-aex-use{font-size:13px;opacity:.55;font-style:italic;line-height:1.4}`;
 
   const FRONT = `<div class="km-pic">{{Picture}}</div>
 <div class="km-text">{{cloze:Text}}</div>`;
@@ -241,5 +242,5 @@ rt{font-size:.55em}
   async function guiBrowse(query) { return invoke('guiBrowse', { query }); }
   async function guiBrowseNote(id) { return invoke('guiBrowse', { query: `nid:${id}` }); }
 
-  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS };
+  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS, CSS };
 })();

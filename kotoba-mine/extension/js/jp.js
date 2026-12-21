@@ -267,6 +267,22 @@ const JP = (() => {
     return e;
   }
 
-  return { rubyFor, furiganaHTML, kataToHira, hiraToKata, hasKanji, isKana, hasJapanese, morae, loadPitch, pitchEntries,
+  // 0.56.0: one example sentence for the bottom of a card: words [{surface, reading}] (rubyOf(w) = its furigana HTML),
+  // Claude's kana of the whole sentence fixes the readings the tokenizer got wrong, and the words that make up
+  // `part` (the card's word) are highlighted. Returns {html, fixed: [k]}
+  function exampleHTML(words, kana, part, rubyOf) {
+    const fx = kana ? kanaFix(words, kana) : null, at = new Map((fx || []).map(f => [f.k, f.reading]));
+    const text = words.map(w => w.surface).join(''), a = part ? text.indexOf(part) : -1, b = a + (part || '').length;
+    let html = '', p = 0, inT = false;
+    words.forEach((w, k) => {
+      const e = p + w.surface.length, t = a >= 0 && e > a && p < b; p = e;
+      if (t && !inT) html += '<span class="km-target">'; if (!t && inT) html += '</span>'; inT = t;
+      html += at.has(k) ? rubyFor(w.surface, at.get(k)) : rubyOf(w);
+    });
+    if (inT) html += '</span>';
+    return { html, fixed: [...at.keys()] };
+  }
+
+  return { exampleHTML, rubyFor, furiganaHTML, kataToHira, hiraToKata, hasKanji, isKana, hasJapanese, morae, loadPitch, pitchEntries,
     pitchFor, patternName, PATTERN_LABEL, pitchGraphHTML, esc, groupTokens, posLabel, formLabel, kanaFix, rubyKeys, patchRuby, shiftReading, splitVerbEnd };
 })();

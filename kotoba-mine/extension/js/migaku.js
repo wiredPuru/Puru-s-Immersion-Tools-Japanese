@@ -196,6 +196,14 @@ const Migaku = (() => {
     for (const a of anki.values()) if (a.status === 'KNOWN') ak++;
     return { known: known.size, learning: learning.size, migakuKnown: mk, ankiKnown: ak, marked: [...marks.values()].filter(s => s === 'KNOWN').length };
   }
+  // 0.56.0: up to n words you know (Migaku, mature Anki cards, your marks), shuffled, short everyday ones first:
+  // the example-sentence prompt asks Claude to build its sentences from them
+  function knownSample(n = 300) {
+    const out = [];
+    for (const [w, s] of map) if (s === 'KNOWN' && w.length >= 2 && w.length <= 5 && /[\u3040-\u30ff\u4e00-\u9fff]/.test(w) && !/[a-zA-Z0-9０-９]/.test(w)) out.push(w);
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out.sort((a, b) => (a.length > 3) - (b.length > 3)).slice(0, n);
+  }
   async function markMined(form) {
     if (!form) return;
     const st = await chrome.storage.local.get('minedWords');
@@ -204,6 +212,6 @@ const Migaku = (() => {
     if (!map.has(form) || map.get(form) === 'UNKNOWN') map.set(form, 'LEARNING');
   }
 
-  return { load, sync, readRows, findOrOpenTab, syncAnki, setMark, combined, ankiInfo: f => anki.get(f) || null, mark: f => marks.get(f) || null, get ankiMeta() { return ankiMeta; },
+  return { load, sync, readRows, findOrOpenTab, syncAnki, setMark, combined, knownSample, ankiInfo: f => anki.get(f) || null, mark: f => marks.get(f) || null, get ankiMeta() { return ankiMeta; },
     migakuStatus: f => migakuOnly.get(f) || null, status, has, markMined, unmarkMined, entries: () => raw, exact: f => map.get(f) || null, hasCard: f => cards.has(f), get meta() { return meta; } };
 })();
