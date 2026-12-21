@@ -60,7 +60,7 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('top of the card: general meaning, then HERE: this line\'s meaning', n1.WordMeaning === 'to receive; to accept' && /take \(this gift\)/.test(n1.MeaningHere), n1.WordMeaning + ' | ' + n1.MeaningHere);
   const mm = await v(() => [AI.meanings({ meaning_core: 'to line up; to place side by side', meaning_here: 'to sit side by side (at desks)', set_phrase: '机を並べる', set_phrase_meaning: 'sit side by side at desks → study together' }), AI.meanings({ meaning_core: '並ぶ', set_phrase: 'x', set_phrase_meaning: '' })]);
   check('AI.meanings: core + set phrase 机を並べる; Japanese core / phrase without meaning dropped', mm[0].core === 'to line up; to place side by side' && mm[0].phrase === '机を並べる' && !mm[1].core && !mm[1].phrase, JSON.stringify(mm));
-  check('templates: meaning, HERE and examples near the top, examples not repeated at the bottom', await v(() => Object.values(Anki.TYPES).filter(T => /\{\{Examples\}\}/.test(T.back)).every(T => (T.back.match(/\{\{Examples\}\}/g) || []).length === 1 && T.back.indexOf('{{Examples}}') < T.back.indexOf('SENTENCE</h4>'))));
+  check('templates: HERE under the meaning; examples once, in a closed toggle at the very bottom', await v(() => Object.values(Anki.TYPES).filter(T => /\{\{Examples\}\}/.test(T.back)).every(T => (T.back.match(/\{\{Examples\}\}/g) || []).length === 1 && /<details class="km-more km-exs"><summary>Example sentences<\/summary>/.test(T.back) && T.back.indexOf('{{Examples}}') > T.back.indexOf('{{Breakdown}}') && T.back.indexOf('{{MeaningHere}}') < T.back.indexOf('SENTENCE</h4>'))));
   
 
   // setting off: no examples

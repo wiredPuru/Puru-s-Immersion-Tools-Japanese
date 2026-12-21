@@ -6,6 +6,7 @@
 //   node preview-cards.js list [n]        → JSON of your n newest Kotoba Mine word notes (one per word)
 //   node preview-cards.js make <file.json> → copies them into the deck "Kotoba Mine Preview", note types "… (Preview)",
 //                                           with the new top (general meaning, HERE line, simple example sentences)
+//   node preview-cards.js restyle            → the Preview note types get the current templates (after a layout change)
 //   node preview-cards.js clean            → deletes the Preview deck's notes (the real cards are never touched)
 //
 // file.json: [{ id, meaning_core, meaning_here, set_phrase, set_phrase_meaning,
@@ -73,6 +74,16 @@ async function make(file) {
   console.log(JSON.stringify(made, null, 2));
 }
 
+// the preview note types get the current templates and styling (after a layout change)
+async function restyle() {
+  const names = await Anki.invoke('modelNames'), done = [];
+  for (const [k, m] of Object.entries(REAL)) {
+    if (!names.includes(m + ' (Preview)')) continue;
+    Anki.TYPES[k].model = m + ' (Preview)'; await Anki.ensureModel(k); done.push(Anki.TYPES[k].model);
+  }
+  console.log('updated', done.join(', ') || 'nothing (no preview note types)');
+}
+
 async function clean() {
   const ids = await Anki.invoke('findNotes', { query: `tag:${TAG}` });
   if (ids.length) await Anki.invoke('deleteNotes', { notes: ids });
@@ -80,5 +91,5 @@ async function clean() {
 }
 
 const [cmd, arg] = process.argv.slice(2);
-(cmd === 'list' ? list(+arg || 5) : cmd === 'make' ? make(arg) : cmd === 'clean' ? clean() : Promise.reject(new Error('use: list [n] | make <file.json> | clean')))
+(cmd === 'list' ? list(+arg || 5) : cmd === 'make' ? make(arg) : cmd === 'clean' ? clean() : cmd === 'restyle' ? restyle() : Promise.reject(new Error('use: list [n] | make <file.json> | clean')))
   .catch(e => { console.error(e.message); process.exit(1); });
