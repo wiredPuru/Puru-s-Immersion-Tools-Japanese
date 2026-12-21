@@ -57,7 +57,8 @@
       askPage({ km: 'ping', kmState: msg.kmState }, 2000).then(d => { const { km, id, ...rest } = d; sendResponse({ ...rest, ok: km === 'pong', connected: !!d.connected, lastOkAt: d.lastOkAt || 0, lastActAt: d.lastActAt || 0 }); }); // 0.53.0: everything the page says (refused, loadedAt, waitingSince, lastErr…)
       return true;
     }
-    if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 7000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }
+    // 0.55.1: 45 s, not 7: the page saves each changed day in turn ("companion did not answer" on a slow connection)
+    if (msg.type === 'km-track') { askPage({ km: 'track', days: msg.days, logs: msg.logs }, 45000).then(d => sendResponse({ ok: !!d.ok, error: d.error, today: d.today })); return true; }
     askPage({ km: 'req', id: msg.id, prompt: msg.prompt, json: msg.json, tier: msg.tier }, 175000)
       .then(d => sendResponse({ ok: !!d.ok, text: d.text, value: d.value, error: d.error, code: d.code }));
     return true;

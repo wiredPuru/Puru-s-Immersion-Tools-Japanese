@@ -67,6 +67,21 @@ const EXT = path.join(__dirname, '../extension'), URL0 = 'http://127.0.0.1:8766/
   await sw.evaluate(async () => { Tracker.add('km.words', 1); await Tracker.flush(); });
   const r4 = await sw.evaluate(() => Tracker.push(false, 'auto'));
   check('open tracker tab: sent there, tab stays', r4.ok && !r4.viaTab && (await tabs()).length === 1, JSON.stringify(r4));
+  // 0.55.1 (his screenshot: "Kotoba Mine couldn't send: companion did not answer"): a dead tracker tab first in the list,
+  // and a slow save (each changed day takes 3 s) no longer fail
+  await open.close();
+  const dead = await ctx.newPage(); await dead.goto(URL0 + '?dead'); await dead.evaluate(() => { document.querySelector('meta[name="kotoba-mine-companion"]').remove(); });
+  const good = await ctx.newPage(); await good.goto(URL0); await good.waitForFunction(() => window.Track && window.Track.mode === 'db');
+  await good.evaluate(() => localStorage.setItem('km-test-slowdb', '3000'));
+  await sw.evaluate(async () => { const st = (await chrome.storage.local.get('track')).track; const ks = Object.keys(st).sort(); for (const k of ks) { st[k].km = { ...(st[k].km || {}), lookups: 7 }; } await chrome.storage.local.set({ track: st, trackSync: {} }); });
+  await good.bringToFront(); await good.waitForTimeout(500);
+  await good.click('#pullBtn');
+  await good.waitForFunction(() => /✓|couldn|took too long|different tab|isn/.test(document.getElementById('pullSt').textContent), null, { timeout: 130000 });
+  check('Get from Anki with a dead tab first and a slow save', /✓ Updated from Anki/.test(await good.textContent('#pullSt')), await good.textContent('#pullSt'));
+  await good.evaluate(() => localStorage.removeItem('km-test-slowdb'));
+  await sw.evaluate(async () => { Tracker.add('km.words', 2); await Tracker.flush(); });
+  const r5 = await sw.evaluate(() => Tracker.push(false, 'auto'));
+  check('background send skips the dead tab', r5.ok && !r5.viaTab, JSON.stringify(r5));
   await ctx.close();
   process.exit(0);
 })().catch(e => { console.log('FAIL crashed | ' + e.message); process.exit(1); });

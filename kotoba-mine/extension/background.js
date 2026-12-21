@@ -7,7 +7,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.type !== 'km-track-push' || sender.id !== chrome.runtime.id) return false;
   // force (the companion's "Get from Anki" button): ask Anki again now, not the 5-minute cache
   // open (0.55.0, the player's Update tracker): no tracker tab open → open it for a moment to send
-  Tracker.refreshOthers(!!msg.force).then(o => Tracker.push(true, msg.open ? 'now' : false).then(r => ({ ...r, anki: o && o.anki }))).then(reply, e => reply({ ok: false, why: e.message }));
+  Tracker.refreshOthers(!!msg.force).then(o => Tracker.push(true, msg.open ? 'now' : false, sender.tab && sender.tab.id).then(r => ({ ...r, anki: o && o.anki }))).then(reply, e => reply({ ok: false, why: e.message }));
   return true;
 });
 
