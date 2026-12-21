@@ -2,6 +2,31 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.54.0: Claude Code on your Mac, no browser tab
+
+Your ask: use your Claude subscription through Claude Code on the Mac instead of a browser tab, and no API key. The new **Kotoba helper** (`kotoba-mine/helper/`) is a small program that runs Claude Code for Kotoba Mine. Install it once with `bash kotoba-mine/helper/install.sh` (see helper/README.md); it starts at every login.
+
+- AI route "Your Claude subscription" now uses Claude Code on this Mac whenever the helper runs, and the companion tab only when it doesn't. Nothing to keep open, nothing to reconnect.
+- The Speed setting picks the model: quick → Haiku, balanced → Haiku then Sonnet, best → Sonnet then Opus.
+- Kotoba Web's AI goes through Kotoba Mine, so it uses the helper too.
+- The AI status says "Claude Code on this Mac · answered … ago". If Claude Code isn't signed in, it says so. Reconnect asks Claude Code a test question.
+- Settings › AI › "Use Claude Code on this Mac when the Kotoba helper runs" (on) turns it off if you ever want the companion only.
+- The helper only answers browser extensions and local programs, so a web page can't use your Claude.
+
+Test: aihelper.js (with a stand-in for Claude Code).
+
+## 0.53.1: Kotoba Mine re-attaches to the companion by itself, and the page shows the link live
+
+Your AI log showed "status: silent": the companion page was fine (it said Connected), but Kotoba Mine's link into it was gone. That link is a small script Kotoba Mine puts inside the page. When Kotoba Mine is reloaded or updated, the copy in an already open page is cut off, and before this nothing reached the page until you refreshed it. The log also showed three reloads in the same second.
+
+- When the page doesn't answer, Kotoba Mine first puts its link back into the open page (no reload, nothing lost). It only reloads the page if that doesn't help.
+- One reload at a time, and a page still loading from the last reload isn't reloaded again.
+- With several companion tabs open, Kotoba Mine uses the one that answers.
+- The companion page has a new line under its tabs that shows Kotoba Mine's link live: green when Kotoba Mine reached it in the last minute, red when Kotoba Mine was reloaded and the page lost its link, or when Kotoba Mine's own status is red (Claude not answering through the page). "Connected to Claude" above it is about Claude only.
+- The AI log notes what it found when the page didn't answer (the error, the page's frames, whether the link was put back).
+
+Needs new permissions in the manifest (web navigation, and the claude.ai frame hosts) so Kotoba Mine can put its link back. Chrome may ask once when you reload it. The companion artifact is updated too. Test: aireattach.js.
+
 ## 0.53.0: the AI companion reconnects by itself
 
 After 0.50.1 the companion still dropped and needed a refresh plus Connect by hand. The causes:

@@ -387,9 +387,10 @@
     </fieldset>
     <fieldset><legend>AI</legend>
       <label>Route
-        <select name="aiMode"><option value="companion">Claude companion artifact (your Claude subscription)</option><option value="apikey">Anthropic API key (pay per use)</option><option value="off">Off</option></select></label>
+        <select name="aiMode"><option value="companion">Your Claude subscription: Claude Code on this Mac, else the companion tab</option><option value="apikey">Anthropic API key (pay per use)</option><option value="off">Off</option></select></label>
       <label>Speed
         <select name="aiSpeed"><option value="fastest">Fastest: quick model for everything</option><option value="balanced">Balanced: quick translation, then a careful breakdown</option><option value="best">Best: strongest model, slower</option></select></label>
+      <label class="chk"><input type="checkbox" name="useHelper"> Use Claude Code on this Mac when the Kotoba helper runs (no browser tab needed; install once with kotoba-mine/helper/install.sh)</label>
       <label>Companion artifact link <input name="companionUrl" placeholder="https://claude.ai/artifact/..."></label>
       <label>API key <input name="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <div class="row">

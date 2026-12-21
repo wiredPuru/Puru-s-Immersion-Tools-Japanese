@@ -9,7 +9,7 @@ const DEFAULTS = {
   ankiUrl: 'http://127.0.0.1:8765', deck: 'Kotoba Mine', tags: 'kotoba-mine',
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, openAfterAdd: false,
-  aiMode: 'companion', aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
+  aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
   autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z' }
@@ -1269,7 +1269,7 @@ function aiError(e, box) {
     box.appendChild(b);
   } else if (e.needsReconnect) {
     const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = 'Reconnect';
-    b.onclick = () => { b.disabled = true; AI.reconnect().then(st => { toast(st.connected ? 'Companion reconnected. Try again.' : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); checkAI(); }).catch(err => toast(err.message, 'err')).finally(() => { b.disabled = false; }); };
+    b.onclick = () => { b.disabled = true; AI.reconnect().then(st => { toast(st.connected ? (st.viaHelper ? 'Claude Code answered. Try again.' : 'Companion reconnected. Try again.') : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); checkAI(); }).catch(err => toast(err.message, 'err')).finally(() => { b.disabled = false; }); };
     box.appendChild(b);
   }
   checkAI();
@@ -6050,7 +6050,7 @@ async function checkAnki() {
 }
 // 0.50.1: after Reconnect, the companion tab comes to the front when Claude still doesn't answer (a sign-in or
 // permission prompt there can't be seen while it is a pinned tab in the background)
-const reconnectHelp = st => st.noAnswer ? 'Claude did not answer in the companion tab. Look there for a sign-in or permission prompt.' : 'Press Connect in the companion tab once.';
+const reconnectHelp = st => st.viaHelper ? 'Claude Code on this Mac did not answer: ' + (AI.status().err || 'no reply') : st.noAnswer ? 'Claude did not answer in the companion tab. Look there for a sign-in or permission prompt.' : 'Press Connect in the companion tab once.';
 async function checkAI() {
   const s = S.settings;
   if (s.aiMode === 'off') return setStatus('ai', 'off', 'Turned off in Settings');
@@ -6070,7 +6070,8 @@ async function checkAI() {
     waiting: ['bad', 'Claude is not answering in the companion tab (it may want your OK there). It opens by itself when you ask for AI; press Connect in it, or Reconnect.'],
     noSample: ['warn', 'Companion page could not reach Claude: reloading it'],
     failing: ['bad', 'Claude is not answering through the companion (' + (h.err || 'no reply').slice(0, 80) + '). Press Reconnect.'],
-    ok: ['ok', r.lastOk ? 'Connected · Claude answered ' + ago(r.lastOk) + ' ago' : 'Companion open · checking Claude…'],
+    ok: r.via === 'helper' ? ['ok', 'Claude Code on this Mac' + (r.lastOk ? ' · answered ' + ago(r.lastOk) + ' ago' : ' · ready')] : ['ok', r.lastOk ? 'Connected · Claude answered ' + ago(r.lastOk) + ' ago' : 'Companion open · checking Claude…'],
+    helperSignin: ['bad', 'Claude Code on this Mac is not signed in: open Terminal, run "claude" and sign in'],
   }[r.state] || ['warn', 'Checking…'];
   if (STATUS.ai && STATUS.ai.s === st && STATUS.ai.t === txt) return; // nothing changed: no redraw every 5 s
   setStatus('ai', st, txt);
@@ -6097,7 +6098,7 @@ $('#statusPanel').addEventListener('click', async e => {
   else if (a === 'aiopen') AI.focusCompanion().then(checkAI).catch(err => setStatus('ai', 'bad', err.message));
   // 0.53.0: every drop and why, for pasting into a chat with Claude
   else if (a === 'ailog') AI.logText().then(t => navigator.clipboard.writeText(t)).then(() => toast('AI log copied', 'ok', 2500)).catch(err => toast('Could not copy: ' + err.message, 'err'));
-  else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? 'Companion reconnected' : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
+  else if (a === 'aire') { setStatus('ai', 'warn', 'Reconnecting…'); renderStatusPanel(); AI.reconnect().then(st => { checkAI(); toast(st.connected ? (st.viaHelper ? 'Claude Code answered' : 'Companion reconnected') : reconnectHelp(st), st.connected ? 'ok' : 'err', st.connected ? 3000 : 8000); }).catch(err => setStatus('ai', 'bad', err.message)).finally(() => !$('#statusPanel').hidden && renderStatusPanel()); }
   else if (a === 'aiset') { $('#statusPanel').hidden = true; $('#btnSettings').click(); setTab('AI'); }
   else if (a === 'sync') { $('#statusPanel').hidden = true; $('#btnSync').click(); }
   else if (a === 'dicts') { $('#statusPanel').hidden = true; $('#btnDicts').click(); }

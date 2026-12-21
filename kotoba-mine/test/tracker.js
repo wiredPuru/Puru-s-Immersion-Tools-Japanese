@@ -131,7 +131,7 @@ const overlaps = pg => pg.evaluate(() => {
     await comp.mouse.move(5, 5); await comp.waitForTimeout(150);
     check('pop-up hides when the mouse leaves', await comp.evaluate(() => document.getElementById('deckPop').hidden));
     await tile.locator('.tlink').click(); await comp.waitForTimeout(900);
-    check('By deck ↓ scrolls to the Anki card', await comp.evaluate(() => { const r = document.getElementById('deckCard').getBoundingClientRect(); return r.top >= -2 && r.top < innerHeight / 2; }));
+    { const m = await comp.evaluate(() => { const r = document.getElementById('deckCard').getBoundingClientRect(); return [r.top, innerHeight, scrollY, document.documentElement.scrollHeight]; }); check('By deck ↓ scrolls to the Anki card', m[0] >= -2 && m[0] < m[1] / 2, JSON.stringify(m)); }
     await comp.evaluate(() => scrollTo(0, 0));
   }
   { // his ask: a button to update the page now: on the page (↻ Get from Anki) and in Kotoba Mine's tracker panel
