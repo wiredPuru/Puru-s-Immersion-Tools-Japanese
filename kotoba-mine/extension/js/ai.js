@@ -149,6 +149,10 @@ const AI = (() => {
   // failure) can it reach Claude? 0.50.1: no test question while the companion is busy answering (that IS the answer);
   // one missed test question is tested again a minute later; only two misses in a row reload the tab.
   async function liveCheck() {
+    if (settings.useHelper !== false) {
+      const h = await helperHealth();
+      if (h.ok) return h.code === 'not_signed_in' ? { state: 'helperSignin' } : { state: 'ok', via: 'helper', lastOk: helper.lastOk };
+    }
     const tab = await findCompanionTab();
     if (!tab) return { state: 'closed' };
     if (tab.discarded || tab.status === 'unloaded') return { state: 'asleep' };
@@ -230,6 +234,11 @@ const AI = (() => {
   // His button: also resets the cap on automatic reloads. If Claude still doesn't answer, the companion tab is
   // brought to the front: a Claude sign-in or permission prompt there can't be seen in a pinned background tab.
   async function reconnect() {
+    if (settings.useHelper !== false && (await helperHealth(true)).ok) { // the helper: one tiny question
+      let ok = false; try { ok = (await askHelper('Reply with the single word OK.', false, 'quick', true)) != null; } catch (e) { health.err = e.message; }
+      if (ok) { health.lastErr = 0; health.err = ''; }
+      return { connected: ok, viaHelper: true, noAnswer: !ok };
+    }
     await clearReloads();
     const tab = await findCompanionTab();
     if (tab) await reloadCompanion(tab, true);
@@ -364,11 +373,60 @@ const AI = (() => {
     return JSON.parse(m ? m[0] : text);
   }
 
+  // ---------- Claude Code on this Mac (0.54.0, his ask: no browser tab, no API key) ----------
+  // The Kotoba helper (kotoba-mine/helper/server.js, started at login by helper/install.sh) runs Claude Code, signed
+  // in with his Claude subscription, on 127.0.0.1:8767. Route "Your Claude subscription" uses it whenever it is
+  // running and falls back to the companion tab when it isn't.
+  const helperUrl = () => ((settings && settings.helperUrl) || 'http://127.0.0.1:8767').replace(/\/$/, '');
+  const helper = { ok: false, at: 0, err: '', code: '', info: null, lastOk: 0 };
+  let helperSeen = null; // last state written to the AI log (null: never checked)
+  function setHelper(ok, err, info) {
+    helper.ok = ok; helper.err = err || ''; if (info !== undefined) helper.info = info; helper.at = Date.now();
+    if (helperSeen !== ok && (helperSeen !== null || ok)) note(ok ? 'Claude Code helper is running: questions go through it' : 'Claude Code helper not reachable: questions go through the companion tab', ok ? helper.info && helper.info.claudeVersion : helper.err);
+    helperSeen = ok;
+  }
+  let healthQ = null;
+  async function helperHealth(force) {
+    if (!force && Date.now() - helper.at < (helper.ok ? 30000 : 10000)) return helper;
+    if (healthQ) return healthQ;
+    healthQ = (async () => {
+      try {
+        const r = await fetch(helperUrl() + '/health', { signal: AbortSignal.timeout(1500), cache: 'no-store' });
+        const j = await r.json(); setHelper(!!j.ok, j.ok ? '' : j.error || 'Claude Code was not found on this Mac.', j);
+      } catch { setHelper(false, 'The Kotoba helper is not running on this Mac.', null); }
+      return helper;
+    })();
+    try { return await healthQ; } finally { healthQ = null; }
+  }
+  async function askHelper(prompt, json, tier, light) {
+    let r;
+    try {
+      const res = await fetch(helperUrl() + '/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ prompt: prompt + (json ? '\n\nReply with only the JSON object, no code fence.' : ''), tier: tier || 'default' }),
+        signal: AbortSignal.timeout(light ? 30000 : (settings.aiTimeoutMs || 150000)) });
+      r = await res.json();
+    } catch (e) {
+      if (e.name !== 'TimeoutError') setHelper(false, 'The Kotoba helper stopped answering.');
+      const err = new Error(e.name === 'TimeoutError' ? 'Claude Code did not answer in time.' : 'The Kotoba helper is not running on this Mac.'); err.helperDown = e.name !== 'TimeoutError'; throw err;
+    }
+    if (!r.ok) {
+      helper.code = r.code || ''; note('Claude Code question failed', (r.code || '') + ': ' + (r.error || ''));
+      const e = new Error(r.error || 'Claude Code gave no answer.'); e.code = r.code; e.fromClaude = true; throw e;
+    }
+    helper.code = ''; helper.lastOk = health.lastOk = Date.now(); return r.text;
+  }
+  function helperStatus() { return { ...helper }; }
+
   async function ask(prompt, { json = false, tier = 'default', light = false } = {}) {
     const mode = settings.aiMode || 'companion';
     if (mode === 'off') throw new Error('AI is turned off in Settings.');
     if (mode === 'apikey') return askApi(prompt, json, tier);
-    const out = await askCompanion(prompt, json, tier, light);
+    let out;
+    if (settings.useHelper !== false && (await helperHealth()).ok) {
+      try { out = await askHelper(prompt, json, tier, light); }
+      catch (e) { if (!e.helperDown || !settings.companionUrl) throw e; note('Claude Code helper stopped answering: this question goes through the companion tab'); }
+    }
+    if (out === undefined) out = await askCompanion(prompt, json, tier, light);
     return json ? (typeof out === 'string' ? parseJSON(out) : out) : out;
   }
 
@@ -566,5 +624,5 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { note, logText, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
+  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt };
 })();
