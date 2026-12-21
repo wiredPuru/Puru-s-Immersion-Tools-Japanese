@@ -20,6 +20,14 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## YouTube's captions don't stay on, 1.26.1
+
+To get a video's Japanese subtitles, Kotoba Web sometimes has to switch on YouTube's own captions (the player only downloads the file then). Before, they stayed on: hide Kotoba with Shift+H or the 字 switch and YouTube's Japanese captions showed, and YouTube kept captions on for every next video.
+
+- Now YouTube's captions go back off as soon as Kotoba has the file (and the English line), so hiding Kotoba leaves a clean video. YouTube also forgets "captions on" for the next video, like when you click CC yourself.
+- If you had your own track on before (English, say), that one comes back instead.
+- You can still click CC yourself any time; Kotoba only switches off what it switched on, when it loads a video.
+
 ## Skip silence, 1.26.0
 
 On YouTube and bettermelon, a new mode jumps over parts where nobody talks (no subtitle line) for longer than 3 s, to half a second before the next line. It works on its own or with Prime listening.
