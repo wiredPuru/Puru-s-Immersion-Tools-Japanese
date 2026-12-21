@@ -112,20 +112,47 @@ const Tracker = (() => {
     } catch {}
     return { anki };
   }
-  async function push(force) {
+  // 0.55.0 (his ask: he asks Claude through Claude Code on the Mac now, so the companion tab is usually closed): the
+  // numbers still have to reach the tracker page, because only that page can save them in his Claude account (the
+  // phone page and the iPhone widget read them there). With no tracker tab open, Kotoba Mine opens it for a moment
+  // in a pinned background tab, sends the days, and closes it again: at most once an hour while there is something
+  // new (SYNC_EVERY), at once when he presses Update tracker. trackSync = { at, ok, why, okDay, body, opened }.
+  const SYNC_EVERY = 60 * 60e3, SYNC_FAIL_WAIT = 3 * 3600e3, SYNC_WAIT = 60000, MAX_DAYS = 60, SUMMARY_WAIT = 7000;
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + ':' + h; };
+  const daysAgo = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - n); return x.toLocaleDateString('en-CA'); };
+  let syncing = null;
+  // open: 'now' (his button), 'auto' (the background, throttled) or false (only an open tab)
+  async function push(force, open = false) {
     await flush();
-    const st = await chrome.storage.local.get(['track', 'trackLogs', 'settings']);
-    const s = st.settings || {};
+    const st = await chrome.storage.local.get(['track', 'trackLogs', 'settings', 'trackSync']);
+    const s = st.settings || {}, sync = st.trackSync || {};
     const url = (s.companionUrl || '').trim(); if (!url) return { ok: false, why: 'no companion' };
-    const tab = await companionTab(url); if (!tab) return { ok: false, why: 'companion tab not open' };
-    const tr = st.track || {}, keys = Object.keys(tr).sort().slice(-3);
+    // every day since the last one the tracker page confirmed (it may have been closed for days), at least the last 3
+    const tr = st.track || {}, all = Object.keys(tr).sort(), from = sync.okDay ? daysAgo(sync.okDay, 1) : '';
+    let keys = all.filter(k => k >= from); if (keys.length < 3) keys = all.slice(-3); keys = keys.slice(-MAX_DAYS);
     const days = Object.fromEntries(keys.map(k => [k, tr[k]]));
     const logs = st.trackLogs || [];
     const body = JSON.stringify({ days, logs });
     if (!force && body === lastSent) return { ok: true, same: true };
+    const tab = await companionTab(url);
+    if (!tab) {
+      if (!open || s.trackAutoSync === false) return { ok: false, why: 'companion tab not open' };
+      if (open === 'auto') {
+        if (sync.body === hash(body)) return { ok: true, same: true }; // the page already has exactly this
+        if (Date.now() - (sync.opened || 0) < (sync.ok === false ? SYNC_FAIL_WAIT : SYNC_EVERY)) return { ok: false, why: 'companion tab not open', later: true };
+      }
+      if (syncing) return syncing;
+      return (syncing = syncByTab(url, days, logs, body).finally(() => { syncing = null; }));
+    }
+    return send(tab, days, logs, body);
+  }
+  async function send(tab, days, logs, body) {
     const r = await sendTab(tab.id, { type: 'km-track', days, logs });
     if (!r || !r.ok) return { ok: false, why: (r && r.error) || 'companion did not answer' };
     lastSent = body;
+    const keys = Object.keys(days).sort();
+    const prev = (await chrome.storage.local.get('trackSync')).trackSync || {};
+    await chrome.storage.local.set({ trackSync: { ...prev, at: Date.now(), ok: true, why: '', okDay: keys[keys.length - 1] || prev.okDay || '', body: hash(body) } });
     // what the companion adds for today (time you logged there or on your phone, your daily goal)
     if (r.today) await chrome.storage.local.set({ trackRemote: { ...r.today, at: Date.now() } });
     if (logs.length) { // logged on the companion: drop them here
@@ -135,11 +162,40 @@ const Tracker = (() => {
     }
     return { ok: true };
   }
+  // open the tracker page in a pinned background tab, wait until it can save (signed in, database loaded), send, close
+  async function syncByTab(url, days, logs, body) {
+    const prev = (await chrome.storage.local.get('trackSync')).trackSync || {};
+    const fail = async why => { await chrome.storage.local.set({ trackSync: { ...prev, opened: Date.now(), at: Date.now(), ok: false, why } }); return { ok: false, why }; };
+    const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+    if (!wins.length) return { ok: false, why: 'no browser window to open the tracker in' };
+    let tab;
+    try { tab = await chrome.tabs.create({ url, pinned: true, active: false, windowId: (wins.find(w => w.focused) || wins[0]).id }); }
+    catch (e) { return fail('could not open the tracker page: ' + e.message); }
+    chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+    await chrome.storage.local.set({ trackSync: { ...prev, opened: Date.now() } });
+    const t0 = Date.now(); let r = null, why = 'the tracker page did not answer (signed in to Claude in this browser?)';
+    try {
+      while (Date.now() - t0 < SYNC_WAIT) {
+        await new Promise(res => setTimeout(res, 2000));
+        const t = await chrome.tabs.get(tab.id).catch(() => null);
+        if (!t) { why = 'the tracker tab was closed'; break; }
+        if (t.status !== 'complete') continue;
+        r = await send(t, days, logs, body);
+        if (r.ok) { await new Promise(res => setTimeout(res, SUMMARY_WAIT)); break; } // the page writes the widget's summary 3 s after a change
+        if (r.why && r.why !== 'companion did not answer' && r.why !== 'tracker not ready') why = r.why;
+      }
+    } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
+    if (r && r.ok) return { ok: true, viaTab: true };
+    return fail(why);
+  }
   // at most one push per 15 s: a pending one isn't pushed back by new counts (they'd keep it waiting forever while a video plays)
-  function schedule(ms = 15000) { if (pushT) return; pushT = setTimeout(() => { pushT = null; refreshOthers().then(() => push()).catch(() => {}); }, ms); }
+  function schedule(ms = 15000) { if (pushT) return; pushT = setTimeout(() => { pushT = null; refreshOthers().then(() => push(false, 'auto')).catch(() => {}); }, ms); }
   function startBackground() {
     chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.track || ch.trackLogs)) schedule(); });
     schedule(3000);
+    // nothing counted in the browser for a while (only Anki reviews): look again every 15 min. An alarm, because
+    // Chrome stops an idle background worker and its timers with it.
+    try { chrome.alarms.create('km-track', { periodInMinutes: 15 }); chrome.alarms.onAlarm.addListener(a => { if (a.name === 'km-track') schedule(1000); }); } catch {}
   }
 
   return { day, add, set, flush, all, logTime, push, refreshOthers, startBackground, EXTERNAL };

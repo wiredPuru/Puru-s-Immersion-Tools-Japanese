@@ -6184,7 +6184,9 @@ async function trackFreeToggle() {
 chrome.storage.local.get('trackFree').then(st => { if (st.trackFree) { S.trk.free = st.trackFree; S.trk.free.start = Date.now(); renderTrackChip(); } }); // after a reload: keep going from now
 let tkStMsg = ''; // status line of the tracker panel: kept when the panel re-renders (counts change while it waits for Anki)
 function setTkSt(m) { tkStMsg = m; const el = $('#tkSt'); if (el) el.textContent = m; }
-function trackPush(force) { try { chrome.runtime.sendMessage({ type: 'km-track-push', force: !!force }, r => { void chrome.runtime.lastError; setTkSt(r && r.ok ? '✓ Sent to the tracker' : r && r.why === 'companion tab not open' ? 'Open the companion to send' : ''); }); } catch {} }
+// 0.55.0: with no tracker tab open, the background sends by itself (it opens the page for a moment, hourly): say when it last did
+function trackPush(force) { try { chrome.runtime.sendMessage({ type: 'km-track-push', force: !!force }, async r => { void chrome.runtime.lastError; if (r && r.ok) return setTkSt('✓ Sent to the tracker'); const y = (await chrome.storage.local.get('trackSync')).trackSync || {}; setTkSt(y.at && y.ok !== false ? 'Sent to the tracker ' + agoText(y.at) : y.ok === false ? 'Not sent: ' + (y.why || 'no answer') : ''); }); } catch {} }
+function agoText(t) { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; }
 $('#trackChip').onclick = e => { e.stopPropagation(); const p = $('#trackPanel'); p.hidden = !p.hidden; if (!p.hidden) { trackSave(true); renderTrackChip(); trackPush(); } };
 $('#trackPanel').addEventListener('click', async e => {
   const b = e.target.closest('[data-tk]'); if (!b) return;
@@ -6199,9 +6201,9 @@ $('#trackPanel').addEventListener('click', async e => {
   }
   else if (a === 'update') { // his ask: update the tracker page now (Anki asked again, not the 5-minute cache)
     setTkSt('Getting numbers from Anki…'); trackSave(true);
-    chrome.runtime.sendMessage({ type: 'km-track-push', force: true }, r => {
+    chrome.runtime.sendMessage({ type: 'km-track-push', force: true, open: true }, r => { // 0.55.0: no tracker tab → opens it for a moment
       void chrome.runtime.lastError;
-      setTkSt(!r || !r.ok ? (r && r.why === 'companion tab not open' ? 'Open the tracker first (Open tracker ↗), then update' : 'Not sent: ' + ((r && r.why) || 'no answer'))
+      setTkSt(!r || !r.ok ? 'Not sent: ' + ((r && r.why) || 'no answer')
         : r.anki === true ? '✓ Tracker updated from Anki' : '✓ Sent, but Anki didn\'t answer (is it open?)');
     });
   }
