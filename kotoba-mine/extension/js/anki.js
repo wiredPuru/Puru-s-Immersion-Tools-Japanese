@@ -62,15 +62,16 @@ rt{font-size:.55em}
 .km-aex-use{font-size:13px;opacity:.55;font-style:italic;line-height:1.4}
 .km-here{font-size:18px;max-width:720px;margin:-6px auto 10px;opacity:.9}.km-here-k{font-size:12px;letter-spacing:.05em;opacity:.55;margin-right:6px;font-weight:600}.km-here-ph{color:#ffd479;font-weight:600}
 .card:not(.nightMode) .km-meaning,.card:not(.nightMode) .km-here-ph{color:#9a6a00}
-.km-exs{margin:14px auto}.km-exs summary{font-size:15px}.km-top-ex{max-width:720px;margin:8px auto 4px;text-align:left;font-size:18px;padding:4px 14px;border-left:3px solid rgba(124,196,255,.45)}.km-top-ex .km-gex{margin:4px 0}`;
+.km-top-ex{max-width:720px;margin:8px auto 4px;text-align:left;font-size:18px;padding:4px 14px;border-left:3px solid rgba(124,196,255,.45)}.km-top-ex .km-gex{margin:4px 0}`;
 
   // 0.56.0 (his ask, 並べる card said "to sit side by side (at desks)"): at a glance, near the top of the back: what the
   // word means in general, then what it means HERE (naming the set phrase when one makes that meaning: 机を並べる),
-  // and at the very bottom, in a closed toggle, 1–2 simple sentences that use it elsewhere (Examples; sentences you add from videos land there too)
+  // and at the very bottom, 1–2 simple sentences that use it elsewhere (Examples; sentences you add from videos land there too)
   const MEANTOP = `{{#WordMeaning}}<div class="km-meaning">{{WordMeaning}}</div>{{/WordMeaning}}{{^WordMeaning}}{{#MeaningEN}}<div class="km-meaning km-meaning-long">{{MeaningEN}}</div>{{/MeaningEN}}{{/WordMeaning}}`;
   const HERETOP = `{{#MeaningHere}}<div class="km-here"><span class="km-here-k">HERE</span>{{MeaningHere}}</div>{{/MeaningHere}}`;
-  // his ask (preview deck): the example sentences at the very bottom, closed until you open them
-  const EXAMPLES = `{{#Examples}}<details class="km-more km-exs"><summary>Example sentences</summary><div class="km-top-ex">{{Examples}}</div></details>{{/Examples}}`;
+  // his ask (preview deck): the example sentences at the very bottom, shown open ("we don't need a drop down if it's
+  // all the way at the bottom")
+  const EXAMPLES = `{{#Examples}}<div class="km-top-ex km-exs">{{Examples}}</div>{{/Examples}}`;
   const WORDTOP = `{{#Word}}{{#WordMeaning}}<div class="km-meaning">{{WordMeaning}}</div>{{/WordMeaning}}{{/Word}}\n${HERETOP}`; // (the long English fallback only on the word-audio card: it repeats ENGLISH below)
   const FRONT = `<div class="km-pic">{{Picture}}</div>
 <div class="km-text">{{cloze:Text}}</div>`;
