@@ -486,6 +486,10 @@
   // YouTube's own captions are hidden while ours show
   const hideYT = document.createElement('style');
   hideYT.textContent = SITE === 'yt' ? '.ytp-caption-window-container, .caption-window { display: none !important; }' : 'video::cue { opacity: 0 !important; } [data-kmg-hid], [class*="group/subtitles"] { visibility: hidden !important; }';
+  // the player was asked to load a track only so it downloads the file: once we have it, YouTube's captions
+  // go back the way they were (off for most people). Else they show Japanese when ours hide (Shift+H, the
+  // 字 switch) and YouTube keeps them on for every next video (his ask, 1.26.1).
+  function ccRestore() { if (SITE === 'yt') window.postMessage({ kmgYtCmd: 'ccRestore' }, location.origin); }
   function showYT(show) {
     if (show) { hideYT.remove(); for (const n of document.querySelectorAll('[data-kmg-hid]')) delete n.dataset.kmgHid; }
     else if (!hideYT.isConnected) (document.head || document.documentElement).appendChild(hideYT);
@@ -2451,9 +2455,9 @@
     const txt = await captionText(t);
     if (my !== loading) return;
     let cues = []; try { cues = parseCaptions(txt); } catch (e) { console.warn('Kotoba Web: captions', e); }
-    if (!cues.length) { apply(); say('Kotoba: could not read this video\'s Japanese subtitles.'); return; }
+    if (!cues.length) { ccRestore(); apply(); say('Kotoba: could not read this video\'s Japanese subtitles.'); return; }
     await useCues(my, t, cues, v);
-    loadEn(my, info, t);
+    loadEn(my, info, t).catch(() => {}).then(ccRestore); // YouTube's captions back off once the English is in too
   }
 
   // ---------- other sites (bettermelon.ru): the page's biggest video, the subtitle files it downloaded ----------
@@ -2592,7 +2596,6 @@
     const e = pickEn(info.tracks || [], ja, info); if (!e) return;
     const txt = await captionText(e); if (my !== loading) return;
     let cues = []; try { cues = parseCaptions(txt); } catch {}
-    if (e.viaPlayer) window.postMessage({ kmgYtCmd: 'load', lang: ja.lang, kind: ja.kind, tlang: ja.translate ? 'ja' : '' }, location.origin); // the player back on the Japanese
     if (!cues.length) return;
     Y.en = cues; Y.enTrack = e; Y.enMap.clear(); host.dataset.en = e.how;
     render(); if (txBuilt && !txEl.hidden) { const sub = txEl.querySelector('.hd .sub'); if (sub) sub.textContent = `${Y.track.how} · ${Y.cues.length} lines · ${e.how}`; applyFilter(); }

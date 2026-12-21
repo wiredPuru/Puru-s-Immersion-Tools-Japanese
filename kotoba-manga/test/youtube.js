@@ -43,7 +43,7 @@ const JSON3_EN = JSON.stringify({ events: LINES.map(([a, b], i) => ({ tStartMs: 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>テスト動画 - YouTube</title><style>body{margin:0;background:#0f0f0f}#movie_player{position:relative;width:960px;height:540px;margin:20px}
 video{width:100%;height:100%;background:#000}.ytp-right-controls{position:absolute;right:8px;bottom:6px;height:40px;display:flex}.ytp-button{width:40px;height:40px;background:none;border:0}
 .ytp-caption-window-container{position:absolute;left:0;right:0;bottom:60px;text-align:center;color:#fff;font:24px sans-serif}</style></head><body>
-<div id="movie_player"><video class="html5-main-video" src="/fake.webm" autoplay></video><div class="ytp-caption-window-container">YT caption</div><div class="ytp-right-controls"><button class="ytp-button">⚙</button></div></div>
+<div id="movie_player"><video class="html5-main-video" src="/fake.webm" autoplay></video><div class="ytp-caption-window-container">YT caption</div><div class="ytp-right-controls"><button class="ytp-subtitles-button ytp-button" aria-pressed="false">CC</button><button class="ytp-button">⚙</button></div></div>
 <script>
 window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc123', title: 'テスト動画', author: 'テストch' }, captions: { playerCaptionsTracklistRenderer: {
   captionTracks: [{ baseUrl: '/api/timedtext?v=abc123&lang=en', languageCode: 'en', name: { simpleText: 'English' }, isTranslatable: true },
@@ -51,7 +51,10 @@ window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc123', title: '�
   translationLanguages: [{ languageCode: 'ja' }] } } };
 const mp = document.getElementById('movie_player'); window.__loads = [];
 mp.getPlayerResponse = () => window.ytInitialPlayerResponse; mp.loadModule = () => {};
-mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&lang=' + t.languageCode + (t.kind ? '&kind=' + t.kind : '') + '&pot=token&fmt=json3&c=WEB'); };
+const cc = document.querySelector('.ytp-subtitles-button'); let ccT = null; window.__ccOffs = 0;
+cc.onclick = () => { const on = cc.getAttribute('aria-pressed') !== 'true'; cc.setAttribute('aria-pressed', String(on)); if (!on) { ccT = null; __ccOffs++; } };
+mp.getOption = (a, b) => (a === 'captions' && b === 'track' ? ccT || {} : undefined);
+mp.setOption = (a, b, t) => { __loads.push(t); ccT = t; cc.setAttribute('aria-pressed', 'true'); fetch('/api/timedtext?v=abc123&lang=' + t.languageCode + (t.kind ? '&kind=' + t.kind : '') + '&pot=token&fmt=json3&c=WEB'); };
 </script></body></html>`;
 
 (async () => {
@@ -104,6 +107,8 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   ok(/auto-generated/.test(st.how), 'auto-generated Japanese picked (no human Japanese, English not used)', st.how);
   ok(plain.length >= 1 && st.loads.length === 1 && st.loads[0].languageCode === 'ja' && st.loads[0].kind === 'asr', 'empty plain request → the player was asked to load them, its download was used', JSON.stringify(st.loads));
   ok(st.ytHidden, "YouTube's own captions are hidden while ours show");
+  const cc0 = await yt.evaluate(() => ({ pressed: document.querySelector('.ytp-subtitles-button').getAttribute('aria-pressed'), offs: __ccOffs }));
+  ok(cc0.pressed === 'false' && cc0.offs === 1, "1.26.1: YouTube's captions the player turned on for us are switched off again once we have the file", JSON.stringify(cc0));
   for (let i = 0; i < 20 && !await yt.evaluate(() => /st-/.test(document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.line').innerHTML)); i++) await sleep(250);
   const words = await yt.evaluate(() => [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].map(s => ({ t: s.textContent, c: s.className, ruby: !!s.querySelector('ruby') })));
   const senpai = words.find(w => /先輩/.test(w.t)), nani = words.find(w => /何/.test(w.t));
@@ -483,6 +488,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); fetch('/api/timedtext?v=abc123&la
   const offSaved = await mgSW.evaluate(async () => (await chrome.storage.sync.get('settings')).settings.siteOff || []);
   ok(!(await line()) && offSaved.includes('www.youtube.com'), 'Shift+H: Kotoba Web off for this site → our line gone, saved per site', JSON.stringify(offSaved));
   ok(await yt.evaluate(() => getComputedStyle(document.querySelector('.ytp-caption-window-container')).display !== 'none'), "…and YouTube's own captions are back");
+  ok(await yt.evaluate(() => document.querySelector('.ytp-subtitles-button').getAttribute('aria-pressed') === 'false'), "…but YouTube's captions stay off (no Japanese captions left on to turn off by hand)");
   await yt.keyboard.press('Shift+D'); await sleep(400);
   ok(!(await line()), 'while off, our other keys do nothing (Shift+D)');
   await yt.click('.kmg-yt-btn'); await sleep(400);
