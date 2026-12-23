@@ -4328,16 +4328,48 @@ function gapAt(st) {
 }
 function skipTick() {
   if (!S.settings.skipSilence || video.paused || video.seeking || S.imm || S.stopAt || S.prime || S.run || S.recording || S.shadowBusy || S.shadowWait) return;
-  const st = subTime(), g = gapAt(st);
-  if (!g || g.next < 0 || g.next === S.skipNot) return;
-  const nx = S.cues[g.next].start, to = nx - SKIP_LEAD;
-  if (st < g.from + (g.from ? SKIP_TAIL : 0) || nx - g.from <= skipSec() || to - st < 0.5) return;
+  const st = subTime(), n = nextSkip(st);
+  if (!n || n.at > st) return;
   S.skipOwn = true; S.primeOwnSeek = true;
-  video.currentTime = Math.max(0, to + S.offset);
-  toast(`⏭ Skipped ${Math.round(to - st)} s with no talking`, 'info', 1200);
+  S.skipSaid = { until: performance.now() + 2000, text: `${Math.round(n.to - st)} s with no talking (${fmt(video.currentTime)} → ${fmt(n.to + S.offset)})` };
+  video.currentTime = Math.max(0, n.to + S.offset);
+  showSkipInfo();
 }
+// the next jump from subtitle time st on: { at: when it jumps, to: where it lands }; null when nothing is left to skip
+function nextSkip(st) {
+  let from = 0;
+  for (let k = 0; k < S.cues.length; k++) {
+    const nx = S.cues[k].start, to = nx - SKIP_LEAD, at = Math.max(st, from + (from ? SKIP_TAIL : 0));
+    if (nx > st && k !== S.skipNot && nx - from > skipSec() && to - at >= 0.5) return { at, to };
+    from = Math.max(from, S.cues[k].end);
+  }
+  return null;
+}
+// #skipInfo (0.60.0, his ask): while paused it says skip silence is on and what it does next; while playing it only
+// shows for 2 s after a jump, or as long as a quiet part runs at 4×
+function skipInfoText() {
+  if (!S.settings || !S.settings.skipSilence || S.settings.stopDot === false || !video.currentSrc) return null;
+  if (S.imm || S.run || S.recording || S.shadow || (S.prime && !S.prime.plus)) return null; // it doesn't jump then, or the pause is only a moment
+  if (S.skipSaid && performance.now() < S.skipSaid.until) return ['⏭ Skipped', S.skipSaid.text];
+  if (Quiet.ff && !video.paused) return ['⏩ 4× speed', 'No talking here, normal speed when it starts again'];
+  if (!video.paused) return null;
+  const on = '⏭ Skip silence is on';
+  if (!S.cues.length) return [on, `No subtitles: plays at 4× after ${skipSec()} s of quiet`];
+  const st = subTime(), g = gapAt(st), n = nextSkip(st);
+  if (g && g.next >= 0 && g.next === S.skipNot && S.cues[g.next].start - g.from > skipSec()) return [on, 'You jumped into this quiet part, so it plays'];
+  if (!n) return [on, 'Nothing left to skip'];
+  const sec = Math.round(n.to - n.at);
+  return [on, n.at <= st ? `Press play: skips ${sec} s to ${fmt(n.to + S.offset)}` : `Next: at ${fmt(n.at + S.offset)}, skips ${sec} s`];
+}
+function showSkipInfo() {
+  const el = $('#skipInfo'), x = skipInfoText();
+  if (el.hidden !== !x) el.hidden = !x;
+  if (x && el.dataset.t !== x.join('|')) { el.dataset.t = x.join('|'); el.innerHTML = `<b>${esc(x[0])}</b><span>${esc(x[1])}</span>`; }
+}
+setInterval(showSkipInfo, 200);
+for (const ev of ['pause', 'play']) video.addEventListener(ev, showSkipInfo);
 function setSkipSilence(on, announce) {
-  S.settings.skipSilence = !!on; S.skipNot = -1;
+  S.settings.skipSilence = !!on; S.skipNot = -1; S.skipSaid = null;
   if (!on) quietStop();
   saveSettings();
   if (announce) toast(on ? `Skip silence: on (jumps over ${skipSec()} s+ with no talking)` : 'Skip silence: off', 'info', 2200);

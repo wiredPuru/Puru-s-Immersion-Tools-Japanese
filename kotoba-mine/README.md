@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.60.0: skip silence (Z) shows what it's doing
+
+Your ask: make it more obvious that Z is on while paused, and show what it's doing. Before, there was only a small dot and a short note in the corner.
+
+- **Paused**: a box at the top right of the video says "Skip silence is on" and what comes next: "Next: at 0:06, skips 7 s", "Press play: skips 7 s to 0:13", "You jumped into this quiet part, so it plays", or "Nothing left to skip".
+- **When it jumps**: the same box shows for 2 seconds: "Skipped 7 s with no talking (0:06 → 0:13)". It replaces the note at the bottom right.
+- **No subtitles**: it says so, and "4× speed" shows for as long as a quiet part is sped up.
+- Nothing else is on the video while it plays. The Settings switch that hides the dots hides this too.
+
+Test: skipsilence.js.
+
 ## 0.59.1: deleting a card deletes its files too
 
 Undo and Remove from Anki deleted the card but left its picture and audio in Anki's media folder, where they kept syncing to AnkiWeb and the phone (1,443 of them had piled up). Now a deleted card's files go too: only files Kotoba Mine made, only when no other card uses them, and into Anki's media trash, so they can be restored. Same for Kotoba Web's undo and Remove.
