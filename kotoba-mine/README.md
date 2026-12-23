@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.57.0: the blank tells you the conjugation too
+
+Your ask: the card また君と机を[to sit side by side]来てしまった hid 並べたくて, but its hint only gave the plain verb, so there was no way to know which form to say. The hint is now written for the exact text that is hidden, endings included: 並べたくて → "wanting to line up (and so…)", 食べられなかった → "couldn't eat", 行きました → "went (polite)". A short bracket carries an ending English can't show; Japanese form names are never used.
+
+- Claude is told the hidden text, not only the dictionary form. Without a hint from Claude, the breakdown's meaning of exactly that text is used, then the meaning or the dictionary as before.
+- If the same word is hidden in a context line in another form, that blank shows the word's plain meaning.
+- The back is unchanged (general meaning on top, then HERE). Production cards' Hint now shows Word = general meaning, since the cloze hint is no longer about the dictionary form.
+- Kotoba Web, YouTube and game cards get it through Kotoba Mine, no Kotoba Web update needed.
+
+Tests: hints.js, wordcheck.js. Not tried against real claude.ai answers yet.
+
 ## 0.56.0: the word's meaning at a glance, and simple example sentences on cards
 
 Your asks: one or two extra simple sentences on new cards, made of words you already know, so you see how else a word is used; and the 並べる card, whose top line said "to sit side by side (at desks)" although 並べる means "to line up".

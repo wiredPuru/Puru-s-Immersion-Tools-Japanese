@@ -128,7 +128,7 @@ ${EXAMPLES}
       front: `{{WordSound}}<div class="km-q">🎧 Which word is this? What does it mean?</div>`,
       back: `{{WordSound}}<div class="km-big">{{Word}}</div>${MEANTOP}${HERETOP}<div class="km-text">{{Sentence}}</div>{{Audio}}<hr>${WORDHEAD0}\n<div class="km-pic">{{Picture}}</div>\n${DETAILS}` },
     production: { model: 'Kotoba Mine Production', cloze: false, deck: 'Production', label: 'Production (English line, say it in Japanese)',
-      front: `<div class="km-en">{{SentenceEN}}</div><div class="km-q">Say it in Japanese</div>{{#Word}}<details class="km-hint"><summary>Hint ▸</summary>{{Word}}{{#Hint}} = {{Hint}}{{/Hint}}</details>{{/Word}}`,
+      front: `<div class="km-en">{{SentenceEN}}</div><div class="km-q">Say it in Japanese</div>{{#Word}}<details class="km-hint"><summary>Hint ▸</summary>{{Word}}{{#WordMeaning}} = {{WordMeaning}}{{/WordMeaning}}{{^WordMeaning}}{{#Hint}} = {{Hint}}{{/Hint}}{{/WordMeaning}}</details>{{/Word}}`,
       back: `<div class="km-en">{{SentenceEN}}</div><div class="km-text">{{Sentence}}</div>{{Audio}}<div class="km-pic">{{Picture}}</div><hr>${WORDHEAD}\n${DETAILS}` },
     pitch: { model: 'Kotoba Mine Pitch', cloze: false, deck: 'Pitch', label: 'Pitch accent (hear the word, name its pattern)',
       front: `<div class="km-big">{{Word}}</div><div class="km-reading">{{Reading}}</div>{{WordSound}}<div class="km-q">Which pitch pattern?</div><div class="km-opts"><span class="pa-heiban">平板</span><span class="pa-atamadaka">頭高</span><span class="pa-nakadaka">中高</span><span class="pa-odaka">尾高</span></div>`,

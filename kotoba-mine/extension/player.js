@@ -1734,7 +1734,17 @@ function chunkIndices(i, chunkText) {
   wordRanges(words).forEach(([a, b], k) => { if (a < at + len && b > at) set.add(k); });
   return set;
 }
-function cardLineHTML(i, targetSet, hint) {
+// the hidden text around word k (or the first hidden word): 並べたくて
+function clozeRun(words, set, k) {
+  if (!set || !set.size) return '';
+  if (!set.has(k)) k = Math.min(...set);
+  let a = k, b = k;
+  while (set.has(a - 1)) a--;
+  while (set.has(b + 1)) b++;
+  return words.slice(a, b + 1).map(w => w.surface).join('');
+}
+// hintFor(hidden text) → what the blank shows ('' = no hint)
+function cardLineHTML(i, targetSet, hintFor) {
   const words = wordsFor(i) || [];
   const color = S.settings.colorCards;
   let html = S.speakerMode === 'screen' && S.cues[i].speaker ? `<span class="km-speaker">${esc(S.cues[i].speaker[0])}</span>` : '';
@@ -1744,6 +1754,7 @@ function cardLineHTML(i, targetSet, hint) {
     const span = color && pat && w.isContent ? `<span class="pa-${pat}">${txt}</span>` : txt;
     const inT = targetSet && targetSet.has(k);
     const open = inT && !targetSet.has(k - 1), close = inT && !targetSet.has(k + 1);
+    const hint = close && hintFor ? hintFor(clozeRun(words, targetSet, k)) : '';
     html += (open ? '{{c1::' : '') + span + (close ? (hint ? '::' + hint.replace(/[:{}]/g, '') : '') + '}}' : '');
   });
   return html;
@@ -1810,7 +1821,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       const wordForPrompt = chunk ? chunk.chunk : info.word;
       [bd, ai, kana] = await Promise.all([
         withTimeout(getBreakdown(ci), 60000),
-        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info)), { json: true }), 60000) : null,
+        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info), chunk ? chunk.chunk : headWord && headWord.surface), { json: true }), 60000) : null,
         s.autoFixReadings !== false && S.tokenizer ? withTimeout(AI.kana(lineIdx.map(k => S.cues[k].text)), 60000) : null
       ]);
       // 0.50.0 (his ask): Claude says which word this really is (放っておけ → 放っておく, そこに立て → 立つ, おっと);
@@ -1873,19 +1884,24 @@ async function makeCard(target, withContext, pick, opt = {}) {
     if (!chunk && bd && headWord) chunk = bd.chunks.find(c => c.chunk.includes(headWord.surface)) || null;
 
     // English meaning for the cloze brackets
-    let hint = '';
+    let hint = '', otherHint = '';
+    const hiddenAt = words.indexOf(headWord), hidden = target.line ? '' : clozeRun(words, targetSet, hiddenAt);
     if (s.clozeHint === 'english') {
       // 0.49.9: only the hidden word's meaning, as a whole phrase; the fuller meaning is on the back (WordMeaning, AIExplanation)
-      hint = AI.shortHint(!target.chunk && info.fix && info.fix.meaning, ai && ai.hint, target.chunk && target.chunk.meaning, ai && ai.meaning_here, firstGloss(info.en), chunk && chunk.meaning);
+      // 0.57.0 (his ask): in the form it is hidden in (並べたくて → "wanting to line up (and so…)", not "to line up")
+      const name = !target.chunk && info.fix && info.fix.meaning;
+      hint = (!name && AI.formHint(ai && ai.hint)) || AI.shortHint(name, AI.chunkHint(bd, hidden), target.chunk && target.chunk.meaning, ai && ai.meaning_here, firstGloss(info.en), chunk && chunk.meaning);
       if (target.scene) hint = (bd && bd.translation) || hint; // scene line cards: the whole line's English
-    } else if (s.clozeHint === 'reading') hint = info.reading;
+      // the same word in another form (a context line's 並べた): its plain meaning, not this form's
+      otherHint = name ? hint : AI.shortHint(AI.meanings(ai).core, firstGloss(info.en)) || hint;
+    } else if (s.clozeHint === 'reading') hint = otherHint = info.reading;
 
     const lines = [];
     for (const k of lineIdx) {
       let set = null;
       if (k === ci) set = target.line ? null : targetSet;
       else if (!target.chunk && !target.line && headWord) set = new Set((wordsFor(k) || []).map((w, j) => (w.base === headWord.base && w.pos === headWord.pos && w.isContent) ? j : -1).filter(j => j >= 0));
-      const html = cardLineHTML(k, set, hint);
+      const html = cardLineHTML(k, set, t => !hidden || t === hidden ? hint : otherHint);
       lines.push(k === ci ? html : `<span class="km-ctx">${html}</span>`);
     }
     let text = lines.join('<br>');
