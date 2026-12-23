@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.59.0: skip silence (Z) shows what it's doing
+
+Your ask: make it more obvious that Z is on while paused, and show what it's doing. Before, there was only a small dot and a short note in the corner.
+
+- **Paused**: a box at the top right of the video says "Skip silence is on" and what comes next: "Next: at 0:06, skips 7 s", "Press play: skips 7 s to 0:13", "You jumped into this quiet part, so it plays", or "Nothing left to skip".
+- **When it jumps**: the same box shows for 2 seconds: "Skipped 7 s with no talking (0:06 → 0:13)". It replaces the note at the bottom right.
+- **No subtitles**: it says so, and "4× speed" shows for as long as a quiet part is sped up.
+- Nothing else is on the video while it plays. The Settings switch that hides the dots hides this too.
+
+Test: skipsilence.js.
+
 ## 0.58.0: pause on the lines your Mine filters pick
 
 Your ask: with the Mine tab on recommended sentences and N5, N4, N3 words, pause on those lines and show them if they're hidden, so you can read them before moving on.

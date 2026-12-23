@@ -555,6 +555,11 @@ dialog > form{box-sizing:border-box;max-height:calc(88vh - 2px)}
 #primeBadge{display:none!important}
 #modeBadge{opacity:0;transition:opacity .2s;pointer-events:none}
 body.vpaused #modeBadge{opacity:1}
+/* skip silence: what it's doing (paused, or just after a jump) */
+#skipInfo{position:absolute;top:12px;right:12px;z-index:30;max-width:calc(100% - 80px);display:flex;flex-direction:column;gap:2px;background:rgba(16,40,40,.9);border:1px solid #4fd1c5;border-radius:10px;padding:7px 12px;color:#fff;font:13px/1.35 system-ui;pointer-events:none}
+#skipInfo[hidden]{display:none}
+#skipInfo b{color:#7fe6dc;font-size:14px}
+body.vpaused #modeBadge:not([hidden])+#skipInfo{top:42px}
 #vctl.show{opacity:1;pointer-events:auto}
 #vctl.off{display:none!important}
 #shadowBadge{top:44px}

@@ -45,10 +45,23 @@ fs.writeFileSync(TMP + 'skip.srt', LINES.map(([a, b, t], i) => `${i + 1}\n${ts(a
 
   await at(6.0); t = await until(x => x >= 13.4, 4000);
   check('gap of 7.4 s → jumps to 0.5 s before the next line', t >= 13.4 && t < 14.6, t.toFixed(2));
-  const tst = await v(() => [...document.querySelectorAll('#toasts .toast')].map(x => x.dataset.msg).join(' | '));
-  check('a short note says what it skipped', /Skipped 7 s/.test(tst), tst);
+  const info = () => v(() => { const e = document.getElementById('skipInfo'); return e.hidden ? '' : e.innerText.replace(/\n+/g, ' | '); });
+  const tst = await info();
+  check('a box says what it skipped, and from where to where', /Skipped \| 7 s .*0:06 → 0:13/.test(tst), tst);
   await page.screenshot({ path: out + 'shot_skip_jump.png' });
   await pause();
+  // paused: what it does next
+  const pausedAt = async (t, own) => { await v(([t, own]) => { S.skipSaid = null; const x = document.getElementById('video'); x.pause(); x.currentTime = t; }, [t]); await page.waitForTimeout(500); if (own) await v(() => { S.skipNot = -1; }); await page.waitForTimeout(300); return info(); };
+  let m = await pausedAt(5.0);
+  check('paused on a line: next jump, when and how long', /is on \| Next: at 0:06, skips 7 s/.test(m), m);
+  await page.screenshot({ path: out + 'shot_skip_paused.png' });
+  m = await pausedAt(7.5, true); check('paused in a quiet part it will skip: says so', /Press play: skips 6 s to 0:13/.test(m), m);
+  m = await pausedAt(9); check('paused in a quiet part you went to: says it plays', /so it plays/.test(m), m);
+  m = await pausedAt(31); check('nothing after the last line', /Nothing left to skip/.test(m), m);
+  await v(() => setListenMode('prime')); await pausedAt(5.0); await page.screenshot({ path: out + 'shot_skip_paused_prime.png' });
+  const over = await v(() => { const a = document.getElementById('modeBadge').getBoundingClientRect(), b = document.getElementById('skipInfo').getBoundingClientRect(); return a.bottom <= b.top; });
+  check('sits under the listening mode badge', over); await v(() => setListenMode('normal'));
+  await at(4.5); await page.waitForTimeout(500); m = await info(); check('playing a line: no box', m === '', m); await pause();
   await at(15.6); t = await until(x => x > 17.0, 3000);
   check('a 1.5 s gap is not skipped', t > 16.8 && t < 18, t.toFixed(2));
   t = await until(x => x > 29, 4000);
@@ -93,10 +106,11 @@ fs.writeFileSync(TMP + 'skip.srt', LINES.map(([a, b, t], i) => `${i + 1}\n${ts(a
   check('second video opened with no subtitles', noSubs === 0, noSubs);
   await v(() => setSkipSilence(true));
   await at(0.5);
-  let rates = [], t0 = Date.now(), reached = 0;
-  for (let i = 0; i < 120; i++) { const s = await v(() => ({ t: document.getElementById('video').currentTime, r: document.getElementById('video').playbackRate })); rates.push(s.r); if (s.t > 17) { reached = (Date.now() - t0) / 1000; break; } await page.waitForTimeout(100); }
+  let ffInfo = '', rates = [], t0 = Date.now(), reached = 0;
+  for (let i = 0; i < 120; i++) { const s = await v(() => ({ t: document.getElementById('video').currentTime, r: document.getElementById('video').playbackRate })); rates.push(s.r); if (s.r === 4) ffInfo = await info(); if (s.t > 17) { reached = (Date.now() - t0) / 1000; break; } await page.waitForTimeout(100); }
   const st = await v(() => ({ r: document.getElementById('video').playbackRate, t: document.getElementById('video').currentTime }));
   check('quiet for 3 s → plays at 4× until there is sound', rates.includes(4), [...new Set(rates)].join(','));
+  check('the box says 4× while it is', /4×/.test(ffInfo), ffInfo);
   check('…so 16 s of video took far less than 16 s', reached > 0 && reached < 12, reached.toFixed(1) + ' s');
   check('sound again → normal speed', st.r === 1, JSON.stringify(st));
   await pause();
