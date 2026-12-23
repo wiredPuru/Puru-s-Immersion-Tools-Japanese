@@ -26,7 +26,7 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('short word recordings kept (no 2 KB cut-off)', !/b\.size < 2000/.test(fs.readFileSync(EXT + '/js/wordaudio.js', 'utf8')));
 
   await page.setInputFiles('#pickVideo', [out + 'clips.webm', out + 'wordcheck.srt']);
-  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 3);
+  await page.waitForFunction(() => document.getElementById('video').readyState >= 2 && window.__km.cues.length === 5);
   await v(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.getElementById('video').pause(); });
   await v(() => {
     const D = { 放つ: ['はなつ', 'to release; to fire'], 放っておく: ['ほうっておく', 'to leave alone'], 立てる: ['たてる', 'to stand (something) up'], 立つ: ['たつ', 'to stand'] };
@@ -44,6 +44,13 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('blank covers 放っておけ, hint "leave alone"', /\{\{c1::[^}]*放[^}]*っておけ[^}]*::leave alone\}\}/.test(n1.Text), (n1.Text.match(/\{\{c1::[^]*?\}\}/) || [])[0]);
   check('sentence furigana ほう, not はな', /<ruby>放<rt>ほう<\/rt><\/ruby>/.test(n1.Text) && !/はな/.test(n1.Text));
   check("the wrong word's definition is gone", !/WRONG WORD/.test(n1.MeaningEN) && /leave alone/.test(n1.MeaningEN), n1.MeaningEN.slice(0, 120));
+  // 0.59.0 (his ask): the hint carries the hidden form; the same word in another form in a context line gets its plain meaning
+  await v(() => { const s = window.__km.settings; s.ctxBefore = 1; s.ctxAfter = 0; });
+  const r5 = await mk(4, '^並べ'), n5 = JSON.parse(fs.readFileSync(out + 'out_note.json', 'utf8')).fields;
+  const plain5 = n5.Text.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, ' ').replace(/ +/g, '');
+  check('並べたくて → [wanting to line up (and so…)], context 並べた → [to line up]', r5 && r5.ok && /\{\{c1::並べたくて::wantingtolineup\(andso…\)\}\}/.test(plain5) && /\{\{c1::並べた::tolineup\}\}/.test(plain5), plain5);
+  check('the back keeps the general meaning, Hint field has the form', n5.WordMeaning === 'to line up' && n5.Hint === 'wanting to line up (and so…)', n5.WordMeaning + ' | ' + n5.Hint);
+  await v(() => { window.__km.settings.ctxBefore = 0; });
   // a card where the splitter was right: nothing changes (kanafix covers that path too)
 
   // Kotoba Web card (km-add-card): そこに立て, splitter picked 立てる

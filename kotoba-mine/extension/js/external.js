@@ -133,6 +133,8 @@ const KMExt = (() => {
     // 0.49.6 (his ask: nothing on a card may read differently from its explanation): every line on the card in kana
     const kanaLines = [...(msg.before || []).map((ws, k) => ({ ws, at: 'before', k })), { ws: msg.words, at: 'main' }, ...(msg.after || []).map((ws, k) => ({ ws, at: 'after', k }))]
       .filter(x => Array.isArray(x.ws) && x.ws.length);
+    // what the blank covers, with its endings (並べたくて): the hint is written for that (0.59.0)
+    const hiddenText = () => (Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '') || msg.surface || word;
     let kana = null;
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
@@ -140,7 +142,7 @@ const KMExt = (() => {
       const sentence = String(msg.plain || '');
       const jaDef = ja.length ? DictDB.toText(ja[0].g) : '';
       [ai] = await Promise.all([
-        s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef), { json: true }), 60000) : null,
+        s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef, hiddenText()), { json: true }), 60000) : null,
         bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
         isGram && sentence ? tmo(AI.ask(gramCardPrompt(msg, sentence), { json: true, tier: AI.tiers()[1] }), 60000) : null,
         s.autoFixReadings !== false && kanaLines.length ? tmo(AI.kana(kanaLines.map(x => x.ws.map(w => w.surface).join(''))), 60000) : null,
@@ -235,7 +237,7 @@ const KMExt = (() => {
       return f;
     };
     const meaning = isLine ? '' : String(msg.meaning || (ai && ai.meaning_here) || firstEn() || '').trim();
-    const hint = isLine ? '' : s.clozeHint === 'english' ? AI.shortHint(ai && ai.hint, meaning) : s.clozeHint === 'reading' ? (msg.reading || '') : '';
+    const hint = isLine ? '' : s.clozeHint === 'english' ? AI.formHint(ai && ai.hint) || AI.shortHint(isGram ? '' : AI.chunkHint(bd0, hiddenText()), meaning) : s.clozeHint === 'reading' ? (msg.reading || '') : '';
     const bd = bd0;
     const jaText = r => DictDB.toText(r.g);
     if (furiOn) {
@@ -626,7 +628,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
       case 'km-undo-card': { // delete the notes the last game card made, and forget the word as mined
         if (!msg.fromManga) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');
-        await Anki.invoke('deleteNotes', { notes: (msg.ids || []).map(Number) });
+        await Anki.deleteNotes(msg.ids);
         if (msg.mined) await Migaku.unmarkMined(msg.mined).catch(() => {});
         return { ok: true };
       }
