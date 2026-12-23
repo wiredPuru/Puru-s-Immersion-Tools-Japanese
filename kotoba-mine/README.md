@@ -2,6 +2,12 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.57.1: deleting a card deletes its files too
+
+Undo and Remove from Anki deleted the card but left its picture and audio in Anki's media folder, where they kept syncing to AnkiWeb and the phone (1,443 of them had piled up). Now a deleted card's files go too: only files Kotoba Mine made, only when no other card uses them, and into Anki's media trash, so they can be restored. Same for Kotoba Web's undo and Remove.
+
+Not covered: cards deleted inside Anki itself. For those, use Tools › Check Media › Delete Unused in Anki now and then. Test: delfiles.js.
+
 ## 0.57.0: the blank tells you the conjugation too
 
 Your ask: the card また君と机を[to sit side by side]来てしまった hid 並べたくて, but its hint only gave the plain verb, so there was no way to know which form to say. The hint is now written for the exact text that is hidden, endings included: 並べたくて → "wanting to line up (and so…)", 食べられなかった → "couldn't eat", 行きました → "went (polite)". A short bracket carries an ending English can't show; Japanese form names are never used.

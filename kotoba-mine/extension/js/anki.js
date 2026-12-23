@@ -246,15 +246,32 @@ ${EXAMPLES}
     const notes = info.map(n => ({ id: n.noteId, model: n.modelName, decks: [...new Set((n.cards || []).map(c => deckOf.get(c)).filter(Boolean))], sentence: plain((n.fields.Sentence || n.fields.Text || {}).value).slice(0, 80) }));
     return { ids, notes, other: f.other };
   }
+  // 0.57.1 (his ask: leftover files made his phone's sync heavy): every note Kotoba Mine deletes takes its pictures and
+  // audio along. Only files Kotoba Mine made (kotobamine_…), and only when no other note in Anki still uses them;
+  // AnkiConnect moves them to Anki's media trash. Trouble with the files never stops the delete itself.
+  const FILE_RE = /kotobamine_[\w-]+\.\w+/g;
+  async function deleteNotes(ids) {
+    ids = (ids || []).map(Number).filter(Boolean);
+    if (!ids.length) return;
+    const info = await invoke('notesInfo', { notes: ids }).catch(() => []);
+    const files = new Set((info || []).flatMap(n => Object.values((n && n.fields) || {}).flatMap(f => String((f && f.value) || '').match(FILE_RE) || [])));
+    await invoke('deleteNotes', { notes: ids });
+    for (const filename of files) {
+      try {
+        const used = await invoke('findNotes', { query: q(filename) });
+        if (Array.isArray(used) && !used.length) await invoke('deleteMediaFile', { filename });
+      } catch (e) { console.warn('card file kept', filename, e); }
+    }
+  }
   // deletes only ids that are Kotoba Mine notes for this word
   async function deleteWordNotes(word, want) {
     const f = await findWord(word), ids = await invoke('findNotes', { query: f.mineQuery });
     const del = (want || []).map(Number).filter(id => ids.includes(id));
-    if (del.length) await invoke('deleteNotes', { notes: del });
+    await deleteNotes(del);
     return { deleted: del.length, left: ids.length - del.length };
   }
   async function guiBrowse(query) { return invoke('guiBrowse', { query }); }
   async function guiBrowseNote(id) { return invoke('guiBrowse', { query: `nid:${id}` }); }
 
-  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS, CSS };
+  return { TYPES, setWordFront, fieldsFor, explainError, stripCloze, invoke, setUrl, ensureModel, ensureDeck, storeMedia, addNote, guiBrowseNote, findWord, wordNotes, deleteNotes, deleteWordNotes, guiBrowse, MODEL, FIELDS, CSS };
 })();

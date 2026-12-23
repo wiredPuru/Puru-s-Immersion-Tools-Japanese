@@ -2042,7 +2042,7 @@ async function undoLastCard() {
   const L = S.lastMade;
   if (!L) { toast('Nothing to undo.'); return; }
   try {
-    await Anki.invoke('deleteNotes', { notes: L.ids });
+    await Anki.deleteNotes(L.ids);
     if (L.minedKey) await Migaku.unmarkMined(L.minedKey).then(refreshStatus).catch(() => {});
     ankiFindCache.clear(); logStat('cards', -L.ids.length);
     S.lastMade = null;

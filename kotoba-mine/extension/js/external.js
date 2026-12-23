@@ -628,7 +628,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
       case 'km-undo-card': { // delete the notes the last game card made, and forget the word as mined
         if (!msg.fromManga) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');
-        await Anki.invoke('deleteNotes', { notes: (msg.ids || []).map(Number) });
+        await Anki.deleteNotes(msg.ids);
         if (msg.mined) await Migaku.unmarkMined(msg.mined).catch(() => {});
         return { ok: true };
       }
