@@ -10,13 +10,13 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, cardExamples: '2', openAfterAdd: false,
   aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
-    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z' }
+    playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z', minePause: 'M' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
 const HOTKEY_LABELS = {
-  pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1', skipSilence: 'Skip silence: jump over parts with no talking (on / off)',
+  pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1', skipSilence: 'Skip silence: jump over parts with no talking (on / off)', minePause: 'Pause on lines that match the Mine filters (on / off)',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
   card: 'Make card from hovered word (types + context from the Make card window / Settings → Cards)',
   breakdown: 'Toggle sentence breakdown', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
@@ -26,7 +26,7 @@ const HOTKEY_LABELS = {
 const HOTKEY_GROUPS = [
   ['Cards', ['card', 'chooseCard', 'queue', 'undoCard']],
   ['Words', ['playWord', 'markKnown', 'markIgnore', 'breakdown']],
-  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode', 'skipSilence']],
+  ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode', 'skipSilence', 'minePause']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
   ['Panels', ['fullscreen', 'toggleBar', 'transcript', 'mine', 'level', 'help']]];
@@ -76,6 +76,7 @@ function applySettings() {
   S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
   if ($('#skipDot')) showSkipDot();
+  if ($('#mineDot')) mineStopRefresh();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
   document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
   document.documentElement.style.setProperty('--sub-bottom', S.settings.subBottom + '%');
@@ -152,6 +153,7 @@ function subMenuHTML() {
     ${S.enCues && S.enCues.length ? `<div class="mi"><span>Match timings</span><span class="seg"><button type="button" data-act="matchEn" title="Move the English so its lines start with the Japanese ones">English → Japanese</button><button type="button" data-act="matchJa" title="Move the Japanese so its lines start with the English ones">Japanese → English</button></span></div>` : ''}
     <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
     <div class="mi"><span>Skip silence</span>${seg('skipSilence', [['false', 'Off'], ['true', 'On']])}</div>
+    <div class="mi"><span title="Stops at the end of each line that matches the filters in the Mine tab, and shows it">Pause on Mine filters</span>${seg('minePause', [['false', 'Off'], ['true', 'On']])}</div>
     <hr>
     <div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${speakerPref() === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="mi"><span title="${esc((S.speakerNames || []).join(', ') || 'none found yet')}">Names found: ${S.speakerNames && S.speakerNames.length ? esc(S.speakerNames.slice(0, 4).join('、') + (S.speakerNames.length > 4 ? ' …' : '')) : 'none'}</span><span class="seg"><button type="button" data-act="spkAI" title="Ask AI again which bracketed texts are speaker names">Find with AI</button></span></div>
@@ -225,6 +227,7 @@ $('#subMenu').addEventListener('click', e => {
   if (b.dataset.step === 'jpOff') { nudge(+b.dataset.d, true).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.step === 'enOff') { setEnShift(enShift() + +b.dataset.d).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.set === 'skipSilence') { setSkipSilence(b.dataset.val === 'true', true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
+  if (b.dataset.set === 'minePause') { setMinePause(b.dataset.val === 'true', true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set === 'listenMode') { setListenMode(b.dataset.val, true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set) s[b.dataset.set] = b.dataset.val;
   else if (b.dataset.step) { const k = b.dataset.step, [lo, hi] = lim[k]; s[k] = Math.round(Math.max(lo, Math.min(hi, (+s[k] || 0) + +b.dataset.d)) * 10) / 10; }
@@ -1043,11 +1046,13 @@ function seekCue(i, play = true) {
 // pause at S.stopAt (end of a line). Checked every frame and also on a 40 ms timer, so a slow frame can't run past it.
 function checkStopAt() {
   if (!S.stopAt || video.paused || video.currentTime < S.stopAt.t) return;
+  if (S.stopAt.user && video.seeking) return; // you're jumping: the seeking listener below decides
   const run = S.stopAt.run;
   if (run) S.runSeekAt = performance.now();
   video.pause();
   video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.back ?? S.stopAt.t);
   if (S.stopAt.user) S.stopDone = S.stopAt.i;
+  if (!run && mineStops(S.stopAt.i)) mineHold(S.stopAt.i);
   S.stopAt = null;
   if (run) runLineDone();
 }
@@ -1289,19 +1294,61 @@ function toggleBreakdown() {
 function stopAtLineEnd() {
   S.stopMode = !S.stopMode;
   if (S.stopMode) { endRun(); S.stopDone = null; if (!video.paused) stopModeArm(); }
-  else if (S.stopAt && S.stopAt.user) S.stopAt = null;
+  else if (S.stopAt && S.stopAt.user && !mineStops(S.stopAt.i)) S.stopAt = null;
   showStopDot();
   toast(S.stopMode ? 'Stops at the end of every line' : 'Plays straight through', 'info', 1200);
 }
 function showStopDot() { $('#stopDot').hidden = !S.stopMode || S.settings.stopDot === false; }
 // called from loop(): arm the line that's playing, unless it's the one we just stopped on (play = go on from there)
 function stopModeArm() {
-  if (!S.stopMode || video.paused || S.stopAt || S.run || S.imm || S.shadow) return;
-  const i = activeCue(); if (i < 0) return;
+  if (!(S.stopMode || S.settings.minePause) || video.paused || S.stopAt || S.run || S.imm || S.shadow || S.recording) return;
+  const i = activeCue(); if (i < 0 || !(S.stopMode || mineStops(i))) return;
   const end = S.cues[i].end + S.offset - 0.04;
   if (S.stopDone === i && video.currentTime >= end - 0.3) return;
   S.stopAt = stopPoint(i, { user: true });
 }
+// you jumped off the line (D, scrub bar, next line): don't pull the video back to its end
+video.addEventListener('seeking', () => {
+  const a = S.stopAt; if (!a || !a.user) return;
+  const c = S.cues[a.i], t = subTime();
+  if (!c || t < c.start - 0.5 || t > c.end + 0.05) S.stopAt = null;
+});
+
+// ---------- pause on Mine filters (0.58.0, his ask): stop at the end of each line the Mine tab's filters keep ----------
+// S.mineStop = those lines (every line, not only each word's best one). While it's stopped on one, a hidden or blurred
+// Japanese line is shown (#subLayer.mine-hold); play or a jump hides it again.
+const mineStops = i => !!(S.settings.minePause && S.mineStop && S.mineStop.has(i));
+async function mineStopRefresh() {
+  showMineDot();
+  const m = S.mine, run = S.mineStopRun = (S.mineStopRun || 0) + 1;
+  if (!S.settings.minePause || !m) { S.mineStop = null; return 0; }
+  const F = { ...MF_DEFAULT, ...(S.settings.mineFilters || {}) }; // a copy: the open Mine tab edits the real one
+  const { ranks } = await mineRankList(F);
+  if (run !== S.mineStopRun) return 0; // a newer call has the answer
+  const lines = new Set();
+  for (const e of m.list) if (mineWordOk(e, F, ranks)) for (const i of e.cues) if (mineLineOk(i, F, m)) lines.add(i);
+  S.mineStop = lines;
+  return lines.size;
+}
+async function setMinePause(on, announce) {
+  S.settings.minePause = !!on;
+  if (on) { endRun(); S.stopDone = null; }
+  else { if (S.stopAt && S.stopAt.user && !S.stopMode) S.stopAt = null; mineHold(-1); }
+  if ($('#mfPause')) $('#mfPause').checked = !!on;
+  await saveSettings();
+  if (!announce) return;
+  if (!on) { toast('Pause on Mine filters: off', 'info', 1500); return; }
+  if (S.cues.length && !S.mine) { toast(Migaku.has() ? 'Pause on Mine filters: on (still reading the subtitles)' : 'Pause on Mine filters needs your known words: press Sync first.', 'info', 3500); return; }
+  const n = await mineStopRefresh();
+  toast('Pause on Mine filters: on' + (S.cues.length ? ` (${n} line${n === 1 ? '' : 's'})` : ''), 'info', 2200);
+}
+function showMineDot() { $('#mineDot').hidden = !S.settings.minePause || S.settings.stopDot === false; }
+function mineHold(i) { S.mineHeld = i; $('#subLayer').classList.toggle('mine-hold', i >= 0); }
+video.addEventListener('play', () => mineHold(-1));
+video.addEventListener('seeking', () => {
+  const c = S.mineHeld >= 0 && S.cues[S.mineHeld], t = subTime();
+  if (S.mineHeld >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) mineHold(-1);
+});
 function holdAtLineEnd(i) {
   const c = S.cues[i];
   if (!c || video.paused) return;
@@ -1888,7 +1935,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
     const hiddenAt = words.indexOf(headWord), hidden = target.line ? '' : clozeRun(words, targetSet, hiddenAt);
     if (s.clozeHint === 'english') {
       // 0.49.9: only the hidden word's meaning, as a whole phrase; the fuller meaning is on the back (WordMeaning, AIExplanation)
-      // 0.57.0 (his ask): in the form it is hidden in (並べたくて → "wanting to line up (and so…)", not "to line up")
+      // 0.59.0 (his ask): in the form it is hidden in (並べたくて → "wanting to line up (and so…)", not "to line up")
       const name = !target.chunk && info.fix && info.fix.meaning;
       hint = (!name && AI.formHint(ai && ai.hint)) || AI.shortHint(name, AI.chunkHint(bd, hidden), target.chunk && target.chunk.meaning, ai && ai.meaning_here, firstGloss(info.en), chunk && chunk.meaning);
       if (target.scene) hint = (bd && bd.translation) || hint; // scene line cards: the whole line's English
@@ -2155,7 +2202,7 @@ function targetLength() {
 // Score every line: which words are new, how hard it is, and pick the best
 // sentence for each new word (i+1 first, then fewest new words, then length).
 function analyzeEpisode() {
-  S.mine = null;
+  S.mine = null; S.mineStop = null;
   if (!S.tokenizer || !S.cues.length || !Migaku.has()) { updateCompChip(); return null; }
   const countLearning = S.settings.mineLearning;
   const want = targetLength();
@@ -2206,6 +2253,7 @@ function analyzeEpisode() {
   list.sort((a, b) => (a.best.n === 1 ? 0 : 1) - (b.best.n === 1 ? 0 : 1) || b.count - a.count || b.best.score - a.best.score);
   S.mine = { list, i1, known, learning, total, want, knownLines, spoken, lines, learnLines, ankiLines };
   S.mineRanks = null;
+  if (S.settings.minePause) mineStopRefresh().catch(e => console.warn('minePause', e));
   updateCompChip();
   if (S.settings.skipNoise) noiseAuto();
   return S.mine;
@@ -2360,36 +2408,48 @@ function recLine(i) {
 }
 async function mineRanks(dict) {
   if (!dict) return new Map();
-  if (S.mineRanks && S.mineRanks.dict === dict) return S.mineRanks.map;
-  const map = await DictDB.freqRanks(dict, S.mine.list.map(e => e.key)).catch(() => new Map());
-  S.mineRanks = { dict, map };
+  const m = S.mine;
+  if (S.mineRanks && S.mineRanks.dict === dict && S.mineRanks.m === m) return S.mineRanks.map;
+  const map = await DictDB.freqRanks(dict, m.list.map(e => e.key)).catch(() => new Map());
+  S.mineRanks = { dict, map, m };
   return map;
+}
+// frequency list the filters use, and the rank of each new word in it
+async function mineRankList(F) {
+  const dicts = (await DictDB.freqDicts().catch(() => [])).filter(d => d.mode !== 'occurrence-based');
+  const dict = (dicts.some(d => d.title === F.dict) && F.dict) || (dicts[0] && dicts[0].title) || '';
+  return { dicts, dict, ranks: await mineRanks(dict) };
+}
+// the filters, shared by the Mine list and "pause on Mine filters": does this word pass, does this line pass
+function mineWordOk(e, F, ranks) {
+  const pos = posGroup(e.w), rank = ranks.get(e.key), lv = lvOf(rank);
+  if (F.pos.length && !F.pos.includes(pos)) return false;
+  if (F.posX.includes(pos)) return false;
+  if (F.kata && (F.kata > 0) !== isKataWord(e.w)) return false;
+  if (F.lv.length && !F.lv.includes(lv)) return false;
+  if (F.lvX.includes(lv)) return false;
+  return !F.top || (rank != null && rank <= F.top);
+}
+function mineLineOk(i, F, m) {
+  if (F.newN.length && !F.newN.includes(Math.min(m.lines[i].unk.size, 3))) return false;
+  return !F.rec || !!recLine(i);
 }
 async function renderMineFiltered(head, box) {
   const F = mf(), m = S.mine;
-  const dicts = (await DictDB.freqDicts().catch(() => [])).filter(d => d.mode !== 'occurrence-based');
-  if (F.dict && !dicts.some(d => d.title === F.dict)) F.dict = '';
-  const dict = F.dict || (dicts[0] && dicts[0].title) || '';
-  const ranks = await mineRanks(dict);
+  const { dicts, dict, ranks } = await mineRankList(F);
+  if (F.dict && F.dict !== dict) F.dict = '';
   const chip = (grp, val, label, on, tip) => `<button type="button" class="mf-chip${on === -1 ? ' off' : on ? ' on' : ''}" data-mf="${grp}" data-v="${val}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`;
   // word type / katakana / level: click = only these (green), again = hide these (red), again = no filter
   const tri = (inc, exc, v) => inc.includes(v) ? 1 : exc.includes(v) ? -1 : 0;
   // pick each word's best line under the current filters
   const shown = [];
   for (const e of m.list) {
-    if (F.pos.length && !F.pos.includes(posGroup(e.w))) continue;
-    if (F.posX.includes(posGroup(e.w))) continue;
-    if (F.kata && (F.kata > 0) !== isKataWord(e.w)) continue;
+    if (!mineWordOk(e, F, ranks)) continue;
     const rank = ranks.get(e.key);
-    if (F.lv.length && !F.lv.includes(lvOf(rank))) continue;
-    if (F.lvX.includes(lvOf(rank))) continue;
-    if (F.top && !(rank != null && rank <= F.top)) continue;
     let best = null;
     for (const i of e.cues) {
-      const l = m.lines[i], unk = l.unk.size;
-      if (F.newN.length && !F.newN.includes(Math.min(unk, 3))) continue;
-      const rn = recLine(i);
-      if (F.rec && !rn) continue;
+      if (!mineLineOk(i, F, m)) continue;
+      const l = m.lines[i], unk = l.unk.size, rn = recLine(i);
       const score = -unk * 50 + (rn ? (rn <= 6 ? 30 : 15) : 0) + l.fit * 20;
       if (!best || score > best.score) best = { i, k: l.unk.get(e.key), unk, score, n: rn || lineUnits(wordsFor(i) || []).length };
     }
@@ -2410,7 +2470,9 @@ async function renderMineFiltered(head, box) {
     <div class="mf-row"><span class="mf-lab">Sort</span><select id="mfSort">${[['best', 'Best sentence first'], ['common', 'Most common word first'], ['count', 'Most times in episode'], ['time', 'Order in episode']].map(([v, l]) => `<option value="${v}"${F.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
       ${active ? '<button type="button" class="linkish" id="mfClear">Clear filters</button>' : ''}<button type="button" class="linkish" id="mfReset" title="Recommended + i+1">Recommended preset</button></div>
     <div class="mf-count"><b>${shown.length}</b> of ${m.list.length} new words${shown.length ? ` <button class="btn small" type="button" id="mfQueue">Queue ${Math.min(shown.length, 50)}</button>` : ''}</div>
+    <label class="chk mf-pause"><input type="checkbox" id="mfPause"${S.settings.minePause ? ' checked' : ''}> Pause the video on these lines</label>
   </div>`);
+  $('#mfPause').onchange = e => setMinePause(e.target.checked, true);
   const save = () => { saveSettings(); renderMine(); };
   head.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => {
     const g = b.dataset.mf, v = /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v;
@@ -5894,6 +5956,7 @@ document.addEventListener('keydown', e => {
   else if (is('nextLine')) { const i = Subs.activeIndex(S.cues, subTime()); seekCue(i + 1); }
   else if (is('stopAtEnd')) stopAtLineEnd();
   else if (is('skipSilence')) setSkipSilence(!S.settings.skipSilence, true);
+  else if (is('minePause')) setMinePause(!S.settings.minePause, true);
   else if (is('replay') && S.shadowWait && S.shadowDone != null) playLineOnce(S.shadowDone);
   else if (is('replay')) { const i = activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime()); seekCue(i); }
   else if (is('back5')) video.currentTime = Math.max(0, video.currentTime - 5);
@@ -6370,7 +6433,7 @@ async function importBlob(blob, kind, job) {
   const meta = await DictDB.importZip(blob, m => { $('#dictProgress').textContent = m; if (job) job.update(m, (String(m).match(/(\d+)%/) || [])[1] / 100); }, kind);
   $('#dictProgress').textContent = `Installed ${meta.title} (${meta.count.toLocaleString()} entries) as ${meta.kind === 'ja' ? 'Japanese' : meta.kind === 'freq' ? 'a frequency list' : 'English'}.`;
   if (job) job.done($('#dictProgress').textContent);
-  S.level = null;
+  S.level = null; S.mineRanks = null; mineStopRefresh(); // a new frequency list changes the level filters
   renderDicts();
 }
 document.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {

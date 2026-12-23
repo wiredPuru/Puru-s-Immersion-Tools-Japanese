@@ -550,7 +550,7 @@ No readings, romaji or furigana.${styleNote()}`;
     return res;
   }
 
-  // hidden = the exact text the blank covers (並べたくて for 並べる): the hint is written for that form (0.57.0, his ask)
+  // hidden = the exact text the blank covers (並べたくて for 並べる): the hint is written for that form (0.59.0, his ask)
   function cardPrompt(word, sentence, jaDef, hidden) {
     const hid = String(hidden || '').trim() || word;
     return `A Japanese learner is making a flashcard for the word 「${word}」 as used in this sentence:
@@ -674,7 +674,7 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return '';
   }
 
-  // 0.57.0 (his ask: "guess the right word with the conjugation"): Claude's hint for the hidden form, kept with the
+  // 0.59.0 (his ask: "guess the right word with the conjugation"): Claude's hint for the hidden form, kept with the
   // short bracket that carries an ending English can't show: "wanting to line up (and so…)", "went (polite)"
   function formHint(src) {
     const raw = String(src || '').replace(/\s+/g, ' ').trim(), m = raw.match(/^(.*\S)\s*[(（]([^()（）]+)[)）][.\s]*$/);

@@ -1,4 +1,4 @@
-// 0.57.1: deleting a card also deletes its pictures and audio, but never a file another note uses. Runs the real js/anki.js in Node.
+// 0.59.1: deleting a card also deletes its pictures and audio, but never a file another note uses. Runs the real js/anki.js in Node.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const check = (n, ok, x = '') => console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? ' | ' + x : ''));
 const EXT = path.join(__dirname, '../extension/');

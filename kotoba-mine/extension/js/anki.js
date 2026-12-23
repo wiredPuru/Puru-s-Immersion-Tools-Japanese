@@ -246,7 +246,7 @@ ${EXAMPLES}
     const notes = info.map(n => ({ id: n.noteId, model: n.modelName, decks: [...new Set((n.cards || []).map(c => deckOf.get(c)).filter(Boolean))], sentence: plain((n.fields.Sentence || n.fields.Text || {}).value).slice(0, 80) }));
     return { ids, notes, other: f.other };
   }
-  // 0.57.1 (his ask: leftover files made his phone's sync heavy): every note Kotoba Mine deletes takes its pictures and
+  // 0.59.1 (his ask: leftover files made his phone's sync heavy): every note Kotoba Mine deletes takes its pictures and
   // audio along. Only files Kotoba Mine made (kotobamine_…), and only when no other note in Anki still uses them;
   // AnkiConnect moves them to Anki's media trash. Trouble with the files never stops the delete itself.
   const FILE_RE = /kotobamine_[\w-]+\.\w+/g;

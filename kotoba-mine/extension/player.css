@@ -532,6 +532,8 @@ body.fs #main{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:m
 #subLayer.ja-blur #subLine{filter:blur(.32em) opacity(.6);transition:filter .15s}
 #subLayer.ja-blur #subLine:hover{filter:none}
 #subLayer.ja-hide #subLine{visibility:hidden}
+/* stopped on a line that matches the Mine filters: show the Japanese even when it's hidden or blurred */
+#subLayer.mine-hold #subLine{visibility:visible!important;filter:none!important;opacity:1!important}
 #vJa{font-family:var(--jp)!important}
 #vJa.off{opacity:.55}
 /* 0.16.1 one scroll bar in dialogs: the form scrolls, the dialog doesn't */
@@ -681,6 +683,9 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 @media (prefers-reduced-motion:reduce){#stopDot{animation:none;opacity:.5}}
 #skipDot{position:absolute;top:14px;left:28px;z-index:30;width:8px;height:8px;border-radius:50%;background:#4fd1c5;box-shadow:0 0 6px rgba(79,209,197,.5);opacity:.8;pointer-events:none}
 #stopDot[hidden]+#skipDot{left:14px}
+#mineDot{position:absolute;top:14px;left:42px;z-index:30;width:8px;height:8px;border-radius:50%;background:#7aa7ff;box-shadow:0 0 6px rgba(122,167,255,.5);opacity:.8;pointer-events:none}
+#stopDot[hidden]~#mineDot,#skipDot[hidden]+#mineDot{left:28px}
+#stopDot[hidden]+#skipDot[hidden]+#mineDot{left:14px}
 
 /* 0.29.8 ×N badges: every line on hover */
 button.xn{border:0;cursor:pointer;font:inherit;font-size:10px}

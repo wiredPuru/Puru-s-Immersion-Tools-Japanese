@@ -24,7 +24,7 @@ const load = (names, extra = {}) => {
   eq('nothing to use', h('', null, undefined), '');
   const p = AI.cardPrompt('ありがたい', 'お互い ありがたいってやつだ', '');
   check('Claude is asked for the hint and the fuller meaning', /"hint":/.test(p) && /"meaning_here":/.test(p) && /English words for 「ありがたい」/.test(p));
-  // 0.57.0 (his ask: 並べたくて showed [to sit side by side]): the hint is for the hidden form, endings and all
+  // 0.59.0 (his ask: 並べたくて showed [to sit side by side]): the hint is for the hidden form, endings and all
   const p2 = AI.cardPrompt('並べる', 'また君と 机を並べたくて来てしまった', '', '並べたくて');
   check('the prompt asks for the hidden form, not the dictionary form', /blank that replaces 「並べたくて」/.test(p2) && /English words for 「並べたくて」/.test(p2) && /general, on its own/.test(p2));
   const fh = AI.formHint;

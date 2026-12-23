@@ -44,7 +44,7 @@ for (const f of fs.readdirSync(out)) if (/^out_/.test(f)) fs.rmSync(out + f, { f
   check('blank covers 放っておけ, hint "leave alone"', /\{\{c1::[^}]*放[^}]*っておけ[^}]*::leave alone\}\}/.test(n1.Text), (n1.Text.match(/\{\{c1::[^]*?\}\}/) || [])[0]);
   check('sentence furigana ほう, not はな', /<ruby>放<rt>ほう<\/rt><\/ruby>/.test(n1.Text) && !/はな/.test(n1.Text));
   check("the wrong word's definition is gone", !/WRONG WORD/.test(n1.MeaningEN) && /leave alone/.test(n1.MeaningEN), n1.MeaningEN.slice(0, 120));
-  // 0.57.0 (his ask): the hint carries the hidden form; the same word in another form in a context line gets its plain meaning
+  // 0.59.0 (his ask): the hint carries the hidden form; the same word in another form in a context line gets its plain meaning
   await v(() => { const s = window.__km.settings; s.ctxBefore = 1; s.ctxAfter = 0; });
   const r5 = await mk(4, '^並べ'), n5 = JSON.parse(fs.readFileSync(out + 'out_note.json', 'utf8')).fields;
   const plain5 = n5.Text.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, ' ').replace(/ +/g, '');

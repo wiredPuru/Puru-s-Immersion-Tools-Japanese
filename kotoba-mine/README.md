@@ -2,13 +2,13 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
-## 0.57.1: deleting a card deletes its files too
+## 0.59.1: deleting a card deletes its files too
 
 Undo and Remove from Anki deleted the card but left its picture and audio in Anki's media folder, where they kept syncing to AnkiWeb and the phone (1,443 of them had piled up). Now a deleted card's files go too: only files Kotoba Mine made, only when no other card uses them, and into Anki's media trash, so they can be restored. Same for Kotoba Web's undo and Remove.
 
 Not covered: cards deleted inside Anki itself. For those, use Tools › Check Media › Delete Unused in Anki now and then. Test: delfiles.js.
 
-## 0.57.0: the blank tells you the conjugation too
+## 0.59.0: the blank tells you the conjugation too
 
 Your ask: the card また君と机を[to sit side by side]来てしまった hid 並べたくて, but its hint only gave the plain verb, so there was no way to know which form to say. The hint is now written for the exact text that is hidden, endings included: 並べたくて → "wanting to line up (and so…)", 食べられなかった → "couldn't eat", 行きました → "went (polite)". A short bracket carries an ending English can't show; Japanese form names are never used.
 
@@ -18,6 +18,19 @@ Your ask: the card また君と机を[to sit side by side]来てしまった hid
 - Kotoba Web, YouTube and game cards get it through Kotoba Mine, no Kotoba Web update needed.
 
 Tests: hints.js, wordcheck.js. Not tried against real claude.ai answers yet.
+
+## 0.58.0: pause on the lines your Mine filters pick
+
+Your ask: with the Mine tab on recommended sentences and N5, N4, N3 words, pause on those lines and show them if they're hidden, so you can read them before moving on.
+
+- **Shift+M**, or "Pause the video on these lines" under the Mine filters, turns it on. It's also in the right-click menu (Pause on Mine filters) and Settings › Player. It stays on until you turn it off.
+- The line plays, then the video stops at its end. Press play to go on. Lines that don't match play straight through.
+- If the Japanese is hidden or blurred, it shows while the video is stopped and hides again when you press play. The English stays the way you have it.
+- It uses the Mine filters as they are, and changing them counts right away. Every line with a matching word stops, not only the best one the list shows for that word.
+- A small blue dot shows while it's on (Settings can hide the dots). It needs your known words, like the Mine tab.
+- Also fixed for S (stop at every line end): jumping forward in the middle of a line no longer pulls you back to that line's end.
+
+Test: minepause.js.
 
 ## 0.56.0: the word's meaning at a glance, and simple example sentences on cards
 

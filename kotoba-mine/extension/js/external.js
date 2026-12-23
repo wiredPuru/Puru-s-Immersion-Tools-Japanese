@@ -133,7 +133,7 @@ const KMExt = (() => {
     // 0.49.6 (his ask: nothing on a card may read differently from its explanation): every line on the card in kana
     const kanaLines = [...(msg.before || []).map((ws, k) => ({ ws, at: 'before', k })), { ws: msg.words, at: 'main' }, ...(msg.after || []).map((ws, k) => ({ ws, at: 'after', k }))]
       .filter(x => Array.isArray(x.ws) && x.ws.length);
-    // what the blank covers, with its endings (並べたくて): the hint is written for that (0.57.0)
+    // what the blank covers, with its endings (並べたくて): the hint is written for that (0.59.0)
     const hiddenText = () => (Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '') || msg.surface || word;
     let kana = null;
     if ((s.aiMode || 'companion') !== 'off') {
