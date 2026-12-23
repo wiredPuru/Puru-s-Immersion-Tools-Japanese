@@ -2,6 +2,19 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.58.0: pause on the lines your Mine filters pick
+
+Your ask: with the Mine tab on recommended sentences and N5, N4, N3 words, pause on those lines and show them if they're hidden, so you can read them before moving on.
+
+- **Shift+M**, or "Pause the video on these lines" under the Mine filters, turns it on. It's also in the right-click menu (Pause on Mine filters) and Settings › Player. It stays on until you turn it off.
+- The line plays, then the video stops at its end. Press play to go on. Lines that don't match play straight through.
+- If the Japanese is hidden or blurred, it shows while the video is stopped and hides again when you press play. The English stays the way you have it.
+- It uses the Mine filters as they are, and changing them counts right away. Every line with a matching word stops, not only the best one the list shows for that word.
+- A small blue dot shows while it's on (Settings can hide the dots). It needs your known words, like the Mine tab.
+- Also fixed for S (stop at every line end): jumping forward in the middle of a line no longer pulls you back to that line's end.
+
+Test: minepause.js.
+
 ## 0.56.0: the word's meaning at a glance, and simple example sentences on cards
 
 Your asks: one or two extra simple sentences on new cards, made of words you already know, so you see how else a word is used; and the 並べる card, whose top line said "to sit side by side (at desks)" although 並べる means "to line up".

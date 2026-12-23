@@ -55,6 +55,7 @@
     <div id="primeBadge" hidden></div>
     <div id="stopDot" hidden title="Stops at the end of every line (S)"></div>
     <div id="skipDot" hidden title="Skips parts with no talking (Z)"></div>
+    <div id="mineDot" hidden title="Pauses on lines that match the Mine filters (Shift+M)"></div>
     <div id="modeBadge" hidden title="Listening mode (N to change)"></div>
     <div id="vctl">
       <input type="range" id="vSeek" min="0" max="1000" value="0" step="1" title="Drag to move through the video">
@@ -409,7 +410,8 @@
       <label class="chk"><input type="checkbox" name="pauseOnHover"> Pause while hovering a subtitle</label>
       <label>Pop-up dictionary opens after you stay on a word for (s; 0 = right away) <input name="popupDelay" type="number" min="0" max="5" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
-      <label class="chk"><input type="checkbox" name="stopDot"> Show a small dot while S (stop at the end of every line) or Z (skip silence) is on</label>
+      <label class="chk"><input type="checkbox" name="stopDot"> Show a small dot while S (stop at the end of every line), Z (skip silence) or Shift+M (pause on Mine filters) is on</label>
+      <label class="chk"><input type="checkbox" name="minePause"> Pause on Mine filters (Shift+M): stop at the end of each line that matches the filters in the Mine tab, and show it if subtitles are hidden</label>
       <label class="chk"><input type="checkbox" name="skipSilence"> Skip silence (Z): jump over parts with no talking</label>
       <label>Skip silence: parts with no talking longer than (s) <input name="skipSilenceSec" type="number" min="1" max="10" step="0.5"></label>
       <div class="row"><label>Line start padding (ms): start this much earlier when a line plays <input name="startPad" type="number" min="0" max="1500" step="50"></label>
