@@ -550,7 +550,9 @@ No readings, romaji or furigana.${styleNote()}`;
     return res;
   }
 
-  function cardPrompt(word, sentence, jaDef) {
+  // hidden = the exact text the blank covers (並べたくて for 並べる): the hint is written for that form (0.59.0, his ask)
+  function cardPrompt(word, sentence, jaDef, hidden) {
+    const hid = String(hidden || '').trim() || word;
     return `A Japanese learner is making a flashcard for the word 「${word}」 as used in this sentence:
 ${sentence}
 ${jaDef ? `\nMonolingual (Japanese) dictionary definition:\n${jaDef.slice(0, 1500)}\n` : ''}
@@ -561,7 +563,7 @@ Return a JSON object:
   "meaning_here": "what the word means in this sentence, in a few English words",
   "set_phrase": "if the meaning here comes from a set phrase or idiom that 「${word}」 is part of in this sentence (机を並べる = sit side by side at desks; 気が付く), that phrase in its dictionary form, else an empty string",
   "set_phrase_meaning": "the set phrase's meaning in a few English words, plus what it implies when that differs (sit side by side at desks → study or work together), else an empty string",
-  "hint": "shown in the blank where 「${word}」 is hidden in the sentence: 1 to 5 English words for 「${word}」 itself, in the sense and form it has here. Never repeat what the words around it already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese, no brackets",
+  "hint": "shown in the blank that replaces 「${hid}」 in the sentence. The learner reads the sentence aloud and must work out 「${hid}」 WITH its endings from this hint, so put the meaning of EVERY ending into the English, not only the verb: 並べたくて = wanting to line up (and so…); 食べられなかった = couldn't eat; 待ってください = please wait; 行きました = went (polite); 来てしまった = ended up coming; 見ている = is watching; 走れば = if (someone) runs. Never give the plain 'to …' meaning when the hidden text is conjugated; a plain dictionary form or a noun gets its plain meaning. 1 to 8 English words for 「${hid}」 itself, in the sense it has here. When English can't show an ending, add it in round brackets at the end, 1 to 3 plain words: (polite), (and then…), (and so…), (casual), (command). Never name the Japanese form (no 'te-form'). Leave out what the words around the blank already say (in お互い ありがたい, the hint is 'welcome; appreciated', not 'good for both'). A complete phrase, no Japanese",
   "sentence_en": "natural English translation of the sentence",
   "note": "one sentence on how the word is used here (stem + helper verbs, which particle marks what)",
   "word_check": {
@@ -570,7 +572,7 @@ Return a JSON object:
     "reading": "the dictionary form in hiragana"
   }
 }
-If the dictionary form differs from 「${word}」, write definition_en, meaning_here, hint and note for the real word.${styleNote()}`;
+If the dictionary form differs from 「${word}」, write definition_en, meaning_here and note for the real word, and the hint for word_check's surface, with its endings.${styleNote()}`;
   }
   // 0.50.0 (his ask: cards taught 放つ for 放っておけ, 立てる for そこに立て): the card's word as Claude reads it in the
   // sentence, or null when it agrees with the splitter's pick. {word, reading, surface}
@@ -652,11 +654,13 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
   // The English shown in a cloze blank. The first source that works, as whole phrases: alternatives ("a / b; c") that
   // don't fit in 5 words are dropped, but a phrase is never cut in the middle. Skips sources with Japanese in them
   // (they would give the answer away).
-  function shortHint(...sources) {
-    const MAX = 5, count = t => t.split(/\s+/).filter(Boolean).length;
+  const JA_RE = /[\u3040-\u30ff\u3400-\u9fff々〆ヶ]/;
+  const shortHint = (...sources) => shortHintMax(5, ...sources);
+  function shortHintMax(MAX, ...sources) {
+    const count = t => t.split(/\s+/).filter(Boolean).length;
     for (const src of sources) {
       const raw = String(src || '').replace(/\s+/g, ' ').trim();
-      if (!raw || /[\u3040-\u30ff\u3400-\u9fff々〆ヶ]/.test(raw)) continue;
+      if (!raw || JA_RE.test(raw)) continue;
       const bare = raw.replace(/\s*[(（\[][^()（）\[\]]*[)）\]]/g, '').trim();
       const text = /[a-z0-9]/i.test(bare) ? bare : raw.replace(/[()（）\[\]]/g, '');
       const tidy = list => list.map(x => x.trim().replace(/^[,;\s]+|[,;.\s]+$/g, '')).filter(Boolean);
@@ -670,9 +674,23 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return '';
   }
 
+  // 0.59.0 (his ask: "guess the right word with the conjugation"): Claude's hint for the hidden form, kept with the
+  // short bracket that carries an ending English can't show: "wanting to line up (and so…)", "went (polite)"
+  function formHint(src) {
+    const raw = String(src || '').replace(/\s+/g, ' ').trim(), m = raw.match(/^(.*\S)\s*[(（]([^()（）]+)[)）][.\s]*$/);
+    const main = shortHintMax(8, m ? m[1] : raw), tag = m ? m[2].trim() : '';
+    return main && tag && tag.split(' ').length <= 4 && !JA_RE.test(tag) ? `${main} (${tag})` : main;
+  }
+  // the breakdown's meaning of exactly the hidden text (並べたくて = wanting to line up side by side), or ''
+  function chunkHint(bd, hidden) {
+    const clean = t => String(t || '').replace(/[\s、。！？!?,.…「」『』]/g, ''), h = clean(hidden);
+    const c = h && ((bd && bd.chunks) || []).find(c => clean(c.chunk) === h);
+    return c ? c.meaning || '' : '';
+  }
+
   function translateDefPrompt(word, jaDef) {
     return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
   }
 
-  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples, meanings };
+  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, formHint, chunkHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples, meanings };
 })();

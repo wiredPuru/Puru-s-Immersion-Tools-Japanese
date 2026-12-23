@@ -23,10 +23,22 @@ const load = (names, extra = {}) => {
   eq('only brackets: their text is used', h('(polite) '), 'polite');
   eq('nothing to use', h('', null, undefined), '');
   const p = AI.cardPrompt('ありがたい', 'お互い ありがたいってやつだ', '');
-  check('Claude is asked for the hint and the fuller meaning', /"hint":/.test(p) && /"meaning_here":/.test(p) && /1 to 5 English words for 「ありがたい」/.test(p));
+  check('Claude is asked for the hint and the fuller meaning', /"hint":/.test(p) && /"meaning_here":/.test(p) && /English words for 「ありがたい」/.test(p));
+  // 0.59.0 (his ask: 並べたくて showed [to sit side by side]): the hint is for the hidden form, endings and all
+  const p2 = AI.cardPrompt('並べる', 'また君と 机を並べたくて来てしまった', '', '並べたくて');
+  check('the prompt asks for the hidden form, not the dictionary form', /blank that replaces 「並べたくて」/.test(p2) && /English words for 「並べたくて」/.test(p2) && /general, on its own/.test(p2));
+  const fh = AI.formHint;
+  eq('an ending in brackets is kept', fh('wanting to line up (and so…)'), 'wanting to line up (and so…)');
+  eq('polite is kept', fh('went (polite)'), 'went (polite)');
+  eq('longer conjugated hints fit', fh('had to make them wait for me'), 'had to make them wait for me');
+  eq('a hint that gives the answer away is refused', fh('並べたい (want)'), '');
+  eq('Japanese in the bracket goes, the hint stays', fh('wanting to line up (たい)'), 'wanting to line up');
+  const bd = { chunks: [{ chunk: '机を', meaning: 'desks' }, { chunk: '並べたくて…', meaning: 'wanting to line up side by side' }, { chunk: '君と', meaning: 'with you' }] };
+  eq('no hint from Claude: the breakdown chunk that is exactly the hidden text', AI.chunkHint(bd, '並べたくて'), 'wanting to line up side by side');
+  eq('a chunk with more than the hidden text is not used', AI.chunkHint(bd, '君'), '');
   // both card makers use it, and no 6-word cut is left
   const src = f => fs.readFileSync(path.join(__dirname, '../extension/', f), 'utf8');
-  for (const f of ['player.js', 'js/external.js']) check(f + ' uses shortHint and has no word cut on hints', /AI\.shortHint\([^\n]*ai && ai\.hint/.test(src(f)) && !/slice\(0, 6\)\.join\(' '\)/.test(src(f)));
+  for (const f of ['player.js', 'js/external.js']) check(f + ' uses shortHint and has no word cut on hints', /AI\.formHint\(ai && ai\.hint\)/.test(src(f)) && !/slice\(0, 6\)\.join\(' '\)/.test(src(f)));
   // a real card from Kotoba Web's path (external.js addCard): hint on the front, the uncut meaning on the back
   const card = async (reply, aiMode = 'apikey') => {
     let note = null;
@@ -48,6 +60,8 @@ const load = (names, extra = {}) => {
   check('card: the blank shows the hint', /\{\{c1::.*ありがたい.*::welcome; appreciated\}\}/.test(c.note.Text || ''), c.note.Text || JSON.stringify(c.r));
   eq('card: the back keeps the whole meaning (0.56.0: on the HERE line, the general meaning on top)', c.note.MeaningHere, full);
   eq('card: Hint field', c.note.Hint, 'welcome; appreciated');
+  c = await card({ meaning_here: full, hint: 'is welcome (casual)', note: 'x' });
+  check('card: the bracket reaches the blank', /::is welcome \(casual\)\}\}/.test(c.note.Text || ''), c.note.Text);
   c = await card({ meaning_here: full, note: 'x' });
   eq('no hint in the answer → the meaning, not cut', c.note.Hint, 'a good thing for both');
   c = await card(null, 'off');
