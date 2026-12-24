@@ -39,8 +39,8 @@ fs.writeFileSync(TMP + 'skip.srt', LINES.map(([a, b, t], i) => `${i + 1}\n${ts(a
 
   // Z → on (saved, dot)
   await page.mouse.move(600, 300); await page.keyboard.press('z'); await page.waitForTimeout(300);
-  const on = await v(() => ({ on: window.__km.settings.skipSilence, dot: !document.getElementById('skipDot').hidden }));
-  check('Z → skip silence on, a small dot shows', on.on === true && on.dot, JSON.stringify(on));
+  const on = await v(() => ({ on: window.__km.settings.skipSilence, dot: !!document.getElementById('skipDot') }));
+  check('Z → skip silence on, no dot (0.60.2: the paused box says it)', on.on === true && !on.dot, JSON.stringify(on));
   check('saved', (await v(() => chrome.storage.local.get('settings'))).settings.skipSilence === true);
 
   await at(6.0); t = await until(x => x >= 13.4, 4000);
@@ -93,7 +93,7 @@ fs.writeFileSync(TMP + 'skip.srt', LINES.map(([a, b, t], i) => `${i + 1}\n${ts(a
   await page.screenshot({ path: out + 'shot_skip_menu.png' });
   await v(() => { const b = document.querySelector('#subMenu [data-set="skipSilence"][data-val="false"]'); b.click(); });
   await page.waitForTimeout(200);
-  check('menu Off → off, dot gone', await v(() => !window.__km.settings.skipSilence && document.getElementById('skipDot').hidden));
+  check('menu Off → off, box gone', await v(() => !window.__km.settings.skipSilence && document.getElementById('skipInfo').hidden));
   await v(() => { document.getElementById('subMenu').hidden = true; });
   check('Settings → Player has the switch and the seconds', await v(() => ['skipSilence', 'skipSilenceSec'].every(n => document.querySelector(`[name=${n}]`))));
   check('hotkey list has it (Z)', await v(() => DEFAULTS.hotkeys.skipSilence === 'z' && HOTKEY_GROUPS.some(g => g[1].includes('skipSilence'))));

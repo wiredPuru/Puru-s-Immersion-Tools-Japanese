@@ -86,6 +86,7 @@ if (!fs.existsSync(VID)) execSync(`ffmpeg -loglevel error -y -f lavfi -i color=c
     await v(() => document.getElementById('libCont').textContent));
 
   // Cancel stops it; Settings "Ask" asks instead
+  await page.bringToFront(); // a background tab hardly draws, and the click waits for a still banner
   await page.selectOption('#epPick', '0'); await page.waitForFunction(() => window.__km.videoName === 'Show - 01.webm' && window.__km.posReady, null, { timeout: 10000 });
   await v(() => document.querySelectorAll('#toasts .toast').forEach(t => t.remove()));
   await v(() => { const vd = document.getElementById('video'); vd.currentTime = 89.4; vd.play(); });

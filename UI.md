@@ -19,6 +19,7 @@ Each rule says where it came from, so nobody "fixes" it back.
 - Subtitles sit above the video controls; you drag them aside (no "hide controls" button).
 - Hotkeys are Shift+letter by default, and every action takes two key combinations (Kotoba Web `lib/hotkeys.js`, edited in the popup). New hotkeys go in that list, never hard-coded. _Why: Anthony, 2026-12-16._
 - A pop-up (dictionary card) never covers an open breakdown or the panel it came from: it goes beside it. Breakdown panels can be dragged and stay put until closed; a click outside closes them. _Why: Anthony, 2026-12-16._
+- Short banners (toasts: card made, errors) show at the top middle of the video in Kotoba Mine, never in a corner. _Why: Anthony, 2026-12-23, the bottom right was easy to miss._
 - Keep the top bar slim: new things go into an existing menu before they get a new button.
   _Why: his asks in Kotoba Mine 0.15.1, 0.16.4, 0.17.1, 0.20.1._
 
@@ -40,7 +41,7 @@ Each rule says where it came from, so nobody "fixes" it back.
   _Why: Anthony, 2026-12-14 (status panel "Companion tab connected" under the buttons)._
 - The picked row (blue) is shared by every side tab: picking a line or word in one tab picks it in the others (`S.pick`, `applyPick`).
 - Buttons that sit in a column of rows (e.g. Download / Choose .zip) share one fixed width; icon buttons in a row are the same square size and centered.
-- A mode that changes playback (like S, stop at every line end) shows a small, subtle status dot while it's on, never a text badge, and Settings can hide it. _Why: Anthony, 2026-12-09._ Exception: skip silence (Z) says what it's doing in a box while the video is paused and for 2 s after a jump. _Why: Anthony, 2026-12-23._
+- A mode that changes playback (like S, stop at every line end) shows a small, subtle status dot while it's on, never a text badge, and Settings can hide it. _Why: Anthony, 2026-12-09._ Exception: skip silence (Z) has no dot; it says what it's doing in a box while the video is paused and for 2 s after a jump. _Why: Anthony, 2026-12-23._
 - Dialogs keep one size and place while you switch tabs inside them (no growing, shrinking or jumping). A dragged dialog's title bar must always stay fully inside the window, so it can always be grabbed again (double-click the title resets it). Settings stays fully inside the window and its title stays showing while it scrolls, so it is never out of view. _Why: Anthony, 2026-12-19, Settings got stuck at the bottom._
 - Nothing may spill out of its box or get cut off at any panel/window width: rows wrap to a second line, the side-panel tab row scrolls sideways (open tab kept in view), long labels shorten (e.g. Sync → ⟳ when narrow). Kotoba Mine checks this in `test/sideoverflow.js`; extend it when adding a panel. _Why: Anthony, 2026-12-13._
 - It must look right at 1280×720, 1920×1080 (also 4K zoomed to 1080p size) and 3840×2160, and stay usable at 1024×600. Words that don't fit their button/tab/heading shrink (minimum 9 px), then wrap; never spill. A lone control in a two-column row spans the row. Kotoba Mine checks every panel, Settings tab, menu and dialog in `test/uiaudit.js`; add new dialogs to it. _Why: Anthony, 2026-12-13._
