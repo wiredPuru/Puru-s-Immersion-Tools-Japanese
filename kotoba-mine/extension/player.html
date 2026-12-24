@@ -54,7 +54,6 @@
     <div id="wavePanel" hidden><canvas id="waveCanvas" width="1040" height="340"></canvas><div class="wv-bar"><button type="button" class="wv-b" data-wv="nat" title="Hear the line again and again">▶ Native</button><button type="button" class="wv-b" data-wv="you" title="Hear yourself again and again">▶ You</button><button type="button" class="wv-b" data-wv="both" title="Native, then you, again and again">⇄ Both</button><button type="button" class="wv-b" data-wv="again" title="Record another try">↻ Again</button><span id="waveLen"></span><button type="button" class="pp-x" data-wv="x" title="Hide the waveforms (Settings → Player turns them off)">✕</button></div></div>
     <div id="primeBadge" hidden></div>
     <div id="stopDot" hidden title="Stops at the end of every line (S)"></div>
-    <div id="mineDot" hidden title="Pauses on lines that match the Mine filters (Shift+M)"></div>
     <div id="modeBadge" hidden title="Listening mode (N to change)"></div>
     <div id="skipInfo" hidden></div>
     <div id="toasts"></div>
@@ -410,7 +409,7 @@
       <label class="chk"><input type="checkbox" name="pauseOnHover"> Pause while hovering a subtitle</label>
       <label>Pop-up dictionary opens after you stay on a word for (s; 0 = right away) <input name="popupDelay" type="number" min="0" max="5" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="autoPause"> Pause at the end of every line (P)</label>
-      <label class="chk"><input type="checkbox" name="stopDot"> Show a small dot while S (stop at the end of every line) or Shift+M (pause on Mine filters) is on, and a box that says what Z (skip silence) is doing</label>
+      <label class="chk"><input type="checkbox" name="stopDot"> Show a small dot while S (stop at the end of every line) is on, and a box that says what Z (skip silence) is doing</label>
       <label class="chk"><input type="checkbox" name="minePause"> Pause on Mine filters (Shift+M): stop at the end of each line that matches the filters in the Mine tab, and show it if subtitles are hidden</label>
       <label class="chk"><input type="checkbox" name="skipSilence"> Skip silence (Z): jump over parts with no talking</label>
       <label>Skip silence: parts with no talking longer than (s) <input name="skipSilenceSec" type="number" min="1" max="10" step="0.5"></label>
@@ -427,7 +426,7 @@
       <label>Clicking a line in the transcript
         <select name="transcriptClick"><option value="once">Plays that line, then stops</option><option value="continue">Jumps there and keeps playing</option></select></label>
       <label>Listening mode (N)
-        <select name="listenMode"><option value="normal">Normal</option><option value="prime">Prime listening: the English shows first, then the line plays</option><option value="primePlus">Prime listening + i+1: same, but i+1 lines stop on the Japanese until you press play</option></select></label>
+        <select name="listenMode"><option value="normal">Normal</option><option value="prime">Prime listening: the English shows first, then the line plays</option><option value="primePlus">Prime listening + i+1: same, but i+1 lines stop on the Japanese (shown even if you hide it) until you press play</option></select></label>
       <label>Prime: time the pause by <select name="primeBy"><option value="en">The English words (my English reading speed)</option><option value="ja">The new Japanese words (my Japanese speed)</option></select></label>
       <div class="row">
         <label>English reading speed (words a minute) <input name="primeEnWpm" type="number" min="40" max="600" step="10"></label>

@@ -2,6 +2,15 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.60.3: Prime + i+1 shows the hidden line when it stops
+
+Your asks:
+
+- With the Japanese hidden or blurred, Prime + i+1 stopped on an i+1 line and opened the dictionary pop-up, but the line itself stayed hidden. Now the line shows while it's stopped and hides again when you press play or jump. If you have the subtitles on, nothing changes.
+- The blue dot at the top left (pause on Mine filters, Shift+M) is gone. The tick in the Mine tab shows if it's on. Only S (stop at every line end) still has a dot.
+
+Test: minepause.js.
+
 ## 0.60.2: no Z dot, and the banners moved to where you look
 
 Your asks: the green dot for skip silence isn't needed now that the box says it while paused, and the little banners at the bottom right (card made and so on) were easy to miss.

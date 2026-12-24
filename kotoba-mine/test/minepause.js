@@ -28,7 +28,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.waitForTimeout(500); await closeDlgs();
   await page.click('.tab[data-tab=mine]'); await page.waitForSelector('#mfPause');
 
-  const info = () => v(() => ({ t: +video.currentTime.toFixed(2), paused: video.paused, vis: getComputedStyle(document.getElementById('subLine')).visibility, filter: getComputedStyle(document.getElementById('subLine')).filter, text: document.getElementById('subLine').textContent, hold: S.mineHeld }));
+  const info = () => v(() => ({ t: +video.currentTime.toFixed(2), paused: video.paused, vis: getComputedStyle(document.getElementById('subLine')).visibility, filter: getComputedStyle(document.getElementById('subLine')).filter, text: document.getElementById('subLine').textContent, hold: S.heldLine }));
   // play from t; list the lines it stopped at, pressing play after each, until time e
   const stops = async (t, e) => {
     const got = []; await v(t => { video.currentTime = t; return video.play(); }, t);
@@ -43,7 +43,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 
   check('off: no line stops', (await stops(0, 3)).length === 0);
   await page.mouse.move(400, 300); await page.keyboard.press('Shift+M'); await page.waitForTimeout(600);
-  check('Shift+M → on, saved, dot, tick in the Mine tab', await v(async () => S.settings.minePause && (await chrome.storage.local.get('settings')).settings.minePause && !document.getElementById('mineDot').hidden && document.getElementById('mfPause').checked));
+  check('Shift+M → on, saved, no dot, tick in the Mine tab', await v(async () => S.settings.minePause && (await chrome.storage.local.get('settings')).settings.minePause && !document.getElementById('mineDot') && document.getElementById('mfPause').checked));
 
   // one filter: verbs only
   const f1 = await filters({ pos: ['verb'] }); console.log('  verbs:', JSON.stringify(f1));
@@ -81,16 +81,29 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 
   // the other switches
   await page.click('#mfPause'); await page.waitForTimeout(400);
-  check('tick off in the Mine tab → off, dot gone', await v(() => !S.settings.minePause && document.getElementById('mineDot').hidden));
+  check('tick off in the Mine tab → off', await v(() => !S.settings.minePause));
   check('off again: nothing stops', (await stops(cue.start, cue.end + 0.3)).length === 0);
   await v(() => { S.stopMode = true; S.settings.skipSilence = true; openSubMenu(200, 60); document.querySelector('#subMenu [data-set=minePause][data-val=true]').click(); });
   await page.waitForTimeout(500);
   check('right-click menu turns it on', await v(() => S.settings.minePause && document.querySelector('#subMenu [data-set=minePause][data-val=true]').classList.contains('on')));
-  const dots = await v(() => ['stopDot', 'mineDot'].map(i => document.getElementById(i).offsetLeft));
-  check('two dots side by side', dots[0] < dots[1], dots.join(','));
   await v(() => { document.querySelector('#subMenu [data-set=minePause]').scrollIntoView({ block: 'center' }); });
   await page.screenshot({ path: out + 'shot_minepause_menu.png' });
   await v(() => { document.getElementById('subMenu').hidden = true; S.stopMode = false; });
+  // 0.60.3 prime + i+1: the line it stops on shows even when hidden, and your setting is back on play
+  await v(async () => { S.settings.minePause = false; S.settings.skipSilence = false; await saveSettings(); closePopup(false); });
+  const P = await v(() => [...S.mine.i1][0]), pc = await v(i => S.cues[i], P);
+  for (const [mode, hid] of [['hide', s => s.vis === 'hidden'], ['blur', s => /blur/.test(s.filter)], ['show', null]]) {
+    await v(m => { S.settings.subJa = m; S.settings.primeHideJa = m === 'hide'; setListenMode('primePlus'); }, mode);
+    await v(t => { video.currentTime = t; return video.play(); }, Math.max(0, pc.start - 0.3));
+    await page.waitForFunction(() => S.prime && S.prime.plus, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
+    const s = await info(), pop = await v(() => !document.getElementById('popup').hidden && getComputedStyle(document.getElementById('subLine')).opacity === '1');
+    check(`prime + i+1, Japanese ${mode}: stops with the line and the pop-up showing`, s.paused && s.vis === 'visible' && !/blur\([1-9]/.test(s.filter) && s.text.length > 2 && pop, JSON.stringify(s));
+    if (mode === 'hide') await page.screenshot({ path: out + 'shot_primeplus_hidden.png' });
+    await page.mouse.click(300, 200); await page.waitForTimeout(400);
+    const a = await info();
+    check(`…play: back to ${mode}`, !a.paused && (hid ? hid(a) : a.vis === 'visible' && a.filter === 'none') && await v(m => S.settings.subJa === m, mode), JSON.stringify(a));
+    await v(() => { video.pause(); setListenMode('normal'); });
+  }
   check('Settings has the switch', !!await page.$('#dlgSettings [name=minePause], [name=minePause]'));
   check('no page errors', !errors.length, errors.join('\n'));
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');

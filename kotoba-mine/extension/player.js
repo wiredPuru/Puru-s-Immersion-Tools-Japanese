@@ -75,7 +75,7 @@ function applySettings() {
   if ($('#skipNoiseTx')) $('#skipNoiseTx').checked = !!S.settings.skipNoise;
   S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
-  if ($('#mineDot')) mineStopRefresh();
+  if (S.settings.minePause || S.mineStop) mineStopRefresh();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
   document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
   document.documentElement.style.setProperty('--sub-bottom', S.settings.subBottom + '%');
@@ -1051,7 +1051,7 @@ function checkStopAt() {
   video.pause();
   video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.back ?? S.stopAt.t);
   if (S.stopAt.user) S.stopDone = S.stopAt.i;
-  if (!run && mineStops(S.stopAt.i)) mineHold(S.stopAt.i);
+  if (!run && mineStops(S.stopAt.i)) holdLine(S.stopAt.i);
   S.stopAt = null;
   if (run) runLineDone();
 }
@@ -1315,10 +1315,9 @@ video.addEventListener('seeking', () => {
 
 // ---------- pause on Mine filters (0.58.0, his ask): stop at the end of each line the Mine tab's filters keep ----------
 // S.mineStop = those lines (every line, not only each word's best one). While it's stopped on one, a hidden or blurred
-// Japanese line is shown (#subLayer.mine-hold); play or a jump hides it again.
+// Japanese line is shown (#subLayer.line-hold); play or a jump hides it again.
 const mineStops = i => !!(S.settings.minePause && S.mineStop && S.mineStop.has(i));
 async function mineStopRefresh() {
-  showMineDot();
   const m = S.mine, run = S.mineStopRun = (S.mineStopRun || 0) + 1;
   if (!S.settings.minePause || !m) { S.mineStop = null; return 0; }
   const F = { ...MF_DEFAULT, ...(S.settings.mineFilters || {}) }; // a copy: the open Mine tab edits the real one
@@ -1332,7 +1331,7 @@ async function mineStopRefresh() {
 async function setMinePause(on, announce) {
   S.settings.minePause = !!on;
   if (on) { endRun(); S.stopDone = null; }
-  else { if (S.stopAt && S.stopAt.user && !S.stopMode) S.stopAt = null; mineHold(-1); }
+  else { if (S.stopAt && S.stopAt.user && !S.stopMode) S.stopAt = null; holdLine(-1); }
   if ($('#mfPause')) $('#mfPause').checked = !!on;
   await saveSettings();
   if (!announce) return;
@@ -1341,12 +1340,12 @@ async function setMinePause(on, announce) {
   const n = await mineStopRefresh();
   toast('Pause on Mine filters: on' + (S.cues.length ? ` (${n} line${n === 1 ? '' : 's'})` : ''), 'info', 2200);
 }
-function showMineDot() { $('#mineDot').hidden = !S.settings.minePause || S.settings.stopDot === false; }
-function mineHold(i) { S.mineHeld = i; $('#subLayer').classList.toggle('mine-hold', i >= 0); }
-video.addEventListener('play', () => mineHold(-1));
+// stopped on a line you're meant to read: hidden or blurred Japanese shows until play or a jump, then your setting is back
+function holdLine(i) { S.heldLine = i; $('#subLayer').classList.toggle('line-hold', i >= 0); }
+video.addEventListener('play', () => holdLine(-1));
 video.addEventListener('seeking', () => {
-  const c = S.mineHeld >= 0 && S.cues[S.mineHeld], t = subTime();
-  if (S.mineHeld >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) mineHold(-1);
+  const c = S.heldLine >= 0 && S.cues[S.heldLine], t = subTime();
+  if (S.heldLine >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) holdLine(-1);
 });
 function holdAtLineEnd(i) {
   const c = S.cues[i];
@@ -4247,7 +4246,7 @@ function primeTick() {
   video.currentTime = c.start + S.offset + 0.02;
   document.body.classList.add(plus ? 'prime-ja' : 'prime-en');
   S.lastEn = -2; renderEnglish(true); renderSubtitle(true);
-  if (plus) primePopup(i);
+  if (plus) { holdLine(i); primePopup(i); }
   if (!plus) {
     S.primeTimer = setTimeout(() => { if (S.prime && S.prime.i === i) endPrime(true); }, ms);
   }
@@ -4298,7 +4297,7 @@ function primePopup(i) {
 }
 function endPrime(play) {
   clearTimeout(S.primeTimer);
-  S.prime = null;
+  S.prime = null; holdLine(-1);
   document.body.classList.remove('prime-en', 'prime-ja');
   S.lastEn = -2; renderEnglish(true);
   if (play) video.play().catch(() => {});
