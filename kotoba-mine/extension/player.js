@@ -75,7 +75,6 @@ function applySettings() {
   if ($('#skipNoiseTx')) $('#skipNoiseTx').checked = !!S.settings.skipNoise;
   S.lastEn = -2; queueMicrotask(() => { try { renderEnglish(true); } catch {} }); // mixed English follows its settings
   if ($("#stopDot")) showStopDot();
-  if ($('#skipDot')) showSkipDot();
   if ($('#mineDot')) mineStopRefresh();
   document.documentElement.style.setProperty('--sub-size', S.settings.subSize + 'px');
   document.documentElement.style.setProperty('--sub-en-size', S.settings.subEnSize + 'px');
@@ -254,7 +253,7 @@ async function pickSource(kind, v) {
 }
 
 // ---------- toasts ----------
-// Toasts: one stack in the corner, at most 3, no repeats, success fades fast
+// Toasts: one stack at the top middle of the video (0.60.2, his ask: the corner was easy to miss), at most 3, no repeats, success fades fast
 function toast(msg, kind = '', ms, actions) {
   if (ms === undefined) ms = kind === 'ok' ? 2200 : kind === 'err' ? 7000 : 3500;
   const box = $('#toasts');
@@ -4374,7 +4373,6 @@ function setSkipSilence(on, announce) {
   saveSettings();
   if (announce) toast(on ? `Skip silence: on (jumps over ${skipSec()} s+ with no talking)` : 'Skip silence: off', 'info', 2200);
 }
-function showSkipDot() { $('#skipDot').hidden = !S.settings.skipSilence || S.settings.stopDot === false; }
 video.addEventListener('seeking', () => {
   if (S.skipOwn) { S.skipOwn = false; return; }
   const g = S.cues.length ? gapAt(subTime()) : null;

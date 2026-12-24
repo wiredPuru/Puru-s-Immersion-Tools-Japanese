@@ -412,9 +412,14 @@ body.bd-modal .bd-head b{font-size:15px}
 .sp-row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line)}.sp-row:last-child{border:0}
 .sp-row>div:not(.sp-acts){flex:1 1 150px;min-width:0}
 .sp-row .sd{margin:0;flex:none}.sp-acts{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto;justify-content:flex-end}
-/* quieter toasts: bottom-right stack */
-#toasts{left:auto;right:16px;bottom:16px;transform:none;align-items:flex-end}
-.toast{font-size:13px;padding:7px 30px 7px 12px;max-width:420px;position:relative;animation:tin .15s ease-out}
+/* toasts: top middle of the video, where you're looking (0.60.2) */
+#toasts{position:absolute;left:50%;top:14px;bottom:auto;transform:translateX(-50%);align-items:center;width:max-content;max-width:min(480px,calc(100% - 330px))}
+.toast{font-size:15px;line-height:1.4;padding:9px 34px 9px 14px;max-width:100%;box-sizing:border-box;position:relative;animation:tin .15s ease-out}
+.toast.ok{background:#1c3527;border-color:#3f9d66}.toast.err{background:#3a1f22}
+/* never on top of the skip silence box (top right) or the immersion bar (top middle) */
+#stage:has(#skipInfo:not([hidden])) #toasts{max-width:min(480px,calc(100% - 640px))}
+#stage:has(#immBar:not([hidden])) #toasts{top:56px}
+@media (max-width:1340px){#stage #toasts{max-width:min(480px,calc(100% - 24px))}#stage:has(#skipInfo:not([hidden])) #toasts{top:104px;max-width:min(480px,calc(100% - 24px))}}
 .toast .tx{position:absolute;top:4px;right:6px;background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;line-height:1}
 @keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* first-run checklist */
@@ -687,11 +692,8 @@ dialog h2.dlg-drag{cursor:move;user-select:none;margin-right:36px}
 #stopDot{position:absolute;top:14px;left:14px;z-index:30;width:8px;height:8px;border-radius:50%;background:#ffb547;box-shadow:0 0 6px rgba(255,181,71,.6);pointer-events:none;animation:stopBlink 2.4s ease-in-out infinite}
 @keyframes stopBlink{0%,100%{opacity:.15}50%{opacity:.7}}
 @media (prefers-reduced-motion:reduce){#stopDot{animation:none;opacity:.5}}
-#skipDot{position:absolute;top:14px;left:28px;z-index:30;width:8px;height:8px;border-radius:50%;background:#4fd1c5;box-shadow:0 0 6px rgba(79,209,197,.5);opacity:.8;pointer-events:none}
-#stopDot[hidden]+#skipDot{left:14px}
-#mineDot{position:absolute;top:14px;left:42px;z-index:30;width:8px;height:8px;border-radius:50%;background:#7aa7ff;box-shadow:0 0 6px rgba(122,167,255,.5);opacity:.8;pointer-events:none}
-#stopDot[hidden]~#mineDot,#skipDot[hidden]+#mineDot{left:28px}
-#stopDot[hidden]+#skipDot[hidden]+#mineDot{left:14px}
+#mineDot{position:absolute;top:14px;left:28px;z-index:30;width:8px;height:8px;border-radius:50%;background:#7aa7ff;box-shadow:0 0 6px rgba(122,167,255,.5);opacity:.8;pointer-events:none}
+#stopDot[hidden]+#mineDot{left:14px}
 
 /* 0.29.8 ×N badges: every line on hover */
 button.xn{border:0;cursor:pointer;font:inherit;font-size:10px}

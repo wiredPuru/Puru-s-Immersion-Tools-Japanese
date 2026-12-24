@@ -2,6 +2,15 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.60.2: no Z dot, and the banners moved to where you look
+
+Your asks: the green dot for skip silence isn't needed now that the box says it while paused, and the little banners at the bottom right (card made and so on) were easy to miss.
+
+- The green Z dot is gone. The box still shows while paused and for 2 seconds after a jump. S and Shift+M keep their dots.
+- Banners now show at the top middle of the video, in bigger text, with a green background when something worked and a red one when it failed. They keep clear of the skip silence box. The cards for long jobs stay at the bottom left.
+
+Tests: toasts.js, skipsilence.js, minepause.js.
+
 ## 0.60.1: the breakdown window no longer brings up the side panel
 
 Your report: pressing B also opened the hidden side panel, under the video. An old layout rule opened the panel for every breakdown, from when breakdowns lived inside it. Now only the "side panel" breakdown setting does that; with the breakdown as a window, a hidden panel stays hidden and the video keeps its size. Test: bdhidden.js.
