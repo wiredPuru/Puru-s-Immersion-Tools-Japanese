@@ -152,8 +152,9 @@ rt{font-size:.45em;font-weight:500;opacity:.92;user-select:none}
 .btn.ghost.on{border-color:var(--accent);color:var(--accent)}
 body.no-transcript #main{grid-template-columns:minmax(0,1fr)}
 body.no-transcript #side{display:none}
-body.no-transcript.bd-open #main{grid-template-columns:minmax(0,1fr) var(--side-w,380px)}
-body.no-transcript.bd-open #side{display:flex}
+/* a breakdown in the side panel opens the hidden panel; the breakdown window leaves it hidden */
+body.no-transcript.bd-open:not(.bd-modal) #main{grid-template-columns:minmax(0,1fr) var(--side-w,380px)}
+body.no-transcript.bd-open:not(.bd-modal) #side{display:flex}
 
 .bd-ctop>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .bd-cmean{margin-top:0}

@@ -2,6 +2,10 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.60.1: the breakdown window no longer brings up the side panel
+
+Your report: pressing B also opened the hidden side panel, under the video. An old layout rule opened the panel for every breakdown, from when breakdowns lived inside it. Now only the "side panel" breakdown setting does that; with the breakdown as a window, a hidden panel stays hidden and the video keeps its size. Test: bdhidden.js.
+
 ## 0.60.0: skip silence (Z) shows what it's doing
 
 Your ask: make it more obvious that Z is on while paused, and show what it's doing. Before, there was only a small dot and a short note in the corner.
