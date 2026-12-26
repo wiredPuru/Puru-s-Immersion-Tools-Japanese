@@ -2,6 +2,16 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.62.0: Japanese definitions on Anki cards only
+
+Your ask: keep lookups fast with JMdict, and put the fuller Japanese definition, translated to English, on the Anki cards.
+
+- Settings → Dictionaries → **Meanings from** has a third choice: "JMdict for lookups, Japanese dictionary (in English) on Anki cards". The other two work as before.
+- Pop-up and word lists: JMdict straight away, no waiting for Claude. The Japanese entry is folded under it.
+- Cards (Kotoba Web's too): the meaning and every sense come from the Japanese definition. It's translated in the question Claude already gets for each card, so cards take no extra step. JMdict fills in when the word has no Japanese entry or Claude can't answer.
+
+Test: jadict.js.
+
 ## 0.61.0: meanings from the Japanese dictionary, in English
 
 Your ask: use the monolingual Japanese dictionary instead of JMdict, with its meaning translated to English, as an option.

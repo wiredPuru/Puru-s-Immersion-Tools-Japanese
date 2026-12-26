@@ -1206,6 +1206,9 @@ async function showPopup(h) {
   if (fromJa) { // English of the 国語 entry on top, the entry under it, the English dictionary folded
     html += `<div id="ppJaEn"></div><div class="pp-sec" id="ppJa"><h4><span>国語辞典</span></h4></div>`;
     if (info.en.length) html += `<details class="pp-sec pp-more" id="ppEn"${aiOn ? '' : ' open'}><summary>English dictionary</summary></details>`;
+  } else if (S.settings.meaningSource === 'cards' && info.ja.length && info.en.length) { // English dictionary on top, the 国語 entry folded
+    html += `<div class="pp-sec" id="ppEn"><h4><span>ENGLISH</span></h4></div>
+      <details class="pp-sec pp-more" id="ppJa"><summary>国語辞典</summary><button class="btn small ghost" id="ppTranslate" type="button">English</button><div id="ppJaEn"></div></details>`;
   } else {
     if (info.ja.length) html += `<div class="pp-sec" id="ppJa"><h4><span>国語辞典</span><button class="btn small ghost" id="ppTranslate" type="button">English</button></h4></div><div id="ppJaEn"></div>`;
     if (info.en.length) html += `<div class="pp-sec" id="ppEn"><h4><span>ENGLISH${S.settings.meaningSource === 'ja' ? ' (no Japanese entry)' : ''}</span></h4></div>`;
@@ -1271,7 +1274,10 @@ const defEN = new Map(), defInflight = new Map();
 let defSaveTimer = 0;
 const jaFirst = info => S.settings.meaningSource === 'ja' && !!info.ja.length;
 const defKey = info => info.word + '\n' + jaDefText(info);
+// 0.62.0 (his ask): 'cards' = look words up in the English dictionary (fast), take the Japanese definition for cards only
+const jaCard = info => S.settings.meaningSource !== 'en' && !!info.ja.length;
 const defCached = info => jaFirst(info) ? defEN.get(defKey(info)) || null : null;
+const defSaved = info => jaCard(info) ? defEN.get(defKey(info)) || null : null;
 async function loadDefCache() { for (const [k, v] of (await chrome.storage.local.get('defEN')).defEN || []) defEN.set(k, v); }
 function defInEnglish(info, light) {
   const key = defKey(info);
@@ -1907,7 +1913,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       const wordForPrompt = chunk ? chunk.chunk : info.word;
       [bd, ai, kana] = await Promise.all([
         withTimeout(getBreakdown(ci), 60000),
-        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info), chunk ? chunk.chunk : headWord && headWord.surface, jaFirst(info)), { json: true }), 60000) : null,
+        s.aiOnCards && !target.line ? withTimeout(AI.ask(AI.cardPrompt(wordForPrompt, cue.text, jaDefText(info), chunk ? chunk.chunk : headWord && headWord.surface, jaCard(info)), { json: true }), 60000) : null,
         s.autoFixReadings !== false && S.tokenizer ? withTimeout(AI.kana(lineIdx.map(k => S.cues[k].text)), 60000) : null
       ]);
       // 0.50.0 (his ask): Claude says which word this really is (放っておけ → 放っておく, そこに立て → 立つ, おっと);
@@ -1919,7 +1925,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
         const pos = /[うくすつぬむるぐぶ]$/.test(wc.word) && headWord.pos === '動詞' ? '動詞' : headWord.pos;
         info = { ...info, word: wc.word, reading, rows, ja: rows.filter(r => r.kind === 'ja'), en: rows.filter(r => r.kind !== 'ja'), pitch: JP.pitchFor(wc.word, reading, pos) || null, fix: null, wasWord: info.word };
         if (ai) delete ai.definition_en; // it translated the wrong word's dictionary entry
-        if (ai && jaFirst(info)) { const d = await withTimeout(defInEnglish(info), 20000); if (d) { ai.definition_en = d.text; if (d.core) ai.meaning_core = d.core; } }
+        if (ai && jaCard(info)) { const d = await withTimeout(defInEnglish(info), 20000); if (d) { ai.definition_en = d.text; if (d.core) ai.meaning_core = d.core; } }
         wcSpan = spanOf(words, words.indexOf(headWord), wc.surface);
         if (wcSpan) targetSet = spanSet(words, wcSpan);
       }
@@ -2047,7 +2053,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       Hint: esc(hint || ''),
       // 0.56.0 (his ask, 並べる showed "to sit side by side (at desks)"): the word's general meaning on top, then HERE:
       // its meaning in this line, naming the set phrase that makes it (机を並べる (set phrase) = sit side by side at desks)
-      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || mn.core || (defCached(info) || {}).core || firstGloss(info.en) || (ai && ai.meaning_here) || (chunk && chunk.meaning) || '')),
+      WordMeaning: esc(target.line ? '' : ((target.chunk && target.chunk.meaning) || (info.fix && info.fix.meaning) || mn.core || (defSaved(info) || {}).core || firstGloss(info.en) || (ai && ai.meaning_here) || (chunk && chunk.meaning) || '')),
       MeaningHere: target.line || target.chunk ? '' : mn.phrase ? `<span class="km-here-ph">${furiText(mn.phrase)}</span> <span class="km-here-k">set phrase</span>= ${furiText(mn.phraseMeaning)}` : mn.here && mn.here.toLowerCase() !== String(mn.core || firstGloss(info.en)).toLowerCase() ? furiText(mn.here) : '',
       WordSound: wordSound,
       Frequency: freqTxt,
@@ -2058,7 +2064,7 @@ async function makeCard(target, withContext, pick, opt = {}) {
       PitchGraph: singleWord && info.pitch ? `<span class="pa-${pat}">${JP.pitchGraphHTML(info.pitch.reading, info.pitch.accent)}</span>` : esc(target.chunk ? target.chunk.chunk : info.word),
       MeaningJA: furiHTML(info.ja.slice(0, 2).map(r => DictDB.toHTML(r.g)).join('<hr>')),
       MeaningEN: (ai && ai.definition_en ? `<div>${furiText(ai.definition_en).replace(/\n/g, '<br>')}</div>` : '') +
-        (info.en.length && !(jaFirst(info) && ai && ai.definition_en) ? `<div class="km-jmdict">${info.en.slice(0, 2).map(r => DictDB.toHTML(r.g)).join('')}</div>` : ''),
+        (info.en.length && !(jaCard(info) && ai && ai.definition_en) ? `<div class="km-jmdict">${info.en.slice(0, 2).map(r => DictDB.toHTML(r.g)).join('')}</div>` : ''),
       SentenceEN: bd && bd.translation ? esc(bd.translation) : ai && ai.sentence_en ? esc(ai.sentence_en) : '',
       AIExplanation: target.chunk ? furiText(target.chunk.meaning + (target.chunk.explanation ? ' — ' + target.chunk.explanation : '')) : ai ? furiText([ai.meaning_here, ai.note].filter(Boolean).join(' — ')) : '',
       WordAudio: wordAudioHTML,
@@ -6611,7 +6617,7 @@ $('#video').addEventListener('dblclick', e => { e.preventDefault(); toggleFullsc
 // ---------- video controls: scrub bar, ±5 s, time, speed, volume ----------
 async function meanHint() { // Japanese dictionary picked but none installed (or switched off)
   const ds = await DictDB.listDicts().catch(() => []);
-  $('#meanHint').hidden = !($('#dlgSettings [name=meaningSource]').value === 'ja' && !ds.some(d => d.kind === 'ja' && d.enabled));
+  $('#meanHint').hidden = !($('#dlgSettings [name=meaningSource]').value !== 'en' && !ds.some(d => d.kind === 'ja' && d.enabled));
 }
 $('#dlgSettings [name=meaningSource]').addEventListener('change', meanHint);
 $('#dlgDicts').addEventListener('close', meanHint);
