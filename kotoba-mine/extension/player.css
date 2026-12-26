@@ -92,6 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .pp-entry .src{font:11px system-ui;color:var(--mute)}
 .pp-entry .hw{font-weight:600}
 .pp-en{margin-top:6px;padding:8px 10px;background:var(--panel2);border-radius:7px;font-size:14px;white-space:pre-wrap}
+.pp-more summary{cursor:pointer;font-size:11px;letter-spacing:.06em;color:var(--mute);font-weight:600}
 .pp-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .gloss ul,.gloss ol{margin:2px 0;padding-left:20px}
 .gloss li{margin:1px 0}

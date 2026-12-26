@@ -459,6 +459,9 @@
       <details id="noiseBox"><summary>Skipped in this show</summary><div id="noiseList" class="hint"></div></details>
     </fieldset>
     <fieldset><legend>Dictionaries</legend>
+      <label>Meanings from
+        <select name="meaningSource"><option value="en">English dictionary (JMdict)</option><option value="ja">Japanese dictionary, translated to English</option></select></label>
+      <p class="hint" id="meanHint" hidden>No Japanese dictionary is on yet. Open Manage dictionaries and download Japanese Wiktionary, or choose your own .zip.</p>
       <p class="hint">Pop-up dictionaries and frequency lists: install, remove, reorder, turn on or off.</p>
       <div class="row"><button class="btn small" type="button" id="setDicts">Manage dictionaries…</button></div>
     </fieldset>
@@ -474,7 +477,7 @@
 <dialog id="dlgDicts">
   <form method="dialog">
     <h2>Dictionaries</h2>
-    <p class="hint">Japanese (国語) dictionaries are shown first in the pop-up, then English ones. Any Yomitan-format .zip works.</p>
+    <p class="hint">Settings → Dictionaries picks which kind your meanings come from. Any Yomitan-format .zip works.</p>
     <div id="dictList"></div>
     <h3>Get free dictionaries</h3>
     <div class="dl-row">

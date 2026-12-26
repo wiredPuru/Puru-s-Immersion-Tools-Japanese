@@ -136,13 +136,15 @@ const KMExt = (() => {
     // what the blank covers, with its endings (並べたくて): the hint is written for that (0.59.0)
     const hiddenText = () => (Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '') || msg.surface || word;
     let kana = null;
+    const fromJa = () => s.meaningSource === 'ja' && ja.length > 0; // 0.61.0: meanings from the Japanese dictionary
+    const jaDefOf = () => ja.slice(0, fromJa() ? 2 : 1).map(r => DictDB.toDef(r.g)).join('\n\n');
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
       const tmo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
       const sentence = String(msg.plain || '');
-      const jaDef = ja.length ? DictDB.toText(ja[0].g) : '';
+      const jaDef = jaDefOf();
       [ai] = await Promise.all([
-        s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef, hiddenText()), { json: true }), 60000) : null,
+        s.aiOnCards !== false && !isLine && !isGram && word && sentence ? tmo(AI.ask(AI.cardPrompt(kind === 'chunk' ? word : lookFor, sentence, jaDef, hiddenText(), fromJa()), { json: true }), 60000) : null,
         bd0 && sentence ? tmo(AI.fillGrammar(bd0, sentence), 60000) : null,
         isGram && sentence ? tmo(AI.ask(gramCardPrompt(msg, sentence), { json: true, tier: AI.tiers()[1] }), 60000) : null,
         s.autoFixReadings !== false && kanaLines.length ? tmo(AI.kana(kanaLines.map(x => x.ws.map(w => w.surface).join(''))), 60000) : null,
@@ -160,6 +162,10 @@ const KMExt = (() => {
       msg = { ...msg, word: wcx.word, reading, pos: verb ? '動詞' : (/^[\u3040-\u309f]+$/.test(wcx.word) && !verb ? '' : msg.pos), wasWord: lookFor };
       word = lookFor = wcx.word;
       if (ai) delete ai.definition_en; // it translated the wrong word's dictionary entry
+      if (ai && fromJa()) {
+        const d = await Promise.race([AI.translateDef(wcx.word, jaDefOf()).catch(() => null), new Promise(r => setTimeout(() => r(null), 20000))]);
+        if (d) { ai.definition_en = d.text; if (d.core) ai.meaning_core = d.core; }
+      }
       const ws = Array.isArray(msg.words) ? msg.words : [], k0 = (msg.target || [])[0];
       if (wcx.surface && ws.length && k0 >= 0) {
         const text = ws.map(w => w.surface).join(''), hs = ws.slice(0, k0).map(w => w.surface).join('').length, he = hs + ws[k0].surface.length;
@@ -326,7 +332,7 @@ const KMExt = (() => {
       Word: esc(word), Reading: esc(reading),
       PitchPattern: p ? `${JP.PATTERN_LABEL[p.pattern]} [${p.accent}]` : '',
       PitchGraph: p ? `<span class="pa-${p.pattern}">${JP.pitchGraphHTML(p.reading, p.accent)}</span>` : esc(word),
-      MeaningJA: ja.map(r => furiText(jaText(r)).replace(/\n/g, '<br>')).join('<hr>'), MeaningEN: (ai && ai.definition_en ? `<div>${furiText(String(ai.definition_en)).replace(/\n/g, '<br>')}</div>` + (en.length ? '<hr>' : '') : '') + en.map(r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>')).join('<hr>'),
+      MeaningJA: ja.map(r => furiText(jaText(r)).replace(/\n/g, '<br>')).join('<hr>'), MeaningEN: (ai && ai.definition_en ? `<div>${furiText(String(ai.definition_en)).replace(/\n/g, '<br>')}</div>` + (en.length && !fromJa() ? '<hr>' : '') : '') + (fromJa() && ai && ai.definition_en ? [] : en).map(r => esc(DictDB.toText(r.g)).replace(/\n/g, '<br>')).join('<hr>'),
       SentenceEN: esc(msg.translation || (bd && bd.translation) || ''), AIExplanation: furiText(msg.meaning || (ai ? [ai.meaning_here, ai.note].filter(Boolean).join(' — ') : (() => { const c = bd && !isLine ? (bd.chunks || []).find(c => c.chunk && c.chunk.includes(msg.surface || word)) : null; return c ? c.meaning + (c.explanation ? ' — ' + c.explanation : '') : ''; })())),
       WordAudio: wordAudioHTML, PitchAudio: '', Breakdown: bdHTML, Picture: picture, Audio: audio,
       Source: esc(msg.source || 'Game'), Timestamp: esc(new Date().toLocaleString()),
