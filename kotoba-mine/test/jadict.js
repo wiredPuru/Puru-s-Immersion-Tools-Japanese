@@ -104,6 +104,23 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await v(() => { S.settings.aiMode = 'companion'; }); await pop('特徴'); await page.waitForFunction(() => /stands out/.test(document.getElementById('ppJaEn').textContent)); await page.waitForTimeout(1000);
   check('translations are saved', await v(async () => { defEN.clear(); await loadDefCache(); return defEN.size === 1; }));
 
+  // 0.62.0: JMdict for lookups, the Japanese definition on cards only
+  await v(async () => { S.settings.meaningSource = 'cards'; await saveSettings(); defEN.clear(); });
+  const n2 = await defs(); await pop('特徴'); await page.waitForTimeout(600);
+  check('cards only: pop-up shows JMdict on top, 国語 folded, Claude not asked', await v(() => { const en = document.getElementById('ppEn'), ja = document.getElementById('ppJa'); return en.tagName === 'DIV' && /characteristic/.test(en.innerText) && ja.tagName === 'DETAILS' && !ja.open && !!(en.compareDocumentPosition(ja) & 4); }) && await defs() === n2);
+  await page.screenshot({ path: out + 'shot_jadict_cards_popup.png' });
+  check('cards only: lists stay on JMdict', /^feature/.test(await v(async () => listMeaning(await lookupWord(wordsFor(0).find(x => x.surface === '特徴'))))));
+  await card(); f = fields();
+  check('cards only: card has the translated Japanese definition, no JMdict block', /A point that stands out/.test(f.MeaningEN) && !/km-jmdict/.test(f.MeaningEN) && /目立/.test(f.MeaningJA), f.MeaningEN);
+  await web(); f = fields();
+  check('cards only: Kotoba Web card too', /A point that stands out/.test(f.MeaningEN) && !/characteristic/.test(f.MeaningEN), f.MeaningEN);
+  await pop('特徴'); await page.click('#ppJa summary'); await page.click('#ppTranslate'); await page.waitForFunction(() => /stands out/.test(document.getElementById('ppJaEn').textContent));
+  await page.screenshot({ path: out + 'shot_jadict_cards_open.png' });
+  await v(() => closePopup(false)); await page.click('#btnSettings'); await page.click('#setTabs .set-tab >> text="Dictionaries"');
+  check('cards only: Settings shows it', await v(() => document.querySelector('[name=meaningSource]').value === 'cards'));
+  await page.screenshot({ path: out + 'shot_jadict_cards_settings.png' });
+  await v(() => document.getElementById('dlgSettings').close('cancel')); // its last returnValue was 'save'
+
   // back to the English dictionary: as before
   await v(async () => { S.settings.meaningSource = 'en'; await saveSettings(); });
   await pop('特徴');

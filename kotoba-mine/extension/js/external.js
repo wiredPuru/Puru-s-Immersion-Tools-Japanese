@@ -136,7 +136,7 @@ const KMExt = (() => {
     // what the blank covers, with its endings (並べたくて): the hint is written for that (0.59.0)
     const hiddenText = () => (Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '') || msg.surface || word;
     let kana = null;
-    const fromJa = () => s.meaningSource === 'ja' && ja.length > 0; // 0.61.0: meanings from the Japanese dictionary
+    const fromJa = () => (s.meaningSource === 'ja' || s.meaningSource === 'cards') && ja.length > 0; // 0.61.0: meanings from the Japanese dictionary
     const jaDefOf = () => ja.slice(0, fromJa() ? 2 : 1).map(r => DictDB.toDef(r.g)).join('\n\n');
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
