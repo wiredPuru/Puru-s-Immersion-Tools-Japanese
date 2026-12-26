@@ -551,7 +551,8 @@ No readings, romaji or furigana.${styleNote()}`;
   }
 
   // hidden = the exact text the blank covers (並べたくて for 並べる): the hint is written for that form (0.59.0, his ask)
-  function cardPrompt(word, sentence, jaDef, hidden) {
+  // fromJa (0.61.0, meanings from the Japanese dictionary): the general meaning also comes from the Japanese definition
+  function cardPrompt(word, sentence, jaDef, hidden, fromJa) {
     const hid = String(hidden || '').trim() || word;
     return `A Japanese learner is making a flashcard for the word 「${word}」 as used in this sentence:
 ${sentence}
@@ -559,7 +560,7 @@ ${jaDef ? `\nMonolingual (Japanese) dictionary definition:\n${jaDef.slice(0, 150
 Return a JSON object:
 {
   "definition_en": "${jaDef ? 'a faithful English translation of the Japanese definition above, keeping its sense numbering' : 'an English definition of the word'}",
-  "meaning_core": "what 「${word}」 means in general, on its own, NOT tied to this sentence: 2 to 6 English words, its main dictionary sense (並べる = to line up; to place side by side)",
+  "meaning_core": "what 「${word}」 means in general, on its own, NOT tied to this sentence: 2 to 6 English words, ${jaDef && fromJa ? 'the main sense of the Japanese definition above, in English' : 'its main dictionary sense'} (並べる = to line up; to place side by side)",
   "meaning_here": "what the word means in this sentence, in a few English words",
   "set_phrase": "if the meaning here comes from a set phrase or idiom that 「${word}」 is part of in this sentence (机を並べる = sit side by side at desks; 気が付く), that phrase in its dictionary form, else an empty string",
   "set_phrase_meaning": "the set phrase's meaning in a few English words, plus what it implies when that differs (sit side by side at desks → study or work together), else an empty string",
@@ -688,9 +689,28 @@ Answer with JSON only: {"kana": ["line 1 in kana", "line 2 in kana"]}`;
     return c ? c.meaning || '' : '';
   }
 
-  function translateDefPrompt(word, jaDef) {
-    return `Translate this Japanese monolingual dictionary entry for 「${word}」 into clear English. Keep the sense numbering, translate example sentences too, and keep it concise. Reply with only the translation.\n\n${jaDef.slice(0, 3000)}`;
+  // 0.61.0 (his ask: the Japanese dictionary as the source of meanings, shown in English): one entry → {core, text}.
+  // core = the main sense in a few words (top of the pop-up, word lists), text = every sense in English
+  function defPrompt(word, jaDef) {
+    return `Below is the Japanese monolingual dictionary entry for 「${word}」. Put it into clear English for a learner. Stay with what the entry says: keep the distinctions and nuance it makes, and do not swap in a stock Japanese-English gloss.
+Reply in exactly this format, nothing else:
+M: the main sense in 2 to 6 English words (no Japanese)
+1. first sense, translated in full but concise
+2. next sense (one line per sense, in the entry's order; leave out example sentences, etymology and inflection tables)
+If the entry only points to another spelling or word, say which one and give its meaning.
+
+${jaDef.slice(0, 3000)}`;
+  }
+  function parseDef(text) {
+    const src = String(text || '').replace(/\r/g, '').trim(), m = src.match(/^\s*M\s*[:：]\s*(.+)$/m);
+    const core = m && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(m[1]) ? m[1].trim().slice(0, 80) : '';
+    return { core, text: (m ? src.replace(m[0], '') : src).trim() || core };
+  }
+  async function translateDef(word, jaDef, light = false) { // light: one try, 10 s (hovering)
+    const d = parseDef(await ask(defPrompt(word, jaDef), { tier: tiers()[0], light }));
+    if (!d.text) throw new Error('No translation in the answer.');
+    return d;
   }
 
-  return { note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, formHint, chunkHint, kanaPrompt, kana, translateDefPrompt, examplesPrompt, parseExamples, pickExamples, meanings };
+  return { defPrompt, parseDef, translateDef, note, logText, helperHealth, helperStatus, __test: { quiet() { testShift = 11 * 60000; health.lastProbe = 0; } }, configure, ask, tiers, ensureCompanion, focusCompanion, reconnect, status, liveCheck, breakdownPrompt, parseBreakdown, quickPrompt, parseQuick, quick, deepPrompt, parseDeep, deep, fillGrammar, cardPrompt, wordCheck, shortHint, formHint, chunkHint, kanaPrompt, kana, examplesPrompt, parseExamples, pickExamples, meanings };
 })();

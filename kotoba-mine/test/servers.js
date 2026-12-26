@@ -109,6 +109,7 @@ const __sampleInner = async (input, opts) => {
   if (/short, common title/.test(p)) { const t = {}; (p.match(/^\\d+\\. .+$/gm) || []).forEach(l => { const k = l.split('.')[0]; t[k] = /imouto/i.test(l) ? 'OreImo' : 'Clips Show'; }); return { text: JSON.stringify({ titles: t }) }; }
   if (/tell who is speaking/.test(p)) { const ids = (p.match(/^\\d+\\. [^　\\n]+/gm) || []).filter(l => /\\. (京介|桐乃|母|店員)$/.test(l)).map(l => +l.split('.')[0]); return { text: JSON.stringify({ speakers: ids }) }; }
   if (/NOT vocabulary a learner/.test(p)) return { text: (p.match(/^\\S+(?= ←)/gm) || []).filter(w => /^(ケンタ|ガタン|ガタンッ|うわあ)$/.test(w)).map(w => w + ' | ' + (w === 'ケンタ' ? 'name' : w === 'うわあ' ? 'cry' : 'sound')).join('\\n') || 'NONE' };
+  if (/^Below is the Japanese monolingual dictionary entry/.test(p)) { localStorage.setItem('km-test-defs', +(localStorage.getItem('km-test-defs') || 0) + 1); localStorage.setItem('km-test-defprompt', p); return { text: /「特徴」/.test(p) ? 'M: a point that stands out\\n1. A point that stands out especially when compared with others.\\n2. A special mark.' : 'M: to put food in the mouth and swallow\\n1. To put food in the mouth, chew it and swallow it.' }; }
   if (/Reply with the single word OK/.test(p)) return { text: 'OK' };
   return { text: 'English translation of the definition.' };
 };

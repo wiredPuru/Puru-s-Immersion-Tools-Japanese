@@ -2,6 +2,18 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.61.0: meanings from the Japanese dictionary, in English
+
+Your ask: use the monolingual Japanese dictionary instead of JMdict, with its meaning translated to English, as an option.
+
+- Settings → Dictionaries → **Meanings from**: "English dictionary (JMdict)" (as before) or "Japanese dictionary, translated to English". It needs a Japanese dictionary: download Japanese Wiktionary under Manage dictionaries, or import your own Yomitan .zip. Settings says so when there is none.
+- Pop-up: Claude's English of the Japanese entry on top (main sense, then every sense), the Japanese entry under it, the English dictionary folded. Only a word you stay on is sent to Claude, and each entry is translated once and saved.
+- Cards (Kotoba Web's too): the top meaning and the English come from the Japanese definition; the JMdict text is left off.
+- Word lists (Mine, Level, Queue) show the translated meaning once you've looked the word up, JMdict until then. They never ask Claude themselves.
+- Keep JMdict installed: it fills in when the Japanese dictionary doesn't have the word, Claude can't answer, or AI is off. Mixed English subtitles still use it.
+
+Not changed: Kotoba Web's own pop-up. Not tested: real dictionary files and Claude's real answers (tests use small stand-ins). Test: jadict.js.
+
 ## 0.60.3: Prime + i+1 shows the hidden line when it stops
 
 Your asks:
