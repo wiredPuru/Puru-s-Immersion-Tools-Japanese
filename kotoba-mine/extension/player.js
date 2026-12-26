@@ -999,11 +999,23 @@ function renderTranscript() {
   applySceneToTranscript();
   applyLineFilter();
 }
-// Always highlight something: the line being said, or between lines the one just said
+// Always highlight something: the line being said, or between lines the one just said. When that line isn't in the list
+// (a filter, a search, a scene), the nearest line shown before it, else the first one after (0.62.1, his ask)
+function rowShown(el) {
+  const b = $('#transcript').classList;
+  return !(b.contains('filtered') && !el.classList.contains('keep')) && !(b.contains('scene-only') && el.classList.contains('out'));
+}
 function highlightTranscript(i) {
   const box = $('#transcript');
-  const gap = i < 0;
-  if (gap) i = S.cues.length ? Math.max(0, Subs.activeIndex(S.cues, subTime())) : -1;
+  const said = i;
+  if (i < 0) i = S.cues.length ? Math.max(0, Subs.activeIndex(S.cues, subTime())) : -1;
+  const at = i >= 0 && box.querySelector(`.cue[data-i="${i}"]`);
+  if (at && !rowShown(at)) {
+    let t = at; while (t && !(t.classList.contains('cue') && rowShown(t))) t = t.previousElementSibling;
+    if (!t) { t = at; while (t && !(t.classList.contains('cue') && rowShown(t))) t = t.nextElementSibling; }
+    i = t ? +t.dataset.i : -1;
+  }
+  const gap = said !== i; // gap = shown as "you are here", not being said right now
   const old = box.querySelector('.cue.active');
   if (old && +old.dataset.i === i) { old.classList.toggle('gap', gap); return; }
   old?.classList.remove('active', 'gap');

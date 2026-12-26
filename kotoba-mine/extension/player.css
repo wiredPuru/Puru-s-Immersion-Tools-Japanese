@@ -273,7 +273,6 @@ body.sub-drag{cursor:ns-resize;user-select:none}
 .choose-form{padding:18px 20px}
 .choose-form h2{margin:0 0 4px}
 #chooseList .ct-row{grid-template-columns:minmax(0,1fr) 220px}
-.cue.active.gap{background:#211f1a;border-left-color:#ffb54788}
 body.mark-status .w.st-due,.w.st-due{box-shadow:inset 0 -2px 0 #6cb6ff;border-radius:2px}
 .toast.warn{border-color:#e0b341}
 #queue,#library,#stats{flex:1;overflow:auto;min-height:0}
@@ -554,7 +553,6 @@ dialog > form{box-sizing:border-box;max-height:calc(88vh - 2px)}
 #syncBtn:not(.on){background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .cue.active{border-left:4px solid var(--accent)!important;background:rgba(255,181,71,.16)!important;box-shadow:inset 0 0 0 1px rgba(255,181,71,.35)}
 .cue.active time{color:var(--accent)}
-.cue.active.gap{background:rgba(255,181,71,.09)!important;border-left-color:rgba(255,181,71,.6)!important}
 .picked{background:rgba(90,169,255,.16)!important;box-shadow:inset 3px 0 0 #5aa9ff,inset 0 0 0 1px rgba(90,169,255,.45)!important;border-radius:4px}
 .cue.active.picked{box-shadow:inset 0 0 0 1px rgba(90,169,255,.6)!important}
 

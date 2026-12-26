@@ -33,6 +33,24 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   check('before the first line: line 1 highlighted', h.cur.join() === '0' && h.gap[0], JSON.stringify(h));
   await page.evaluate(() => { document.getElementById('video').currentTime = 6.6; }); await page.waitForTimeout(600); h = await HL();
   check('between lines: the line just said', h.cur.join() === '1' && h.gap[0], JSON.stringify(h));
+  // 0.62.1 (his ask): as strong between lines as during one, and never gone because a filter or search hides the line
+  const BG = () => page.evaluate(() => { const c = document.querySelector('#transcript .cue.active'), s = getComputedStyle(c); return [s.backgroundColor, s.borderLeftColor, !!c.offsetParent].join(); });
+  const quiet = await BG();
+  await page.evaluate(() => { document.getElementById('video').currentTime = 5; }); await page.waitForTimeout(600);
+  const said = await BG(); h = await HL();
+  check('between lines the highlight is as strong as during a line', quiet === said && !h.gap[0], quiet + ' / ' + said);
+  // headless frames can stall for a moment: wait for the wanted line, up to 3 s
+  const at = async (t, want) => { let r; await page.evaluate(t => { document.getElementById('video').currentTime = t; }, t);
+    for (let k = 0; k < 15; k++) { await page.waitForTimeout(200); await page.evaluate(() => new Promise(r => requestAnimationFrame(r))); r = (await HL()).cur.join() + (await BG()).slice(-5); if (r === want) break; } return r; };
+  await page.selectOption('#lineFilter', 'learning'); await page.waitForTimeout(400);
+  const far = await at(14, '1,true'), mid = await at(6.6, '1,true'), first = await at(1.5, '1,true');
+  check('filter hides the line playing: the nearest shown line is highlighted', far === '1,true' && mid === '1,true' && first === '1,true', [far, mid, first].join(' | '));
+  await page.selectOption('#lineFilter', 'all'); await page.fill('#txSearch', '宿題'); await page.waitForTimeout(500);
+  const sr = await at(20, '3,true');
+  check('search: same', sr === '3,true', sr);
+  await page.screenshot({ path: out + 'shot_txhere.png' });
+  await page.fill('#txSearch', ''); await page.waitForTimeout(400);
+  check('search cleared: back on the line playing', await at(20, '6,true') === '6,true');
   await page.evaluate(() => { document.getElementById('video').currentTime = 22.5; }); await page.waitForTimeout(600);
   await page.evaluate(() => { const b = document.getElementById('transcript'); b.style.maxHeight = '120px'; b.style.flex = 'none'; });
   await page.click('#syncBtn'); // off

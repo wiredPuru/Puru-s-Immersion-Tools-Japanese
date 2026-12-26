@@ -20,6 +20,10 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## The transcript shows where you are, 1.26.2
+
+Between lines, the last line said stays highlighted as strongly as while it was playing (it used to fade to almost nothing). Test: youtube.js.
+
 ## YouTube's captions don't stay on, 1.26.1
 
 To get a video's Japanese subtitles, Kotoba Web sometimes has to switch on YouTube's own captions (the player only downloads the file then). Before, they stayed on: hide Kotoba with Shift+H or the 字 switch and YouTube's Japanese captions showed, and YouTube kept captions on for every next video.

@@ -2,6 +2,15 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.62.1: the transcript always shows where you are
+
+Your ask: when they stop talking for a second, the transcript should still highlight the line you were last at.
+
+- With a filter (Known, i+1, Learning words, Words in Anki), a search or a scene, the highlight disappeared whenever the current line wasn't in the list. Now the nearest line shown before it is highlighted.
+- The highlight between lines was much fainter than during a line. It's now equally strong. Kotoba Web's transcript too (1.26.2).
+
+Test: txfilters.js.
+
 ## 0.62.0: Japanese definitions on Anki cards only
 
 Your ask: keep lookups fast with JMdict, and put the fuller Japanese definition, translated to English, on the Anki cards.

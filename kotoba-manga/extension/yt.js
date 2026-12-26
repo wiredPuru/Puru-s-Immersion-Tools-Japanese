@@ -298,7 +298,7 @@
     .tx .cen { color: #9cc7ff; font-size: 13px; line-height: 1.4; }
     .tx .lk { background: none; border: 0; color: #8fc3ff; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
     .tx .r { display: flex; gap: 8px; align-items: baseline; padding: 5px 12px 5px 10px; border-left: 3px solid transparent; cursor: pointer; }
-    .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; } .tx .r.cur.gap { background: rgba(76,157,255,.07); }
+    .tx .r:hover { background: rgba(255,255,255,.05); } .tx .r.cur { background: rgba(76,157,255,.13); border-left-color: #4c9dff; }
     .tx .t { flex: 0 0 auto; color: #8b8d99; font-size: 11.5px; font-variant-numeric: tabular-nums; min-width: 34px; }
     .tx .j { flex: 1 1 auto; min-width: 0; font: 600 16px/1.75 "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; overflow-wrap: anywhere; }
     .tx .j rt { font-size: .55em; font-weight: 500; }
