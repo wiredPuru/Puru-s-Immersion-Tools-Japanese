@@ -652,7 +652,7 @@ mp.setOption = (a, b, t) => { __loads.push(t); ccT = t; cc.setAttribute('aria-pr
   let hl = await HL();
   ok(hl.cur.length === 1 && hl.cur[0] === 0, 'before the first line: line 1 is highlighted', JSON.stringify(hl));
   await yt.evaluate(() => { document.querySelector('video').currentTime = 7.6; }); await sleep(400); hl = await HL();
-  ok(hl.cur.length === 1 && hl.cur[0] === 1 && hl.gap[0], 'between lines: the line just said stays highlighted (lighter)', JSON.stringify(hl));
+  ok(hl.cur.length === 1 && hl.cur[0] === 1 && hl.gap[0], 'between lines: the line just said stays highlighted', JSON.stringify(hl));
   await yt.evaluate(() => { document.querySelector('video').currentTime = 8.5; }); await sleep(400); hl = await HL();
   ok(hl.cur.length === 1 && hl.cur[0] === 2 && !hl.gap[0], 'a line playing: that line', JSON.stringify(hl));
   await txDo('.rows', "n.style.maxHeight = '60px';"); // small, so the list scrolls
