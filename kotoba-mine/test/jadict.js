@@ -30,6 +30,23 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   };
   fs.writeFileSync('/tmp/jadict.srt', '1\n00:00:01,000 --> 00:00:04,000\n特徴と発色は完璧\n\n2\n00:00:05,000 --> 00:00:08,000\n特徴がある\n');
 
+  // real rows from the Japanese Wiktionary (CC BY-SA)
+  const real = await v(async () => {
+    const z = new JSZip(), row = (e, r, t, g, q) => [e, r, t, '', 0, g, q, ''];
+    const ex = { tag: 'details', data: { content: 'details-entry-examples' }, content: [{ tag: 'summary', content: '1 例' }, { tag: 'div', content: '御託を並べる' }] };
+    z.file('index.json', JSON.stringify({ title: 'wty', format: 3, targetLanguage: 'ja' }));
+    z.file('term_bank_1.json', JSON.stringify([row('並べる', 'ならべる', '動', [{ type: 'structured-content', content: [
+      { tag: 'details', data: { content: 'details-entry-Etymology' }, content: '語源' },
+      { tag: 'ol', data: { content: 'glosses' }, content: [{ tag: 'li', content: [{ tag: 'div', content: ['二つのものを隣り合わせて置く。対比させる。'] }] }, { tag: 'li', content: [{ tag: 'div', content: ['あることを次々に言う。', ex] }] }] },
+      { tag: 'div', data: { content: 'backlink' }, content: 'Wiktionary | Kaikki' }] }], 1),
+      row('切ない', 'せつない', '形', ['心が締め付けられるような気持ち。'], 2), row('切ない', '', 'non-lemma', [['切る', ['imperfective negative']]], 3), row('並べた', '', 'non-lemma', [['並べる', ['past']]], 4)]));
+    await DictDB.importZip(await z.generateAsync({ type: 'blob' }), null);
+    const r = { def: DictDB.toDef((await DictDB.lookup(['並べる']))[0].g), n: (await DictDB.lookup(['切ない'])).length, next: (await DictDB.lookup(['並べた', '並べる'])).map(x => x.e).join() };
+    await DictDB.deleteDict('wty'); return r;
+  });
+  check('Claude gets only the numbered senses (no examples, etymology, links)', real.def === '1. 二つのものを隣り合わせて置く。対比させる。\n2. あることを次々に言う。', JSON.stringify(real.def));
+  check('"form of" rows are not shown as meanings, the next form is looked up', real.n === 1 && real.next === '並べる', JSON.stringify(real));
+
   // the setting: warns while no Japanese dictionary is installed, is saved
   await imp('en.zip');
   await page.click('#btnSettings'); await page.click('#setTabs .set-tab >> text="Dictionaries"');

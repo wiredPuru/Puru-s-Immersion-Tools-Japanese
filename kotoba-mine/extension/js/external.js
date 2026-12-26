@@ -137,7 +137,7 @@ const KMExt = (() => {
     const hiddenText = () => (Array.isArray(msg.words) ? (msg.target || []).map(k => (msg.words[k] || {}).surface || '').join('') : '') || msg.surface || word;
     let kana = null;
     const fromJa = () => s.meaningSource === 'ja' && ja.length > 0; // 0.61.0: meanings from the Japanese dictionary
-    const jaDefOf = () => ja.slice(0, fromJa() ? 2 : 1).map(r => DictDB.toText(r.g)).join('\n\n');
+    const jaDefOf = () => ja.slice(0, fromJa() ? 2 : 1).map(r => DictDB.toDef(r.g)).join('\n\n');
     if ((s.aiMode || 'companion') !== 'off') {
       AI.configure(await aiSettings());
       const tmo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);

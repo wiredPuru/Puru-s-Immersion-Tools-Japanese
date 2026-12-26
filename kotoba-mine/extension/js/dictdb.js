@@ -202,6 +202,10 @@ const DictDB = (() => {
     return out;
   }
 
+  // 0.61.0: Yomitan "form of" rows ([["切る", ["imperfective negative"]]] under 切ない; over half of the Japanese
+  // Wiktionary) point at another word and define nothing: the tokenizer already gives the dictionary form
+  const isFormRow = g => Array.isArray(g) && g.length > 0 && g.every(x => Array.isArray(x) && typeof x[0] === 'string' && Array.isArray(x[1]));
+
   async function lookup(words) {
     // words: array of candidate strings (dictionary form, surface, reading)
     const db = await open();
@@ -217,7 +221,7 @@ const DictDB = (() => {
         const rows = await reqP(st.index(idxName).getAll(IDBKeyRange.only(w), 60));
         for (const r of rows) {
           const key = r.d + '|' + r.e + '|' + r.r + '|' + r.q + '|' + JSON.stringify(r.g).slice(0, 80);
-          if (seen.has(key) || !order.has(r.d)) continue;
+          if (seen.has(key) || !order.has(r.d) || isFormRow(r.g)) continue;
           seen.add(key);
           results.push({ ...r, kind: order.get(r.d).kind, prio: order.get(r.d).priority,
             match: idxName === 'expression' ? 0 : 1, cand: words.indexOf(w) });
@@ -286,11 +290,24 @@ const DictDB = (() => {
     (Array.isArray(glossary) ? glossary : [glossary]).forEach(g => { walk(g); parts.push('\n'); });
     return parts.join('').replace(/\n{2,}/g, '\n').trim();
   }
+  // Only the senses, one numbered line each: no examples, etymology, related words or links (0.61.0, what Claude
+  // translates: long quotes would push the later senses past the prompt's limit)
+  const EXTRA = /^(details-|backlink|related-words|synonyms|antonyms|preamble|example|extra-info)/;
+  function toDef(glossary) {
+    const strip = (n, ol, k) => {
+      if (Array.isArray(n)) { let i = 0; return n.map(x => strip(x, ol, x && x.tag === 'li' ? ++i : 0)); }
+      if (!n || typeof n !== 'object') return n;
+      if (n.tag === 'details' || (n.data && EXTRA.test(n.data.content || ''))) return '';
+      const c = strip(n.content, n.tag === 'ol');
+      return { ...n, content: n.tag === 'li' && ol && k ? [k + '. ', c] : c };
+    };
+    return toText(strip(glossary)).split('\n').map(x => x.trim()).filter(Boolean).join('\n') || toText(glossary);
+  }
   // Simple safe HTML for Anki fields.
   function toHTML(glossary) {
     const d = renderGlossary(glossary, document);
     return d.innerHTML;
   }
 
-  return { open, listDicts, setDict, deleteDict, importZip, lookup, freqOf, freqDicts, freqTop, freqRanks, renderGlossary, toText, toHTML };
+  return { open, listDicts, setDict, deleteDict, importZip, lookup, freqOf, freqDicts, freqTop, freqRanks, renderGlossary, toText, toDef, toHTML };
 })();

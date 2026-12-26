@@ -12,7 +12,9 @@ Your ask: use the monolingual Japanese dictionary instead of JMdict, with its me
 - Word lists (Mine, Level, Queue) show the translated meaning once you've looked the word up, JMdict until then. They never ask Claude themselves.
 - Keep JMdict installed: it fills in when the Japanese dictionary doesn't have the word, Claude can't answer, or AI is off. Mixed English subtitles still use it.
 
-Not changed: Kotoba Web's own pop-up. Not tested: real dictionary files and Claude's real answers (tests use small stand-ins). Test: jadict.js.
+- Japanese Wiktionary has more "form of" rows (切ない = "imperfective negative of 切る") than real entries; those no longer show up as meanings. Claude only gets the senses, not the long example quotes.
+
+Not changed: Kotoba Web's own pop-up. Checked against the real Japanese Wiktionary file: 49 of 50 common words have an entry. Not tested: Claude's real answers. Test: jadict.js.
 
 ## 0.60.3: Prime + i+1 shows the hidden line when it stops
 

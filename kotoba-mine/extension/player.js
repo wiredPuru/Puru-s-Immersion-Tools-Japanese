@@ -1262,7 +1262,7 @@ function placePopup(el) {
     pop.style.maxHeight = Math.max(120, Math.min(560, below)) + 'px';
   }
 }
-function jaDefText(info, n = 2) { return info.ja.slice(0, n).map(r => DictDB.toText(r.g)).join('\n\n'); }
+function jaDefText(info, n = 2) { return info.ja.slice(0, n).map(r => DictDB.toDef(r.g)).join('\n\n'); }
 // ---------- meanings from the Japanese dictionary (0.61.0, his ask) ----------
 // Settings › Dictionaries › Meanings from = 'ja': the 国語 entry is the source, Claude puts it into English (kept in
 // storage `defEN`, so each entry is asked once), and the English dictionary is folded away. Without a 国語 entry, or
