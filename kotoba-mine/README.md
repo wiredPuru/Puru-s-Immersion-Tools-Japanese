@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.63.0: shadowing records when you say so
+
+Your ask: time to take in and read the line before the recording starts, with a button to start it and a button to stop it.
+
+- After a line plays, shadowing waits as long as you like and records nothing. **Space** starts the recording, **Space** again stops it, then you hear the line and yourself in turn as before. A third Space goes on to the next line.
+- The waveform panel has the same button: ● Record, then ■ Stop, then ↻ Again (records another try at once). A click on the badge or the video works too.
+- While it waits, ↓ replays the line and → skips it without recording.
+- Settings → Player → "Shadowing: record me": "When I press Space, until I press it again" (new default) or "Right away, when the line ends" (as it was).
+
+Tests: shadowwave.js, shadowloop.js.
+
 ## 0.62.1: the transcript always shows where you are
 
 Your ask: when they stop talking for a second, the transcript should still highlight the line you were last at.

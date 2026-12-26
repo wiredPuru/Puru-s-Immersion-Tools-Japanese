@@ -437,10 +437,11 @@
       <label>Prime: extra pause on top of the reading time (s) <input name="primeSec" type="number" min="0" max="6" step="0.1"></label>
       <label class="chk"><input type="checkbox" name="primeHideJa"> Prime: hide the Japanese while the line plays (pure listening)</label>
       <label class="chk"><input type="checkbox" name="shadowRecord"> Shadowing (H): record me and play me back</label>
+      <label>Shadowing: record me <select name="shadowStart"><option value="press">When I press Space, until I press it again</option><option value="now">Right away, when the line ends</option></select></label>
       <label class="chk"><input type="checkbox" name="shadowWave"> Shadowing: show the waveforms (the line vs me)</label>
       <label>Shadowing: after my try, play <select name="shadowWaveMode"><option value="both">The line, then me, again and again</option><option value="you">Only me, again and again</option><option value="nat">Only the line, again and again</option></select></label>
       <label>Shadowing: go to the next line <select name="shadowAdvance"><option value="manual">When I press Space (or click)</option><option value="auto">By itself after a pause</option></select></label>
-      <label>Shadowing pause, if it moves on by itself (× line length) <input type="number" name="shadowPause" min="0.5" max="4" step="0.1"></label>
+      <label>Shadowing: time to speak, if recording starts right away and it moves on by itself (× line length) <input type="number" name="shadowPause" min="0.5" max="4" step="0.1"></label>
     </fieldset>
     <fieldset><legend>Migaku / Anki</legend>
       <label>Offer a sync after this many new cards (0 = never) <input name="syncEvery" type="number" min="0" max="200" step="1"></label>
