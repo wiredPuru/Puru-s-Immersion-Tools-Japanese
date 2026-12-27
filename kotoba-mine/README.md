@@ -197,7 +197,7 @@ The companion artifact is updated too. Test: aireconnect.js.
 
 ## 0.52.0: a tidier Library and a Clips tab
 
-Anthony's ask: the Library was getting messy, and clips he made were hard to find.
+Your ask: the Library was getting messy, and clips you made were hard to find.
 
 - **Continue watching** folds: only the newest episode shows, with "· N more" beside the heading. Click the heading to see the rest (remembered, `settings.libFold.cont`). The same episode saved under two file names (two releases) shows once.
 - **Episode folder** is one fold (`settings.libFold.folder`). Saved shows are no longer a fold inside it: they're chips with short names ("Oreimo S1", "Seitokai Yakuindomo S1"; full name on hover), the open one highlighted, × removes one. A search box appears when there are more than 8.
@@ -716,7 +716,7 @@ They show as two closed toggles under the chunk, **Parts** and **Pattern: …** 
 Test: `node test/run-tests.js quickbd` (parser, panel, card; screens `shot_grammar_closed.png`, `shot_grammar_open.png`).
 
 ## 0.42.0 — Translation first, breakdown after (faster AI)
-Anthony said breakdowns took too long. Now each breakdown asks two things at once: a quick model for just the translation, and the full word-by-word breakdown. The translation shows in a second or two with "Adding the word by word…" under it, and the full breakdown replaces it when it comes. If the quick step fails nothing changes; the breakdown still comes.
+You said breakdowns took too long. Now each breakdown asks two things at once: a quick model for just the translation, and the full word-by-word breakdown. The translation shows in a second or two with "Adding the word by word…" under it, and the full breakdown replaces it when it comes. If the quick step fails nothing changes; the breakdown still comes.
 Settings › AI › **Speed** picks the models (same names as Kotoba Tutor): Fastest (quick model for both), Balanced (quick translation, default model for the breakdown; the default), Best (default model for the translation, strongest for the breakdown). With an API key, the quick step uses Claude Haiku 5.5.
 Kotoba Manga gets the same: `km-quick` (translation only), `km-ai-speed` (read / change Speed from its popup; one setting for both), `km-breakdown` uses Speed's breakdown model, and its page translations (`km-ai` with `step: 'translate'`) use the quick one.
 The companion page passes the model tier on (`req.tier`), so **republish the companion artifact** with this version. An older companion still works, just without the speed-up.

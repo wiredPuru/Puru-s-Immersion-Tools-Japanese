@@ -1,4 +1,4 @@
-// Cure Dolly ("Organic Japanese") is Anthony's reference for grammar (his ask, 2026-12-18): every grammar
+// Cure Dolly ("Organic Japanese") is the owner's reference for grammar (his ask, 2026-12-18): every grammar
 // explanation in his tools follows its way of explaining, and grammar points link the lesson that covers it.
 // The book itself is NOT in this (public) repo; the lesson index below is titles + YouTube videos only.
 // MASTER COPY. Copied unchanged to kotoba-manga/extension/lib/curedolly.js and kotoba-tutor/curedolly.js: keep them in sync.

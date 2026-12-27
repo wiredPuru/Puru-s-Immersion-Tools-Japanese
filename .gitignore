@@ -5,3 +5,4 @@ node_modules/
 .DS_Store
 **/test/shot_*.png
 package-lock.json
+__pycache__/

@@ -1,6 +1,6 @@
 // Breakdown prompt and parser, copied from Kotoba Mine (kotoba-mine/extension/js/ai.js) so the
 // breakdown also works through your own API key when Kotoba Mine isn't reachable.
-// Keep in step with Kotoba Mine if Anthony changes his breakdown rules there.
+// Keep in step with Kotoba Mine if the owner changes his breakdown rules there.
 'use strict';
 const Breakdown = (() => {
   const BREAKDOWN_RULES = `You are a language API that does sentence breakdown-explanations.

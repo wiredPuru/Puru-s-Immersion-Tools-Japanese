@@ -1,6 +1,6 @@
 # Japanese Tools
 
-Anthony's browser extensions for learning Japanese. This repo is the one master copy: change things here, then reload the unpacked extension.
+Browser extensions for learning Japanese. This repo is the one master copy: change things here, then reload the unpacked extension.
 
 | Folder | Extension | Load unpacked |
 |---|---|---|
@@ -11,6 +11,15 @@ Anthony's browser extensions for learning Japanese. This repo is the one master 
 | `katakana-everything/` | Katakana Everything (retired, kept for reference) | `katakana-everything/extension` |
 
 Kotoba Everywhere and Kotoba Web (kotoba-manga/) talk to Kotoba Mine through `kotoba-mine/extension/js/external.js` (fixed extension IDs).
+
+## Planning (AI Blueprint)
+
+Bigger features are planned with [AI Blueprint](https://ai-blueprint.dev) (1.19.1), a set of Claude Code commands that keep plans and specs in this repo. It doesn't touch the extensions.
+
+- `blueprint/build-plan.md`: what is built and what comes next. Add a line for something new.
+- In Claude Code, in this folder: `/feature` writes a spec for you to approve, `/implement` builds it, `/check` tests it, `/complete` files it away and offers a pull request. `/blueprint-status` says where things stand.
+- Small asks don't need any of this. `AGENTS.md` has the rules for this repo.
+- Update: `npx create-ai-blueprint@latest update`. Read-only dashboard: `npx create-ai-blueprint@latest dashboard`.
 
 ## Anki audit: Sentence Cloze vs Word Audio
 
