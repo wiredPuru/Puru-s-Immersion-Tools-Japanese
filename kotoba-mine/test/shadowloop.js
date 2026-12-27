@@ -35,6 +35,8 @@ for (const f of ['out_find.log', 'out_change.log']) fs.rmSync(out + f, { force: 
   await page.keyboard.press('h'); await page.waitForTimeout(200);
   await v(() => document.getElementById('video').play());
   await page.waitForFunction(() => window.__km.shadowWait, null, { timeout: 15000 });
+  await page.keyboard.press(' '); // start
+  await page.waitForFunction(() => document.getElementById('shadowBadge').classList.contains('rec'), null, { timeout: 5000 });
   await page.waitForTimeout(4000); // you talk for 4 s (longer than the 2.2 s line)
   await page.keyboard.press(' ');
   await page.waitForFunction(() => window.__km.shadowAudio, null, { timeout: 5000 });
@@ -48,7 +50,7 @@ for (const f of ['out_find.log', 'out_change.log']) fs.rmSync(out + f, { force: 
   check('Space stops it and the video goes on', !a2.on && a2.playing, JSON.stringify(a2));
 
   // auto: plays the whole recording once, then goes on
-  await v(() => { const x = document.getElementById('video'); x.pause(); window.__km.settings.shadowAdvance = 'auto'; x.currentTime = 3.6; x.play(); });
+  await v(() => { const x = document.getElementById('video'); x.pause(); window.__km.settings.shadowAdvance = 'auto'; window.__km.settings.shadowStart = 'now'; x.currentTime = 3.6; x.play(); });
   await page.waitForFunction(() => window.__km.shadowAudio, null, { timeout: 20000 });
   check('auto: plays once (no repeat)', await v(() => window.__km.shadowAudio.loop === false));
   await page.waitForFunction(() => !window.__km.shadowAudio, null, { timeout: 15000 });

@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, meaningSource: 'en', cardExamples: '2', openAfterAdd: false,
   aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowStart: 'press', shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z', minePause: 'M' }
 };
@@ -3123,12 +3123,18 @@ async function shadowTurn(i) {
     .then(r => { const w = Wave.analyse(r.pcm, r.rate); if (S.shadow && S.shadowDone === i && S.wave && S.wave.i === i) { S.wave.nat = w; waveDraw(); } return w; })
     .catch(e => { console.warn('wave', e); if (S.wave && S.wave.i === i) { S.wave.natFail = true; waveDraw(); } return null; }) : null;
   if (waveP) waveOpen(i);
-  let skip = false, again = true;
+  const press = S.settings.shadowRecord && S.settings.shadowStart !== 'now';
+  let skip = false, again = true, redo = false;
   while (again) {
     again = false; chunks = []; rec = null;
     if (S.settings.shadowRecord) {
       try {
         S.mic = S.mic || await navigator.mediaDevices.getUserMedia({ audio: true });
+        // 0.63.0 (his ask: time to read the line first): nothing is recorded until you press Space; Space again stops it.
+        // ↻ Again is a press too, so it records at once
+        if (press && !redo) { await shadowReady(i); if (S.shadowSkip || !S.shadow) { skip = true; break; } }
+        if (!video.paused) video.pause(); // you were replaying the line (↓)
+        S.stopAt = null;
         rec = new MediaRecorder(S.mic); rec.ondataavailable = e => chunks.push(e.data); rec.start(); badge.classList.add('rec');
         if (S.wave && S.wave.i === i) { S.wave.recording = true; S.wave.you = null; waveDraw(); }
       } catch (e) { toast('Microphone not available, shadowing without recording.', '', 3000); S.settings.shadowRecord = false; waveClose(); }
@@ -3139,6 +3145,7 @@ async function shadowTurn(i) {
       S.shadowWait = () => { S.shadowWait = null; res(); };
       const tick = () => {
         if (!S.shadow || !S.shadowWait) { S.shadowWait = null; return res(); }
+        if (rec && press) { setShBadge(`● Recording · <b>${esc(go)}</b> ■`); setTimeout(tick, 250); return; } // until you stop it
         if (manual) { setShBadge(`Your turn${rec ? ' ● rec' : ''} · <b>${esc(go)}</b> ▸`); setTimeout(tick, 250); return; }
         const left = Math.max(0, dur - (Date.now() - t0) / 1000);
         setShBadge(`Your turn${rec ? ' (recording)' : ''}… ${left.toFixed(1)}s`);
@@ -3168,7 +3175,7 @@ async function shadowTurn(i) {
           // manual: native and you on repeat (Settings → Player: both / only you / only native) until Space
           if (manual && S.shadow && !S.shadowSkip) {
             setShBadge(`Compare · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ▸`);
-            again = await waveLoop(i); waved = true;
+            again = redo = await waveLoop(i); waved = true;
           }
         } catch (e) { console.warn('wave (you)', e); }
       }
@@ -3188,6 +3195,19 @@ async function shadowTurn(i) {
   setShBadge('Shadowing');
   S.shadowBusy = false; S.shadowSkip = false;
   if (S.shadow && !skip && !cut) { video.currentTime = Math.max(video.currentTime, c.end + S.offset + 0.01); video.play().catch(() => {}); }
+}
+// the line is over: read it, look words up, replay it (↓) for as long as you like, until Space / the badge / ● Record
+async function shadowReady(i) {
+  if (S.shadowSkip || !S.shadow) return;
+  if (S.wave && S.wave.i === i) { S.wave.ready = true; waveDraw(); }
+  setShBadge(`Your turn · <b>${esc(keyName(S.settings.hotkeys.playPause))}</b> ●`);
+  await new Promise(res => { S.shadowWait = () => { S.shadowWait = null; res(); }; });
+  if (S.wave && S.wave.i === i) S.wave.ready = false;
+}
+// Space, a click on the video or ▶ during a turn goes to the turn's next step; it never plays the video under it
+function shadowPress() {
+  if (!S.shadow || !S.shadowBusy) return false;
+  shadowCut(false); return true;
 }
 // jumping to another line while it waits for you (←/→, a transcript click, the scrub bar) skips this line's turn
 video.addEventListener('seeking', () => {
@@ -3223,12 +3243,13 @@ function waveStop() {
 function waveDraw() {
   const w = S.wave; if (!w || $('#wavePanel').hidden) return;
   Wave.draw($('#waveCanvas'), w.nat, w.you, w.cur ? { who: w.who, t: w.cur.t() } : null,
-    { natEmpty: w.natFail ? 'Could not read the line’s audio' : 'Reading the line…', youEmpty: w.recording ? '● Recording you…' : '' });
+    { natEmpty: w.natFail ? 'Could not read the line’s audio' : 'Reading the line…', youEmpty: w.recording ? '● Recording you…' : w.ready ? 'Your turn' : '' });
   const mode = S.settings.shadowWaveMode || 'both', busy = w.recording || !w.you;
   $('#wavePanel').querySelectorAll('[data-wv]').forEach(b => {
     const k = b.dataset.wv;
     b.classList.toggle('on', !busy && (k === w.who || (k === 'both' && mode === 'both' && w.cur)));
-    b.disabled = k === 'again' ? w.recording : busy || (k === 'nat' || k === 'both') && !w.nat;
+    if (k === 'again') { const t = w.ready ? '● Record' : w.recording && S.settings.shadowStart !== 'now' ? '■ Stop' : '↻ Again'; if (b.textContent !== t) { b.textContent = t; b.title = w.ready ? 'Start recording' : w.recording ? 'Stop recording' : 'Record another try'; } }
+    b.disabled = k === 'again' ? w.recording && S.settings.shadowStart === 'now' : busy || (k === 'nat' || k === 'both') && !w.nat;
   });
   $('#waveLen').textContent = w.you && w.nat && w.nat.voiced && w.you.voiced ? waveLenText(w.nat.sec, w.you.sec) : w.you && !w.you.voiced ? 'No voice heard' : '';
 }
@@ -3268,7 +3289,7 @@ $('#wavePanel').addEventListener('click', e => {
   const b = e.target.closest('[data-wv]'), w = S.wave; if (!b || !w) return;
   const k = b.dataset.wv;
   if (k === 'x') { $('#wavePanel').hidden = true; return; } // hides it; what's playing goes on until Space
-  if (k === 'again') { if (S.shadowAudioEnd) { w.again = true; S.shadowAudioEnd(); } return; }
+  if (k === 'again') { if (S.shadowWait) { shadowCut(false); return; } if (S.shadowAudioEnd) { w.again = true; S.shadowAudioEnd(); } return; }
   if (k === 'both' || k === 'nat' || k === 'you') {
     // ▶ Native / ▶ You play that one (again and again); ⇄ alternates. The pick is kept (Settings → Player)
     if (S.settings.shadowWaveMode !== k) { S.settings.shadowWaveMode = k; chrome.storage.local.set({ settings: S.settings }); }
@@ -6039,7 +6060,7 @@ document.addEventListener('keydown', e => {
   else if (is('japanese')) cycleJa();
   else if (is('english')) { const o = ['show', 'blur', 'hide']; S.settings.subEn = o[(o.indexOf(S.settings.subEn) + 1) % 3]; saveSettings(); toast('English subtitles: ' + S.settings.subEn, '', 1500); }
   else if (is('level')) showTab(S.tab === 'level' ? 'transcript' : 'level');
-  else if (is('playPause') && (S.shadowWait || S.shadowAudio)) shadowCut(false);
+  else if (is('playPause') && S.shadow && S.shadowBusy) { if (!e.repeat) shadowPress(); } // holding it down is one press
   else if (is('playPause')) video.paused ? video.play() : video.pause();
   else if (is('prevLine')) { const i = Subs.activeIndex(S.cues, subTime() - 0.3); seekCue(activeCue() >= 0 ? Math.max(0, activeCue() - 1) : i); }
   else if (is('nextLine')) { const i = Subs.activeIndex(S.cues, subTime()); seekCue(i + 1); }
@@ -6056,7 +6077,7 @@ document.addEventListener('keydown', e => {
   else handled = false;
   if (handled) e.preventDefault();
 });
-video.addEventListener('click', () => { if (S.swallowClick) { S.swallowClick = false; return; } video.paused ? video.play() : video.pause(); });
+video.addEventListener('click', () => { if (S.swallowClick) { S.swallowClick = false; return; } if (shadowPress()) return; video.paused ? video.play() : video.pause(); });
 document.addEventListener('click', () => setTimeout(() => { S.swallowClick = false; }, 0));
 
 // ---------- hotkey quick menu (?) ----------
@@ -6651,7 +6672,7 @@ $('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
     if (dur()) { video.currentTime = seek.value / 1000 * dur(); $('#vTime').textContent = `${fmt(video.currentTime)} / ${fmt(dur())}`; }
   });
   seek.addEventListener('change', () => { dragging = false; seek.blur(); sync(); });
-  $('#vPlay').onclick = () => video.paused ? video.play() : video.pause();
+  $('#vPlay').onclick = () => { if (!shadowPress()) video.paused ? video.play() : video.pause(); };
   $('#vBack').onclick = () => { video.currentTime = Math.max(0, video.currentTime - 5); };
   $('#vFwd').onclick = () => { video.currentTime = Math.min(dur() || 1e9, video.currentTime + 5); };
   $('#vFull').onclick = toggleFullscreen;
