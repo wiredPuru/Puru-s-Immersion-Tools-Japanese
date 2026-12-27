@@ -117,7 +117,7 @@ const Tracker = (() => {
   // 0.55.0 (his ask: he asks Claude through Claude Code on the Mac now, so the companion tab is usually closed): the
   // numbers still have to reach the tracker page, because only that page can save them in his Claude account (the
   // phone page and the iPhone widget read them there). With no tracker tab open, Kotoba Mine opens it for a moment
-  // in a pinned background tab, sends the days, and closes it again: at most once an hour while there is something
+  // in a background tab (never pinned, 0.63.1), sends the days, and closes it again: at most once an hour while there is something
   // new (SYNC_EVERY), at once when he presses Update tracker. trackSync = { at, ok, why, okDay, body, opened }.
   const SYNC_EVERY = 60 * 60e3, SYNC_FAIL_WAIT = 3 * 3600e3, SYNC_WAIT = 60000, MAX_DAYS = 60, SUMMARY_WAIT = 7000;
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + ':' + h; };
@@ -175,17 +175,17 @@ const Tracker = (() => {
     }
     return { ok: true };
   }
-  // open the tracker page in a pinned background tab, wait until it can save (signed in, database loaded), send, close
+  // open the tracker page in a background tab (0.63.1, his ask: never pinned), wait until it can save (signed in, database loaded), send, close
   async function syncByTab(url, days, logs, body) {
     const prev = (await chrome.storage.local.get('trackSync')).trackSync || {};
     const fail = async why => { await chrome.storage.local.set({ trackSync: { ...prev, opened: Date.now(), at: Date.now(), ok: false, why } }); return { ok: false, why }; };
     const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
     if (!wins.length) return { ok: false, why: 'no browser window to open the tracker in' };
     let tab;
-    try { tab = await chrome.tabs.create({ url, pinned: true, active: false, windowId: (wins.find(w => w.focused) || wins[0]).id }); }
+    try { tab = await chrome.tabs.create({ url, active: false, windowId: (wins.find(w => w.focused) || wins[0]).id }); }
     catch (e) { return fail('could not open the tracker page: ' + e.message); }
     chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
-    await chrome.storage.local.set({ trackSync: { ...prev, opened: Date.now() } });
+    await chrome.storage.local.set({ trackSync: { ...prev, opened: Date.now() }, trackTab: tab.id }); // trackTab: see tidyTabs
     const t0 = Date.now(); let r = null, why = 'the tracker page did not answer (signed in to Claude in this browser?)';
     try {
       while (Date.now() - t0 < SYNC_WAIT) {
@@ -197,13 +197,31 @@ const Tracker = (() => {
         if (r.ok) { await new Promise(res => setTimeout(res, SUMMARY_WAIT)); break; } // the page writes the widget's summary 3 s after a change
         if (r.why && r.why !== 'companion did not answer' && r.why !== 'tracker not ready') why = r.why;
       }
-    } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
+    } finally { await chrome.tabs.remove(tab.id).catch(() => {}); await chrome.storage.local.remove('trackTab'); }
     if (r && r.ok) return { ok: true, viaTab: true };
     return fail(why);
   }
   // at most one push per 15 s: a pending one isn't pushed back by new counts (they'd keep it waiting forever while a video plays)
   function schedule(ms = 15000) { if (pushT) return; pushT = setTimeout(() => { pushT = null; refreshOthers().then(() => push(false, 'auto')).catch(() => {}); }, ms); }
+  // 0.63.1 (his report: Helium keeps pinning the tracker / companion page): when the background starts, close the tab
+  // a send left behind (Kotoba Mine reloaded or was stopped halfway), and once, unpin the companion tabs that
+  // earlier versions pinned. A tab he pins himself after that stays pinned.
+  async function tidyTabs() {
+    const st = await chrome.storage.local.get(['settings', 'trackTab', 'companionUnpinned']);
+    const url = ((st.settings || {}).companionUrl || '').trim(); if (!url) return;
+    const tabs = await companionTabs(url);
+    if (st.trackTab) {
+      const left = tabs.find(t => t.id === st.trackTab && !t.active); // in front of him: his now
+      if (left) await chrome.tabs.remove(left.id).catch(() => {});
+      await chrome.storage.local.remove('trackTab');
+    }
+    if (!st.companionUnpinned) {
+      for (const t of tabs.filter(t => t.pinned && t.id !== st.trackTab)) await chrome.tabs.update(t.id, { pinned: false }).catch(() => {});
+      await chrome.storage.local.set({ companionUnpinned: true });
+    }
+  }
   function startBackground() {
+    tidyTabs().catch(() => {});
     chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.track || ch.trackLogs)) schedule(); });
     schedule(3000);
     // nothing counted in the browser for a while (only Anki reviews): look again every 15 min. An alarm, because
@@ -211,5 +229,5 @@ const Tracker = (() => {
     try { chrome.alarms.create('km-track', { periodInMinutes: 15 }); chrome.alarms.onAlarm.addListener(a => { if (a.name === 'km-track') schedule(1000); }); } catch {}
   }
 
-  return { day, add, set, flush, all, logTime, push, refreshOthers, startBackground, EXTERNAL };
+  return { day, add, set, flush, all, logTime, push, refreshOthers, startBackground, tidyTabs, EXTERNAL };
 })();

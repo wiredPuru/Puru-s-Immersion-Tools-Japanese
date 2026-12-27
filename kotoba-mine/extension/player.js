@@ -6277,7 +6277,7 @@ async function checkAnki() {
   catch (e) { setStatus('anki', 'bad', /forbidden|403/.test(e.message) ? 'AnkiConnect refused this extension (add it to webCorsOriginList)' : 'Not reachable: is Anki open with AnkiConnect installed?'); }
 }
 // 0.50.1: after Reconnect, the companion tab comes to the front when Claude still doesn't answer (a sign-in or
-// permission prompt there can't be seen while it is a pinned tab in the background)
+// permission prompt there can't be seen while it is a tab in the background)
 const reconnectHelp = st => st.viaHelper ? 'Claude Code on this Mac did not answer: ' + (AI.status().err || 'no reply') : st.noAnswer ? 'Claude did not answer in the companion tab. Look there for a sign-in or permission prompt.' : 'Press Connect in the companion tab once.';
 async function checkAI() {
   const s = S.settings;

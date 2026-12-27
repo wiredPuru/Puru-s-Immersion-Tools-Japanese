@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.63.1: no more pinned tabs
+
+Your report: Helium kept pinning the immersion tracker / companion page. That was Kotoba Mine, not Helium: it opened that page as a pinned tab in two places.
+
+- Sending your numbers to the tracker (at most once an hour) still opens the page in the background for a few seconds and closes it, but as a normal tab.
+- When an AI question needs the companion page (Claude Code on the Mac isn't answering), it opens as a normal background tab and stays open, as before.
+- After this update, companion tabs that are already pinned are unpinned once. If you pin one yourself later, it stays pinned.
+- If Kotoba Mine is reloaded or stopped while it is sending, the tab it had opened used to stay behind. It's now closed the next time Kotoba Mine starts.
+
+Tests: tracksync.js, companiontab.js.
+
 ## 0.63.0: shadowing records when you say so
 
 Your ask: time to take in and read the line before the recording starts, with a button to start it and a button to stop it.
@@ -285,7 +296,7 @@ AI breakdowns, Parts & pattern, card notes, grammar cards and the Level tab's Ex
 
 ## AI (sentence breakdown, English of the Japanese definition)
 Default route: the **Kotoba Mine companion** artifact (https://claude.ai/artifact/PvmDiPPGcMaBWDaEy58NME), which asks Claude on your subscription.
-The extension opens it in a pinned tab; press **Connect** there once. Keep the tab open while watching.
+The extension opens it in a background tab; press **Connect** there once. Keep the tab open while watching.
 If that route ever fails, Settings → AI → "Anthropic API key" works with a pay-per-use key. The companion page also has a paste-a-sentence box.
 
 ## Keys (change in Settings)

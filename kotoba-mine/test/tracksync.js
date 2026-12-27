@@ -1,5 +1,5 @@
 // 0.55.0: the immersion tracker without the companion tab (his ask: he asks Claude through Claude Code on the Mac now).
-// The background opens the tracker page for a moment in a pinned background tab, sends the days, waits for the
+// The background opens the tracker page for a moment in a background tab (never pinned, 0.63.1), sends the days, waits for the
 // widget summary, and closes it. At most hourly on its own; at once from the player's Update tracker.
 const { chromium } = require('./pw');
 const path = require('path');
@@ -32,7 +32,7 @@ const EXT = path.join(__dirname, '../extension'), URL0 = 'http://127.0.0.1:8766/
   const r = await sw.evaluate(() => Tracker.push(false, 'auto'));
   await watch;
   check('sent with no tracker tab open', r && r.ok && r.viaTab, JSON.stringify(r) + ' ' + Math.round((Date.now() - t0) / 1000) + ' s');
-  check('tab opened pinned in the background', seen && seen.pinned && !seen.active, JSON.stringify(seen));
+  check('tab opened in the background, not pinned', seen && !seen.pinned && !seen.active, JSON.stringify(seen));
   check('tab closed again', !(await tabs()).length);
   const comp = await ctx.newPage(); await comp.goto('http://127.0.0.1:8766/blank-for-db'); // same origin as the stub's fake db
   const db = await comp.evaluate(() => JSON.parse(localStorage.getItem('fake-db') || '{}'));
