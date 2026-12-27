@@ -308,7 +308,7 @@ light-on-dark pieces are inverted, and the characters read are spread evenly acr
   one after as context (also across lines). Card pop-ups and ＋ Anki make cards from that sentence, with its neighbours as
   context; "＋ Line" is now "＋ Sentence".
 
-**1.9.3** (found by looking at screenshots, the new UI check Anthony asked for):
+**1.9.3** (found by looking at screenshots, the new UI check you asked for):
 - With a tall box the breakdown on the page was squeezed into a thin scrolling strip under the box; it now opens beside the row
   you're reading (over the rest of the box) at full height, on a solid background.
 - The "keep this furigana fix?" bar listed the same word twice when it appeared twice; it is listed once, and a fix you saved

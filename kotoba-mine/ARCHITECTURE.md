@@ -100,14 +100,14 @@ Companion health (0.37.2): `AI.status()` {lastOk,lastErr,failing}; `ensureCompan
 - `node test/run-tests.js` runs every test, each with a fresh mock AnkiConnect (:8765) + stub companion (:8766) from `test/servers.js`, and prints one line per test plus a summary. `node test/run-tests.js clips stats` runs only those; `--failed` re-runs the last failures; `--list` lists them. Results: `test/out_last_run.json`.
 - A test is a Node script that loads Playwright + Chromium through `test/pw.js` (`require('./pw')`; it finds Playwright from `PW`, local node_modules or the cloud copy, and uses the cloud Chromium when present, else Playwright's own) and prints `PASS …` / `FAIL …` lines. Copy a recent one (e.g. `test/setup.js`, `test/foldersubs.js`) as a template.
 - `test/probes/` = old scripts that only print values/screenshots (no PASS/FAIL); the runner skips them.
-- First time on a Mac: `cd kotoba-mine && npm install && npx playwright install chromium`, then `npm test` (= run-tests.js). Full-suite runs go on Anthony's Mac.
+- First time on a Mac: `cd kotoba-mine && npm install && npx playwright install chromium`, then `npm test` (= run-tests.js). Full-suite runs go on the owner's Mac.
 - Mocks: `servers.js` (AnkiConnect actions, companion stub answers by prompt text: add a branch when a new prompt needs a fake answer), `migaku_mock.html` (routed at study.migaku.com), Jimaku/OpenSubtitles via `ctx.route`. The stub companion page must be opened and `#connect` clicked before AI works.
 - Use `.webm` test videos (Chromium in the cloud has no H.264). Folders: OPFS stands in for `showDirectoryPicker`.
 - Outputs (`out_*`, `shot_*.png`) are ignored by git.
 
 ## Rules that bite
 
-- Load path `~/Developer/kotoba-mine` on Anthony's Mac must never change (no manifest key → extension ID = path).
+- Load path `~/Developer/kotoba-mine` on the owner's Mac must never change (no manifest key → extension ID = path).
 - Every change: bump `manifest.json` version, add a README section, add/extend a test.
 - Don't write to `/mnt/project-files` copies; the repo is the master.
 - Text fitting: `fitText()` (player.js, after makeDraggable) shrinks overflowing buttons/tabs/summaries/badges/legends (data-fit, min 9 px, then .fit-wrap); a MutationObserver on open/hidden + resize calls `fitSoon()` (250 ms debounce). It reads all sizes first, then writes (no layout per element); keep it that way. New UI must pass `test/uiaudit.js` (add new dialogs to its list).

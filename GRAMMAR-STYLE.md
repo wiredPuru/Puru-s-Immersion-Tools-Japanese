@@ -1,6 +1,6 @@
 # Grammar style: Cure Dolly
 
-Anthony's rule (2026-12-18): every grammar explanation in every tool (Kotoba Mine, Kotoba Web, Kotoba Tutor, Anki cards)
+The owner's rule (2026-12-18): every grammar explanation in every tool (Kotoba Mine, Kotoba Web, Kotoba Tutor, Anki cards)
 follows the way **Cure Dolly's "Organic Japanese"** lessons explain Japanese, and points back to the lesson that covers it.
 
 ## Where things are

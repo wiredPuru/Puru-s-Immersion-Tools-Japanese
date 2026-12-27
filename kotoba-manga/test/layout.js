@@ -1,5 +1,5 @@
 // Layout check for the text layer on the shared tab (vnlayer.js): does it LOOK right, not only work?
-// Real-world cases Anthony hit (a tall box over most of the picture, Helium split view, letterboxed video)
+// Real-world cases the owner hit (a tall box over most of the picture, Helium split view, letterboxed video)
 // at several window sizes. For each case it hovers words on the top / middle / bottom row and opens the
 // breakdown, checks layout rules, and saves a screenshot. All screenshots go on one contact sheet
 // (kmgtest/sheet_layout.png) that Claude opens and looks at before a UI change goes into a PR.

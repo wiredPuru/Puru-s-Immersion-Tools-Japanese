@@ -431,7 +431,7 @@ const AI = (() => {
   }
 
   // ---------- prompts ----------
-  // Anthony's breakdown rules (INTERFACE_LANG = English, TARGET_LANG = Japanese), trimmed
+  // The owner's breakdown rules (INTERFACE_LANG = English, TARGET_LANG = Japanese), trimmed
   // to translation, literal, word by word and a short nuance.
   const BREAKDOWN_RULES = `You are a language API that does sentence breakdown-explanations.
 
