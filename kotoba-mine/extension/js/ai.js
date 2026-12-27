@@ -1,5 +1,5 @@
 // AI access. Two routes:
-//  1. "companion": a Claude artifact page (open in a pinned tab) that asks Claude on
+//  1. "companion": a Claude artifact page (open in a background tab) that asks Claude on
 //     your subscription. The bridge content script relays requests into it.
 //  2. "apikey": direct call to the Anthropic Messages API with your own key.
 'use strict';
@@ -104,7 +104,7 @@ const AI = (() => {
     return ok;
   }
   // 0.53.0: the companion page needs you once (Claude said "not allowed", or its first question has waited 10 s with no
-  // answer: a permission prompt nobody can see in a pinned background tab). Brings it to the front, waits up to
+  // answer: a permission prompt nobody can see in a background tab). Brings it to the front, waits up to
   // 90 s for Claude to answer there (Connect), then goes back to the tab you were on.
   const waiting = p => !!(p && p.waitingSince && Date.now() - p.waitingSince > 10000);
   const needsYou = p => !!p && (p.refused || waiting(p) || (!p.connected && p.available !== false));
@@ -207,7 +207,7 @@ const AI = (() => {
     if (!tab) {
       if (!openIfMissing) throw new Error('Companion tab is not open.');
       if (!companionPattern()) throw new Error('Set the companion artifact link in Settings first.');
-      tab = await chrome.tabs.create({ url: settings.companionUrl.trim(), pinned: true, active: false });
+      tab = await chrome.tabs.create({ url: settings.companionUrl.trim(), active: false }); // 0.63.1, his ask: never pinned
     }
     chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {}); // keep Chrome from putting it to sleep
     let reloaded = false;
@@ -232,7 +232,7 @@ const AI = (() => {
   }
   // Reload the companion tab and wait until it answers again.
   // His button: also resets the cap on automatic reloads. If Claude still doesn't answer, the companion tab is
-  // brought to the front: a Claude sign-in or permission prompt there can't be seen in a pinned background tab.
+  // brought to the front: a Claude sign-in or permission prompt there can't be seen in a background tab.
   async function reconnect() {
     if (settings.useHelper !== false && (await helperHealth(true)).ok) { // the helper: one tiny question
       let ok = false; try { ok = (await askHelper('Reply with the single word OK.', false, 'quick', true)) != null; } catch (e) { health.err = e.message; }
