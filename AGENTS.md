@@ -51,6 +51,7 @@ No build, dev server or lint. To run an extension, load its `extension/` folder 
 - Test, Kotoba Mine: `node kotoba-mine/test/run-tests.js <name>` (no name = the whole suite, only when needed)
 - Test, Kotoba Web: `node kotoba-manga/test/<name>.js` (youtube, melon, web, watch, layout, skipsilence, tutor)
 - Test, Kotoba Everywhere: `node kotoba-everywhere/test/<name>.js` (run, clamp, hotkeys, parser, quality)
+- Test, Kotoba Builder: `node kotoba-builder/test/run.js`
 - Test, Kotoba Tutor: `node kotoba-tutor/test/run.js`
 - Test, Anki audit: `python3 tools/anki-audit/test_cloze_vs_word_audio.py`
 - Browser tests: the JavaScript tests above are all Playwright tests

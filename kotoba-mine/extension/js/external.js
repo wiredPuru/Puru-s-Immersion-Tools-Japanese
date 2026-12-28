@@ -1,12 +1,14 @@
 // Lets the companion extension "Kotoba Everywhere" read your known words, look words up in your
 // dictionaries, get pitch accent and word audio, and mark words, all from Kotoba Mine's own data.
 // Kotoba Manga (also fixed ID) gets the same, plus AI translation and the sentence breakdown.
-// Only those two extensions are answered; any other extension or web page is ignored.
+// Kotoba Builder (sentence trainer, 0.64.0) gets your mature words, Claude, furigana and Anki cards.
+// Only those extensions are answered; any other extension or web page is ignored.
 'use strict';
 
 const KE_ID = 'fkmgenhfagaepfodeafnomflnelmamjk';
 const KMG_ID = 'eihbpodnkeancllbedoncgcjlmdckkop';
-const KM_FRIENDS = new Set([KE_ID, KMG_ID]);
+const KB_ID = 'hfnkbphiapflbllchiiajgaplnajldif';
+const KM_FRIENDS = new Set([KE_ID, KMG_ID, KB_ID]);
 
 const KMExt = (() => {
   const KNOWN_KEYS = ['migakuWords', 'migakuMeta', 'ankiWords', 'ankiMeta', 'minedWords', 'wordMarks'];
@@ -82,27 +84,65 @@ const KMExt = (() => {
   //        Kotoba Manga) + target (indices to cloze), before / after (context lines as word lists), hint, meaning,
   //        translation, breakdown {literal, chunks, nuance}, picture (data:image/jpeg), audio (data:audio/wav, the line's
   //        voice from a shared tab), source, force }
+  // Kotoba Web has the tokenizer. Without it: kanji runs and single kana, so Claude's kana still gives each run its reading.
+  async function splitLines(texts) {
+    const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts }).catch(() => null);
+    const split = !!(r && Array.isArray(r.words));
+    return { split, lines: texts.map((t, i) => (split && Array.isArray(r.words[i]) && r.words[i].length ? r.words[i] : (t.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]/g) || []).map(x => ({ surface: x, reading: '' })))) };
+  }
+  const wordRuby = w => (w.furi && w.furi.length ? w.furi : [[w.surface, w.reading]]).map(([t, r]) => JP.rubyFor(t, r)).join('');
+  const wordBase = w => (w.base && w.base !== '*' ? w.base : w.surface);
+  function isUnknown(w) {
+    if (!w.content || w.name || /^(固有名詞|数|代名詞|非自立|接尾)$/.test(w.pd || '') || !JP.hasJapanese(w.surface)) return false;
+    const st = Migaku.status(wordBase(w), w.surface);
+    return st !== 'KNOWN' && st !== 'IGNORED';
+  }
+
+  // ---------- Kotoba Builder (0.64.0) ----------
+  // mature = Anki cards with an interval of 21+ days; known = those plus Migaku's known words and your own marks
+  async function builderWords() {
+    await Migaku.load();
+    const st = await chrome.storage.local.get(['ankiWords', 'ankiMeta', 'migakuMeta', 'wordMarks']);
+    const usable = w => /^[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf々〆ヶー]{1,12}$/.test(w) && Migaku.exact(w) === 'KNOWN';
+    const mature = [...new Set((st.ankiWords || []).filter(x => x[1] === 'KNOWN').map(x => x[0]))].filter(usable);
+    const known = [...new Set([...mature, ...Migaku.entries().map(x => x[0]), ...Object.keys(st.wordMarks || {})])].filter(usable);
+    return { mature, known, synced: !!(st.ankiMeta || st.migakuMeta) };
+  }
+  // items: [{ja, kana}] → furigana (kana decides the readings), the words, and the ones you don't know yet.
+  // like: {ja, kana} = the sentence the items are pieces of, so a word reads the same in both
+  async function builderLines({ items, like }) {
+    await Migaku.load();
+    const list = (items || []).slice(0, 80).map(x => ({ ja: String(x.ja || '').slice(0, 500), kana: String(x.kana || '') }));
+    const src = like ? [{ ja: String(like.ja || ''), kana: String(like.kana || '') }] : [];
+    const { split, lines } = await splitLines([...list, ...src].map(x => x.ja));
+    const keys = [];
+    if (like) {
+      const ws = lines[list.length];
+      for (const f of JP.kanaFix(ws, like.kana) || []) keys.push(...JP.rubyKeys(ws[f.k].surface, f.reading, (ws[f.k + 1] || {}).surface));
+    }
+    return { split, lines: list.map((x, i) => ({
+      html: JP.patchRuby(JP.exampleHTML(lines[i], x.kana, '', wordRuby).html, keys), words: lines[i],
+      unknown: split ? [...new Set(lines[i].filter(isUnknown).map(wordBase))] : [],
+    })) };
+  }
+
   // 0.56.0 (his ask): 1–2 simple sentences at the bottom of the card that use the word in other situations, made of
   // words he knows (like the player's cardExamples). No tokenizer here: Kotoba Web splits the sentences (mm-furi).
   async function examplesFor(word, reading, meaning, sentence, furiOn, n) {
     const a = await AI.ask(AI.examplesPrompt(word, reading, meaning, sentence, Migaku.knownSample(300), 4), { json: true, tier: AI.tiers()[1] }).catch(() => null);
     const list = AI.parseExamples(a);
     if (!list.length) return '';
-    const r = await chrome.runtime.sendMessage(KMG_ID, { type: 'mm-furi', texts: list.map(x => x.ja) }).catch(() => null);
-    const parsed = list.map((x, i) => (r && Array.isArray(r.words) && Array.isArray(r.words[i]) && r.words[i].length ? r.words[i] : (x.ja.match(/[\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]+|[^\u4e00-\u9fff\u3400-\u4dbf々〆ヶ]/g) || [x.ja]).map(t => ({ surface: t, reading: '' }))));
-    // (Kotoba Web not there to split them: kanji runs and the rest, so Claude's kana still gives each kanji run its reading)
+    const { split, lines: parsed } = await splitLines(list.map(x => x.ja));
     const unknown = parsed.map((ws, i) => {
       const x = list[i], text = ws.map(w => w.surface).join(''), pa = text.indexOf(x.part), pb = pa + x.part.length;
       let p = 0, u = 0;
       for (const w of ws) {
         const e = p + w.surface.length, inPart = pa >= 0 && e > pa && p < pb; p = e;
-        if (inPart || !w.content || w.name || /^(固有名詞|数|代名詞|非自立|接尾)$/.test(w.pd || '') || !JP.hasJapanese(w.surface)) continue;
-        const st = Migaku.status(w.base && w.base !== '*' ? w.base : w.surface, w.surface);
-        if (st !== 'KNOWN' && st !== 'IGNORED') u++;
+        if (!inPart && isUnknown(w)) u++;
       }
-      return r && r.words ? u : 0;
+      return split ? u : 0;
     });
-    const esc = JP.esc, ruby = w => (w.furi && w.furi.length ? w.furi : [[w.surface, w.reading]]).map(([t, rd]) => JP.rubyFor(t, rd)).join('');
+    const esc = JP.esc, ruby = wordRuby;
     return AI.pickExamples(list, unknown, n).map(x => {
       const ws = parsed[list.findIndex(y => y.ja === x.ja)];
       const { html } = JP.exampleHTML(ws, furiOn ? x.kana : null, x.part, w => furiOn ? ruby(w) : esc(w.surface));
@@ -114,7 +154,7 @@ const KMExt = (() => {
       ct_cloze: true, ct_listenCloze: true, wordFrontSentence: 'blur', ...((await chrome.storage.local.get('settings')).settings || {}) };
     Anki.setUrl(s.ankiUrl);
     if (Anki.setWordFront) Anki.setWordFront(s.wordFrontSentence);
-    const kind = msg.kind || 'word', isLine = kind === 'line', isGram = kind === 'grammar'; // 0.48 grammar: sentence cloze over the grammar part, no audio cards
+    const kind = msg.kind || 'word', isLine = kind === 'line', isGram = kind === 'grammar', isOwn = !!msg.own; // 0.48 grammar: sentence cloze over the grammar part, no audio cards
     let word = isLine ? '' : String(msg.word || '').trim();
     if (!word && !isLine) return { error: 'No word.' };
     if (!isLine && !isGram && !msg.force && s.dupCheck !== false) {
@@ -349,14 +389,15 @@ const KMExt = (() => {
     const can = { cloze: () => true, listenCloze: () => !!audio, listen: () => !!audio, word: () => !isLine && !!word, production: () => !!fields.SentenceEN,
       pitch: () => !!fields.PitchPattern && !!wordSound, wordListen: () => !isLine && !!wordSound };
     const on = Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden && s['ct_' + t]);
-    let types = isGram ? ['cloze'] : on.filter(t => can[t] && can[t]());
-    const skipped = isGram ? [] : on.filter(t => !types.includes(t)).map(t => Anki.TYPES[t].label.split(' (')[0]);
+    // own = a sentence you made in Kotoba Builder: the part you filled in is the blank; no word cards, you know the words
+    let types = isGram ? ['cloze'] : isOwn ? ['cloze', ...on.filter(t => t === 'production' && can[t]())] : on.filter(t => can[t] && can[t]());
+    const skipped = isGram || isOwn ? [] : on.filter(t => !types.includes(t)).map(t => Anki.TYPES[t].label.split(' (')[0]);
     if (!types.length) types = ['cloze'];
-    const tags = [...String(s.tags || '').split(/\s+/).filter(Boolean), 'km-game'];
+    const tags = [...String(s.tags || '').split(/\s+/).filter(Boolean), isOwn ? 'km-own' : 'km-game'];
     const made = [], failed = [], names = [];
     for (const t of types) {
       const T = Anki.TYPES[t];
-      const deck = isGram ? ((s.ctDeck_grammar || '').trim() || `${s.deck}::Grammar`) : (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
+      const deck = isGram ? ((s.ctDeck_grammar || '').trim() || `${s.deck}::Grammar`) : isOwn ? `${s.deck}::My Sentences` : (s['ctDeck_' + t] || '').trim() || (T.deck ? `${s.deck}::${T.deck}` : s.deck);
       try {
         await Anki.ensureModel(t); await Anki.ensureDeck(deck);
         made.push(await Anki.addNote(deck, Anki.fieldsFor(t, fields), [...tags, 'km-' + t, ...(isGram ? ['km-grammar'] : [])], t)); names.push(T.label.split(' (')[0]);
@@ -596,13 +637,16 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
         return { patterns: (msg.words || []).map(([w, r, va]) => { const p = JP.pitchFor(w, r, va ? '動詞' : '名詞'); return p ? [p.pattern, p.accent] : null; }) };
       }
       case 'km-mark': { const on = await Migaku.setMark(msg.word, msg.status); return { ok: true, on, status: Migaku.exact(msg.word) }; }
-      case 'km-ai': { // Kotoba Manga only: plain prompt through your Kotoba Mine AI route
-        if (!msg.fromManga) return { error: 'not allowed' };
+      case 'km-builder-words': return msg.fromBuilder ? builderWords() : { error: 'not allowed' };
+      case 'km-builder-lines': return msg.fromBuilder ? builderLines(msg) : { error: 'not allowed' };
+      case 'km-lesson': return { lessons: CureDolly.find(msg.name).slice(0, 1).map(l => ({ label: CureDolly.label(l), url: l.url })) };
+      case 'km-ai': { // Kotoba Web and Kotoba Builder: plain prompt through your Kotoba Mine AI route; grammar = it explains grammar, so Cure Dolly's way
+        if (!msg.fromManga && !msg.fromBuilder) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000), { tier: msg.step === 'translate' ? AI.tiers()[0] : ['quick', 'default', 'complex'].includes(msg.tier) ? msg.tier : 'default' }) };
+        return { text: await AI.ask(String(msg.prompt || '').slice(0, 20000) + (msg.grammar ? '\n\n' + CureDolly.STYLE : ''), { tier: msg.step === 'translate' ? AI.tiers()[0] : ['quick', 'default', 'complex'].includes(msg.tier) ? msg.tier : 'default' }) };
       }
       case 'km-breakdown': {
-        if (!msg.fromManga) return { error: 'not allowed' };
+        if (!msg.fromManga && !msg.fromBuilder) return { error: 'not allowed' };
         AI.configure(await aiSettings());
         const text = await AI.ask(AI.breakdownPrompt(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3)), { tier: AI.tiers()[1] });
         return AI.parseBreakdown(text);
@@ -623,7 +667,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
         const s = await aiSettings();
         return { speed: ['fastest', 'balanced', 'best'].includes(s.aiSpeed) ? s.aiSpeed : 'balanced', mode: s.aiMode };
       }
-      case 'km-add-card': { if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard(msg); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add(/^YouTube/.test(msg.source || '') ? 'yt.cards' : 'manga.cards', 1); return r; }
+      case 'km-add-card': { if (msg.fromBuilder) return addCard({ ...msg, own: true }); if (!msg.fromManga) return { error: 'not allowed' }; const r = await addCard({ ...msg, own: false }); if (r && r.ok && typeof Tracker !== 'undefined') Tracker.add(/^YouTube/.test(msg.source || '') ? 'yt.cards' : 'manga.cards', 1); return r; }
       case 'km-track': { // immersion tracker counts from Kotoba Everywhere / Kotoba Manga
         if (typeof Tracker === 'undefined') return { ok: false };
         for (const [k, n] of Object.entries(msg.add || {})) if (Tracker.EXTERNAL.has(k) && Number.isFinite(+n) && +n > 0 && +n < 100000) Tracker.add(k, +n);
@@ -632,7 +676,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
       case 'km-card-types': return msg.fromManga ? cardTypes() : { error: 'not allowed' };
       case 'km-card-types-set': return msg.fromManga ? setCardTypes(msg.patch) : { error: 'not allowed' };
       case 'km-undo-card': { // delete the notes the last game card made, and forget the word as mined
-        if (!msg.fromManga) return { error: 'not allowed' };
+        if (!msg.fromManga && !msg.fromBuilder) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');
         await Anki.deleteNotes(msg.ids);
         if (msg.mined) await Migaku.unmarkMined(msg.mined).catch(() => {});
@@ -662,7 +706,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
         return { notes: r.notes, other: r.other };
       }
       case 'km-open-note': {
-        if (!msg.fromManga) return { error: 'not allowed' };
+        if (!msg.fromManga && !msg.fromBuilder) return { error: 'not allowed' };
         Anki.setUrl(((await chrome.storage.local.get('settings')).settings || {}).ankiUrl || 'http://127.0.0.1:8765');
         await Anki.guiBrowseNote(msg.id); return { ok: true };
       }
@@ -681,7 +725,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
 
   chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
     if (!KM_FRIENDS.has(sender.id)) return false;
-    handle({ ...msg, fromManga: sender.id === KMG_ID }).then(reply, e => reply({ error: String(e && e.message || e) }));
+    handle({ ...msg, fromManga: sender.id === KMG_ID, fromBuilder: sender.id === KB_ID }).then(reply, e => reply({ error: String(e && e.message || e) }));
     return true;
   });
   // Tell Kotoba Everywhere when your known words change, so it rebuilds right away.
