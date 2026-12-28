@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotoba Builder</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="brand">言葉<span>Builder</span></div>
+  <div id="levels" role="radiogroup" aria-label="Level"></div>
+  <div class="opts">
+    <label>Words <select id="words"><option value="mature">Mature in Anki</option><option value="known">All I know</option></select></label>
+    <label><input type="checkbox" id="furi"> Furigana</label>
+  </div>
+</header>
+<main>
+  <div id="top"><p id="info"></p><div id="sends" aria-live="polite"></div></div>
+  <section id="card" hidden>
+    <div id="slot"></div>
+    <div id="ja" lang="ja"></div>
+    <div id="en"></div>
+    <div id="new"></div>
+    <form id="answer">
+      <input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer in romaji or Japanese" placeholder="Type romaji or Japanese">
+      <button class="btn" id="check">Check</button>
+      <button class="btn ghost" id="stuck" type="button">I'm stuck</button>
+      <button class="btn ghost" id="skip" type="button">Skip</button>
+    </form>
+    <div id="result" aria-live="polite" hidden></div>
+    <form id="meant" hidden>
+      <label for="english">What did you want to say?</label>
+      <div class="row"><input id="english" autocomplete="off" placeholder="In English"><button class="btn" id="show">Show me</button></div>
+    </form>
+    <div id="acts" hidden>
+      <button class="btn" id="next">Next</button>
+      <button class="btn ghost" id="send">Send card to Anki</button>
+      <button class="btn ghost" id="again">Try it again</button>
+      <button class="btn ghost" id="bdBtn">Breakdown</button>
+    </div>
+    <div id="bd" hidden></div>
+  </section>
+  <div id="wait" hidden><span class="dot"></span><span id="waitText"></span></div>
+  <div id="error" role="alert" hidden><span></span> <button class="btn small" id="retry">Try again</button></div>
+</main>
+<script src="js/km.js"></script>
+<script src="js/romaji.js"></script>
+<script src="js/prompts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

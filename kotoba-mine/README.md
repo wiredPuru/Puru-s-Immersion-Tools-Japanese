@@ -2,6 +2,12 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.64.0: works with Kotoba Builder
+
+- The new sentence trainer (`kotoba-builder/`) can ask Kotoba Mine for your mature and known words, Claude, furigana and Anki cards. Only that extension's fixed ID gets this.
+- Its cards go to `Kotoba Mine::My Sentences` (tag `km-own`): Sentence Cloze, plus Production if that type is on. Nothing else changes in Kotoba Mine.
+- Test: `kotoba-builder/test/run.js`.
+
 ## 0.63.1: no more pinned tabs
 
 Your report: Helium kept pinning the immersion tracker / companion page. That was Kotoba Mine, not Helium: it opened that page as a pinned tab in two places.
