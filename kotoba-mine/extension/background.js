@@ -11,6 +11,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
+// 0.65.0: known words for the Verb form drill page (bridge.js), only when it is open on claude.ai
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.type !== 'km-drill-words' || sender.id !== chrome.runtime.id) return false;
+  let host = ''; try { host = new URL(sender.tab.url).hostname; } catch {}
+  if (!/(^|\.)claude\.ai$|^127\.0\.0\.1$/.test(host)) return false;
+  KMExt.builderWords().then(w => reply({ ok: true, known: w.known }), e => reply({ ok: false, error: e.message }));
+  return true;
+});
+
 // Opens (or focuses) the player when the toolbar icon is clicked.
 chrome.action.onClicked.addListener(async () => {
   const url = chrome.runtime.getURL('player.html');

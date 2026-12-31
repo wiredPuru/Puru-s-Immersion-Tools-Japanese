@@ -735,5 +735,5 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
     clearTimeout(t);
     t = setTimeout(() => { for (const id of KM_FRIENDS) chrome.runtime.sendMessage(id, { type: 'km-changed' }).catch(() => {}); }, 1500);
   });
-  return { handle };
+  return { handle, builderWords }; // builderWords: also for the Verb form drill page (background.js, 0.65.0)
 })();

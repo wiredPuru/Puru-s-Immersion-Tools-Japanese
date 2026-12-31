@@ -50,6 +50,13 @@
     } catch (err) { window.postMessage({ km: 'pulled', id, ok: false, why: 'Reload this page: Kotoba Mine was updated.' }, '*'); }
   });
 
+  // 0.65.0: the Verb form drill page (kotoba-drill/, marked <meta name="kotoba-drill">) asks for your known words, to build
+  // its sentences from them. background.js answers only on claude.ai.
+  window.addEventListener('message', e => {
+    if (e.source !== window || !e.data || e.data.km !== 'words' || !mine() || !document.querySelector('meta[name="kotoba-drill"]')) return;
+    try { chrome.runtime.sendMessage({ type: 'km-drill-words' }, r => { if (!chrome.runtime.lastError && r && r.ok) window.postMessage({ km: 'words-res', id: e.data.id, known: r.known }, '*'); }); } catch {}
+  });
+
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || (msg.type !== 'km-ping' && msg.type !== 'km-ai' && msg.type !== 'km-track')) return false;
     if (!isCompanion() || !mine()) return false; // let the frame that is the companion answer

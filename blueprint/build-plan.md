@@ -28,4 +28,5 @@ Add new work at the end as an unchecked line, then run `/feature`. Don't renumbe
 - [x] 19. **Japanese dictionary meanings** - meanings from the Japanese dictionary, in English, for lookups or cards only
 - [x] 20. **Anki audit script** - Sentence Cloze notes whose word is missing from Word Audio
 - [x] 21. **Kotoba Builder: first version** - fill the blank with your own meaning, using mature words, checked by Claude, sent to Anki
+- [x] 23. **Verb form drill** - simple sentences from known words, 16 verb forms, Cure Dolly breakdowns, a claude.ai page
 - [ ] 22. **Kotoba Builder: speaking** - say the answer aloud, one simple pitch note
