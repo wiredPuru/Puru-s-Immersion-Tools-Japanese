@@ -234,15 +234,22 @@ function make(v,o,f,pol){
   const en=F[3](v)+(o.en?' '+o.en:'')+(q?'?':'.')+(f==='pa'&&v.p===v.b?' (past)':'');
   return{v:v.w,src:{v,o,f,pol},f,pol,en,ja:o.n+p+vw+end,ka:N.get(o.n)+p+vk+end,html:`<span>${ruby(o.n,N.get(o.n))}${p}</span><wbr><b>${ruby(vw,vk)}</b>${end}`};
 }
-const LESSON={1:['the core sentence','pSvH9vH60Ig'],2:['the unsaid “I”, and を','P3n8n0u3LHA'],4:['now, and ている','lU5rmrAORDY'],5:['て and た','GzEVLMDC8nw'],7:['ない','KIPhvGxp43c'],8:['に','uqlQYrE2oFM'],9:['たい','vk3aKqMQwhM'],10:['can','qcOhHmU0znI'],12:['てください','7dYT6Xf1BkA'],16:['と','H_jePzcPFAQ'],17:['ます, です and “let’s”','ymJWb31qWI8'],22:['てもいい','qV-TZbsH1kI'],30:['と for “have to”','IkolA524WC0'],55:['で','OiKgudW9xB8'],83:['ないで','zayeW4AQ0Is']};
+const LESSON={1:['the core sentence','pSvH9vH60Ig'],2:['the unsaid “I”, and を','P3n8n0u3LHA'],4:['now, and ている','lU5rmrAORDY'],5:['ichidan or godan, て and た','GzEVLMDC8nw'],7:['ない','KIPhvGxp43c'],8:['に','uqlQYrE2oFM'],9:['たい','vk3aKqMQwhM'],10:['can','qcOhHmU0znI'],12:['てください','7dYT6Xf1BkA'],16:['と','H_jePzcPFAQ'],17:['ます, です and “let’s”','ymJWb31qWI8'],22:['てもいい','qV-TZbsH1kI'],30:['と for “have to”','IkolA524WC0'],55:['で','OiKgudW9xB8'],83:['ないで','zayeW4AQ0Is']};
 const FL={pl:4,ng:7,pa:5,np:7,tw:9,pr:12,go:4,cn:10,vo:17,nw:9,wa:9,cc:10,wg:4,ok:22,dn:83,mu:30},PL={を:2,に:8,で:55,と:16,が:9};
 // ---- breakdown, Cure Dolly's way: the core sentence, then the verb as stem + helpers ----
 // every step: [what we have so far, its kana], what is added, why, the kana column the last kana slides in
 const ROWUSE=['ない<br>not','ます たい<br>polite, want','as is<br>do','る<br>can','う<br>let’s'];
+const IE=/[いきぎしじちにひびみりえけげせぜてでねへべめれ]る$/;
+function kind(v){ // ichidan or godan, and how to tell
+  const end=v.w.slice(-1),b=v.k.slice(-2,-1);
+  if(v.c==='1')return`Ends in る with an ${'いきぎしじちにひびみり'.includes(b)?'い':'え'} sound before it (${b}る), so it is ichidan: る just drops off.`;
+  if(end!=='る')return`Ends in ${end}, not る, so it is godan: only that last kana ever changes.`;
+  return IE.test(v.k)?`An exception to learn by heart: ${b}る looks ichidan, but it is godan (${conj(v.w,'5','ng',0)}). Only the last kana changes.`:`Ends in る, but with no い or え sound before it (${b}る), so it is godan: only that last kana ever changes.`;
+}
 function steps(v,f,pol){
   const c=v.c,end=v.w.slice(-1),out=[];let b=[v.w,v.k];
   const cut=n=>{b=b.map(x=>x.slice(0,-n))},add=(a,why,col)=>{out.push({b:[...b],a,why,col});b=b.map(x=>x+a)};
-  add('',`“${v.b}”. `+(c==='1'?'A る-verb (ichidan): る just drops off and helpers go on.':c==='5'?`Ends in ${end} (godan): only that last kana ever changes.`:c==='s'&&v.w!=='する'?'A noun plus する, one of the only two irregular verbs.':'One of the only two irregular verbs.'));
+  add('',`“${v.b}”. `+(c==='1'||c==='5'?kind(v):c==='s'&&v.w!=='する'?'A noun plus する, one of the only two irregular verbs.':'One of the only two irregular verbs.'));
   const stem=(k,h)=>{const j='aieo'.indexOf(k),nm='あいえお'[j];
     if(c==='1'){cut(1);add('','Drop る. That is the only stem a る-verb has.');return}
     if(c==='s'){cut(2);add('し','する gives し.');return}
@@ -293,7 +300,7 @@ function core({v,o,f,pol}){
   return{rows,lit,alt:flip};
 }
 function breakdown(src){
-  const{v,o,f,pol}=src,c=core(src),pt=o.pt.replace('!',''),ids=[...new Set([FL[f],...(pol&&!same(f)?[17]:[]),...(c.alt?[]:[PL[pt]]),1].filter(Boolean))];
+  const{v,o,f,pol}=src,c=core(src),pt=o.pt.replace('!',''),ids=[...new Set([FL[f],...(pol&&!same(f)?[17]:[]),5,...(c.alt?[]:[PL[pt]]),1].filter(Boolean))];
   return`<h3>The sentence</h3><dl>${c.rows.map(([a,b])=>`<dt lang="ja">${a}</dt><dd>${b}</dd>`).join('')}</dl>${c.lit?`<p class="lit">In Japanese logic: “${esc(c.lit)}”${c.alt?' You will also hear を here; then it is “I” who does the wanting or managing.':''}</p>`:''}
 <h3>The verb, piece by piece</h3><ol>${steps(v,f,pol).map(s=>`<li><span lang="ja">${ruby(s.b[0],s.b[1])}<b>${s.a}</b></span><div>${esc(s.why)}${s.col?`<span class="col" lang="ja">${s.col.map((k,n)=>`<i class="${k===s.a?'on':''}">${k}<small>${ROWUSE[n]}</small></i>`).join('')}</span><small class="rule">The helper picks the row, the same for every godan verb.</small>`:''}</div></li>`).join('')}</ol>
 <p class="les">Cure Dolly: ${ids.map(i=>`<a href="https://www.youtube.com/watch?v=${LESSON[i][1]}" target="_blank" rel="noopener">Lesson ${i}, ${LESSON[i][0]}</a>`).join(' ')}</p>`;
@@ -318,7 +325,7 @@ function useWords(){
 const objs=v=>{const o=v.o.filter(x=>nounOK(x.n));if(o.length)return o;
   return v.o[0].pt==='を'?[{n:'これ',pt:'を',en:'this'}]:v.o.slice(0,1)}; // no known noun fits: これ, or the usual one
 function valid(v){return v&&typeof v==='object'&&['w','k','b','p'].every(q=>typeof v[q]==='string'&&v[q]&&v[q].length<40)&&typeof v.i==='string'&&/^[ぁ-んー]+$/.test(v.k)&&v.w.slice(-1)===v.k.slice(-1)&&
-  (v.c==='1'?/[いきぎしじちにひびみりえけげせぜてでねへべめれ]る$/.test(v.k):v.c==='5'?/[うくぐすつぬぶむる]$/.test(v.k):v.c==='s'&&/する$/.test(v.w))&&Array.isArray(v.x)&&Array.isArray(v.o)&&v.o.length&&v.o.every(o=>o&&N.has(o.n)&&/^(を!?|に|で|と|が|から)$/.test(o.pt)&&typeof o.en==='string')}
+  (v.c==='1'?IE.test(v.k):v.c==='5'?/[うくぐすつぬぶむる]$/.test(v.k):v.c==='s'&&/する$/.test(v.w))&&Array.isArray(v.x)&&Array.isArray(v.o)&&v.o.length&&v.o.every(o=>o&&N.has(o.n)&&/^(を!?|に|で|と|が|から)$/.test(o.pt)&&typeof o.en==='string')}
 // ---- a round ----
 let q=[],done=0,total=0,shown=false,cur=null;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -436,5 +443,5 @@ if(C&&C.use){
       if(was===null&&wExists!==null){if(fromKM)gotWords(fromKM);else if(!wExists&&W)saveWords()}},()=>{});
   }).catch(()=>{$('save').textContent='Progress is only kept in this browser right now.'});
 }
-window.__drill={BANK,FORMS,N,make,valid,steps,conj,breakdown,get S(){return S},get q(){return q},get verbs(){return verbs}};
+window.__drill={BANK,FORMS,N,make,valid,steps,conj,breakdown,kind,get S(){return S},get q(){return q},get verbs(){return verbs}};
 }</script></body></html>
