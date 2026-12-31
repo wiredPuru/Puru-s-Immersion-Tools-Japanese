@@ -34,7 +34,7 @@ dl{display:grid;grid-template-columns:fit-content(48%) minmax(0,1fr);gap:4px 16p
 dt,li>span{font:600 21px/1.9 'Klee One',sans-serif}#bd b{color:var(--red);font-weight:600}dt i{font-style:normal;color:var(--soft)}
 ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 16px;align-items:baseline;padding:6px 0;border-top:2px dashed var(--rule)}li>span{font-size:22px;line-break:strict}
 li:last-child>span{font-size:25px}#bd p{color:var(--ink)}
-.col{display:flex;gap:4px;margin:6px 0 2px}.col i{font:600 17px/32px 'Klee One',sans-serif;width:32px;text-align:center;border-radius:6px;border:1px solid var(--rule)}.col .on{background:var(--red);color:var(--card);border-color:var(--red)}
+.col{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0 4px}.col i{font:600 20px/1.5 'Klee One',sans-serif;text-align:center;border-radius:6px;border:1px solid var(--rule);padding:2px 2px 6px}.col small{display:block;word-break:keep-all;font:500 13px/1.3 'Zen Kaku Gothic New',sans-serif}.col .on{background:var(--red);color:var(--card);border-color:var(--red)}.rule{font-size:14px;color:var(--soft)}
 .les a{color:var(--ink);display:inline-block;padding:6px 10px 6px 0;text-underline-offset:3px}
 .act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .act button{min-height:62px;font-weight:700;line-height:1.2;padding:8px 6px}
@@ -238,35 +238,36 @@ const LESSON={1:['the core sentence','pSvH9vH60Ig'],2:['the unsaid “I”, and 
 const FL={pl:4,ng:7,pa:5,np:7,tw:9,pr:12,go:4,cn:10,vo:17,nw:9,wa:9,cc:10,wg:4,ok:22,dn:83,mu:30},PL={を:2,に:8,で:55,と:16,が:9};
 // ---- breakdown, Cure Dolly's way: the core sentence, then the verb as stem + helpers ----
 // every step: [what we have so far, its kana], what is added, why, the kana column the last kana slides in
+const ROWUSE=['ない<br>not','ます たい<br>polite, want','as is<br>do','る<br>can','う<br>let’s'];
 function steps(v,f,pol){
   const c=v.c,end=v.w.slice(-1),out=[];let b=[v.w,v.k];
   const cut=n=>{b=b.map(x=>x.slice(0,-n))},add=(a,why,col)=>{out.push({b:[...b],a,why,col});b=b.map(x=>x+a)};
   add('',`“${v.b}”. `+(c==='1'?'A る-verb (ichidan): る just drops off and helpers go on.':c==='5'?`Ends in ${end} (godan): only that last kana ever changes.`:c==='s'&&v.w!=='する'?'A noun plus する, one of the only two irregular verbs.':'One of the only two irregular verbs.'));
-  const stem=k=>{const j='aieo'.indexOf(k),nm='あいえお'[j];
+  const stem=(k,h)=>{const j='aieo'.indexOf(k),nm='あいえお'[j];
     if(c==='1'){cut(1);add('','Drop る. That is the only stem a る-verb has.');return}
     if(c==='s'){cut(2);add('し','する gives し.');return}
     if(c==='k'){const t=k==='i'?'き':'こ';b=v.w[0]==='来'?['来',t]:[t,t];add('',`来る changes its reading: here it is ${t}.`);return}
-    const R=ROW[end],to=R[j];cut(1);add(to,`${end} slides to ${to}, the ${nm}-stem.`+(end==='う'&&j===0?' The one exception in the whole system: わ, not あ.':''),[R[0],R[1],end,R[2],R[3]])};
+    const R=ROW[end],to=R[j];cut(1);add(to,`${h} always goes on the ${nm} row, so ${end} slides to ${to}.`+(end==='う'&&j===0?' The one exception in the whole system: わ, not あ.':''),[R[0],R[1],end,R[2],R[3]])};
   const te=(t,past)=>{const m=past?'た says it is done.':'て gets it ready to join the next word.';const e=x=>past?x.replace('て','た').replace('で','だ'):x;
     if(c==='1'){cut(1);add(e('て'),`Drop る, add ${e('て')}. ${m}`)}
     else if(c==='s'){cut(2);add(e('して'),`する gives ${e('して')}. ${m}`)}
     else if(c==='k'){b=v.w[0]==='来'?['来','き']:['き','き'];add(e('て'),`来る is read き here. ${m}`)}
     else if(/(行く|^いく)$/.test(v.w)){cut(1);add(e('って'),`The one exception: ${e('行って')}, not ${e('行いて')}. ${m}`)}
     else{cut(1);add(e(TE[end]),({う:0,つ:0,る:0}[end]===0?`う, つ and る verbs all take ${e('って')}.`:'ぬぶむ'.includes(end)?`ぬ, ぶ and む verbs all take ${e('んで')}: dull sound, dull ending.`:end==='く'?`く becomes ${e('いて')}.`:end==='ぐ'?`Like く (${e('いて')}), and the two dots carry over: ${e('いで')}.`:`す slides to し, then ${e('て')}.`)+' '+m)}};
-  const nai=()=>{stem('a');add('ない','ない, a helper adjective: “not”. Not doing something is a state, so this is now an い-adjective.')};
+  const nai=()=>{stem('a','ない');add('ない','ない, a helper adjective: “not”. Not doing something is a state, so this is now an い-adjective.')};
   const katta=()=>{cut(1);add('かった','An い-adjective goes into the past by swapping い for かった.')};
-  const masu=()=>{stem('i');add('ます','ます, a helper verb. It only makes it polite, the meaning stays.')};
+  const masu=()=>{stem('i','ます');add('ます','ます, a helper verb. It only makes it polite, the meaning stays.')};
   const masen=()=>{cut(2);add('ません','ます turns into ません for “not”. A real oddity, just learn it.')};
-  const tai=()=>{stem('i');add('たい','たい, a helper adjective: “want to”. It works like any い-adjective.')};
+  const tai=()=>{stem('i','たい');add('たい','たい, a helper adjective: “want to”. It works like any い-adjective.')};
   const desu=()=>add('です','です after an い-adjective is only decoration for politeness.');
   const can=()=>{if(c==='s'){cut(2);add('できる','する has its own word for this: できる, “is possible”.')}
-    else{stem('e');if(c==='5')add('る','The potential helper verb る: “can be done”. It only ever goes on the え-stem.');else add('られる','The potential helper verb られる: “can be done”.')}};
+    else{stem('e','る (can)');if(c==='5')add('る','The potential helper verb る: “can be done”. It only ever goes on the え-stem.');else add('られる','The potential helper verb られる: “can be done”.')}};
   const iru=()=>add('いる','いる = “be”, for people and animals. So: be in the middle of it.');
   const pmasu=()=>{cut(1);add('ます','This helper is itself a る-verb: drop る, add ます for politeness.')};
   ({pl(){if(pol)masu()},ng(){if(pol){masu();masen()}else nai()},pa(){if(pol){masu();cut(1);add('した','ます is regular here: す slides to し, plus た.')}else te(0,1)},
     np(){if(pol){masu();masen();add('でした','でした puts it in the past.')}else{nai();katta()}},
     tw(){tai();if(pol)desu()},pr(){te();add('ください','ください: “please”. In casual talk people often stop at the て.')},go(){te();iru();if(pol)pmasu()},
-    cn(){can();if(pol)pmasu()},vo(){if(pol){masu();cut(1);add('しょう','ます has its own “let’s” shape: ましょう.')}else{stem('o');if(c==='5')add('う','う, the helper for will: it stretches the sound. “Let’s set our will on this.”');else add('よう','よう, the helper for will. “Let’s set our will on this.”')}},
+    cn(){can();if(pol)pmasu()},vo(){if(pol){masu();cut(1);add('しょう','ます has its own “let’s” shape: ましょう.')}else{stem('o','う (let’s)');if(c==='5')add('う','う, the helper for will: it stretches the sound. “Let’s set our will on this.”');else add('よう','よう, the helper for will. “Let’s set our will on this.”')}},
     nw(){tai();cut(1);add('くない','An い-adjective says “not” by turning い into く, plus ない.');if(pol)desu()},wa(){tai();katta();if(pol)desu()},
     cc(){can();if(pol){pmasu();masen()}else{cut(1);add('ない','The potential helper is itself a る-verb: drop る, add ない.')}},
     wg(){te();iru();if(pol){pmasu();cut(1);add('した','The past of ます.')}else{cut(1);add('た','いる is a る-verb: drop る, add た. “Was in the middle of it.”')}},
@@ -294,7 +295,7 @@ function core({v,o,f,pol}){
 function breakdown(src){
   const{v,o,f,pol}=src,c=core(src),pt=o.pt.replace('!',''),ids=[...new Set([FL[f],...(pol&&!same(f)?[17]:[]),...(c.alt?[]:[PL[pt]]),1].filter(Boolean))];
   return`<h3>The sentence</h3><dl>${c.rows.map(([a,b])=>`<dt lang="ja">${a}</dt><dd>${b}</dd>`).join('')}</dl>${c.lit?`<p class="lit">In Japanese logic: “${esc(c.lit)}”${c.alt?' You will also hear を here; then it is “I” who does the wanting or managing.':''}</p>`:''}
-<h3>The verb, piece by piece</h3><ol>${steps(v,f,pol).map(s=>`<li><span lang="ja">${ruby(s.b[0],s.b[1])}<b>${s.a}</b></span><div>${esc(s.why)}${s.col?`<span class="col" lang="ja">${s.col.map(k=>`<i class="${k===s.a?'on':''}">${k}</i>`).join('')}</span>`:''}</div></li>`).join('')}</ol>
+<h3>The verb, piece by piece</h3><ol>${steps(v,f,pol).map(s=>`<li><span lang="ja">${ruby(s.b[0],s.b[1])}<b>${s.a}</b></span><div>${esc(s.why)}${s.col?`<span class="col" lang="ja">${s.col.map((k,n)=>`<i class="${k===s.a?'on':''}">${k}<small>${ROWUSE[n]}</small></i>`).join('')}</span><small class="rule">The helper picks the row, the same for every godan verb.</small>`:''}</div></li>`).join('')}</ol>
 <p class="les">Cure Dolly: ${ids.map(i=>`<a href="https://www.youtube.com/watch?v=${LESSON[i][1]}" target="_blank" rel="noopener">Lesson ${i}, ${LESSON[i][0]}</a>`).join(' ')}</p>`;
 }
 // ---- saved things ----
