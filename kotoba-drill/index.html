@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Verb form drill</title>
+<meta name="claude:search" content="A Japanese verb conjugation drill. It shows a super simple English sentence, you say the Japanese out loud, reveal the answer with furigana, and mark how it went; missed ones come back. A breakdown button explains the sentence and how the verb is built. Pick one verb, one form or a mix, casual or polite, and see which verb forms you still miss. Yellow practice-notebook look. Also: flashcards, verb conjugation trainer, speaking practice.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="kotoba-drill" content="1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd43b,#3b310b);--ink:light-dark(#1c1a14,#f6efd9);--card:light-dark(#fffdf6,#1a1812);--dim:light-dark(#5c4f1d,#cdbf8f);--soft:light-dark(#6b675c,#aaa390);--rule:light-dark(#d9e6ea,#2f3a3c);--red:light-dark(#c8261b,#ff8375);--btn:light-dark(#1c1a14,#f6efd9);--btnink:light-dark(#fffdf6,#1a1812);--track:light-dark(#e9ba1a,#5a4c17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 'Zen Kaku Gothic New','Hiragino Sans',system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:auto;padding:16px 16px 48px}
+header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+h1{font-size:22px;line-height:1.1;margin:0;flex:1}
+h2{font-size:22px;line-height:1.15;margin:36px 0 4px}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;cursor:pointer}
+select{width:100%;font-size:16px;padding:0 10px;background:var(--card);border:0}
+button{border:0;padding:8px 16px;background:var(--card)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pick{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.card{background:var(--card);border-radius:14px;margin:12px 0;padding:22px 18px 16px;text-align:center;min-height:300px;display:flex;flex-direction:column;box-shadow:0 5px 0 var(--track)}
+.top{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;min-height:21px}
+#en{font-size:clamp(22px,5.4vw,30px);line-height:1.25;font-weight:700;margin:16px 0 0;text-wrap:balance}
+#ans{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;margin-top:14px;padding-top:10px;border-top:2px dashed var(--rule)}
+#ja{font:600 clamp(27px,7.4vw,42px)/1.9 'Klee One','Hiragino Maru Gothic ProN',sans-serif;word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+#ja b{color:var(--red);font-weight:600}
+rt{font-size:.42em;color:var(--soft)}
+.tools{display:flex;gap:8px;justify-content:center;min-height:44px}.tools button{background:none;border:2px solid var(--rule);padding:4px 14px}
+#bd{background:var(--card);border-radius:14px;margin-top:12px;padding:16px 18px;scroll-margin:12px}
+h3{font-size:18px;line-height:1.2;margin:0 0 8px}ol+*,.lit{margin-top:12px}#bd h3:not(:first-child){margin-top:22px}
+dl{display:grid;grid-template-columns:fit-content(48%) minmax(0,1fr);gap:4px 16px;margin:0;align-items:baseline}dd{margin:0}
+dt,li>span{font:600 21px/1.9 'Klee One',sans-serif}#bd b{color:var(--red);font-weight:600}dt i{font-style:normal;color:var(--soft)}
+ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 16px;align-items:baseline;padding:6px 0;border-top:2px dashed var(--rule)}li>span{font-size:22px;line-break:strict}
+li:last-child>span{font-size:25px}#bd p{color:var(--ink)}
+.col{display:flex;gap:4px;margin:6px 0 2px}.col i{font:600 17px/32px 'Klee One',sans-serif;width:32px;text-align:center;border-radius:6px;border:1px solid var(--rule)}.col .on{background:var(--red);color:var(--card);border-color:var(--red)}
+.les a{color:var(--ink);display:inline-block;padding:6px 10px 6px 0;text-underline-offset:3px}
+.act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.act button{min-height:62px;font-weight:700;line-height:1.2;padding:8px 6px}
+.act .main{background:var(--btn);color:var(--btnink)}
+.act .wide{grid-column:1/-1}
+.act small{display:block;font-weight:500;font-size:13px;opacity:.75}
+.bar{height:8px;background:var(--track);border-radius:4px;margin:14px 0 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+p{margin:0;color:var(--dim)}
+#forms{display:grid;gap:4px;margin-top:12px}
+#forms button{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 5.2em;gap:10px;align-items:center;text-align:left;background:none;padding:6px 8px;margin:0 -8px}
+#forms button:hover{background:var(--track)}
+#forms .bar{margin:0;height:12px;border-radius:6px}
+#forms span:last-child{text-align:right;font-size:14px}
+#forms em{font:600 17px 'Klee One',sans-serif;margin-left:6px;display:inline-block;white-space:nowrap}
+#note{min-height:24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#list{font:600 18px/1.9 'Klee One',sans-serif;margin-top:8px}
+summary{cursor:pointer;min-height:44px;padding-top:10px}
+#slot{width:44px;height:44px}
+@media(max-width:480px){.pick{grid-template-columns:1fr 1fr}li{grid-template-columns:1fr}#bd{padding:14px}.pick>:first-child{grid-column:1/-1}.card{min-height:280px;padding:16px 12px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<header><h1>Verb form drill</h1><div id="slot" hidden></div><button id="auto" aria-pressed="false" hidden>Read aloud: off</button></header>
+<div class="pick">
+<select id="what" aria-label="What to drill"></select>
+<select id="lvl" aria-label="How many forms"><option value="4">4 basic forms</option><option value="9">9 forms</option><option value="16">All 16 forms</option></select>
+<select id="sty" aria-label="Casual or polite"><option value="c">Casual</option><option value="p">Polite</option><option value="b">Both</option></select>
+</div>
+<section class="card" aria-live="polite"><div class="top"><span id="tag"></span><span id="left"></span></div>
+<div id="en"></div><div id="ans"><div id="ja" lang="ja"></div><div class="tools"><button id="say" hidden>Hear it</button><button id="why" hidden aria-expanded="false" aria-controls="bd">Break it down</button></div></div></section>
+<div class="act" id="act"></div>
+<section id="bd" hidden></section>
+<div class="bar"><i id="pb"></i></div>
+<h2>Your forms</h2><p>How often you just knew it lately. Tap one to drill only that form.</p>
+<div id="forms"></div>
+<h2>Your words</h2><p id="note"></p>
+<div class="row"><button id="more" hidden></button></div>
+<details><summary>Verbs in the drill</summary><div id="list" lang="ja"></div></details>
+<p id="save" role="status" style="margin-top:16px;font-size:14px"></p>
+</main>
+<script>{
+// ---- words. Nouns: word=kana. Verbs: word|kana|class|I …|past|-ing|objects by particle|forms to leave out ----
+// class 1 = る drops, 5 = sound shifts, s = する, k = 来る. を! keeps を (a path or a place you leave). basic = only the 4 basic forms.
+const NOUNS=`パン ご飯=ごはん 肉=にく 魚=さかな 卵=たまご 野菜=やさい 果物=くだもの 朝ご飯=あさごはん 昼ご飯=ひるごはん 晩ご飯=ばんごはん お菓子=おかし ケーキ カレー ラーメン 水=みず お茶=おちゃ コーヒー 牛乳=ぎゅうにゅう お酒=おさけ ビール ジュース 薬=くすり 映画=えいが アニメ テレビ 写真=しゃしん 夢=ゆめ 空=そら 本=ほん 漫画=まんが 新聞=しんぶん 手紙=てがみ 小説=しょうせつ 雑誌=ざっし 名前=なまえ 漢字=かんじ 日記=にっき 絵=え 歌=うた 音楽=おんがく 話=はなし 声=こえ 音=おと ラジオ 日本語=にほんご 英語=えいご 友達=ともだち 先生=せんせい 母=はは 父=ちち 家族=かぞく 子供=こども 彼女=かのじょ 彼=かれ 学校=がっこう 会社=かいしゃ 家=いえ 部屋=へや 店=みせ 駅=えき 病院=びょういん 図書館=としょかん 公園=こうえん 海=うみ 山=やま 川=かわ 町=まち 東京=とうきょう 日本=にほん 国=くに 外=そと 道=みち 橋=はし 階段=かいだん 電車=でんしゃ バス 車=くるま 自転車=じてんしゃ 飛行機=ひこうき タクシー 服=ふく 靴=くつ 帽子=ぼうし 眼鏡=めがね シャツ 傘=かさ 鞄=かばん 荷物=にもつ 鍵=かぎ お金=おかね 切符=きっぷ 花=はな 机=つくえ 椅子=いす ドア 窓=まど 箱=はこ 電気=でんき エアコン 電話=でんわ 携帯=けいたい パソコン ゲーム 宿題=しゅくだい 仕事=しごと 掃除=そうじ 料理=りょうり 言葉=ことば 意味=いみ 答え=こたえ 質問=しつもん 問題=もんだい 試験=しけん 授業=じゅぎょう 手=て 顔=かお 髪=かみ 歯=は 目=め 口=くち お風呂=おふろ シャワー ベッド ピアノ ギター サッカー 野球=やきゅう 犬=いぬ 猫=ねこ 鳥=とり 石=いし ボール 紙=かみ 木=き ゴミ 毎日=まいにち 朝=あさ 夜=よる 今日=きょう 明日=あした 約束=やくそく 秘密=ひみつ 嘘=うそ 敵=てき これ ここ`;
+const VERBS=`食べる|たべる|1|eat|ate|eating|を パン=bread,ご飯=rice,肉=meat,魚=fish,卵=eggs,野菜=vegetables,果物=fruit,朝ご飯=breakfast,お菓子=sweets,ケーキ=cake,ラーメン=ramen
+飲む|のむ|5|drink|drank|drinking|を 水=water,お茶=tea,コーヒー=coffee,牛乳=milk,お酒=alcohol,ビール=beer,ジュース=juice
+見る|みる|1|watch|watched|watching|を 映画=the movie,アニメ=anime,テレビ=TV
+読む|よむ|5|read|read|reading|を 本=the book,漫画=manga,新聞=the newspaper,手紙=the letter,小説=the novel,雑誌=the magazine
+書く|かく|5|write|wrote|writing|を 手紙=the letter,名前=the name,漢字=kanji,日記=the diary,小説=the novel
+聞く|きく|5|listen to|listened to|listening to|を 音楽=music,歌=the song,ラジオ=the radio,話=the story
+話す|はなす|5|speak|spoke|speaking|を 日本語=Japanese,英語=English;と 友達=with my friend,先生=with the teacher
+言う|いう|5|say|said|saying|を 名前=the name,言葉=the word,答え=the answer
+行く|いく|5|go|went||に 学校=to school,会社=to the office,店=to the store,駅=to the station,病院=to the hospital,図書館=to the library,公園=to the park,海=to the sea,日本=to Japan|go wg
+来る|くる|k|come|came||に ここ=here,学校=to school,会社=to the office,日本=to Japan|go wg vo
+帰る|かえる|5|go home|went home||に 家=;と 友達=with my friend|go wg
+する|する|s|do|did|doing|を 宿題=homework,仕事=work,掃除=the cleaning;を ゲーム=gaming
+買う|かう|5|buy|bought|buying|を 本=the book,パン=bread,服=clothes,靴=shoes,切符=the ticket,花=flowers,車=the car,鞄=the bag
+売る|うる|5|sell|sold|selling|を 本=the book,車=the car,服=clothes,家=the house
+待つ|まつ|5|wait for|waited for|waiting for|を バス=the bus,電車=the train,友達=my friend,先生=the teacher
+会う|あう|5|meet|met|meeting|に 友達=my friend,先生=the teacher,家族=my family|go wg
+使う|つかう|5|use|used|using|を パソコン=the computer,車=the car,お金=money,鍵=the key,傘=the umbrella
+作る|つくる|5|make|made|making|を カレー=curry,ケーキ=cake,朝ご飯=breakfast,晩ご飯=dinner,服=clothes,ゲーム=the game
+寝る|ねる|1|sleep|slept|sleeping|で ここ=here,部屋=in the room,ベッド=in the bed
+起きる|おきる|1|get up|got up||に 朝=in the morning,夜=at night|go wg
+遊ぶ|あそぶ|5|play|played|playing|で 公園=in the park,外=outside,ここ=here;と 友達=with my friend,犬=with the dog,子供=with the child
+泳ぐ|およぐ|5|swim|swam|swimming|で 海=in the sea,川=in the river,ここ=here
+走る|はしる|5|run|ran|running|で 公園=in the park,外=outside,ここ=here
+歩く|あるく|5|walk|walked|walking|で 公園=in the park,外=outside,ここ=here
+飛ぶ|とぶ|5|fly|flew|flying|を! 空=in the sky
+歌う|うたう|5|sing|sang|singing|を 歌=the song;で ここ=here
+踊る|おどる|5|dance|danced|dancing|で ここ=here,外=outside;と 友達=with my friend
+座る|すわる|5|sit|sat|sitting|に ここ=here,椅子=on the chair
+立つ|たつ|5|stand|stood|standing|に ここ=here
+休む|やすむ|5|rest|rested|resting|で ここ=here,家=at home,部屋=in the room
+働く|はたらく|5|work|worked|working|で 会社=at the office,店=at the store,ここ=here,病院=at the hospital
+住む|すむ|5|live|lived|living|に 東京=in Tokyo,日本=in Japan,ここ=here
+入る|はいる|5|go in|went in||に 部屋=the room,店=the store,お風呂=the bath|go wg
+出る|でる|1|leave|left||を! 家=the house,部屋=the room,店=the store|go wg
+乗る|のる|5|ride|rode|riding|に 電車=the train,バス=the bus,自転車=the bike,飛行機=the plane
+降りる|おりる|1|get off|got off||を! 電車=the train,バス=the bus|go wg
+開ける|あける|1|open|opened|opening|を ドア=the door,窓=the window,箱=the box
+閉める|しめる|1|close|closed|closing|を ドア=the door,窓=the window,店=the store
+開く|ひらく|5|open|opened|opening|を 本=the book,ドア=the door,店=the store
+閉じる|とじる|1|close|closed|closing|を 本=the book,目=my eyes,口=my mouth|vo
+つける|つける|1|turn on|turned on|turning on|を 電気=the light,テレビ=the TV,エアコン=the air conditioner|go wg
+消す|けす|5|turn off|turned off|turning off|を 電気=the light,テレビ=the TV,エアコン=the air conditioner
+着る|きる|1|wear|wore|wearing|を 服=clothes,シャツ=the shirt
+脱ぐ|ぬぐ|5|take off|took off|taking off|を 靴=the shoes,服=the clothes,帽子=the hat,シャツ=the shirt
+履く|はく|5|wear|wore|wearing|を 靴=the shoes
+かぶる|かぶる|5|wear|wore|wearing|を 帽子=the hat
+洗う|あらう|5|wash|washed|washing|を 手=my hands,顔=my face,服=the clothes,車=the car,髪=my hair
+切る|きる|5|cut|cut|cutting|を 紙=the paper,髪=my hair,野菜=the vegetables,肉=the meat
+持つ|もつ|5|hold|held|holding|を 荷物=the luggage,傘=the umbrella,鞄=the bag
+取る|とる|5|take|took|taking|を 本=the book,荷物=the luggage,鍵=the key
+撮る|とる|5|take|took|taking|を 写真=a photo
+置く|おく|5|put down|put down|putting down|を 荷物=the luggage,鞄=the bag,本=the book
+運ぶ|はこぶ|5|carry|carried|carrying|を 荷物=the luggage,机=the desk,箱=the box,椅子=the chair
+押す|おす|5|push|pushed|pushing|を ドア=the door,車=the car
+引く|ひく|5|pull|pulled|pulling|を ドア=the door
+弾く|ひく|5|play|played|playing|を ピアノ=the piano,ギター=the guitar
+投げる|なげる|1|throw|threw|throwing|を ボール=the ball,石=the stone
+捨てる|すてる|1|throw away|threw away|throwing away|を ゴミ=the trash,服=the clothes,手紙=the letter
+拾う|ひろう|5|pick up|picked up|picking up|を ゴミ=the trash,石=the stone,お金=the money
+探す|さがす|5|look for|looked for|looking for|を 鍵=the key,仕事=a job,猫=the cat,眼鏡=the glasses
+見つける|みつける|1|find|found||を 鍵=the key,仕事=a job,答え=the answer|go wg
+選ぶ|えらぶ|5|choose|chose|choosing|を 服=the clothes,本=the book,仕事=the job
+借りる|かりる|1|borrow|borrowed||を 本=the book,お金=money,傘=the umbrella|go wg
+返す|かえす|5|return|returned|returning|を 本=the book,お金=the money,鍵=the key
+払う|はらう|5|pay|paid|paying|を お金=the money
+送る|おくる|5|send|sent|sending|を 手紙=the letter,荷物=the package,写真=the photo,お金=money
+教える|おしえる|1|teach|taught|teaching|を 日本語=Japanese,英語=English,漢字=kanji
+習う|ならう|5|take lessons in|took lessons in|taking lessons in|を 日本語=Japanese,ピアノ=piano,英語=English
+覚える|おぼえる|1|memorize|memorized|memorizing|を 漢字=kanji,言葉=the word,名前=the name,歌=the song|go wg
+忘れる|わすれる|1|forget|forgot||を 名前=the name,約束=the promise,傘=the umbrella,宿題=the homework|go wg vo pr mu
+考える|かんがえる|1|think about|thought about|thinking about|を 答え=the answer,問題=the problem,名前=the name
+答える|こたえる|1|answer|answered|answering|に 質問=the question
+始める|はじめる|1|start|started||を 仕事=work,授業=the lesson,ゲーム=the game|go wg
+続ける|つづける|1|continue|continued|continuing|を 仕事=work,話=the story,ゲーム=the game
+やめる|やめる|1|quit|quit||を 仕事=my job,お酒=drinking,ゲーム=gaming|go wg
+手伝う|てつだう|5|help with|helped with|helping with|を 仕事=the work,宿題=the homework,掃除=the cleaning
+助ける|たすける|1|save|saved|saving|を 友達=my friend,猫=the cat,子供=the child
+呼ぶ|よぶ|5|call|called|calling|を 友達=my friend,先生=the teacher,タクシー=a taxi
+守る|まもる|5|protect|protected|protecting|を 家族=my family,友達=my friend,町=the town
+戦う|たたかう|5|fight|fought|fighting|と 敵=the enemy
+倒す|たおす|5|defeat|defeated||を 敵=the enemy|go wg
+殺す|ころす|5|kill|killed||を 敵=the enemy|go wg
+止める|とめる|1|stop|stopped|stopping|を 車=the car,音楽=the music
+渡る|わたる|5|cross|crossed|crossing|を! 道=the road,橋=the bridge,川=the river
+登る|のぼる|5|climb|climbed|climbing|に 山=the mountain,木=the tree
+並べる|ならべる|1|line up|lined up|lining up|を 椅子=the chairs,本=the books
+壊す|こわす|5|break|broke|breaking|を ドア=the door,箱=the box
+直す|なおす|5|fix|fixed|fixing|を パソコン=the computer,車=the car,自転車=the bike
+隠す|かくす|5|hide|hid|hiding|を 鍵=the key,お金=the money,秘密=the secret
+集める|あつめる|1|collect|collected|collecting|を 石=stones,漫画=manga,お金=money
+描く|かく|5|draw|drew|drawing|を 絵=a picture,漫画=manga,猫=the cat
+飼う|かう|5|keep|kept|keeping|を 犬=a dog,猫=a cat,鳥=a bird
+育てる|そだてる|1|raise|raised|raising|を 子供=the child,花=flowers,犬=the dog
+触る|さわる|5|touch|touched|touching|に 猫=the cat,犬=the dog,ここ=here
+信じる|しんじる|1|believe|believed|believing|を 友達=my friend,話=the story,夢=in the dream
+勉強する|べんきょうする|s|study|studied|studying|を 日本語=Japanese,英語=English,漢字=kanji
+料理する|りょうりする|s|cook|cooked|cooking|を 魚=the fish,肉=the meat;で 家=at home
+掃除する|そうじする|s|clean|cleaned|cleaning|を 部屋=the room,家=the house,お風呂=the bath
+練習する|れんしゅうする|s|practice|practiced|practicing|を ピアノ=the piano,サッカー=soccer,漢字=kanji
+運転する|うんてんする|s|drive|drove|driving|を 車=the car,バス=the bus
+電話する|でんわする|s|call|called|calling|に 友達=my friend,母=my mom,会社=the office
+説明する|せつめいする|s|explain|explained|explaining|を 意味=the meaning,問題=the problem,仕事=the work
+準備する|じゅんびする|s|prepare|prepared|preparing|を 荷物=the luggage,晩ご飯=dinner,授業=the lesson
+質問する|しつもんする|s|ask|asked|asking|に 先生=the teacher
+約束する|やくそくする|s|make a promise|made a promise||と 友達=with my friend,母=with my mom|go wg
+予約する|よやくする|s|reserve|reserved||を 店=the restaurant,飛行機=the flight|go wg
+紹介する|しょうかいする|s|introduce|introduced|introducing|を 友達=my friend,家族=my family
+散歩する|さんぽする|s|take a walk|took a walk|taking a walk|で 公園=in the park,外=outside;と 犬=with the dog
+結婚する|けっこんする|s|marry|married||と 彼女=her,彼=him|go wg vo
+旅行する|りょこうする|s|travel|traveled|traveling|で 日本=in Japan;と 家族=with my family,友達=with my friend
+分かる|わかる|5|understand|understood||が 日本語=Japanese,意味=the meaning,答え=the answer,英語=English|basic
+なくす|なくす|5|lose|lost||を 鍵=the key,お金=the money,携帯=the phone,切符=the ticket|basic
+落とす|おとす|5|drop|dropped||を 携帯=the phone,鍵=the key,ボール=the ball|go wg vo pr mu
+負ける|まける|1|lose|lost||に 敵=to the enemy,友達=to my friend|go wg vo pr mu
+勝つ|かつ|5|win|won||に 敵=against the enemy,友達=against my friend|go wg
+逃げる|にげる|1|run away|ran away|running away|から 敵=from the enemy,家=from home`;
+const KEEP=/^(これ|ここ)$/;
+// ---- forms: id, name, example, English, needs ----
+const FORMS=[['pl','do','食べる',(b)=>`I ${b.b}`],['ng','don’t','食べない',b=>`I don’t ${b.b}`],['pa','did','食べた',b=>`I ${b.p}`],['np','didn’t','食べなかった',b=>`I didn’t ${b.b}`],
+['tw','want to','食べたい',b=>`I want to ${b.b}`],['pr','please','食べてください',b=>`Please ${b.b}`],['go','doing now','食べている',b=>`I’m ${b.i}`],['cn','can','食べられる',b=>`I can ${b.b}`],['vo','let’s','食べよう',b=>`Let’s ${b.b}`],
+['nw','don’t want to','食べたくない',b=>`I don’t want to ${b.b}`],['wa','wanted to','食べたかった',b=>`I wanted to ${b.b}`],['cc','can’t','食べられない',b=>`I can’t ${b.b}`],['wg','was doing','食べていた',b=>`I was ${b.i}`],['ok','is it OK if','食べてもいい？',b=>`Is it OK if I ${b.b}`],['dn','please don’t','食べないでください',b=>`Please don’t ${b.b}`],['mu','have to','食べないといけない',b=>`I have to ${b.b}`]];
+const ROW={う:'わいえお',く:'かきけこ',ぐ:'がぎげご',す:'さしせそ',つ:'たちてと',ぬ:'なにねの',ぶ:'ばびべぼ',む:'まみめも',る:'らりれろ'};
+const TE={う:'って',つ:'って',る:'って',む:'んで',ぶ:'んで',ぬ:'んで',く:'いて',ぐ:'いで',す:'して'};
+// the pieces a verb gives to its helpers: a (before ない), i (before ます / たい), te, e (can), o (let's)
+function stems(w,c){
+  const x=w.slice(0,-1),l=w.slice(-1);
+  if(c==='1')return{a:x,i:x,te:x+'て',e:x+'られ',o:x+'よう'};
+  if(c==='s'){const n=w.slice(0,-2);return{a:n+'し',i:n+'し',te:n+'して',e:n+'でき',o:n+'しよう'}}
+  if(c==='k'){const k=w[0]==='来';return k?{a:'来',i:'来',te:'来て',e:'来られ',o:'来よう'}:{a:'こ',i:'き',te:'きて',e:'こられ',o:'こよう'}}
+  const r=ROW[l];return{a:x+r[0],i:x+r[1],te:/(行く|^いく)$/.test(w)?x+'って':x+TE[l],e:x+r[2],o:x+r[3]+'う'};
+}
+function conj(w,c,f,pol){
+  const s=stems(w,c),ta=s.te.replace(/て$/,'た').replace(/で$/,'だ');
+  return({pl:[w,s.i+'ます'],ng:[s.a+'ない',s.i+'ません'],pa:[ta,s.i+'ました'],np:[s.a+'なかった',s.i+'ませんでした'],tw:[s.i+'たい',s.i+'たいです'],pr:[s.te+'ください'],go:[s.te+'いる',s.te+'います'],cn:[s.e+'る',s.e+'ます'],vo:[s.o,s.i+'ましょう'],
+  nw:[s.i+'たくない',s.i+'たくないです'],wa:[s.i+'たかった',s.i+'たかったです'],cc:[s.e+'ない',s.e+'ません'],wg:[s.te+'いた',s.te+'いました'],ok:[s.te+'もいい',s.te+'もいいですか'],dn:[s.a+'ないでください'],mu:[s.a+'ないといけない',s.a+'ないといけません']})[f][same(f)?0:pol?1:0];
+}
+const same=f=>f==='pr'||f==='dn'; // 〜てください is the same either way
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96));
+function ruby(w,k){ // furigana over the kanji only
+  const parts=w.match(/[一-鿿々]+|[^一-鿿々]+/g)||[];
+  const m=hira(k).match(new RegExp('^'+parts.map(p=>/[一-鿿々]/.test(p)?'(.+?)':hira(p)).join('')+'$'));let n=1;
+  return parts.map(p=>/[一-鿿々]/.test(p)&&m?`<ruby>${esc(p)}<rt>${esc(m[n++])}</rt></ruby>`:esc(p)).join('');
+}
+const N=new Map(NOUNS.split(' ').map(x=>{const[a,b]=x.split('=');return[a,b||a]}));
+const parseV=t=>{const[w,k,c,b,p,i,o,x='']=t.split('|');return{w,k,c,b,p,i,x:x==='basic'?FORMS.slice(4).map(f=>f[0]):x.split(' ').filter(Boolean),
+  o:o.split(';').flatMap(g=>{const j=g.indexOf(' '),pt=g.slice(0,j);return g.slice(j+1).split(',').map(q=>{const[n,...e]=q.split('=');return{n,pt,en:e.join('=')}})})}};
+const BANK=VERBS.split('\n').map(parseV);
+function make(v,o,f,pol){
+  const F=FORMS.find(x=>x[0]===f),keep=o.pt==='を!',pt=keep?'を':o.pt;
+  const p=pt==='を'&&!keep&&/^(tw|nw|wa|cn|cc)$/.test(f)?'が':pt,q=f==='ok',end=q?(pol?'。':'？'):'。';
+  const vw=conj(v.w,v.c,f,pol),vk=conj(v.k,v.c,f,pol);
+  const en=F[3](v)+(o.en?' '+o.en:'')+(q?'?':'.')+(f==='pa'&&v.p===v.b?' (past)':'');
+  return{v:v.w,src:{v,o,f,pol},f,pol,en,ja:o.n+p+vw+end,ka:N.get(o.n)+p+vk+end,html:`<span>${ruby(o.n,N.get(o.n))}${p}</span><wbr><b>${ruby(vw,vk)}</b>${end}`};
+}
+const LESSON={1:['the core sentence','pSvH9vH60Ig'],2:['the unsaid “I”, and を','P3n8n0u3LHA'],4:['now, and ている','lU5rmrAORDY'],5:['て and た','GzEVLMDC8nw'],7:['ない','KIPhvGxp43c'],8:['に','uqlQYrE2oFM'],9:['たい','vk3aKqMQwhM'],10:['can','qcOhHmU0znI'],12:['てください','7dYT6Xf1BkA'],16:['と','H_jePzcPFAQ'],17:['ます, です and “let’s”','ymJWb31qWI8'],22:['てもいい','qV-TZbsH1kI'],30:['と for “have to”','IkolA524WC0'],55:['で','OiKgudW9xB8'],83:['ないで','zayeW4AQ0Is']};
+const FL={pl:4,ng:7,pa:5,np:7,tw:9,pr:12,go:4,cn:10,vo:17,nw:9,wa:9,cc:10,wg:4,ok:22,dn:83,mu:30},PL={を:2,に:8,で:55,と:16,が:9};
+// ---- breakdown, Cure Dolly's way: the core sentence, then the verb as stem + helpers ----
+// every step: [what we have so far, its kana], what is added, why, the kana column the last kana slides in
+function steps(v,f,pol){
+  const c=v.c,end=v.w.slice(-1),out=[];let b=[v.w,v.k];
+  const cut=n=>{b=b.map(x=>x.slice(0,-n))},add=(a,why,col)=>{out.push({b:[...b],a,why,col});b=b.map(x=>x+a)};
+  add('',`“${v.b}”. `+(c==='1'?'A る-verb (ichidan): る just drops off and helpers go on.':c==='5'?`Ends in ${end} (godan): only that last kana ever changes.`:c==='s'&&v.w!=='する'?'A noun plus する, one of the only two irregular verbs.':'One of the only two irregular verbs.'));
+  const stem=k=>{const j='aieo'.indexOf(k),nm='あいえお'[j];
+    if(c==='1'){cut(1);add('','Drop る. That is the only stem a る-verb has.');return}
+    if(c==='s'){cut(2);add('し','する gives し.');return}
+    if(c==='k'){const t=k==='i'?'き':'こ';b=v.w[0]==='来'?['来',t]:[t,t];add('',`来る changes its reading: here it is ${t}.`);return}
+    const R=ROW[end],to=R[j];cut(1);add(to,`${end} slides to ${to}, the ${nm}-stem.`+(end==='う'&&j===0?' The one exception in the whole system: わ, not あ.':''),[R[0],R[1],end,R[2],R[3]])};
+  const te=(t,past)=>{const m=past?'た says it is done.':'て gets it ready to join the next word.';const e=x=>past?x.replace('て','た').replace('で','だ'):x;
+    if(c==='1'){cut(1);add(e('て'),`Drop る, add ${e('て')}. ${m}`)}
+    else if(c==='s'){cut(2);add(e('して'),`する gives ${e('して')}. ${m}`)}
+    else if(c==='k'){b=v.w[0]==='来'?['来','き']:['き','き'];add(e('て'),`来る is read き here. ${m}`)}
+    else if(/(行く|^いく)$/.test(v.w)){cut(1);add(e('って'),`The one exception: ${e('行って')}, not ${e('行いて')}. ${m}`)}
+    else{cut(1);add(e(TE[end]),({う:0,つ:0,る:0}[end]===0?`う, つ and る verbs all take ${e('って')}.`:'ぬぶむ'.includes(end)?`ぬ, ぶ and む verbs all take ${e('んで')}: dull sound, dull ending.`:end==='く'?`く becomes ${e('いて')}.`:end==='ぐ'?`Like く (${e('いて')}), and the two dots carry over: ${e('いで')}.`:`す slides to し, then ${e('て')}.`)+' '+m)}};
+  const nai=()=>{stem('a');add('ない','ない, a helper adjective: “not”. Not doing something is a state, so this is now an い-adjective.')};
+  const katta=()=>{cut(1);add('かった','An い-adjective goes into the past by swapping い for かった.')};
+  const masu=()=>{stem('i');add('ます','ます, a helper verb. It only makes it polite, the meaning stays.')};
+  const masen=()=>{cut(2);add('ません','ます turns into ません for “not”. A real oddity, just learn it.')};
+  const tai=()=>{stem('i');add('たい','たい, a helper adjective: “want to”. It works like any い-adjective.')};
+  const desu=()=>add('です','です after an い-adjective is only decoration for politeness.');
+  const can=()=>{if(c==='s'){cut(2);add('できる','する has its own word for this: できる, “is possible”.')}
+    else{stem('e');if(c==='5')add('る','The potential helper verb る: “can be done”. It only ever goes on the え-stem.');else add('られる','The potential helper verb られる: “can be done”.')}};
+  const iru=()=>add('いる','いる = “be”, for people and animals. So: be in the middle of it.');
+  const pmasu=()=>{cut(1);add('ます','This helper is itself a る-verb: drop る, add ます for politeness.')};
+  ({pl(){if(pol)masu()},ng(){if(pol){masu();masen()}else nai()},pa(){if(pol){masu();cut(1);add('した','ます is regular here: す slides to し, plus た.')}else te(0,1)},
+    np(){if(pol){masu();masen();add('でした','でした puts it in the past.')}else{nai();katta()}},
+    tw(){tai();if(pol)desu()},pr(){te();add('ください','ください: “please”. In casual talk people often stop at the て.')},go(){te();iru();if(pol)pmasu()},
+    cn(){can();if(pol)pmasu()},vo(){if(pol){masu();cut(1);add('しょう','ます has its own “let’s” shape: ましょう.')}else{stem('o');if(c==='5')add('う','う, the helper for will: it stretches the sound. “Let’s set our will on this.”');else add('よう','よう, the helper for will. “Let’s set our will on this.”')}},
+    nw(){tai();cut(1);add('くない','An い-adjective says “not” by turning い into く, plus ない.');if(pol)desu()},wa(){tai();katta();if(pol)desu()},
+    cc(){can();if(pol){pmasu();masen()}else{cut(1);add('ない','The potential helper is itself a る-verb: drop る, add ない.')}},
+    wg(){te();iru();if(pol){pmasu();cut(1);add('した','The past of ます.')}else{cut(1);add('た','いる is a る-verb: drop る, add た. “Was in the middle of it.”')}},
+    ok(){te();add('も','も: “even, as much as”. So: going as far as doing it.');add('いい','いい: “is good, is fine”.'+(pol?'':' Say it with a rising voice and it is a question.'));if(pol)add('ですか','です for politeness, か makes the question.')},
+    dn(){nai();cut(2);add('ないで','ない has a special て-form just for asking someone not to: ないで.');add('ください','ください: “please”.')},
+    mu(){nai();add('と','と: “if”. So: if I don’t…');add(pol?'いけません':'いけない','“It won’t do.” Japanese has no word for “must”, so it says: if I don’t, it won’t do.')}})[f]();
+  return out;
+}
+function core({v,o,f,pol}){
+  const want=/^(tw|nw|wa)$/.test(f),can=/^(cn|cc)$/.test(f),flip=(o.pt==='を'&&(want||can)),wak=o.pt==='が',keepo=o.pt==='を!',pt=flip?'が':keepo?'を':o.pt,th=o.en,rows=[];
+  const O=`${ruby(o.n,N.get(o.n))}<b>${pt}</b>`,E=ruby(conj(v.w,v.c,f,pol),conj(v.k,v.c,f,pol));
+  const who=f==='pr'||f==='dn'?'you':f==='vo'?'we':'I';let lit;
+  if(flip||wak){
+    rows.push(['<i>私は</i>','“As for me”. Not said, but understood.'],[O,`が marks the subject. Here that is ${esc(th)}, not “I”: the sentence says something about ${esc(th)}.`]);
+    const t=th[0].toUpperCase()+th.slice(1);
+    lit=wak?`To me, ${th} ${{pl:'is clear',ng:'isn’t clear',pa:'became clear',np:'didn’t become clear'}[f]}.`:`${t} ${{tw:`is something I want to ${v.b}`,nw:`is not something I want to ${v.b}`,wa:`was something I wanted to ${v.b}`,cn:`is possible for me to ${v.b}`,cc:`is not possible for me to ${v.b}`}[f]}.`;
+  }else{
+    rows.push(['<i>∅が</i>',`The subject, “${who}”. It isn’t said, but it is always there.`]);
+    rows.push([O,keepo?`を marks what you move through or leave: ${esc(th)}.`:{を:`を marks what the action is done to: ${esc(th)}.`,に:/^(朝|夜)$/.test(o.n)?`に points at the time: ${esc(th)}.`:`に points at the target: ${esc(th)}.`,で:`で marks where it happens: ${esc(th)}.`,と:`と: together with, ${esc(th)}.`,から:`から: ${esc(th)}.`}[pt]]);
+  }
+  const adj=f==='ok'||want||(!pol&&/^(ng|np|cc|mu)$/.test(f));
+  rows.push([`<b>${E}</b>`,`The engine. ${adj?'It ends in an い-adjective, so it says how things are.':'It ends in a verb, so it says what is done.'}`]);
+  return{rows,lit,alt:flip};
+}
+function breakdown(src){
+  const{v,o,f,pol}=src,c=core(src),pt=o.pt.replace('!',''),ids=[...new Set([FL[f],...(pol&&!same(f)?[17]:[]),...(c.alt?[]:[PL[pt]]),1].filter(Boolean))];
+  return`<h3>The sentence</h3><dl>${c.rows.map(([a,b])=>`<dt lang="ja">${a}</dt><dd>${b}</dd>`).join('')}</dl>${c.lit?`<p class="lit">In Japanese logic: “${esc(c.lit)}”${c.alt?' You will also hear を here; then it is “I” who does the wanting or managing.':''}</p>`:''}
+<h3>The verb, piece by piece</h3><ol>${steps(v,f,pol).map(s=>`<li><span lang="ja">${ruby(s.b[0],s.b[1])}<b>${s.a}</b></span><div>${esc(s.why)}${s.col?`<span class="col" lang="ja">${s.col.map(k=>`<i class="${k===s.a?'on':''}">${k}</i>`).join('')}</span>`:''}</div></li>`).join('')}</ol>
+<p class="les">Cure Dolly: ${ids.map(i=>`<a href="https://www.youtube.com/watch?v=${LESSON[i][1]}" target="_blank" rel="noopener">Lesson ${i}, ${LESSON[i][0]}</a>`).join(' ')}</p>`;
+}
+// ---- saved things ----
+const $=i=>document.getElementById(i),ls={get(k,d){try{return JSON.parse(localStorage.getItem('vfd-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('vfd-'+k,JSON.stringify(v))}catch{}}};
+let S=ls.get('s',{}),pend=ls.get('pend',[]),W=ls.get('w',null),set=ls.get('set',{what:'mix',lvl:'4',sty:'c',auto:false});
+let db=null,pRef=null,wRef=null,pExists=null,wExists=null,busy=false,sample=null,tts=null;
+const put=(s,e)=>{const m=s[e.v]={...s[e.v]};m[e.k]=((m[e.k]||'')+e.r).slice(-6)};
+// ---- which verbs and nouns are his ----
+let verbs=[],nounOK=()=>true;
+function useWords(){
+  const all=[...BANK,...((W&&W.custom)||[]).filter(valid)];
+  if(!W||!(W.have||[]).length){verbs=all;nounOK=()=>true}
+  else{
+    const h=new Set(W.have.flatMap(x=>[x,hira(x)]));
+    nounOK=n=>KEEP.test(n)||h.has(n)||h.has(hira(N.get(n)));
+    verbs=all.filter(v=>h.has(v.w)||(v.c==='s'&&v.w!=='する'&&h.has(v.w.slice(0,-2)))||(!/[一-鿿]/.test(v.w)&&h.has(v.k))||(W.custom||[]).includes(v)||h.has(v.k)&&!BANK.some(u=>u!==v&&u.k===v.k));
+    if(verbs.length<3)verbs=all;
+  }
+}
+const objs=v=>{const o=v.o.filter(x=>nounOK(x.n));if(o.length)return o;
+  return v.o[0].pt==='を'?[{n:'これ',pt:'を',en:'this'}]:v.o.slice(0,1)}; // no known noun fits: これ, or the usual one
+function valid(v){return v&&typeof v==='object'&&['w','k','b','p'].every(q=>typeof v[q]==='string'&&v[q]&&v[q].length<40)&&typeof v.i==='string'&&/^[ぁ-んー]+$/.test(v.k)&&v.w.slice(-1)===v.k.slice(-1)&&
+  (v.c==='1'?/[いきぎしじちにひびみりえけげせぜてでねへべめれ]る$/.test(v.k):v.c==='5'?/[うくぐすつぬぶむる]$/.test(v.k):v.c==='s'&&/する$/.test(v.w))&&Array.isArray(v.x)&&Array.isArray(v.o)&&v.o.length&&v.o.every(o=>o&&N.has(o.n)&&/^(を!?|に|で|と|が|から)$/.test(o.pt)&&typeof o.en==='string')}
+// ---- a round ----
+let q=[],done=0,total=0,shown=false,cur=null;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const formsNow=()=>FORMS.slice(0,+set.lvl).map(f=>f[0]);
+function rate(f){let n=0,ok=0,miss=0;for(const v in S)for(const k of[f,f+'p'])for(const c of(S[v]&&S[v][k])||''){n++;if(c==='2')ok++;if(c==='0')miss++}return{n,ok,miss,bad:n?(n-ok)/n:0}}
+function start(){
+  const w=set.what,fs=w.startsWith('f:')?[w.slice(2)]:formsNow(),vs=w.startsWith('v:')?verbs.filter(v=>v.w===w.slice(2)):verbs,pols=set.sty==='b'?[0,1]:[set.sty==='p'?1:0];
+  const R=Object.fromEntries(fs.map(f=>[f,rate(f)]));let c=[];
+  for(const v of vs)for(const f of fs){if(v.x.includes(f))continue;for(const p of same(f)?[0]:pols){
+    const h=(S[v.w]&&S[v.w][f+(p&&!same(f)?'p':'')])||'',last=h.slice(-1);
+    c.push({v,f,p,wt:(1+4*R[f].bad)*(last==='0'?5:last==='1'?3:last==='2'?.6:1)*(w==='weak'?(.02+R[f].bad)**2*(last==='2'?.5:1):1)})}}
+  if(!w.startsWith('v:')){ // draw 15, likelier the ones he misses, never the same verb or form twice running if it can be helped
+    const out=[];while(out.length<15&&c.length){const l=out[out.length-1];let pool=l?c.filter(x=>x.v!==l.v&&(fs.length<2||x.f!==l.f)):c;if(!pool.length)pool=c;
+      let r=Math.random()*pool.reduce((a,x)=>a+x.wt,0),x=pool[pool.length-1];for(const y of pool)if((r-=y.wt)<=0){x=y;break}out.push(x);c.splice(c.indexOf(x),1)}c=out}
+  q=c.map(x=>make(x.v,rnd(objs(x.v)),x.f,x.p));done=0;total=q.length;shown=false;draw();
+}
+function mark(r){
+  const m=q.shift(),e={v:m.v,k:m.f+(m.pol&&!same(m.f)?'p':''),r:String(r)};
+  if(!m.again||r<2){put(S,e);pend.push(e);ls.set('s',S);ls.set('pend',pend);save()}
+  if(r===2)done++;else{m.again=true;q.splice(Math.min(r?5:2,q.length),0,m)}
+  shown=false;if(tts)tts.stop().catch(()=>{});draw();board();
+}
+const btn=(t,sub,c,fn)=>{const b=document.createElement('button');b.className=c;b.append(t);if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s)}b.onclick=fn;$('act').append(b);return b};
+function reveal(){shown=true;draw();if(set.auto)say()}
+function draw(){
+  const m=cur=q[0];$('act').textContent='';$('ja').textContent='';$('say').hidden=$('why').hidden=true;closeBd();$('pb').style.width=(total?100*done/total:0)+'%';
+  if(!m){$('tag').textContent=$('left').textContent='';$('en').textContent=total?'Done. You said all '+total+'.':'No sentence fits this choice. Try more forms.';
+    btn(total?'Go again':'Mix all verbs','','main wide',()=>{if(!total){set.what='mix';keep()}start()}).focus({preventScroll:true});return}
+  $('tag').textContent=same(m.f)?'':m.pol?'Polite':'Casual, to a friend';$('left').textContent=q.length+' left';$('en').textContent=m.en;
+  if(shown){$('ja').innerHTML=m.html;$('say').hidden=!tts;$('why').hidden=false;btn('Missed it','1','',()=>mark(0));btn('Had to think','2','',()=>mark(1));btn('Just knew it','3 or space','main',()=>mark(2))}
+  else btn('Show answer','Say it out loud first','main wide',reveal);
+}
+function closeBd(){$('bd').hidden=true;$('bd').textContent='';$('why').textContent='Break it down';$('why').setAttribute('aria-expanded',false)}
+function why(){if(!cur||!shown)return;if(!$('bd').hidden)return closeBd();if(tts)tts.stop().catch(()=>{});$('bd').innerHTML=breakdown(cur.src);$('bd').hidden=false;$('why').textContent='Close breakdown';$('why').setAttribute('aria-expanded',true);$('bd').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function say(){if(!tts||!cur||!shown)return;tts.speak(cur.ka,{language:'ja'}).catch(e=>{if(e&&/^(not_granted|unavailable)$/.test(e.code)){tts=null;$('say').hidden=$('auto').hidden=true}})}
+// ---- the page around it ----
+function opts(){
+  const s=$('what'),o=(v,t)=>{const e=new Option(t,v);return e},g=(l,a)=>{const e=document.createElement('optgroup');e.label=l;e.append(...a);return e};
+  s.textContent='';s.append(o('mix','Mix all verbs'),o('weak','The forms I miss'),g('One verb',verbs.map(v=>o('v:'+v.w,v.w+' · '+v.b))),g('One form, many verbs',FORMS.map(f=>o('f:'+f[0],f[1]+' · '+f[2]))));
+  s.value=set.what;if(s.value!==set.what){set.what='mix';s.value='mix'}$('lvl').value=set.lvl;$('sty').value=set.sty;
+  $('lvl').disabled=set.what.startsWith('f:');
+}
+function keep(){ls.set('set',set);opts()}
+function board(){
+  $('forms').innerHTML=FORMS.map(f=>{const r=rate(f[0]),p=r.n?Math.round(100*r.ok/r.n):0;return`<button data-f="${f[0]}"><span>${f[1]}<em lang="ja">${f[2]}</em></span><span class="bar"><i style="width:${p}%"></i></span><span>${r.n?p+'%':'not yet'}</span></button>`}).join('');
+}
+$('forms').onclick=e=>{const b=e.target.closest('button');if(!b)return;set.what='f:'+b.dataset.f;keep();start();scrollTo({top:0})};
+function words(){
+  const own=W&&(W.have||[]).length;
+  $('note').textContent=own?`${verbs.length} verbs you know, with nouns you know. Updated from Kotoba Mine ${new Date(W.at).toLocaleDateString()}.`:`These are ${verbs.length} common starter verbs, not your list yet. Your known words come from Kotoba Mine 0.65 when you open this page in Helium on your Mac.`;
+  $('list').textContent=verbs.map(v=>v.w).join('、');
+  const left=todo().length;$('more').hidden=!(sample&&left);if(!$('more').disabled)$('more').textContent=`Add more of your verbs (${left} left)`;
+}
+const todo=()=>W?(W.more||[]).filter(w=>!(W.custom||[]).some(v=>v.w===w)&&!(W.skip||[]).includes(w)):[];
+function refresh(first){const id=verbs.map(v=>v.w).join();useWords();opts();words();board();if(first||(verbs.map(v=>v.w).join()!==id&&!done&&!shown))start()}
+for(const i of['what','lvl','sty'])$(i).onchange=e=>{set[i]=e.target.value;keep();e.target.blur();start()};
+$('say').onclick=say;$('why').onclick=why;
+const autoUI=()=>{$('auto').textContent='Read aloud: '+(set.auto?'on':'off');$('auto').setAttribute('aria-pressed',!!set.auto)};
+$('auto').onclick=()=>{set.auto=!set.auto;ls.set('set',set);autoUI();if(set.auto)say()};
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||/SELECT|SUMMARY/.test(e.target.tagName))return;
+  const inBtn=e.target.closest&&e.target.closest('button')&&!e.target.closest('#act');
+  if(e.key===' '||e.key==='Enter'){if(inBtn)return;e.preventDefault();if(!q.length)$('act').firstChild.click();else if(shown)mark(2);else reveal()}
+  else if(shown&&'123'.includes(e.key))mark(+e.key-1);else if(e.key.toLowerCase()==='r')say();else if(e.key.toLowerCase()==='b')why()});
+// ---- saving: his own private rows in the page's database; answers wait in this browser until they are saved ----
+let timer=0;
+function save(){clearTimeout(timer);timer=setTimeout(flush,1500)}
+async function flush(){
+  if(!pRef||pExists===null||busy||!pend.length)return;busy=true;const n=pend.length,d={};
+  for(const e of pend.slice(0,n))(d[e.v]=d[e.v]||{})[e.k]=S[e.v][e.k];
+  try{if(pExists)await pRef.update({s:d});else{await pRef.set({s:S});pExists=true}pend=pend.slice(n);ls.set('pend',pend);$('save').textContent=''}
+  catch{$('save').textContent='Not saved to your account yet. Your answers are kept in this browser and sent later.';setTimeout(save,20000)}
+  busy=false;if(pend.length)save();
+}
+async function saveWords(){ls.set('w',W);if(!wRef||wExists===null)return;const d=JSON.parse(JSON.stringify(W));try{if(wExists)await wRef.update(d);else{await wRef.set(d);wExists=true}}catch{}}
+let fromKM=null;
+function gotWords(list){ // his known words, from Kotoba Mine on this computer
+  if(!Array.isArray(list)||!list.length)return;fromKM=list;if(wRef&&wExists===null)return; // wait for what is saved, so nothing is lost
+  const k=new Set(list.filter(x=>typeof x==='string')),kh=new Set([...k].map(hira)),bank=new Set([...N.keys(),...N.values(),...BANK.flatMap(v=>[v.w,v.k,v.w.replace(/する$/,'')])].filter(Boolean));
+  const have=[...bank].filter(x=>k.has(x)||(!/[一-鿿]/.test(x)&&kh.has(hira(x)))).sort(),more=[...k].filter(x=>/^[一-鿿々ぁ-ん]*[一-鿿][一-鿿々ぁ-ん]*[うくぐすつぬぶむる]$/.test(x)&&!bank.has(x)&&x.length<8).slice(0,1500).sort();
+  const same=W&&JSON.stringify([W.have,W.more])===JSON.stringify([have,more]);W={...(W||{}),have,more,at:same?W.at:Date.now()};if(!same)saveWords();refresh();
+}
+addEventListener('message',e=>{if(e.source===window&&e.data&&e.data.km==='words-res')gotWords(e.data.known)});
+let tries=0;const ask=()=>{if(fromKM||tries++>9)return;postMessage({km:'words',id:'w'+tries},'*');setTimeout(ask,1500)};
+$('more').onclick=async()=>{
+  const list=todo().slice(0,15),b=$('more');if(!list.length||b.disabled)return;b.disabled=true;b.textContent='Adding '+list.length+' verbs…';
+  try{
+    const a=await sample.json(`For a Japanese speaking drill of super simple sentences like パンを食べる = "I eat bread". For each verb give data so that "I ___" sentences work in every form (I don't, I did, I want to, please, I can, let's).
+Verbs: ${list.join(' ')}
+Use ONLY these nouns: ${[...N.keys()].filter(nounOK).join(' ')}
+Answer with a JSON array, one object per verb:
+{"w":"食べる","k":"たべる","c":"1","b":"eat","p":"ate","i":"eating","o":[{"n":"パン","pt":"を","en":"bread"}],"x":[]}
+w: the verb exactly as given. k: its reading in hiragana. c: "1" ichidan, "5" godan, "s" する verb. b, p, i: simple English verb, past, -ing (i:"" if 〜ている does not mean "doing now"). o: 1 to 4 natural, everyday noun + particle (を に で と が から) pairs with the English that follows the verb ("the book", "to school").
+x: form codes that sound wrong or odd for "I" with this verb: tw want to, pr please, go doing now, cn can, vo let's, nw don't want, wa wanted to, cc can't, wg was doing, ok is it OK if, dn please don't, mu have to.
+If a word is not a verb, or a person can't be its subject ("I" sounds wrong, like 降る, 始まる), or no noun fits, answer {"w":"…","skip":true}.`);
+    const ok=[],skip=[];for(const v of Array.isArray(a)?a:[]){if(!v||!list.includes(v.w))continue;if(v.skip===true){skip.push(v.w);continue}
+      const y={w:v.w,k:v.k,c:String(v.c),b:v.b,p:v.p,i:v.i||'',o:(v.o||[]).filter(o=>o&&N.has(o.n)).map(o=>({n:o.n,pt:o.pt,en:o.en})),x:[...new Set([...(Array.isArray(v.x)?v.x:[]).filter(f=>FORMS.some(g=>g[0]===f)),...(v.i?[]:['go','wg'])])]};valid(y)?ok.push(y):skip.push(v.w)}
+    if(!ok.length&&!skip.length)throw 0;W={...W,custom:[...(W.custom||[]),...ok],skip:[...(W.skip||[]),...skip]};b.disabled=false;saveWords();refresh();$('save').textContent=ok.length?'Added '+ok.map(v=>v.w).join('、')+'.':'None of those fit an “I …” sentence. The next ones might.';
+  }catch(e){b.disabled=false;if(e&&e.code==='not_granted')sample=null;words();$('save').textContent='Claude couldn’t add verbs just now. Try again in a bit.'}
+};
+useWords();autoUI();refresh(true);ask();
+const C=window.claude;
+if(C&&C.use){
+  C.use('sample').then(s=>{sample=s;words()}).catch(()=>{});
+  C.use('tts').then(async t=>{if(!t)return;tts=t;$('auto').hidden=false;$('say').hidden=!shown;$('slot').hidden=false;const drawn=t.soundButton?await t.soundButton($('slot')).catch(()=>false):false;$('slot').hidden=!drawn}).catch(()=>{});
+  Promise.all([C.use('db'),C.use('user')]).then(async([d,u])=>{
+    const id=d&&u&&await u.id();if(!id){$('save').textContent='Progress is only kept in this browser right now.';return}
+    db=d;const col=d.collection('data/users/'+id);pRef=col.doc('progress');wRef=col.doc('words');
+    const lost=()=>{$('save').textContent='Can’t reach your saved progress. Your answers are kept in this browser and sent later.'},t=setTimeout(lost,10000);
+    pRef.onSnapshot(s=>{if(s.metadata.hasPendingWrites||(s.metadata.fromCache&&!s.exists))return;
+      if(!s.metadata.fromCache){clearTimeout(t);pExists=s.exists;if($('save').textContent.startsWith('Can’t'))$('save').textContent=''}
+      if(s.exists){const n=JSON.parse(JSON.stringify(s.data().s||{}));for(const e of pend)put(n,e);S=n;ls.set('s',S);board()}
+      if(pend.length)save()},lost);
+    wRef.onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;const was=wExists;if(!s.metadata.fromCache)wExists=s.exists;
+      if(s.exists&&!s.metadata.hasPendingWrites){W=JSON.parse(JSON.stringify(s.data()));ls.set('w',W);refresh()}
+      if(was===null&&wExists!==null){if(fromKM)gotWords(fromKM);else if(!wExists&&W)saveWords()}},()=>{});
+  }).catch(()=>{$('save').textContent='Progress is only kept in this browser right now.'});
+}
+window.__drill={BANK,FORMS,N,make,valid,steps,conj,breakdown,get S(){return S},get q(){return q},get verbs(){return verbs}};
+}</script></body></html>
