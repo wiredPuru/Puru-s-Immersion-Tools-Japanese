@@ -31,6 +31,8 @@ const stub = () => {
   check(`${all.n} verb forms: the breakdown builds the answer`, !all.bad.length, all.bad.slice(0, 8).join());
   const C = await p.evaluate(() => { const d = __drill, V = w => d.BANK.find(v => v.w === w); return [['飲む', 'pa', 0], ['行く', 'pr', 0], ['買う', 'ng', 0], ['来る', 'ng', 0], ['する', 'cn', 1], ['帰る', 'np', 0], ['泳ぐ', 'go', 0], ['待つ', 'vo', 0], ['食べる', 'mu', 1], ['話す', 'cc', 0]].map(([w, f, o]) => d.conj(V(w).k, V(w).c, f, o)).join(' '); });
   check('spot checks', C === 'のんだ いってください かわない こない できます かえらなかった およいでいる まとう たべないといけません はなせない', C);
+  const kinds = await p.evaluate(() => Object.fromEntries(['食べる', '見る', '飲む', '作る', '帰る', '切る', '着る'].map(w => [w, __drill.kind(__drill.BANK.find(v => v.w === w))])));
+  check('says ichidan or godan and why', /え sound.*べる.*ichidan/.test(kinds['食べる']) && /い sound.*みる/.test(kinds['見る']) && /not る, so it is godan/.test(kinds['飲む']) && /くる.*godan/.test(kinds['作る']) && /exception.*帰らない/.test(kinds['帰る']) && /exception/.test(kinds['切る']) && /ichidan: /.test(kinds['着る']));
   check('no words yet: says so', /starter verbs/.test(await text('#note')));
   await p.screenshot({ path: T + '1_question.png' });
 
