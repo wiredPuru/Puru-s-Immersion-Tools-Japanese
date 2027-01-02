@@ -249,7 +249,7 @@ a.ps{cursor:pointer;text-decoration:none}a.ps:hover{text-decoration:underline}
 #subLayer.en-blur #subEn{filter:blur(.32em) opacity(.6)}
 #subLayer.en-blur #subEn:hover{filter:none}
 #subLayer.en-hide #subEn{display:none}
-#subGrip{pointer-events:auto;position:absolute;left:8px;bottom:4px;color:#fff;opacity:0;cursor:ns-resize;font-size:18px;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.45);transition:opacity .15s;user-select:none}
+#subGrip{pointer-events:auto;position:absolute;z-index:7;left:8px;bottom:max(84px,calc(var(--sub-bottom,7%) + 4px));/* beside the line, but never on the video controls */color:#fff;opacity:0;cursor:ns-resize;font-size:18px;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.45);transition:opacity .15s;user-select:none}
 #stage:hover #subGrip,#subGrip.drag{opacity:.75}
 body.sub-drag{cursor:ns-resize;user-select:none}
 #subMenu{position:fixed;z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:250px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13px}
@@ -568,8 +568,8 @@ body.vpaused #modeBadge:not([hidden])+#skipInfo{top:42px}
 #vctl.show{opacity:1;pointer-events:auto}
 #vctl.off{display:none!important}
 #shadowBadge{top:44px}
-#subLayer{transition:transform .2s;z-index:7} /* subtitles sit above the video controls; drag them aside to reach the controls */
-#stage.ctl-on #subLayer{transform:translateY(-64px)}
+#subLayer{z-index:7} /* subtitles sit on top of the video controls and never move for them: what you see is where they stay */
+body.sub-drag #vctl{opacity:0!important;pointer-events:none!important} /* out of the way while you place the subtitles */
 #shadowBadge{display:flex;align-items:center;gap:8px}#shadowBadge[hidden]{display:none}.sh-x{background:#0003;border:0;color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;line-height:18px;padding:0;cursor:pointer}.sh-x:hover{background:#0006}
 
 /* 0.17 subtitle search */

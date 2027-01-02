@@ -2,6 +2,14 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.65.1: subtitles stay exactly where you drop them
+
+Your report: the progress bar got in the way while you moved the subtitles, and they ended up somewhere else once it went away.
+
+- The progress bar and its buttons disappear while you drag the subtitles, and come back when you let go and move the mouse.
+- The subtitles no longer jump up 64 px whenever the bar shows. They stay at the height you picked, on top of the bar. If they cover it, drag them up with ⋮⋮ (or the English line). The ⋮⋮ handle itself never sits on the play button or the bar.
+- Test: `test/subdrag.js`.
+
 ## 0.65.0: your known words for the Verb form drill
 
 - The Verb form drill page (`kotoba-drill/`) builds its sentences from your known words. When it's open on claude.ai in the same browser, Kotoba Mine sends it the list. Nothing else changes.
