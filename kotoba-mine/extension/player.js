@@ -10,7 +10,7 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, meaningSource: 'en', cardExamples: '2', openAfterAdd: false,
   aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowStart: 'press', shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, popupClose: 'away', popupAway: 1.5, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowStart: 'press', shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
   hotkeys: { card: 'q', breakdown: 'ArrowUp', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z', minePause: 'M' }
 };
@@ -1118,15 +1118,30 @@ document.addEventListener('mouseover', e => {
   clearTimeout(S.hoverTimer);
   // the pop-up waits until you've stayed on the word (Settings → Player: pop-up delay); once it's open, moving to another word switches quickly
   const wait = popupOpen() ? 110 : Math.max(0, +S.settings.popupDelay || 0) * 1000 || 110;
-  if (h.w.isContent) S.hoverTimer = setTimeout(() => { if (S.hover === h && (h.el.matches(':hover') || popupOpen())) showPopup(h); }, wait);
+  if (h.w.isContent) S.hoverTimer = setTimeout(() => { if (S.hover === h && (h.el.matches(':hover') || popupOpen())) { S.popupWait = false; showPopup(h); } }, wait);
 });
 document.addEventListener('mouseout', e => {
   const el = e.target.closest('.w');
   if (el && !el.contains(e.relatedTarget)) clearTimeout(S.hoverTimer);
 });
 // The pop-up stays open when the mouse leaves the word, so you can reach 🔊 and the buttons.
-// It closes when you click the word again, click the video (or anywhere else), or press Esc.
+// It closes when you click the word again, click the video (or anywhere else), or press Esc, and (0.67.0, his ask)
+// by itself once the mouse has been off both the word and the pop-up for popupAway seconds (popupClose 'click' = never by itself).
 const popupOpen = () => !$('#popup').hidden;
+function mouseOnPopup() {
+  if ($('#popup').matches(':hover')) return true;
+  const w = document.querySelector('.w:hover'), p = S.popupWord;
+  return !!(w && p && +w.dataset.c === p.cue && +w.dataset.w === p.idx);
+}
+let popupAwayAt = 0; // when the mouse left; 0 = it's on the word or the pop-up
+setInterval(() => {
+  if (!popupOpen() || S.settings.popupClose === 'click' || document.querySelector('dialog[open]')) { popupAwayAt = 0; return; }
+  if (mouseOnPopup()) { popupAwayAt = 0; S.popupWait = false; return; }
+  if (S.popupWait) return; // opened by itself (prime + i+1): stays until the mouse has been on it
+  const now = performance.now();
+  if (!popupAwayAt) popupAwayAt = now;
+  else if (now - popupAwayAt >= Math.max(0, +S.settings.popupAway || 0) * 1000) closePopup(document.hasFocus()); // you're in another window (Anki): the video stays paused
+}, 100);
 $('#subLine').addEventListener('mouseleave', e => {
   if (popupOpen() || $('#popup').contains(e.relatedTarget)) return; // keep the video paused while the pop-up is up
   leaveSubs();
@@ -1156,7 +1171,7 @@ document.addEventListener('mousedown', e => {
   if (onStage) S.swallowClick = true; // this click only closes the pop-up
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && popupOpen()) closePopup(true); });
-function hidePopup() { $('#popup').hidden = true; S.popupWord = null; S.hover = null; document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover')); }
+function hidePopup() { $('#popup').hidden = true; popupAwayAt = 0; S.popupWait = false; S.popupWord = null; S.hover = null; document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover')); }
 
 function candidates(w) {
   const c = [w.base, w.surface];
@@ -4373,7 +4388,7 @@ function primePopup(i) {
   const h = wordAt(el); if (!h) return;
   document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover'));
   el.classList.add('hover');
-  S.hover = h; S.resumeOnLeave = true;
+  S.hover = h; S.resumeOnLeave = true; S.popupWait = true;
   showPopup(h);
 }
 function endPrime(play) {

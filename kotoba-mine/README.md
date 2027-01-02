@@ -2,6 +2,17 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.67.0: the word pop-up goes away by itself
+
+Your ask: no more clicking somewhere else to get rid of the pop-up.
+
+- The pop-up stays while the mouse is on the word or on the pop-up. Once it has been off both for 1.5 seconds, it closes, and the video plays on if hovering had paused it. That leaves time to cross the gap between the word and the pop-up.
+- Settings › Player › "Pop-up dictionary closes" has the old way too (only when you click somewhere else). The 1.5 seconds can be changed there.
+- It doesn't close while a dialog is open. If you're in another window when it closes (Anki, say), the video stays paused.
+- The pop-up that prime + i+1 opens by itself waits until the mouse has been on it once.
+- Clicking elsewhere, clicking the word again and Esc still close it right away.
+- Test: `test/popaway.js`.
+
 ## 0.65.0: your known words for the Verb form drill
 
 - The Verb form drill page (`kotoba-drill/`) builds its sentences from your known words. When it's open on claude.ai in the same browser, Kotoba Mine sends it the list. Nothing else changes.
