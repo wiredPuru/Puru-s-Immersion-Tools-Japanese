@@ -208,7 +208,7 @@ function openSubMenu(x, y) {
   $('#menuEn').onchange = e => { e.target.files[0] && openSubs(e.target.files[0], true); m.hidden = true; };
   $('#menuJp').onchange = e => { e.target.files[0] && openSubs(e.target.files[0], false, true); m.hidden = true; };
 }
-$('#subLayer').addEventListener('contextmenu', e => { e.preventDefault(); hidePopup(); openSubMenuAsync(e.clientX, e.clientY); });
+for (const n of [$('#subLayer'), $('#subGrip')]) n.addEventListener('contextmenu', e => { e.preventDefault(); hidePopup(); openSubMenuAsync(e.clientX, e.clientY); });
 $('#stage').addEventListener('contextmenu', e => { if (e.target.closest('#subLayer,#popup')) return; e.preventDefault(); hidePopup(); openSubMenuAsync(e.clientX, e.clientY); });
 $('#btnSubs').onclick = e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); openSubMenuAsync(r.left, r.bottom + 6); };
 $('#btnSubs').addEventListener('mousedown', e => e.stopPropagation());
@@ -6686,7 +6686,7 @@ $('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
   ctl.addEventListener('click', e => { e.stopPropagation(); if (e.target.tagName === 'BUTTON') e.target.blur(); });
   ctl.addEventListener('mousedown', e => e.stopPropagation());
   // show while the mouse moves over the video, hide after 2.5 s still (always shown when paused)
-  const showCtl = on => { ctl.classList.toggle('show', on); stageEl.classList.toggle('ctl-on', on); };
+  const showCtl = on => ctl.classList.toggle('show', on);
   const wake = () => { showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !dragging) showCtl(false); }, 2000); };
   stageEl.addEventListener('mousemove', e => { if (e.movementX || e.movementY) wake(); });
   stageEl.addEventListener('mouseleave', () => { if (!dragging) showCtl(false); });
