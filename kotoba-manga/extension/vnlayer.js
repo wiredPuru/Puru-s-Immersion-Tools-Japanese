@@ -67,7 +67,7 @@
     if (textHost.parentNode !== parent) parent.appendChild(textHost);
     if (host.parentNode !== parent) parent.appendChild(host);
   }
-  function off() { on = false; rel = null; vid = null; line = null; textHost.remove(); host.remove(); box.textContent = ''; bd.hidden = true; if (Card) Card.hide(); }
+  function off() { QT.close('off'); on = false; rel = null; vid = null; line = null; textHost.remove(); host.remove(); box.textContent = ''; bd.hidden = true; if (Card) Card.hide(); }
 
   // the picture inside a <video> can be letterboxed: the box follows the picture, not the element
   function picRect(v) {
@@ -154,6 +154,7 @@
   }
   function open(hit, click) {
     if (!hit || !hit.w || !hit.w.content) return;
+    if (!click && QT.open && qWi === hit.wi) return; // reading its quick translation
     const rowEl = box.contains(hit.s) ? hit.s : null;
     curRow = rowEl ? () => rowOf(rowEl) : null;
     focusWi = hit.wi;
@@ -193,6 +194,7 @@
     anki: (w, cur) => send({ type: 'vnl-anki', w, cur, wi: focusWi }),
     breakdown: () => { Card.hide(); pinned = false; showBd(); },
     breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'), keys: () => S && S.keys,
+    quick: () => showQuick(), quickKey: () => KMKeys.short(S && S.keys, 'vnQuick'), onShow: () => QT.close('popup'),
   });
   function avoidBox() { // the text box (a big box: just the row of the word) and the strip
       let r = boxRect(); if (!r) return null;
@@ -200,6 +202,22 @@
       if (strip.style.display === 'none') return r;
       const q = strip.getBoundingClientRect(), top = Math.min(r.top, q.top), bottom = Math.max(r.top + r.height, q.bottom);
       return { left: r.left, top, width: r.width, height: bottom - top };
+  }
+
+  // ---------------- quick translation (Shift+V, 1.27.0): only the English of the sentence ----------------
+  const QT = KMQuick.create({ parent: layer });
+  let qWi = null;
+  function showQuick() {
+    if (!line || !line.text || bdOpen) return;
+    const wi = overLast ? overLast.wi : focusWi, ws = line.words || [];
+    let a = wi != null ? wi : ws.length - 1; while (a > 0 && !/[。！？!?…」』]$/.test((ws[a - 1] || {}).surface || '')) a--; // where the sentence starts
+    clearTimeout(overT); Card.hide(); pinned = false; hot(null);
+    QT.toggle({
+      key: line.text + '#' + a,
+      anchor: () => { const r = avoidBox(); return r && { left: r.left, top: r.top, right: r.left + r.width, bottom: r.top + r.height }; },
+      ask: async () => { const r = await send({ type: 'vnl-quick', wi }); if (r.error) throw new Error(r.error); return r; },
+    });
+    qWi = wi;
   }
 
   // ---------------- breakdown beside the box ----------------
@@ -225,7 +243,7 @@
   function closeBd() { bd.hidden = true; bdOpen = false; }
   async function showBd() {
     if (!line || !line.text) return;
-    bdOpen = true; bd.hidden = false; bd.textContent = '';
+    QT.close('breakdown'); bdOpen = true; bd.hidden = false; bd.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = closeBd; bd.appendChild(x);
     bd.appendChild(el('div', 'hint busy', 'Breaking down…')); placeBd();
     const forText = line.text, r = await send({ type: 'vnl-bd', wi: overLast ? overLast.wi : focusWi });
@@ -251,7 +269,8 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === 'Shift') { if (!e.repeat && S && S.vnHover === 'shift' && overLast && overLast.s.matches(':hover') && !pinned) open(overLast); return; }
     let fn = null;
-    if (S && KMKeys.match(e, S.keys, 'vnBd')) fn = () => (bdOpen ? closeBd() : showBd());
+    if (S && KMKeys.match(e, S.keys, 'vnQuick')) fn = showQuick;
+    else if (S && KMKeys.match(e, S.keys, 'vnBd')) fn = () => (bdOpen ? closeBd() : showBd());
     else if (e.key === 'Escape' && (Card.open || bdOpen)) fn = () => { Card.hide(); pinned = false; hot(null); closeBd(); };
     if (fn) { e.preventDefault(); e.stopImmediatePropagation(); fn(); }
   }, true);
@@ -274,7 +293,7 @@
     if (msg.type === 'vnl-line') {
       const same = line && msg.line && line.text === msg.line.text;
       line = msg.line; render();
-      if (!same) { closeBd(); if (!pinned) Card.hide(); hot(null); focusWi = null; overLast = null; }
+      if (!same) { QT.close('line'); closeBd(); if (!pinned) Card.hide(); hot(null); focusWi = null; overLast = null; }
       reply({ ok: true }); return false;
     }
     if (msg.type === 'vnl-off') { off(); reply({ ok: true }); return false; }

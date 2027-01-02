@@ -654,7 +654,7 @@ Answer with JSON only: {"uses":true,"point":"","part":"…","here":"…","note":
       case 'km-quick': { // 0.42: just the translation, from a quick model, while the breakdown is still coming
         if (!msg.fromManga) return { error: 'not allowed' };
         AI.configure(await aiSettings());
-        return AI.quick(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3));
+        return AI.quick(String(msg.sentence || ''), (msg.before || []).slice(-3), (msg.after || []).slice(0, 3), undefined, !!msg.solo);
       }
       case 'km-deep': { // 0.44: Parts + Pattern of one grammar chunk, when it's opened
         if (!msg.fromManga) return { error: 'not allowed' };

@@ -512,8 +512,9 @@ No readings, romaji or furigana.${styleNote()}`;
   }
 
   // Quick translation of one line: {translation}. Errors are thrown; callers just keep waiting for the breakdown.
-  async function quick(sentence, before, after, speed) {
-    const txt = await ask(quickPrompt(sentence, before, after), { tier: tiers(speed)[0], light: true });
+  // solo (0.66.0) = asked on its own (V), no breakdown beside it: it may open or reconnect the companion itself
+  async function quick(sentence, before, after, speed, solo) {
+    const txt = await ask(quickPrompt(sentence, before, after), { tier: tiers(speed)[0], light: !solo });
     const translation = parseQuick(txt);
     if (!translation) throw new Error('No translation in the answer.');
     return { translation };

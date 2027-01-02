@@ -584,7 +584,7 @@
   }
   async function setCur(i) {
     if (i === Y.cur) return;
-    Y.cur = i; hover = null; txFollow(); if (i >= 0) setTimeout(() => { if (Y.cur === i) hideSiteLine(i); }, 120);
+    Y.cur = i; hover = null; if (QT.open && !qTx) QT.close('line'); txFollow(); if (i >= 0) setTimeout(() => { if (Y.cur === i) hideSiteLine(i); }, 120);
     if (!bdEl.hidden && i >= 0 && i !== bdFor) showBd(i, null);
     if (!(Card && Card.open && (Card.hovered || pinned))) { Card && Card.hide(); pinned = false; }
     if (i < 0) { render(); return; }
@@ -622,6 +622,7 @@
   const wordAt = t => { const s = t && t.closest ? t.closest('.w') : null; if (!s || !lineEl.contains(s)) return null; const ws = Y.words.get(Y.cur); const w = ws && ws[+s.dataset.k]; return w ? { s, w, k: +s.dataset.k, i: Y.cur } : null; };
   function openCard(h, click) {
     if (!h || !h.w.content) return;
+    if (!click && QT && QT.open && qWord === h.i + ':' + h.k) return; // reading its quick translation: a small move on the same word doesn't bring the card back
     hover = h; root.querySelectorAll('.hot').forEach(x => x.classList.remove('hot')); h.s.classList.add('hot');
     Card.show(h.s, h.w, (Y.stats.get(h.i) || [])[h.k], click);
     if (click) pinned = true;
@@ -629,6 +630,42 @@
   // pauses when you MOVE the mouse onto the line (a new line appearing under a resting mouse doesn't stop the video)
   function pauseForReading() { const v = Y.video; if (S.ytPause && v && !v.paused && !Y.busy && !Y.pausedByUs) { v.pause(); Y.pausedByUs = true; } }
   function resumeAfterReading() { setTimeout(() => { const v = Y.video; if (Y.pausedByUs && bdEl.hidden && v && !lineEl.matches(':hover') && !(Card && (Card.hovered || pinned)) && !Y.busy) { Y.pausedByUs = false; v.play().catch(() => {}); } }, 60); }
+  // ---------- quick translation (Shift+V, 1.27.0, his ask): only the English of the line, in a small box ----------
+  let QT = null, qWord = '', qHeld = false, qTx = false; // qTx: it's about a transcript row, not the line on the video
+  QT = KMQuick.create({ parent: layer, onClose(why, e) {
+    const go = qHeld; qHeld = false; qWord = '';
+    const v = Y.video; if (!go || !v || !v.paused || Y.busy) return;
+    if (why === 'breakdown') { bdPaused = true; return; } // the breakdown keeps it waiting
+    if (why === 'popup' || lineEl.matches(':hover')) { Y.pausedByUs = true; return; } // still reading: leaving the line goes on
+    if (why === 'line') return;
+    if (why === 'click' && e.composedPath().some(x => x === v || x.id === 'movie_player' || x.localName === 'media-player')) return; // that click plays it
+    v.play().catch(() => {});
+  } });
+  function quickLine(h) {
+    const v = Y.video, m = KMQuick.mouse();
+    const row0 = h && h.tx ? h.s.closest('.r') : h ? null : (root.elementFromPoint(m.x, m.y) || lineEl).closest('.tx .r'); // a transcript row counts between its words too
+    const i = h ? h.i : row0 ? +row0.dataset.i : Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), c = Y.cues[i]; if (!c) return;
+    if (!bdEl.hidden && bdFor === i) return; // its breakdown is open: the translation is right there
+    if (QT.open && QT.key === c.text) { QT.close('key'); return; }
+    clearTimeout(overT); pend = null; if (Card) Card.hide(); pinned = false;
+    if (!v.paused && i === Y.cur) { v.pause(); qHeld = true; } else if (Y.pausedByUs) { Y.pausedByUs = false; qHeld = true; }
+    const txt = k => (Y.cues[k] ? Y.cues[k].text : null), had = Y.bd.get(i);
+    QT.toggle({
+      key: c.text,
+      anchor: () => {
+        if (row0) { const r = txRowsEl.querySelector(`.r[data-i="${i}"]`); return r ? r.getBoundingClientRect() : null; }
+        const rs = [lineEl, enEl].filter(x => !x.hidden).map(x => x.getBoundingClientRect()).filter(r => r.width);
+        if (!rs.length) { const r = picRect(v), b = r.top + r.height; return { left: r.left, right: r.left + r.width, top: b - 90, bottom: b - 80 }; } // hidden subtitles: where they'd be
+        return { left: Math.min(...rs.map(r => r.left)), top: Math.min(...rs.map(r => r.top)), right: Math.max(...rs.map(r => r.right)), bottom: Math.max(...rs.map(r => r.bottom)) };
+      },
+      ask: async () => {
+        if (had && had.translation && had.source !== 'google') return had.translation;
+        const r = await send({ type: 'mm-quick', solo: true, sentence: c.text, before: [txt(i - 1)].filter(Boolean), after: [txt(i + 1)].filter(Boolean) });
+        if (r.error) throw new Error(r.error); return r;
+      },
+    });
+    qWord = h ? h.i + ':' + h.k : ''; qTx = !!row0;
+  }
   let lastXY = '';
   lineEl.addEventListener('mousemove', e => { const xy = e.screenX + ',' + e.screenY; if (xy !== lastXY) { lastXY = xy; pauseForReading(); } });
   lineEl.addEventListener('mouseleave', () => { clearTimeout(overT); if (!pinned && Card && Card.open && !Card.hovered) Card.hideLater(Card.aiming() ? 700 : 350); resumeAfterReading(); });
@@ -682,6 +719,7 @@
     // "Breakdown" on the card: the line the word is in (his ask, 1.20.1)
     breakdown: () => { const h = hover; const i = h && h.i >= 0 ? h.i : Y.cur >= 0 ? Y.cur : bdFor; Card.hide(); pinned = false; if (i >= 0) showBd(i, h && h.w); },
     breakdownKey: () => KMKeys.short(S.keys, 'ytBd'), keys: () => S && S.keys,
+    quick: () => quickLine(hover && hover.i >= 0 && hover.s.isConnected ? hover : null), quickKey: () => KMKeys.short(S.keys, 'quickTr'), onShow: () => QT.close('popup'),
     avoid: () => { // the Japanese and the English line, and the breakdown while it's open (the card never covers it)
       const rs = [lineEl, enEl, bdEl].filter(e => !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.width); if (!rs.length) return null;
       const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
@@ -1087,6 +1125,7 @@
   }
   async function showBd(i, word) {
     if (i < 0 || !Y.cues[i]) return;
+    QT.close('breakdown');
     const v = Y.video; if (v && !v.paused) { v.pause(); bdPaused = true; } else if (Y.pausedByUs) { Y.pausedByUs = false; bdPaused = true; } // the video waits while it's open
     bdFor = i; bdWord = word || null; bdEl.hidden = false; bdEl.textContent = '';
     const x = el('button', 'x', '✕'); x.title = 'Close (B / Esc)'; x.onclick = e => { e.stopPropagation(); closeBd(); };
@@ -2217,6 +2256,7 @@
     else if (markId && hoveredWord()) fn = () => markHovered(MARK_IDS[markId]);
     else if (is('queue')) fn = () => { if (!(hover && hover.w && hover.w.content && hover.s.isConnected)) { say('Point at a word first, then ' + KMKeys.short(K, 'queue') + ' queues it', 1800); return; } queueAdd(wkey(hover.w), hover.i, hover.k); if (curTab() === 'mine') renderMine(); };
     else if (is('ytEarlier') || is('ytLater')) { const later = is('ytLater'); fn = () => { setShift(Y.off + (later ? 0.1 : -0.1)); if (!menu.hidden) buildMenu(); }; }
+    else if (is('quickTr')) fn = () => quickLine(hover && (hover.i === Y.cur || hover.tx) && hover.s.isConnected && (hover.s.matches(':hover') || Card.hovered) ? hover : null);
     else if (is('ytBd')) fn = () => { if (!bdEl.hidden) closeBd(); else { const h = hover && (hover.i === Y.cur || hover.tx) && hover.s.matches(':hover') ? hover : null; showBd(h ? h.i : Y.cur >= 0 ? Y.cur : cueAt(v.currentTime), h && h.w); } };
     else if (k === 'escape' && !bdEl.hidden) fn = () => closeBd();
     else if (is('ytTx')) fn = () => setS({ ytTranscript: !S.ytTranscript });
@@ -2386,7 +2426,7 @@
       } else { const sel = el('select'); for (const [v, t] of kind) { const o = el('option', null, t); o.value = v; sel.appendChild(o); } sel.value = S[key]; sel.onchange = () => setS({ [key]: sel.value }); row.appendChild(sel); }
       menu.appendChild(row);
     }
-    { const k = id => KMKeys.short(S.keys, id); menu.appendChild(el('div', 'keys', `Hover a word · drag the line to move it · right-click it for this menu · ${k('ytBd')} breakdown · ${k('card')} card · ${k('ytPrev')} / ${k('ytNext')} line · ${k('ytReplay')} replay · ${k('ytTx')} transcript · ${k('ytStats')} comprehension · ${k('ytEn')} English · ${k('ytJa')} Japanese · ${k('ytListen')} listening mode · ${k('ytAutoPause')} pause after each line · ${k('ytEarlier')} / ${k('ytLater')} subtitle timing · on a word: ${k('known')} known, ${k('learning')} learning, ${k('unknown')} unknown, ${k('ignore')} ignore, ${k('queue')} queue · all keys: toolbar popup › Hotkeys`)); }
+    { const k = id => KMKeys.short(S.keys, id); menu.appendChild(el('div', 'keys', `Hover a word · drag the line to move it · right-click it for this menu · ${k('quickTr')} quick translation · ${k('ytBd')} breakdown · ${k('card')} card · ${k('ytPrev')} / ${k('ytNext')} line · ${k('ytReplay')} replay · ${k('ytTx')} transcript · ${k('ytStats')} comprehension · ${k('ytEn')} English · ${k('ytJa')} Japanese · ${k('ytListen')} listening mode · ${k('ytAutoPause')} pause after each line · ${k('ytEarlier')} / ${k('ytLater')} subtitle timing · on a word: ${k('known')} known, ${k('learning')} learning, ${k('unknown')} unknown, ${k('ignore')} ignore, ${k('queue')} queue · all keys: toolbar popup › Hotkeys`)); }
     menu.scrollTop = keep;
   }
   function placeMenu() {
@@ -2600,7 +2640,7 @@
     Y.en = cues; Y.enTrack = e; Y.enMap.clear(); host.dataset.en = e.how;
     render(); if (txBuilt && !txEl.hidden) { const sub = txEl.querySelector('.hd .sub'); if (sub) sub.textContent = `${Y.track.how} · ${Y.cues.length} lines · ${e.how}`; applyFilter(); }
   }
-  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; enEl.hidden = true; modesEl.hidden = true; endRun(); statsEl.hidden = true; txEl.hidden = true; showYT(true); if (Card) Card.hide(); recStop(); host.remove(); }
+  function off() { loading++; Y.cues = []; Y.cur = -1; lineEl.hidden = true; enEl.hidden = true; modesEl.hidden = true; endRun(); statsEl.hidden = true; txEl.hidden = true; showYT(true); qHeld = false; QT.close('off'); if (Card) Card.hide(); recStop(); host.remove(); }
   async function start() {
     if (SITE !== 'yt') window.postMessage({ kmgYtCmd: 'subfiles' }, location.origin); // the files the page fetched before we started
     S = await send({ type: 'mm-settings' }); if (S.error) return;

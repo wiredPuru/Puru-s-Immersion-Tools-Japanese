@@ -78,6 +78,36 @@ function ankiServer() {
   const before = await pg.evaluate(() => document.body.innerHTML.replace(/<p id="dyn">.*?<\/p>/, ''));
   const txt = id => pg.evaluate(id => { const e = document.getElementById(id); return e ? e.textContent : null; }, id);
 
+  // ---------- 1.27.0: quick translation (Shift+V) on any Japanese text, Read page off ----------
+  // the box lives in the closed shadow root: read it through the DevTools protocol
+  const cdp = await ctx.newCDPSession(pg);
+  const quick = async () => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+    let hit = null; const walk = n => { if ((n.attributes || []).includes('km-qtr')) hit = n; for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) walk(c); }; walk(root);
+    if (!hit || hit.attributes.includes('hidden')) return null;
+    const texts = []; const tx = n => { if (n.nodeType === 3) texts.push(n.nodeValue); (n.children || []).forEach(tx); }; tx(hit);
+    const { model } = await cdp.send('DOM.getBoxModel', { nodeId: hit.nodeId }); const b = model.border;
+    return { t: texts.join(' '), left: b[0], top: b[1], right: b[2], bottom: b[5] };
+  };
+  const quickGot = async re => { let r = null; for (let i = 0; i < 40; i++) { r = await quick(); if (r && re.test(r.t)) return r; await sleep(100); } return r; };
+  // the middle of some text on the page
+  const spot = (sel, str) => pg.evaluate(([sel, str]) => { const tw = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT); for (let n; (n = tw.nextNode());) { const k = n.data.indexOf(str); if (k < 0) continue; const r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + str.length); const q = r.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2, top: q.top, bottom: q.bottom }; } return null; }, [sel, str]);
+  const lastAsk = () => bdAsk[bdAsk.length - 1] || '';
+  let sp = await spot('#p4', '雨'); await pg.mouse.move(sp.x, sp.y); await pg.keyboard.press('Shift+V');
+  let qr = await quickGot(/I like cats/);
+  ok(qr && qr.t.trim() === 'I like cats.' && bdAsk.length === 1 && /TARGET: 明日は雨かな。"/.test(lastAsk()) && /^\S*Translate|Translate the Japanese/.test(lastAsk()), 'Shift+V on 雨: only the English of that sentence, one question', JSON.stringify(qr) + ' ' + lastAsk().slice(-160));
+  ok(qr && (qr.bottom <= sp.top || qr.top >= sp.bottom), 'the box is beside the sentence, not on it');
+  await pg.screenshot({ path: T + 'shot_web_quick.png' });
+  await pg.mouse.move(900, 600, { steps: 3 }); await sleep(200); ok(!(await quick()), 'moving away closes it');
+  sp = await spot('#p4', 'を読む'); await pg.mouse.move(sp.x, sp.y); await pg.keyboard.press('Shift+V'); await quickGot(/I like cats/);
+  ok(/TARGET: 漢字を読む。"/.test(lastAsk()) && /Previous lines: 明日は雨かな。/.test(lastAsk()), 'the next sentence of the same paragraph, without the page\'s furigana', lastAsk().slice(-160));
+  await pg.keyboard.press('Shift+V'); ok(!(await quick()), 'Shift+V again closes it');
+  sp = await spot('#p1', '何'); await pg.mouse.move(sp.x, sp.y); await pg.keyboard.press('Shift+V'); await quickGot(/I like cats/);
+  ok(/TARGET: 先輩、何してるの？"/.test(lastAsk()), 'a sentence with <b> in it is one sentence'); await pg.keyboard.press('Escape'); ok(!(await quick()), 'Esc closes it');
+  { const n = bdAsk.length; sp = await spot('#p3', 'English'); await pg.mouse.move(sp.x, sp.y); await pg.keyboard.press('Shift+V'); await sleep(300);
+    await pg.mouse.move(900, 600); await pg.keyboard.press('Shift+V'); await sleep(300); ok(bdAsk.length === n && !(await quick()), 'English text or empty page: nothing happens'); }
+  ok(before === await pg.evaluate(() => document.body.innerHTML.replace(/<p id="dyn">.*?<\/p>/, '')), 'the page itself is untouched');
+
   // ---------- Translate the page ----------
   await pg.mouse.move(900, 600); await pg.keyboard.press('Shift+T'); await sleep(1500);
   ok(/^EN\(/.test(await txt('p1')) && /EN\(先輩、何してるの？\)/.test(await txt('p1')), 'Shift+T: a paragraph is one sentence (the <b> inside it joined)', await txt('p1'));
@@ -131,6 +161,12 @@ function ankiServer() {
   await pg.mouse.move(ame.x - 30, ame.y + 40); await pg.mouse.move(ame.x, ame.y, { steps: 4 }); await sleep(1500);
   await pg.screenshot({ path: T + 'shot_web_card.png' });
   ok(await pg.evaluate(() => { const h = document.getElementById('kotoba-web-host'); return h && h.getBoundingClientRect && true; }), 'card host there');
+  // 1.27.0: Shift+V with the card open: the card makes way for the translation
+  await pg.mouse.move(900, 650); await pg.mouse.click(900, 650); await sleep(300); await pg.mouse.move(ame.x, ame.y + 30); await pg.mouse.move(ame.x, ame.y, { steps: 4 }); await sleep(1200); // (a card of the word the mouse rested on before may lie over this one)
+  await pg.keyboard.press('Shift+V'); qr = await quickGot(/I like cats/);
+  ok(qr && /I like cats/.test(qr.t) && (qr.bottom <= ame.y || qr.top >= ame.y) && Math.min(Math.abs(qr.bottom - ame.y), Math.abs(qr.top - ame.y)) < 60, 'Read page: Shift+V on the word too, right by it', JSON.stringify(qr));
+  await pg.screenshot({ path: T + 'shot_web_quick_read.png' });
+  await pg.keyboard.press('Shift+V'); await pg.mouse.move(ame.x - 30, ame.y + 40); await pg.mouse.move(ame.x, ame.y, { steps: 4 }); await sleep(1000);
   // Shift+B on the word (same as the card's Breakdown button): the sentence's breakdown, beside the card
   const bdBefore = bdAsk.length;
   await pg.keyboard.press('Shift+B'); await sleep(1500);
@@ -228,7 +264,7 @@ function ankiServer() {
   await pg.screenshot({ path: T + 'shot_web_narrow.png' });
 
   ok(errs.length === 0, 'no page errors', errs.join(' | '));
-  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'breakdown', 'narrow', 'popup', 'hotkeys', 'siteoff_popup', 'siteoff_list'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
+  const out = await sheet(T + 'sheet_web.png', ['translated', 'original', 'both', 'read', 'card', 'quick', 'quick_read', 'breakdown', 'narrow', 'popup', 'hotkeys', 'siteoff_popup', 'siteoff_list'].map(s => T + 'shot_web_' + s + '.png'), { cols: 2, width: 640, title: 'Kotoba Web 1.20 · web pages' });
   console.log('contact sheet:', out);
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   await ctx.close(); ankiSrv.close();

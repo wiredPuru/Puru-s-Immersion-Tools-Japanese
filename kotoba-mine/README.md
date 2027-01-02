@@ -2,6 +2,36 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.67.1: Shift+M shows the line again when you go back to it
+
+Your report: with the Japanese hidden, Shift+M stopped on a line, you pressed play by accident, and going back to the line showed nothing.
+
+- Once Shift+M has stopped on a line, going back to it shows the Japanese right away, while it plays and while it's paused. It stops at the line's end again too. After that line your subtitle setting is back.
+- The first time through is as before: hidden while you listen, shown when it stops.
+- Test: `test/minepause.js`.
+
+## 0.67.0: the word pop-up goes away by itself
+
+Your ask: no more clicking somewhere else to get rid of the pop-up.
+
+- The pop-up stays while the mouse is on the word or on the pop-up. Once it has been off both for 1.5 seconds, it closes, and the video plays on if hovering had paused it. That leaves time to cross the gap between the word and the pop-up.
+- Settings › Player › "Pop-up dictionary closes" has the old way too (only when you click somewhere else). The 1.5 seconds can be changed there.
+- It doesn't close while a dialog is open. If you're in another window when it closes (Anki, say), the video stays paused.
+- The pop-up that prime + i+1 opens by itself waits until the mouse has been on it once.
+- Clicking elsewhere, clicking the word again and Esc still close it right away.
+- Test: `test/popaway.js`.
+
+## 0.66.0: quick translation (V)
+
+Your ask: a key that only translates the sentence, a lighter version of the breakdown, for when you mostly know it and want a check.
+
+- **V** shows just the English of the line you point at, in a small box beside it. It works on any word or part of the line, on the subtitle and in the transcript. With the mouse elsewhere it takes the line that's playing.
+- The word pop-up has a **Translate (V)** button too.
+- The box closes when you move away, press V or Esc, or click elsewhere, and the video goes on if it was playing. Pointing at another word brings its dictionary pop-up instead.
+- It asks the fast model of Settings › AI › Speed one short question and remembers the answer. A line you already broke down shows its translation at once.
+- Change the key in the hotkey list (?). If you already use V for something, that stays and this one has no key until you pick one.
+- Test: `test/quicktr.js`. Not tried with the real Claude companion page.
+
 ## 0.65.1: subtitles stay exactly where you drop them
 
 Your report: the progress bar got in the way while you moved the subtitles, and they ended up somewhere else once it went away.

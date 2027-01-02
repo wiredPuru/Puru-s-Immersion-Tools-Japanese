@@ -16,6 +16,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['words', 'unknown', 'Mark word Unknown', [sh('u')]],
     ['words', 'ignore', 'Mark word Ignored', [sh('i')]],
     ['words', 'queue', 'Queue the word', [sh('w')]],
+    ['words', 'quickTr', 'Quick translation of the line / sentence (no breakdown)', [sh('v')]],
     ['words', 'ytBd', 'Breakdown of the line / sentence', [sh('b')]],
     ['words', 'openAnki', 'Open the pop-up word in Anki', [sh('o')]],
     ['yt', 'ytPrev', 'Previous line', [sh('a')]],
@@ -30,6 +31,7 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
     ['yt', 'ytSkip', 'Skip silence (jump over parts with no talking)', [sh('z')]],
     ['yt', 'ytEarlier', 'Subtitles earlier', [k('[')]],
     ['yt', 'ytLater', 'Subtitles later', [k(']')]],
+    ['game', 'vnQuick', 'Quick translation (no breakdown)', [sh('v')]],
     ['game', 'vnBd', 'Breakdown', [sh('b'), k('ArrowUp')]],
     ['game', 'vnOlder', 'Older line', [k('ArrowLeft')]],
     ['game', 'vnNewer', 'Newer line', [k('ArrowRight')]],
@@ -50,6 +52,8 @@ globalThis.KMKeys = globalThis.KMKeys || (() => {
   function merge(saved) {
     const out = defaults();
     if (saved && typeof saved === 'object') for (const id in saved) if (byId[id]) { const l = norm(saved[id]); out[id] = [l[0] || null, l[1] || null]; }
+    // a new action whose default key you already gave to something else: no key until you pick one
+    if (saved && typeof saved === 'object') for (const d of DEFS) if (!saved[d.id]) out[d.id] = out[d.id].map(c => (c && clash(out, d.id, c) ? null : c));
     return out;
   }
   const lower = s => (String(s).length === 1 ? String(s).toLowerCase() : String(s));

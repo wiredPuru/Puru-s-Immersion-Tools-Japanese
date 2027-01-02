@@ -359,6 +359,7 @@
     onMarked: () => refreshStatuses(),
     anki: (w, cur) => addCard(hover, cur),
     breakdown: () => webBd(hover),
+    quick: () => webQuick(hover), quickKey: () => KMKeys.short(S.keys, 'quickTr'), onShow: () => QT.close('popup'),
     breakdownKey: () => KMKeys.short(S.keys, 'ytBd'), keys: () => S && S.keys,
     avoid: () => (bdp.hidden ? null : bdp.getBoundingClientRect()), // never over the open breakdown
   });
@@ -382,7 +383,7 @@
   }
   async function webBd(h) {
     if (!h || !S) return;
-    Card.hide(); mount();
+    QT.close('breakdown'); Card.hide(); mount();
     const sen = sentenceOf(h.rec, h.k), text = sen.words.map(x => x.surface).join('').trim();
     const my = ++bdSeq; bdPos = null; bdAt = h.span;
     bdp.textContent = ''; bdp.hidden = false;
@@ -428,6 +429,56 @@
     bdp.addEventListener('pointermove', e => { if (!d) return; bdp.classList.add('drag'); bdPos = { x: d.l + e.clientX - d.x, y: d.t + e.clientY - d.y }; placeBd(); });
     bdp.addEventListener('pointerup', e => { if (!d) return; d = null; bdp.classList.remove('drag'); try { bdp.releasePointerCapture(e.pointerId); } catch {} });
   }
+  // ---------- quick translation (Shift+V, 1.27.0, his ask) ----------
+  // Only the English of the sentence under the mouse: on any Japanese text of any page, also when Read page is off.
+  const QT = KMQuick.create({ parent: layer });
+  let qWord = null;
+  const noQuick = e => !!e.closest('script, style, noscript, textarea, input, select, rt, rp, [data-kmg-hid], [id^="kotoba-"]');
+  // the sentence at (x, y): { text, before, after, range }; e = the element there
+  function sentenceAt(e, x, y) {
+    if (!e || !e.closest || noQuick(e) && !e.closest('rt')) return null;
+    const b = blockOf(e), chars = []; let text = ''; // chars[i] = [text node, offset] of text[i]
+    const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n; (n = tw.nextNode()) && text.length < 20000;) {
+      if (n.nodeType === 1) { if (n.tagName === 'BR' && text) { text += '\n'; chars.push(null); } continue; }
+      if (!n.data.trim() || noQuick(n.parentElement) || blockOf(n.parentElement) !== b) continue;
+      const pre = /^(pre|break-spaces)/.test(getComputedStyle(n.parentElement).whiteSpace);
+      for (let i = 0; i < n.data.length; i++) { text += n.data[i] === '\n' && !pre ? ' ' : n.data[i]; chars.push([n, i]); }
+    }
+    if (!JP.test(text)) return null;
+    // ends at 。！？ (with closing quotes, unless 「…。」と goes on) or a line break
+    const list = [...text.matchAll(/(?:[。！？!?]+[」』）)”]+(?=と|って)|[^。！？!?\n])*(?:[。！？!?]+[」』）)”]*|\n|$)/g)].filter(m => m[0].trim());
+    const pick = list.findIndex(m => { const r = rangeOf(m); return r && [...r.getClientRects()].some(q => x >= q.left - 2 && x <= q.right + 2 && y >= q.top - 2 && y <= q.bottom + 2); });
+    if (pick < 0 || !JP.test(list[pick][0])) return null;
+    const say = k => (list[k] ? [list[k][0].replace(/\s+/g, ' ').trim()] : []);
+    return { text: say(pick)[0].slice(0, 600), before: say(pick - 1), after: say(pick + 1), range: rangeOf(list[pick]) };
+    function rangeOf(m) {
+      let a = m.index, z = m.index + m[0].length - 1;
+      while (a <= z && (!chars[a] || !text[a].trim())) a++;
+      while (z > a && (!chars[z] || !text[z].trim())) z--;
+      if (a > z) return null;
+      const r = document.createRange(); r.setStart(chars[a][0], chars[a][1]); r.setEnd(chars[z][0], chars[z][1] + 1); return r;
+    }
+  }
+  // h = a word of ours (Read page, the original-text pop-up, the card open on it); without one, the page text under the mouse
+  function quickAt(h) {
+    if (h) {
+      const r = (h.span.getClientRects()[0] || h.span.getBoundingClientRect()), s = root.contains(h.span) ? null : sentenceAt(h.span, r.left + r.width / 2, r.top + r.height / 2);
+      if (s) return s;
+      const sen = sentenceOf(h.rec, h.k); return { text: sen.words.map(w => w.surface).join('').trim(), before: [], after: [], span: h.span };
+    }
+    const m = KMQuick.mouse(); return sentenceAt(document.elementFromPoint(m.x, m.y), m.x, m.y);
+  }
+  function webQuick(h, s = quickAt(h)) {
+    if (!s) return;
+    mount(); clearTimeout(overT); Card.hide(); if (!bdp.hidden) closeBd();
+    QT.toggle({
+      key: s.text,
+      anchor: () => (s.span ? (s.span.isConnected ? s.span.getBoundingClientRect() : null) : s.range.getBoundingClientRect()),
+      ask: async () => { const r = await send({ type: 'mm-quick', solo: true, sentence: s.text, before: s.before, after: s.after }); if (r.error) throw new Error(r.error); return r; },
+    });
+    qWord = h ? h.span : null;
+  }
   let hover = null, overT = 0;
   // the sentence around word k (split at 。！？)
   function sentenceOf(rec, k) {
@@ -461,7 +512,7 @@
     if (!r.error) refreshStatuses();
     return r;
   }
-  function openCard(h, sticky) { hover = h; Card.cancelHide(); Card.show(h.span, h.w, h.rec.sts[h.k], sticky); } // (a hide planned when the mouse left the last word must not close this one)
+  function openCard(h, sticky) { if (!sticky && QT.open && qWord === h.span) return; hover = h; Card.cancelHide(); Card.show(h.span, h.w, h.rec.sts[h.k], sticky); } // (a hide planned when the mouse left the last word must not close this one)
   let shiftHeld = false;
   document.addEventListener('mouseover', e => {
     if (dead || mode === 'off' || !S) return;
@@ -529,7 +580,7 @@
     if (mo) mo.disconnect(); mo = null;
     io.disconnect(); blocks = new Map();
     if (was === 'translate') undoTr(); else if (was === 'parse') undoParse();
-    mode = 'off'; Card.hide(); hideTip(); closeBd();
+    mode = 'off'; Card.hide(); hideTip(); closeBd(); QT.close();
     if (!quiet && was !== 'off') toast(was === 'translate' ? 'Japanese again' : 'Words off', 1200);
   }
   function command(cmd) {
@@ -551,7 +602,10 @@
     const K = S.keys; let fn = null;
     if (KMKeys.match(e, K, 'translate')) fn = () => command('translate');
     else if (KMKeys.match(e, K, 'parse')) fn = () => command('parse');
-    else if (mode !== 'off') {
+    else if (KMKeys.match(e, K, 'quickTr')) {
+      const h = mode !== 'off' && hover && hover.span.isConnected && (hover.span.matches(':hover') || Card.hovered) ? hover : null, s = quickAt(h);
+      if (s) fn = () => webQuick(h, s); // nothing Japanese under the mouse: the video's line (yt.js) or the site gets the key
+    } else if (mode !== 'off') {
       const h = hover && hover.span.isConnected && (hover.span.matches(':hover') || Card.hovered) ? hover : null;
       if (h && KMKeys.match(e, K, 'ytBd')) fn = () => (!bdp.hidden && bdAt === h.span ? closeBd() : webBd(h));
       else if (h && KMKeys.match(e, K, 'card')) fn = async () => { toast('Making a card for ' + (h.w.base || h.w.surface) + '…', 0); const r = await addCard(h); toast(r.error ? 'Card: ' + r.error : '✓ Card added' + (r.made > 1 ? ` (${r.made})` : ''), 3000); if (!r.error) Card.ankiCheck(); };
