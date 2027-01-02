@@ -1,5 +1,5 @@
 :host { all: initial; }
-.card { position: fixed; width: min(400px, 92vw); max-height: min(480px, 70vh); overflow-y: auto; box-sizing: border-box;
+.card { position: fixed; width: min(426px, 92vw); max-height: min(480px, 70vh); overflow-y: auto; box-sizing: border-box;
   background: #17181c; color: #e9e9ee; border: 1px solid #33343c; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.45);
   padding: 12px 14px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
   --heiban:#4c9dff; --atamadaka:#ff5c5c; --nakadaka:#ff9f40; --odaka:#3ccf7a; --kifuku:#b57bff; }
@@ -33,8 +33,8 @@
 .gloss li, .sec li { margin: 1px 0; }
 .sec.ja .gloss { font-size: 13px; }
 .hint { color: #a9abb6; font-size: 13px; }
-.acts { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
-.btn { font: inherit; font-size: 12px; background: #bc002d; color: #fff; border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.acts { margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 12px; background: #bc002d; color: #fff; border: 0; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
 .btn.ghost { background: #26272e; color: #d7d8df; border: 1px solid #3a3b44; }
 .btn:disabled { opacity: .6; }
 [class^="sc-"] { }

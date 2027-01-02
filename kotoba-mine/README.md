@@ -21,6 +21,17 @@ Your ask: no more clicking somewhere else to get rid of the pop-up.
 - Clicking elsewhere, clicking the word again and Esc still close it right away.
 - Test: `test/popaway.js`.
 
+## 0.66.0: quick translation (V)
+
+Your ask: a key that only translates the sentence, a lighter version of the breakdown, for when you mostly know it and want a check.
+
+- **V** shows just the English of the line you point at, in a small box beside it. It works on any word or part of the line, on the subtitle and in the transcript. With the mouse elsewhere it takes the line that's playing.
+- The word pop-up has a **Translate (V)** button too.
+- The box closes when you move away, press V or Esc, or click elsewhere, and the video goes on if it was playing. Pointing at another word brings its dictionary pop-up instead.
+- It asks the fast model of Settings › AI › Speed one short question and remembers the answer. A line you already broke down shows its translation at once.
+- Change the key in the hotkey list (?). If you already use V for something, that stays and this one has no key until you pick one.
+- Test: `test/quicktr.js`. Not tried with the real Claude companion page.
+
 ## 0.65.1: subtitles stay exactly where you drop them
 
 Your report: the progress bar got in the way while you moved the subtitles, and they ended up somewhere else once it went away.

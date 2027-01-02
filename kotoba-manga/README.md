@@ -20,6 +20,20 @@ Right-click any page: **Translate this page (Kotoba Web)** / **Read this page wi
 Every hotkey is Shift+letter by default and each action takes **two** key combinations (popup › HOTKEYS: click a key, press
 the new one; Delete clears; a key already used by something that runs at the same time is refused).
 
+## Quick translation, 1.27.0
+
+Your ask: only the translation of a sentence, without the whole breakdown.
+
+- **Shift+V** shows just the English in a small box beside the sentence you point at. Press it again, press Esc or move away to close it.
+- YouTube / bettermelon: the subtitle line or a transcript row (mouse elsewhere: the line on screen). The video waits and goes on when the box closes.
+- Any web page: the sentence under the mouse, also when Read page is off.
+- Game window and its layer on the shared page: the sentence you point at.
+- The dictionary card has a **Translate** button next to Breakdown. The card is 26 px wider so its buttons stay on one row.
+- It uses whoever makes your breakdowns (Kotoba Mine's AI by default), then the breakdown fallback (Google), and says so when it had to. Update Kotoba Mine to 0.66.0 with it, so it can reconnect the companion by itself.
+- Change the keys in the popup › HOTKEYS ("Quick translation").
+- `lib/quicktr.js` is a copy of Kotoba Mine's `js/quicktr.js` (`node tools/sync-curedolly.js` copies it).
+- Tests: web.js, youtube.js, watch.js. Not tried on the real sites.
+
 ## The transcript shows where you are, 1.26.2
 
 Between lines, the last line said stays highlighted as strongly as while it was playing (it used to fade to almost nothing). Test: youtube.js.

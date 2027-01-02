@@ -219,7 +219,7 @@ async function connectTab(id, quiet) {
   if (!(await ask())) {
     try {
       const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined'] });
-      await chrome.scripting.executeScript({ target: { tabId: id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'vnlayer.js'].filter(Boolean) });
+      await chrome.scripting.executeScript({ target: { tabId: id }, files: [has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'lib/quicktr.js', 'vnlayer.js'].filter(Boolean) });
     } catch {}
     for (let i = 0; i < 10 && !(await ask()); i++) await sleep(100);
   }
@@ -787,7 +787,27 @@ const Card = KMCard.create({
   anki: (w, cur) => addToAnki(w, cur),
   breakdown: () => { Card.hide(); if (W.view) renderBreakdown(); },
   breakdownKey: () => KMKeys.short(S && S.keys, 'vnBd'), keys: () => S && S.keys,
+  quick: () => quickView(), quickKey: () => KMKeys.short(S && S.keys, 'vnQuick'),
 });
+// quick translation (Shift+V, 1.27.0): only the English of the sentence you point at, else the last one
+const QT = KMQuick.create({ parent: document.body });
+async function askQuick(L, si) {
+  const x = sentences(L)[si]; if (!x) return { error: 'No sentence.' };
+  const had = BDC.get(x.text); if (had && had.translation && had.source !== 'google') return { translation: had.translation };
+  const n = sentNeighbors(L, si, 1, 1);
+  return send({ type: 'mm-quick', solo: true, sentence: x.text, before: n.before.map(f => f.s.text), after: n.after.map(f => f.s.text) });
+}
+function quickView() {
+  const L = W.view; if (!L || !L.text) return;
+  const o = overLast && overLast.line === L && overLast.t.isConnected && overLast.t.matches(':hover') ? overLast.t : null;
+  const si = o ? sentAt(L, +o.dataset.wi) : focusSi(L), x = sentences(L)[si]; if (!x) return;
+  clearTimeout(overT);
+  QT.toggle({
+    key: x.text,
+    anchor: () => { const r = (o && o.isConnected && o.closest('#hits') ? o : $('#line')).getBoundingClientRect(); return W.view === L ? r : null; },
+    ask: async () => { const r = await askQuick(L, si); if (r.error) throw new Error(r.error); return r; },
+  });
+}
 function addToAnki(w, cur) { const L = Card.line || W.view; return addCard({ kind: 'word', w, cur, wi: L && L.words ? L.words.indexOf(w) : -1 }, L); }
 // every card carries the sentence's AI breakdown (his rule); without one (AI not connected, error, only Google) ask first
 async function cardBd(L, si) {
@@ -1069,6 +1089,7 @@ function onKey(e) {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase(), is = id => !!S && KMKeys.match(e, S.keys, id); let fn = null;
   if (is('vnRead') && W.box) fn = () => $('#btnRead').click();
+  else if (is('vnQuick') && W.view) fn = quickView;
   else if (is('vnBd') && W.view) fn = () => renderBreakdown();
   else if (is('vnOlder') && W.cur) fn = () => step(1);
   else if (is('vnNewer') && W.cur) fn = () => step(-1);
@@ -1088,6 +1109,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (!sender.tab || sender.tab.id !== OV.tab) return false;
     if (msg.type === 'vnl-geom') tabGeom(msg.box);
     else if (msg.type === 'vnl-anki') { if (!W.cur) { reply({ error: 'No line.' }); return false; } if (msg.wi != null) W.focus = { L: W.cur, wi: msg.wi }; addCard({ kind: 'word', w: msg.w, cur: msg.cur, wi: msg.wi }, W.cur).then(reply); return true; }
+    else if (msg.type === 'vnl-quick') {
+      const L = W.cur; if (!L || !L.text) { reply({ error: 'No line.' }); return false; }
+      askQuick(L, msg.wi != null ? sentAt(L, msg.wi) : sentences(L).length - 1).then(reply); return true;
+    }
     else if (msg.type === 'vnl-bd') {
       const L = W.cur; if (!L || !L.text) { reply({ error: 'No line.' }); return false; }
       if (msg.wi != null) W.focus = { L, wi: msg.wi };
