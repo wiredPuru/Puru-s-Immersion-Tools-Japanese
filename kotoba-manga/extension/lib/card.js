@@ -7,6 +7,7 @@
 //   o.onMarked()  Known / Learning changed
 //   o.placeSlot() card is inside a slot (pop-up / side panel): let the slot place itself
 //   o.anki(word, cur) → Promise<{ok}|{error}>  optional: adds "＋ Anki"
+//   o.quick()  optional: adds "Translate" (only the English of the line / sentence) · o.onShow()  the card opens
 //   o.breakdown(word, cur)  optional: adds "Breakdown" (the line / sentence the word is in)
 //   o.avoid() → viewport rect the card must not cover (the game's text box): card goes below or above it
 // card.intent(wordEl, fn, ms) → timer: hover a word → fn after ms; but while the mouse is on its way to the open
@@ -125,6 +126,7 @@ const KMCard = {
     async function show(wEl, w, status, isSticky, slot) {
       ensure();
       if (curEl === wEl && !box.hidden) { if (isSticky) { sticky = !sticky || isSticky; } return; }
+      if (o.onShow) o.onShow();
       inModal = !!slot;
       if (slot) { if (box.parentNode !== slot) slot.appendChild(box); } else if (box.parentNode !== o.layer) o.layer.appendChild(box);
       curEl = wEl; sticky = !!isSticky;
@@ -170,6 +172,11 @@ const KMCard = {
         const word = w, mine = cur;
         bb.onclick = e => { e.stopPropagation(); o.breakdown(word, mine); };
         acts.appendChild(bb);
+      }
+      if (o.quick) { // 1.27.0: only the English of the line, no breakdown
+        const qb = el('button', 'btn ghost qtbtn', 'Translate'); qb.title = 'Only the English of this line / sentence' + (o.quickKey ? ' (' + o.quickKey() + ')' : '');
+        qb.onclick = e => { e.stopPropagation(); o.quick(); };
+        acts.insertBefore(qb, acts.querySelector('.bdbtn'));
       }
       const mk = (label, st) => { const b = el('button', 'btn' + (st === 'LEARNING' ? ' ghost' : ''), label); b.onclick = async () => { b.disabled = true; const r = await o.send({ type: 'mm-mark', word: dict, status: st }); b.disabled = false; b.textContent = r.error ? r.error : (r.on ? '✓ ' : '') + label; if (!r.error && o.onMarked) o.onMarked(); }; return b; };
       acts.append(mk('Known', 'KNOWN'), mk('Learning', 'LEARNING'));

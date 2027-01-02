@@ -286,6 +286,29 @@ mp.setOption = (a, b, t) => { __loads.push(t); ccT = t; cc.setAttribute('aria-pr
   ok(!(await bdq()), 'B again closes it');
   await yt.mouse.move(5, 5); await sleep(500);
   ok(!(await yt.evaluate(() => document.querySelector('video').paused)), 'video plays on when you move away');
+  // 1.27.0 (his ask): Shift+V = only the English of the line, no breakdown
+  {
+    const qq = () => yt.evaluate(() => { const r = document.getElementById('kotoba-manga-yt').shadowRoot, b = r.querySelector('.km-qtr'); if (!b || b.hidden) return null; const l = r.querySelector('.line').getBoundingClientRect(), q = b.getBoundingClientRect(), c = r.querySelector('.card'); return { t: b.innerText, top: q.top, bottom: q.bottom, lt: l.top, lb: l.bottom, card: !!c && !c.hidden, bd: !r.querySelector('.bd').hidden }; });
+    const qgot = async re => { let x = null; for (let i = 0; i < 50; i++) { x = await qq(); if (x && re.test(x.t)) return x; await sleep(100); } return x; };
+    quickAsked.length = 0; bdAsked.length = 0;
+    await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 8.6; v.play(); }); await sleep(500);
+    const wq = await yt.evaluate(() => { const s = [...document.getElementById('kotoba-manga-yt').shadowRoot.querySelectorAll('.line .w')].find(x => /雨/.test(x.textContent)).getBoundingClientRect(); return { x: s.left + s.width / 2, y: s.top + s.height / 2 }; });
+    await yt.mouse.move(wq.x, wq.y - 90); await yt.mouse.move(wq.x, wq.y, { steps: 3 }); await sleep(1300);
+    const tr = await yt.evaluate(() => { const b = document.getElementById('kotoba-manga-yt').shadowRoot.querySelector('.card .qtbtn'); return b && b.textContent + ' ' + b.title; });
+    ok(/^Translate .*\(Shift\+V\)/.test(tr || ''), 'the pop-up has a Translate button that says its key', tr);
+    await yt.screenshot({ path: T + 'shot_yt_quick_card.png' });
+    await yt.keyboard.press('Shift+V'); let x = await qgot(/QUICK/);
+    ok(x && /QUICK 明日は雨かな/.test(x.t) && !x.card && !x.bd && quickAsked.length === 1 && !bdAsked.length, 'Shift+V: only the English of the line, no breakdown asked', JSON.stringify(x));
+    ok(x && (x.bottom <= x.lt || x.top >= x.lb), 'beside the line, not on it');
+    ok(await yt.evaluate(() => document.querySelector('video').paused), 'the video waits');
+    await yt.screenshot({ path: T + 'shot_yt_quick.png' });
+    await yt.mouse.move(wq.x + 1, wq.y + 1); await sleep(900); x = await qq(); ok(x && !x.card, 'a small move on the word keeps it');
+    await yt.mouse.move(5, 5, { steps: 3 }); await sleep(400);
+    ok(!(await qq()) && !(await yt.evaluate(() => document.querySelector('video').paused)), 'moving away closes it and the video plays on');
+    await yt.evaluate(() => { document.querySelector('video').currentTime = 8.6; }); await sleep(400);
+    await yt.keyboard.press('Shift+V'); x = await qgot(/QUICK/); ok(x && quickAsked.length === 1 && await yt.evaluate(() => document.querySelector('video').paused), 'mouse elsewhere: the line on screen, from memory');
+    await yt.keyboard.press('Shift+V'); await sleep(200); ok(!(await qq()) && !(await yt.evaluate(() => document.querySelector('video').paused)), 'Shift+V again closes it and plays on');
+  }
   // 1.16 (his ask: faster): B on a line with no breakdown yet: the quick translation shows first, the word by word after
   bdSlow = 3000; quickAsked.length = 0;
   await yt.evaluate(() => { const v = document.querySelector('video'); v.currentTime = 8.6; v.pause(); }); await sleep(700);

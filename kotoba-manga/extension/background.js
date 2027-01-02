@@ -312,9 +312,25 @@ async function breakdown(msg) {
 async function quickTr(msg) {
   const s = await getSettings();
   const sentence = String(msg.sentence || ''), before = (msg.before || []).slice(-3), after = (msg.after || []).slice(0, 3);
+  if (msg.solo) return soloTr(s, sentence, before, after);
   if (s.bdBy === 'kmai') { const r = await km({ type: 'km-quick', sentence, before, after }, 60000); if (r.error || !r.translation) throw new Error(r.error || 'No translation.'); return { translation: r.translation }; }
   if (s.bdBy === 'anthropic') { const t = Breakdown.parseQuick(await bdAnthropic(Breakdown.quickPrompt(sentence, before, after), s, 'claude-haiku-5-5')); if (!t) throw new Error('No translation.'); return { translation: t }; }
   return { none: true };
+}
+
+// 1.27.0 (his ask): the quick translation on its own (Shift+V), by whoever makes your breakdowns, then its fallback
+async function soloTr(s, sentence, before, after) {
+  const errors = [], prompt = () => Breakdown.quickPrompt(sentence, before, after);
+  for (const by of [s.bdBy, s.bdFallback].filter((x, i, a) => x && x !== 'none' && a.indexOf(x) === i)) {
+    try {
+      if (by === 'google') return { translation: (await google([sentence]))[0], note: errors.length ? 'Google (AI failed: ' + errors.join(' · ') + ')' : '' };
+      const t = by === 'kmai' ? (await km({ type: 'km-quick', sentence, before, after, solo: true }, 120000)).translation
+        : Breakdown.parseQuick(by === 'anthropic' ? await bdAnthropic(prompt(), s, 'claude-haiku-5-5') : await bdOpenai(prompt(), s));
+      if (t) return { translation: t };
+      throw new Error('No translation.');
+    } catch (e) { errors.push(e.message); }
+  }
+  throw new Error(errors.join(' · ') || 'Breakdown is turned off in Kotoba Web settings, so there is nothing to translate with.');
 }
 
 // 1.18 (his ask): Parts + Pattern of one grammar chunk, asked only when you open "Parts & pattern"
@@ -339,7 +355,7 @@ async function popupCmd(cmd, tab) {
   if (!(await ping())) {
     try {
       const [{ result: has = [] } = {}] = await chrome.scripting.executeScript({ target: { tabId: t.id }, func: () => [typeof JA !== 'undefined', typeof KMCard !== 'undefined', typeof KMKeys !== 'undefined', typeof KMSiteKeys !== 'undefined'] });
-      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: [has[3] ? null : 'lib/sitekeys.js', has[2] ? null : 'lib/hotkeys.js', has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'web.js'].filter(Boolean) });
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: [has[3] ? null : 'lib/sitekeys.js', has[2] ? null : 'lib/hotkeys.js', has[0] ? null : 'lib/japanese.js', has[1] ? null : 'lib/card.js', 'lib/quicktr.js', 'web.js'].filter(Boolean) });
     } catch (e) {
       throw new Error("Kotoba Web can't run on this page (browser pages, the extension store and some PDF viewers are off limits).");
     }

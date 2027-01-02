@@ -155,8 +155,16 @@ function vnServer() { return new Promise(r => { const srv = http.createServer((q
   await vp.screenshot({ path: T + 'shot_vn_bd.png' });
   await vp.keyboard.press('Escape'); await sleep(200);
   ok(await vp.evaluate(() => document.querySelector('#kotoba-manga-vn-ui').shadowRoot.querySelector('.bd').hidden), 'Esc closes it');
+  // 1.27.0: Shift+V = only the English, on the page and in the Game window
+  { const n = bdAsked.length; await vp.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2); await vp.keyboard.press('Shift+V'); let x = null;
+    for (let i = 0; i < 40; i++) { await sleep(150); x = await vp.evaluate(() => { const b = document.querySelector('#kotoba-manga-vn-ui').shadowRoot.querySelector('.km-qtr'); return b && !b.hidden ? { t: b.innerText, r: b.getBoundingClientRect().toJSON() } : null; }); if (x && /Senpai/.test(x.t)) break; }
+    ok(x && x.t.trim() === 'Senpai, what are you doing?' && (x.r.bottom <= 505 || x.r.top >= 685), 'Shift+V on the page: only the English, beside the box', JSON.stringify(x));
+    ok(bdAsked.length === n, 'this sentence was broken down already: nothing asked');
+    await vp.screenshot({ path: T + 'shot_vn_quick.png' }); await vp.keyboard.press('Escape'); await sleep(150); }
   await vp.mouse.click(5, 300); await sleep(200);
   await page.bringToFront();
+  await page.keyboard.press('Shift+V'); { let t = ''; for (let i = 0; i < 40; i++) { await sleep(150); t = await page.$eval('.km-qtr', b => (b.hidden ? '' : b.innerText)); if (/Senpai/.test(t)) break; }
+    ok(t.trim() === 'Senpai, what are you doing?', 'Shift+V in the Game window', t); await page.screenshot({ path: T + 'shot_watch_quick.png' }); await page.keyboard.press('Shift+V'); }
 
   // hover a content word on the layer → dictionary card in the panel
   const w = await page.$('#hits span.w');

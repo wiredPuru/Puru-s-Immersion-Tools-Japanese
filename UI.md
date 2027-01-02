@@ -19,6 +19,7 @@ Each rule says where it came from, so nobody "fixes" it back.
 - Subtitles sit above the video controls; you drag them aside (no "hide controls" button).
 - Hotkeys are Shift+letter by default, and every action takes two key combinations (Kotoba Web `lib/hotkeys.js`, edited in the popup). New hotkeys go in that list, never hard-coded. _Why: owner's ask, 2026-12-16._
 - A pop-up (dictionary card) never covers an open breakdown or the panel it came from: it goes beside it. Breakdown panels can be dragged and stay put until closed; a click outside closes them. _Why: owner's ask, 2026-12-16._
+- Quick translation (V / Shift+V) is the light version of the breakdown: only the English, in a small box beside the line, nothing else in it. _Why: owner's ask, 2027-01-02._
 - Short banners (toasts: card made, errors) show at the top middle of the video in Kotoba Mine, never in a corner. _Why: owner's ask, 2026-12-23, the bottom right was easy to miss._
 - Keep the top bar slim: new things go into an existing menu before they get a new button.
   _Why: his asks in Kotoba Mine 0.15.1, 0.16.4, 0.17.1, 0.20.1._
