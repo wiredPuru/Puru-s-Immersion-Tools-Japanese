@@ -6775,7 +6775,7 @@ $('#setDicts').onclick = () => { renderDicts(); $('#dlgDicts').showModal(); };
   ctl.addEventListener('mousedown', e => e.stopPropagation());
   // show while the mouse moves over the video, hide after 2.5 s still (always shown when paused)
   const showCtl = on => ctl.classList.toggle('show', on);
-  const wake = () => { showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !dragging) showCtl(false); }, 2000); };
+  const wake = () => { showCtl(true); clearTimeout(hideT); hideT = setTimeout(() => { if (!ctl.matches(':hover') && !$('#subGrip').matches(':hover') && !dragging) showCtl(false); }, 2000); };
   stageEl.addEventListener('mousemove', e => { if (e.movementX || e.movementY) wake(); });
   stageEl.addEventListener('mouseleave', () => { if (!dragging) showCtl(false); });
   const paint = () => {

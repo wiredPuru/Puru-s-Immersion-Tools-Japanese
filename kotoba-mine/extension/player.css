@@ -250,7 +250,7 @@ a.ps{cursor:pointer;text-decoration:none}a.ps:hover{text-decoration:underline}
 #subLayer.en-blur #subEn:hover{filter:none}
 #subLayer.en-hide #subEn{display:none}
 #subGrip{pointer-events:auto;position:absolute;z-index:7;left:8px;bottom:max(84px,calc(var(--sub-bottom,7%) + 4px));/* beside the line, but never on the video controls */color:#fff;opacity:0;cursor:ns-resize;font-size:18px;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.45);transition:opacity .15s;user-select:none}
-#stage:hover #subGrip,#subGrip.drag{opacity:.75}
+#stage:has(#vctl.show,#vctl:hover) #subGrip,#subGrip.drag{opacity:.75} /* comes and goes with the timeline */
 body.sub-drag{cursor:ns-resize;user-select:none}
 #subMenu{position:fixed;z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:250px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13px}
 #subMenu .mi{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px}

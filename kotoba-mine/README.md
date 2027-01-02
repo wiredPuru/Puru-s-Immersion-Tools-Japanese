@@ -2,6 +2,13 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.67.2: the ⋮⋮ handle only shows with the timeline
+
+Your ask: the handle that moves the subtitles was on screen nearly all the time, which is clutter.
+
+- ⋮⋮ now comes and goes with the timeline: it shows when you move the mouse over the video and goes away about 2 seconds after you stop. Resting the mouse on the handle keeps both up, and it stays while you drag.
+- Test: `test/subdrag.js`.
+
 ## 0.67.1: Shift+M shows the line again when you go back to it
 
 Your report: with the Japanese hidden, Shift+M stopped on a line, you pressed play by accident, and going back to the line showed nothing.

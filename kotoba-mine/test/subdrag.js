@@ -17,22 +17,32 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.waitForFunction(() => document.getElementById('subLine').textContent.trim());
   const st = () => page.evaluate(() => {
     const b = document.getElementById('subLine').getBoundingClientRect(), c = document.getElementById('vctl'), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    return { bottom: Math.round(b.bottom), ctl: +getComputedStyle(c).opacity, top: !!(hit && hit.closest('#subLayer')), ctlTop: Math.round(c.getBoundingClientRect().top) };
+    return { grip: +getComputedStyle(document.getElementById('subGrip')).opacity, bottom: Math.round(b.bottom), ctl: +getComputedStyle(c).opacity, top: !!(hit && hit.closest('#subLayer')), ctlTop: Math.round(c.getBoundingClientRect().top) };
   });
   const faded = v => page.waitForFunction(v => +getComputedStyle(document.getElementById('vctl')).opacity === v, v, { timeout: 8000 }).catch(() => {}); // the fade is done
   const grab = async () => { const g = await (await page.$('#subGrip')).boundingBox(); await page.mouse.move(g.x + 8, g.y + 8, { steps: 3 }); return { x: g.x + 8, y: g.y + 8 }; };
+  const gripGone = () => page.waitForFunction(() => +getComputedStyle(document.getElementById('subGrip')).opacity === 0, null, { timeout: 5000 }).catch(() => {});
   const sb = await (await page.$('#stage')).boundingBox();
   await page.mouse.move(5, 5); await faded(0);
   const idle = await st();
   check('controls hidden when the mouse is away', idle.ctl === 0, JSON.stringify(idle));
-  let p = await grab(); await faded(1);
+  check('handle hidden too', idle.grip === 0);
+  // 0.67.2: the handle comes and goes with the timeline
+  await page.mouse.move(sb.x + 400, sb.y + 200, { steps: 4 }); await faded(1); await page.waitForTimeout(250);
+  const mv = await st(); check('moving the mouse shows the timeline and the handle', mv.ctl === 1 && mv.grip === 0.75, JSON.stringify(mv));
+  await page.screenshot({ path: out + 'shot_subdrag_0_moving.png' });
+  await faded(0); await gripGone();
+  const still = await st(); check('mouse still on the video: both go away', still.ctl === 0 && still.grip === 0, JSON.stringify(still));
+  await page.screenshot({ path: out + 'shot_subdrag_0_still.png' });
+  let p = await grab(); await faded(1); await page.waitForTimeout(2600);
+  const rest = await st(); check('resting on the handle keeps both up', rest.ctl === 1 && rest.grip === 0.75, JSON.stringify(rest));
   const hov = await st();
   check('controls show on hover, subtitles do not move', hov.ctl === 1 && hov.bottom === idle.bottom, JSON.stringify(hov));
   await page.screenshot({ path: out + 'shot_subdrag_1_hover.png' });
   // down onto the controls
   await page.mouse.down(); await page.mouse.move(p.x, sb.y + sb.height - 12, { steps: 8 }); await faded(0);
   const low = await st();
-  check('controls gone while dragging', low.ctl === 0, JSON.stringify(low));
+  check('controls gone while dragging, handle stays', low.ctl === 0 && low.grip === 0.75, JSON.stringify(low));
   await page.screenshot({ path: out + 'shot_subdrag_2_dragging.png' });
   await page.mouse.up(); await page.mouse.move(p.x + 200, sb.y + 200, { steps: 4 }); await faded(1);
   const after = await st();
