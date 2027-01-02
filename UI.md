@@ -16,7 +16,7 @@ Each rule says where it came from, so nobody "fixes" it back.
 ## Screen
 - No how-to badges or tooltips sitting on the video or page. Hotkeys are listed in the hotkey editor (?) instead.
 - Every option reachable from a right-click menu is also in Settings. Options never live in only one place.
-- Subtitles sit above the video controls; you drag them aside (no "hide controls" button).
+- Subtitles sit on top of the video controls (z-index) and never move by themselves when the controls show; you drag them aside (no "hide controls" button). While you drag them, the controls are hidden. _Why: owner's ask, 2027-01-02, they landed somewhere else than where they were dropped._
 - Hotkeys are Shift+letter by default, and every action takes two key combinations (Kotoba Web `lib/hotkeys.js`, edited in the popup). New hotkeys go in that list, never hard-coded. _Why: owner's ask, 2026-12-16._
 - A pop-up (dictionary card) never covers an open breakdown or the panel it came from: it goes beside it. Breakdown panels can be dragged and stay put until closed; a click outside closes them. _Why: owner's ask, 2026-12-16._
 - The word pop-up stays while the mouse is on the word or the pop-up, and closes by itself once it has been off both for a moment (Kotoba Mine: 1.5 s, changeable; "only when you click" is a setting). _Why: owner's ask, 2027-01-02._
