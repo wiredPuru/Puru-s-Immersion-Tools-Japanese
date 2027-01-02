@@ -55,6 +55,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
   await page.hover('#popup .pp-word'); await page.waitForTimeout(250); await page.mouse.move(5, 300);
   check('opened by prime: closes after you leave it', (await closesIn(4000)) > 0);
   // the old way
+  await page.evaluate(() => { const v = document.getElementById('video'); v.pause(); v.currentTime = 1.5; }); await page.waitForTimeout(400); // closing let it play on
   await set({ popupClose: 'click' }); await show(); await page.mouse.move(5, 300);
   check('"only when you click": stays', await closesIn(2500) === -1);
   await page.mouse.click(300, 300); await page.waitForTimeout(150);

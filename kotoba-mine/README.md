@@ -2,6 +2,14 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.67.1: Shift+M shows the line again when you go back to it
+
+Your report: with the Japanese hidden, Shift+M stopped on a line, you pressed play by accident, and going back to the line showed nothing.
+
+- Once Shift+M has stopped on a line, going back to it shows the Japanese right away, while it plays and while it's paused. It stops at the line's end again too. After that line your subtitle setting is back.
+- The first time through is as before: hidden while you listen, shown when it stops.
+- Test: `test/minepause.js`.
+
 ## 0.67.0: the word pop-up goes away by itself
 
 Your ask: no more clicking somewhere else to get rid of the pop-up.

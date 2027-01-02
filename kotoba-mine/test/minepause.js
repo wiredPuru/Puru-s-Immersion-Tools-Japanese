@@ -58,7 +58,7 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
 
   // hidden / blurred Japanese
   const f3 = await filters({ pos: ['verb'] }), L = f3.stop[0], cue = await v(i => S.cues[i], L);
-  const playTo = async () => { await v(t => { video.currentTime = t; return video.play(); }, cue.start + 0.05); await page.waitForTimeout(500); const mid = await info(); await page.waitForFunction(() => video.paused, null, { timeout: 5000 }); await page.waitForTimeout(600); return { mid, end: await info() }; };
+  const playTo = async () => { await v(() => { S.mineSeen = null; }); await v(t => { video.currentTime = t; return video.play(); }, cue.start + 0.05); await page.waitForTimeout(500); const mid = await info(); await page.waitForFunction(() => video.paused, null, { timeout: 5000 }); await page.waitForTimeout(600); return { mid, end: await info() }; };
   for (const [mode, hid] of [['hide', s => s.vis === 'hidden'], ['blur', s => /blur/.test(s.filter)]]) {
     await v(m => { S.settings.subJa = m; return saveSettings(); }, mode);
     const { mid, end } = await playTo();
@@ -67,6 +67,23 @@ const EXT = path.join(__dirname, '../extension'), out = __dirname + '/';
     await v(() => video.play()); await page.waitForTimeout(200);
     check(`${mode}: play hides it again and goes on`, hid(await info()) && !(await info()).paused);
     await v(() => video.pause());
+  }
+  // 0.67.1 (his report): play pressed too early, then back to the line: it shows, playing or paused, until it's over
+  for (const [mode, hid] of [['hide', s => s.vis === 'hidden'], ['blur', s => /blur\([1-9]/.test(s.filter)]]) {
+    await v(m => { S.settings.subJa = m; return saveSettings(); }, mode);
+    await playTo(); await v(() => video.play()); await page.waitForTimeout(350);
+    check(`${mode}, play pressed too early: hidden again`, hid(await info()));
+    await v(i => seekCue(i), L); await page.waitForTimeout(700);
+    const b = await info(); check(`${mode}: back to the line shows it while it plays`, !b.paused && !hid(b) && b.text.length > 2, JSON.stringify(b));
+    if (mode === 'hide') await page.screenshot({ path: out + 'shot_mineback.png' });
+    await page.waitForFunction(() => video.paused, null, { timeout: 5000 }); await page.waitForTimeout(300);
+    check(`${mode}: it stops at the end again, still shown`, !hid(await info()));
+    await v(() => video.play()); await page.waitForTimeout(350);
+    check(`${mode}: then hidden again`, hid(await info()) && !(await info()).paused);
+    await v(t => { video.pause(); video.currentTime = t; }, cue.start + 0.3); await page.waitForTimeout(500);
+    check(`${mode}: back while paused shows it too`, !hid(await info()));
+    await v(() => { video.currentTime = 0.1; }); await page.waitForTimeout(400);
+    check(`${mode}: a jump elsewhere hides it`, hid(await info()));
   }
   await v(() => { S.settings.listenMode = 'normal'; S.settings.subJa = 'hide'; return saveSettings(); });
   await playTo(); await v(() => { video.currentTime = 0.1; }); await page.waitForTimeout(250);

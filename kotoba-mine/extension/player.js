@@ -686,7 +686,7 @@ function clearJa() {
 function loadCues(cues, name, quiet) {
   if (!cues.length) { toast('No subtitle lines found in ' + name, 'err'); return; }
   if (S.scene) { S.scene = null; renderSceneBar(); document.body.classList.remove('subs-hidden'); }
-  S.cues = cues; S.words.clear(); S.subName = name; S.lastActive = -2; S.primeMax = -1; S.primeBack = null;
+  S.cues = cues; S.words.clear(); S.subName = name; S.lastActive = -2; S.primeMax = -1; S.primeBack = null; S.mineSeen = null;
   speakerSetup(cues, quiet);
   updateNames();
   analyzeEpisode();
@@ -1063,11 +1063,11 @@ function checkStopAt() {
   video.pause();
   video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.back ?? S.stopAt.t);
   if (S.stopAt.user) S.stopDone = S.stopAt.i;
-  if (!run && mineStops(S.stopAt.i)) holdLine(S.stopAt.i);
+  if (!run && mineStops(S.stopAt.i)) { holdLine(S.stopAt.i); (S.mineSeen = S.mineSeen || new Set()).add(S.stopAt.i); }
   S.stopAt = null;
   if (run) runLineDone();
 }
-setInterval(() => { if (S.cues.length) { stopModeArm(); checkStopAt(); skipTick(); } }, 40);
+setInterval(() => { if (S.cues.length) { stopModeArm(); checkStopAt(); skipTick(); mineBack(); } }, 40);
 function loop() {
   if (S.cues.length) {
     if (S.stopAt && video.currentTime < cueStartVideo(S.cues[S.stopAt.i]) - 0.5) S.stopAt = null; // user jumped away
@@ -1416,7 +1416,16 @@ async function setMinePause(on, announce) {
 }
 // stopped on a line you're meant to read: hidden or blurred Japanese shows until play or a jump, then your setting is back
 function holdLine(i) { S.heldLine = i; $('#subLayer').classList.toggle('line-hold', i >= 0); }
-video.addEventListener('play', () => holdLine(-1));
+video.addEventListener('play', () => { holdLine(-1); mineBack(); });
+// 0.67.1 (his ask): going back to a line Shift+M already stopped on (play pressed too early) shows it right away, playing or
+// paused, until it's over. S.mineSeen = the lines it stopped on in this video.
+function mineBack() {
+  const i = activeCue(), playing = !video.paused;
+  if (S.heldLine >= 0 && playing && (i !== S.heldLine || !mineStops(i))) holdLine(-1); // the line is over
+  if (i < 0 || i === S.heldLine || !S.mineSeen || !S.mineSeen.has(i) || !mineStops(i) || S.prime || S.run || S.imm || S.shadow || S.recording) return;
+  if (playing && subTime() > S.cues[i].end - 0.3) return; // play was just pressed at its end: go on, hidden
+  holdLine(i);
+}
 video.addEventListener('seeking', () => {
   const c = S.heldLine >= 0 && S.cues[S.heldLine], t = subTime();
   if (S.heldLine >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) holdLine(-1);
