@@ -2,6 +2,24 @@
 
 A Chrome extension for sentence mining from **local Japanese videos**: load a video plus your own `.srt` / `.ass` subtitles, hover words for a pop-up dictionary with Migaku-style pitch accent colours, break sentences down with Claude, and press one key to make an Anki cloze card with a screenshot and the sentence audio.
 
+## 0.68.1: the progress bar stays away while the mouse is still
+
+Your report: the progress bar popped up while you weren't moving the mouse.
+
+- The bar reacted to any mouse move the browser reported, even 1 pixel (a desk bump, a sensor twitch). Now the mouse has to move at least 6 pixels from where it rested.
+- New in Settings › Player: "Progress bar and buttons show" when you move the mouse over the video (as before), or only when the mouse goes to the bottom of the video.
+- Test: `test/barshow.js`.
+
+## 0.68.0: translate on hover (Shift+V), and Shift+M opens the word by itself
+
+Your asks: a mode that shows a line's English when you hover it, without English on screen all the time; and Shift+M popping the word up by itself, like prime + i+1 does.
+
+- **Shift+V** turns "Translate on hover" on and off. It's also in the right-click menu and in Settings › Player. While it's on, the word pop-up has the line's English at the top. Hovering a word that has no pop-up (は, だ…) shows the English in V's small box instead.
+- It's the same quick question as V, asked once per line, and only for a line you stay on. V still works as before.
+- **Shift+M** opens the pop-up of the word it stopped for (the first one in the line that matches your Mine filters). With Shift+V on, the English is there too, and it's asked while the line plays so it's ready sooner.
+- That pop-up stays until you press play, click the video (closes it and plays on) or press Esc. If you move the mouse onto it and away again, it closes, but the video stays paused until you press play. Prime + i+1 does the same now.
+- Test: `test/autotr.js`.
+
 ## 0.67.2: the ⋮⋮ handle only shows with the timeline
 
 Your ask: the handle that moves the subtitles was on screen nearly all the time, which is clutter.
