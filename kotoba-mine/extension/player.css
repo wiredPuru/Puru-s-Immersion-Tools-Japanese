@@ -85,6 +85,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .pp-read{font:16px var(--jp);color:var(--mute)}
 .pp-pat{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid currentColor}
 .pp-form{font-size:12px;color:var(--mute);margin-top:2px}
+.pp-line{margin:6px 0 4px;padding:7px 10px;background:var(--panel2);border-radius:7px;font-size:15px;line-height:1.45}
 .pp-sec{margin-top:10px}
 .pp-sec h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;color:var(--mute);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .pp-entry{font:14px/1.55 var(--jp);padding:6px 0;border-top:1px solid var(--line)}

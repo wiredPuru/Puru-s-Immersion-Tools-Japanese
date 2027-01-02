@@ -10,8 +10,8 @@ const DEFAULTS = {
   ctxBefore: 0, ctxAfter: 0, chooseCtx: false, stopPad: 0, startPad: 0, enMix: 'off', enMixFuri: 'on', ctxBeforeExt: 1, ctxAfterExt: 1, padBefore: 0.15, padAfter: 0.35,
   clozeHint: 'english', colorCards: true, aiOnCards: true, meaningSource: 'en', cardExamples: '2', openAfterAdd: false,
   aiMode: 'companion', useHelper: true, aiSpeed: 'balanced', companionUrl: '', trackMode: 'active', resume: true, autoNext: 'auto', apiKey: '', apiModel: 'claude-opus-5-5', apiEffort: 'low',
-  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, popupClose: 'away', popupAway: 1.5, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowStart: 'press', shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
-  hotkeys: { card: 'q', breakdown: 'ArrowUp', quickTr: 'v', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
+  autoBreakdownAI: true, showTranscript: true, subSize: 34, pitchColors: 'all', furigana: 'on', furiganaCards: true, wordAudio: true, pitchAudio: 'voicevox', voicevoxUrl: 'http://127.0.0.1:50021', voicevoxSpeaker: 2, pauseOnHover: true, popupDelay: 1, popupClose: 'away', popupAway: 1.5, autoTr: false, stopDot: true, runGap: 1, runRepeat: 1, runLoop: false, wordAudioHover: false, hkv: 2, wav: 2, autoPause: false, markStatus: true, mineLength: 'auto', mineLearning: true, transcriptClick: 'once', sideWidth: 380, ankiCheck: true, dupCheck: true, ankiSync: true, ankiKnownQuery: 'deck:*', ankiWordFields: 'Word, Expression, Vocab, VocabKanji, Vocabulary-Kanji, Target Word, 単語, Front, Key', markDue: true, shadowRecord: true, shadowStart: 'press', shadowWave: true, shadowWaveMode: 'both', speakerTags: 'hide', speakerSplit: 'stack', speakerAI: true, syncEvery: 10, ankiMatureFromMigaku: 'ask', shadowPitch: true, pqAudio: 'voice', pqWords: 'ep', pqPos: 'all', shadowPause: 1.3, shadowAdvance: 'manual', subBottom: 7, subEnSize: 24, subJa: 'show', subEn: 'show', subEnPos: 'below', enOffset: 0, subShadow: 4, subBox: 0, hideBar: false, clipLines: 10, clipDeck: '', clipCards: true, clipBreakdown: true, clipWords: false, clipWordType: 'word', clipAudio: true, clipVideo: false, clipBurn: 'furi', clipSize: '0', clipSoft: false, clipSrt: false, clipSrtEn: true, immRange: '1', immRepeat: 2, immGap: 1, immPad: 0.5, immContext: true, skipNoise: true, immSrc: 'mined', immShuffle: false, immMp4: true, immMp3: true, immSize: '720', immOut: '~/Movies/Kotoba Mine/Immersion', clipFiles: 'ffmpeg', listenMode: 'normal', primeSec: 1, primeBy: 'en', primeEnWpm: 200, primeJaWpm: 120, primeRecent: 40, wordFrontSentence: 'blur', autoFixReadings: true, bdDisplay: 'modal', setupDismissed: false, primeHideJa: false, skipSilence: false, skipSilenceSec: 3, minePause: false,
+  hotkeys: { card: 'q', breakdown: 'ArrowUp', quickTr: 'v', autoTr: 'V', transcript: 't', prevLine: 'ArrowLeft', nextLine: 'ArrowRight', replay: 'ArrowDown',
     playPause: ' ', back5: 'a', fwd5: 'd', offMinus: ',', offPlus: '.', autoPause: 'p', mine: 'm', level: 'l', english: 'e', chooseCard: 'c', undoCard: 'u', markKnown: 'k', markIgnore: 'i', queue: 'w', shadow: 'h', help: '?', playWord: 'r', sceneStart: '[', sceneEnd: ']', toggleBar: 'x', listenMode: 'n', fullscreen: 'f', japanese: 'j', stopAtEnd: 's', skipSilence: 'z', minePause: 'M' }
 };
 for (const id of Object.keys(Anki.TYPES).filter(t => !Anki.TYPES[t].hidden)) { DEFAULTS['ct_' + id] = id === 'cloze' || id === 'listenCloze'; DEFAULTS['ctDeck_' + id] = ''; }
@@ -19,13 +19,13 @@ const HOTKEY_LABELS = {
   pitchQuiz: 'Pitch quiz: hear the pattern', toggleBar: 'Show / hide the top bar', fullscreen: 'Full screen video (Esc to leave)', japanese: 'Japanese subtitles: show → blur → hide', listenMode: 'Listening mode: normal → prime → prime + i+1', skipSilence: 'Skip silence: jump over parts with no talking (on / off)', minePause: 'Pause on lines that match the Mine filters (on / off)',
   sceneStart: 'Scene: mark the first line', sceneEnd: 'Scene: mark the last line (then name it)',
   card: 'Make card from hovered word (types + context from the Make card window / Settings → Cards)',
-  breakdown: 'Toggle sentence breakdown', quickTr: 'Quick translation of the line you point at (no breakdown)', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
+  breakdown: 'Toggle sentence breakdown', quickTr: 'Quick translation of the line you point at (no breakdown)', autoTr: 'Auto translation: the line\'s English by itself whenever you hover it (on / off)', transcript: 'Show / hide transcript', prevLine: 'Previous line', nextLine: 'Next line', replay: 'Replay line', stopAtEnd: 'Stop at the end of every line: on / off',
   playPause: 'Play / pause', back5: 'Back 5 s', fwd5: 'Forward 5 s', offMinus: 'Subtitles earlier', offPlus: 'Subtitles later',
   autoPause: 'Toggle auto-pause', mine: 'Show the Mine list (words to mine)', level: 'Show your level and what to learn next', english: 'English subtitles: show / blur / hide', chooseCard: 'Make card, choosing types and decks', undoCard: 'Undo the last card', markKnown: 'Mark hovered word known (again: unmark)', markIgnore: 'Ignore hovered word (names, filler)', queue: 'Add hovered word to the mining queue', shadow: 'Shadowing mode on / off', help: 'Show this hotkey list', playWord: 'Hear the hovered word on its own'
 };
 const HOTKEY_GROUPS = [
   ['Cards', ['card', 'chooseCard', 'queue', 'undoCard']],
-  ['Words', ['playWord', 'markKnown', 'markIgnore', 'quickTr', 'breakdown']],
+  ['Words', ['playWord', 'markKnown', 'markIgnore', 'quickTr', 'autoTr', 'breakdown']],
   ['Playback', ['playPause', 'prevLine', 'nextLine', 'replay', 'stopAtEnd', 'back5', 'fwd5', 'autoPause', 'shadow', 'listenMode', 'skipSilence', 'minePause']],
   ['Subtitles', ['japanese', 'english', 'offMinus', 'offPlus']],
   ['Scenes', ['sceneStart', 'sceneEnd']],
@@ -43,7 +43,7 @@ const video = $('#video');
 async function loadSettings() {
   const st = await chrome.storage.local.get('settings');
   S.settings = { ...DEFAULTS, ...(st.settings || {}), hotkeys: { ...DEFAULTS.hotkeys, ...((st.settings || {}).hotkeys || {}) } };
-  { const own = (st.settings || {}).hotkeys || {}; if (!('quickTr' in own) && Object.values(own).includes('v')) S.settings.hotkeys.quickTr = ''; } // 0.66.0: V is yours already: pick a key for it in the list
+  { const own = (st.settings || {}).hotkeys || {}; if (!('quickTr' in own) && Object.values(own).includes('v')) S.settings.hotkeys.quickTr = ''; if (!('autoTr' in own) && Object.values(own).includes('V')) S.settings.hotkeys.autoTr = ''; } // 0.66.0: V is yours already: pick a key for it in the list
   delete S.settings.hotkeys.cardContext; // 0.32.3: Shift+Q removed (context lines are a saved default now)
   // v0.9.1: arrows move between lines (← →), ↓ replays, ↑ opens the breakdown. Keys you set yourself are kept.
   if (((st.settings || {}).hkv || 1) < 2) {
@@ -154,6 +154,7 @@ function subMenuHTML() {
     <div class="mi"><span>Listening mode</span>${seg('listenMode', [['normal', 'Normal'], ['prime', 'Prime'], ['primePlus', 'Prime + i+1']])}</div>
     <div class="mi"><span>Skip silence</span>${seg('skipSilence', [['false', 'Off'], ['true', 'On']])}</div>
     <div class="mi"><span title="Stops at the end of each line that matches the filters in the Mine tab, and shows it">Pause on Mine filters</span>${seg('minePause', [['false', 'Off'], ['true', 'On']])}</div>
+    <div class="mi"><span title="The line's English shows by itself while you hover it">Translate on hover</span>${seg('autoTr', [['false', 'Off'], ['true', 'On']])}</div>
     <hr>
     <div class="mi"><span>Speaker names</span><span class="seg">${[['hide', 'Hide'], ['screen', 'Cards only'], ['show', 'Show']].map(([v, l]) => `<button type="button" data-spk="${v}" class="${speakerPref() === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>
     <div class="mi"><span title="${esc((S.speakerNames || []).join(', ') || 'none found yet')}">Names found: ${S.speakerNames && S.speakerNames.length ? esc(S.speakerNames.slice(0, 4).join('、') + (S.speakerNames.length > 4 ? ' …' : '')) : 'none'}</span><span class="seg"><button type="button" data-act="spkAI" title="Ask AI again which bracketed texts are speaker names">Find with AI</button></span></div>
@@ -228,6 +229,7 @@ $('#subMenu').addEventListener('click', e => {
   if (b.dataset.step === 'enOff') { setEnShift(enShift() + +b.dataset.d).then(() => { const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); }); return; }
   if (b.dataset.set === 'skipSilence') { setSkipSilence(b.dataset.val === 'true', true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set === 'minePause') { setMinePause(b.dataset.val === 'true', true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
+  if (b.dataset.set === 'autoTr') { setAutoTr(b.dataset.val === 'true'); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set === 'listenMode') { setListenMode(b.dataset.val, true); const r = $('#subMenu').getBoundingClientRect(); openSubMenu(r.left, r.top); return; }
   if (b.dataset.set) s[b.dataset.set] = b.dataset.val;
   else if (b.dataset.step) { const k = b.dataset.step, [lo, hi] = lim[k]; s[k] = Math.round(Math.max(lo, Math.min(hi, (+s[k] || 0) + +b.dataset.d)) * 10) / 10; }
@@ -1064,7 +1066,7 @@ function checkStopAt() {
   video.pause();
   video.currentTime = Math.max(cueStartVideo(S.cues[S.stopAt.i]), S.stopAt.back ?? S.stopAt.t);
   if (S.stopAt.user) S.stopDone = S.stopAt.i;
-  if (!run && mineStops(S.stopAt.i)) { holdLine(S.stopAt.i); (S.mineSeen = S.mineSeen || new Set()).add(S.stopAt.i); }
+  if (!run && mineStops(S.stopAt.i)) { holdLine(S.stopAt.i); (S.mineSeen = S.mineSeen || new Set()).add(S.stopAt.i); if (S.stopAt.user) minePopup(S.stopAt.i); }
   S.stopAt = null;
   if (run) runLineDone();
 }
@@ -1121,6 +1123,8 @@ document.addEventListener('mouseover', e => {
   // the pop-up waits until you've stayed on the word (Settings → Player: pop-up delay); once it's open, moving to another word switches quickly
   const wait = popupOpen() ? 110 : Math.max(0, +S.settings.popupDelay || 0) * 1000 || 110;
   if (h.w.isContent) S.hoverTimer = setTimeout(() => { if (S.hover === h && (h.el.matches(':hover') || popupOpen())) { S.popupWait = false; showPopup(h); } }, wait);
+  // Shift+V: a word with no pop-up (は, だ…) shows the line's English in the small box
+  else if (S.settings.autoTr && el.closest('#subLine, #transcript')) S.hoverTimer = setTimeout(() => { if (S.hover === h && h.el.matches(':hover') && !popupOpen() && !QT.open) quickLine(h, true); }, wait);
 });
 document.addEventListener('mouseout', e => {
   const el = e.target.closest('.w');
@@ -1142,7 +1146,7 @@ setInterval(() => {
   if (S.popupWait) return; // opened by itself (prime + i+1): stays until the mouse has been on it
   const now = performance.now();
   if (!popupAwayAt) popupAwayAt = now;
-  else if (now - popupAwayAt >= Math.max(0, +S.settings.popupAway || 0) * 1000) closePopup(document.hasFocus()); // you're in another window (Anki): the video stays paused
+  else if (now - popupAwayAt >= Math.max(0, +S.settings.popupAway || 0) * 1000) closePopup(document.hasFocus() && !S.modeStop); // the video stays paused when you're in another window (Anki), or when a mode (Shift+M, prime + i+1) stopped it: you press play
 }, 100);
 $('#subLine').addEventListener('mouseleave', e => {
   if (popupOpen() || $('#popup').contains(e.relatedTarget)) return; // keep the video paused while the pop-up is up
@@ -1150,7 +1154,7 @@ $('#subLine').addEventListener('mouseleave', e => {
 });
 function leaveSubs() {
   $('#subLine').classList.remove('paused-hover');
-  if (S.resumeOnLeave && !popupOpen()) { S.resumeOnLeave = false; video.play().catch(() => {}); }
+  if (S.resumeOnLeave && !popupOpen() && !S.modeStop) { S.resumeOnLeave = false; video.play().catch(() => {}); }
 }
 function closePopup(resume) {
   hidePopup();
@@ -1225,7 +1229,7 @@ async function showPopup(h) {
   else if (info.reading && info.reading !== info.word) html += `<span class="pp-read">${esc(info.reading)}</span>`;
   if (pat) html += `<span class="pp-pat pa-${pat}">${esc(JP.PATTERN_LABEL[pat])} [${info.pitch.accent}]</span>`;
   if (info.word) html += `<button type="button" class="pp-say" id="ppSay" title="Hear the word on its own (${keyName(S.settings.hotkeys.playWord)})">🔊</button>`;
-  html += `</div><div class="pp-freq" id="ppFreq"></div><div class="pp-status" id="ppStatus"></div>${h.w.isContent ? markRowHTML(h) : ''}${conj}`;
+  html += `</div><div class="pp-line" id="ppLine" hidden></div><div class="pp-freq" id="ppFreq"></div><div class="pp-status" id="ppStatus"></div>${h.w.isContent ? markRowHTML(h) : ''}${conj}`;
   if (info.fix) html += `<div class="pp-sec pp-fix"><b>${info.fix.kind === 'name' ? 'Name' : 'Your reading'}</b> ${esc(info.reading)}${info.fix.meaning ? ' · ' + esc(info.fix.meaning) : ''}</div>`;
   if (!info.rows.length && !info.fix) {
     const none = !(await DictDB.listDicts()).length;
@@ -1245,7 +1249,7 @@ async function showPopup(h) {
   html += `<div class="pp-actions"><button class="btn small" id="ppCard" type="button">Add card (${keyName(S.settings.hotkeys.card)})</button>
     <button class="btn small ghost" id="ppQueue" type="button">Queue (${keyName(S.settings.hotkeys.queue)})</button>
     <button class="btn small ghost" id="ppChoose" type="button">Choose type (${keyName(S.settings.hotkeys.chooseCard)})</button>
-    <button class="btn small ghost" id="ppTr" type="button" title="Only the English of this line">Translate (${keyName(S.settings.hotkeys.quickTr)})</button>
+    <button class="btn small ghost" id="ppTr" type="button"${S.settings.autoTr ? ' hidden' : ''} title="Only the English of this line">Translate (${keyName(S.settings.hotkeys.quickTr)})</button>
     <button class="btn small ghost" id="ppBd" type="button">Break down (${keyName(S.settings.hotkeys.breakdown)})</button>
     <button class="btn small ghost" id="ppFix" type="button" title="Wrong reading, or a name read as a word? Fix it for this show">✎ Fix reading</button></div>`;
   pop.innerHTML = html;
@@ -1269,10 +1273,34 @@ async function showPopup(h) {
   $('#ppFix').onclick = () => { closePopup(false); openFixDialog(h.w); };
   const tr = $('#ppTranslate');
   if (tr) tr.onclick = () => translateDef(info);
+  popupLine();
   QT.close('popup'); // one at a time: the word's pop-up takes the quick translation's place
   pop.hidden = false;
   placePopup(h.el);
   if (fromJa && aiOn) translateDef(info, true);
+}
+// ---------- auto translation (Shift+V, 0.68.0, his ask) ----------
+// While it's on, the word's pop-up has the line's English on top. The same quick question as V, once per line, and only
+// for a line you stay on; `light`, so hovering never reloads or opens the companion by itself.
+async function popupLine() {
+  const box = $('#ppLine'), p = S.popupWord; if (!box || !p) return;
+  const cue = S.cues[p.cue];
+  if (!S.settings.autoTr || !cue || (!$('#breakdown').hidden && S.bdCue === p.cue)) { box.hidden = true; return; } // (an open breakdown has it already)
+  const key = cue.text, bd = S.aiCache.get(key), here = () => box.isConnected && popupOpen() && S.popupWord && S.popupWord.cue === p.cue && S.settings.autoTr;
+  const known = (bd && bd.translation) || quickCache.get(key);
+  box.hidden = false;
+  if (known) { box.textContent = known; return; }
+  box.innerHTML = '<span class="spin"></span>Translating…';
+  await sleep(300); if (!here()) return;
+  try { const t = await getQuick(p.cue); if (here()) box.textContent = t; }
+  catch (e) { if (here()) aiError(e, box); }
+}
+function setAutoTr(on) {
+  S.settings.autoTr = !!on; saveSettings();
+  if ($('#ppTr')) $('#ppTr').hidden = !!on;
+  popupLine();
+  if (on && !popupOpen() && !QT.open && S.hover && S.hover.el.matches(':hover')) S.hover.w.isContent ? showPopup(S.hover) : quickLine(S.hover, true);
+  toast(on ? 'Translate on hover: on' : 'Translate on hover: off', 'info', 1500);
 }
 // The pop-up sits fully ABOVE the subtitles (both lines) so the sentence stays visible and you
 // can keep hovering other words. It is anchored by its bottom edge, so when the definitions
@@ -1384,6 +1412,7 @@ function stopModeArm() {
   const end = S.cues[i].end + S.offset - 0.04;
   if (S.stopDone === i && video.currentTime >= end - 0.3) return;
   S.stopAt = stopPoint(i, { user: true });
+  if (S.settings.autoTr && S.settings.aiMode !== 'off' && mineStops(i)) getQuick(i).catch(() => {}); // its English is ready when it stops
 }
 // you jumped off the line (D, scrub bar, next line): don't pull the video back to its end
 video.addEventListener('seeking', () => {
@@ -1402,9 +1431,9 @@ async function mineStopRefresh() {
   const F = { ...MF_DEFAULT, ...(S.settings.mineFilters || {}) }; // a copy: the open Mine tab edits the real one
   const { ranks } = await mineRankList(F);
   if (run !== S.mineStopRun) return 0; // a newer call has the answer
-  const lines = new Set();
-  for (const e of m.list) if (mineWordOk(e, F, ranks)) for (const i of e.cues) if (mineLineOk(i, F, m)) lines.add(i);
-  S.mineStop = lines;
+  const lines = new Set(), words = new Map(); // words: line → its matching words (Shift+M opens the first one's pop-up)
+  for (const e of m.list) if (mineWordOk(e, F, ranks)) for (const i of e.cues) if (mineLineOk(i, F, m)) { lines.add(i); if (!words.has(i)) words.set(i, new Set()); words.get(i).add(e.key); }
+  S.mineStop = lines; S.mineStopWords = words;
   return lines.size;
 }
 async function setMinePause(on, announce) {
@@ -1421,7 +1450,15 @@ async function setMinePause(on, announce) {
 }
 // stopped on a line you're meant to read: hidden or blurred Japanese shows until play or a jump, then your setting is back
 function holdLine(i) { S.heldLine = i; $('#subLayer').classList.toggle('line-hold', i >= 0); }
-video.addEventListener('play', () => { holdLine(-1); mineBack(); });
+video.addEventListener('play', () => { if (S.modeStop) { S.modeStop = false; S.resumeOnLeave = false; clearTimeout(S.hoverTimer); hidePopup(); } holdLine(-1); mineBack(); });
+// 0.68.0 (his ask): like prime + i+1, the word it stopped for opens its pop-up by itself
+function minePopup(i) {
+  S.modeStop = true;
+  const keys = S.mineStopWords && S.mineStopWords.get(i), ws = wordsFor(i) || [], sts = cueStatus(i) || [];
+  if (!keys || popupOpen() || QT.open || !$('#breakdown').hidden || document.querySelector('dialog[open]')) return;
+  const k = ws.findIndex((w, k) => keys.has(ws.keys[k]) && (sts[k] === 'NEW' || sts[k] === 'UNKNOWN' || sts[k] === 'LEARNING'));
+  if (k >= 0) { if (S.lastActive !== i) renderSubtitle(); autoPopup(i, k); }
+}
 // 0.67.1 (his ask): going back to a line Shift+M already stopped on (play pressed too early) shows it right away, playing or
 // paused, until it's over. S.mineSeen = the lines it stopped on in this video.
 function mineBack() {
@@ -1433,7 +1470,7 @@ function mineBack() {
 }
 video.addEventListener('seeking', () => {
   const c = S.heldLine >= 0 && S.cues[S.heldLine], t = subTime();
-  if (S.heldLine >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) holdLine(-1);
+  if (S.heldLine >= 0 && (!c || t < c.start - 0.1 || t > c.end + 0.05)) { holdLine(-1); if (S.popupWait) hidePopup(); }
 });
 function holdAtLineEnd(i) {
   const c = S.cues[i];
@@ -1585,12 +1622,12 @@ const QT = (() => {
     hold(i) {
       const was = !video.paused;
       if (was && i === activeCue()) { holdAtLineEnd(i); held = true; }
-      else if (!was && S.resumeOnLeave) { S.resumeOnLeave = false; held = true; }
+      else if (!was && S.resumeOnLeave && !S.modeStop) { S.resumeOnLeave = false; held = true; }
     },
     toggle: q => box.toggle(q), close: (why, e) => box.close(why, e)
   }, { open: { get: () => box.open }, key: { get: () => box.key }, word: { get: () => box.word, set: v => { box.word = v; } }, cue: { get: () => box.cue, set: v => { box.cue = v; } } });
 })();
-function quickLine(h) {
+function quickLine(h, auto) {
   // the transcript row under the mouse counts too, between its words
   const m = KMQuick.mouse(), under = h ? h.el : document.elementFromPoint(m.x, m.y), row = under && under.closest('#transcript .cue');
   const i = h ? h.cue : row ? +row.dataset.i : activeCue() >= 0 ? activeCue() : S.lastActive >= 0 ? S.lastActive : Subs.activeIndex(S.cues, subTime());
@@ -1611,7 +1648,7 @@ function quickLine(h) {
       if (!rs.length) { const s = $('#stage').getBoundingClientRect(); return { left: s.left, right: s.right, top: s.bottom - 90, bottom: s.bottom - 80 }; } // hidden subtitles: where they'd be
       return { left: Math.min(...rs.map(r => r.left)), top: Math.min(...rs.map(r => r.top)), right: Math.max(...rs.map(r => r.right)), bottom: Math.max(...rs.map(r => r.bottom)) };
     },
-    ask: () => { const bd = S.aiCache.get(key); return bd && bd.translation ? Promise.resolve(bd.translation) : getQuick(i, true); }
+    ask: () => { const bd = S.aiCache.get(key); return bd && bd.translation ? Promise.resolve(bd.translation) : getQuick(i, !auto); }
   });
   QT.cue = i; QT.word = h ? h.cue + ':' + h.idx : null;
   return p;
@@ -4414,7 +4451,7 @@ function primeTick() {
   video.currentTime = c.start + S.offset + 0.02;
   document.body.classList.add(plus ? 'prime-ja' : 'prime-en');
   S.lastEn = -2; renderEnglish(true); renderSubtitle(true);
-  if (plus) { holdLine(i); primePopup(i); }
+  if (plus) { S.modeStop = true; holdLine(i); primePopup(i); }
   if (!plus) {
     S.primeTimer = setTimeout(() => { if (S.prime && S.prime.i === i) endPrime(true); }, ms);
   }
@@ -4455,7 +4492,11 @@ function primeWait(i, en, full) {
 function primePopup(i) {
   const l = S.mine && S.mine.lines && S.mine.lines[i];
   const k = l && l.unk.size ? [...l.unk.values()][0] : -1;
-  const el = k >= 0 && $(`#subLine .w[data-c="${i}"][data-w="${k}"]`);
+  if (k >= 0) autoPopup(i, k);
+}
+// a mode opens word k of line i by itself (prime + i+1, Shift+M)
+function autoPopup(i, k) {
+  const el = $(`#subLine .w[data-c="${i}"][data-w="${k}"]`);
   if (!el) return;
   const h = wordAt(el); if (!h) return;
   document.querySelectorAll('.w.hover').forEach(x => x.classList.remove('hover'));
@@ -6143,6 +6184,7 @@ document.addEventListener('keydown', e => {
   else if (is('card')) makeCard(hoverOrActive(), !!S.settings.chooseCtx); // 0.32.3: Shift+Q gone, context is a saved default
   else if (is('breakdown') || ((k === 'b' || k === 'B') && !Object.values(hk).includes(k))) toggleBreakdown(); // B always works too, unless you gave it to something else
   else if (is('quickTr')) quickLine(hoverOrActive());
+  else if (is('autoTr')) setAutoTr(!S.settings.autoTr);
   else if (is('transcript')) toggleTranscript();
   else if (is('mine')) showTab(S.tab === 'mine' ? 'transcript' : 'mine');
   else if (is('japanese')) cycleJa();

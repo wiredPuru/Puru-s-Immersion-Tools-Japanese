@@ -22,6 +22,7 @@ Each rule says where it came from, so nobody "fixes" it back.
 - A pop-up (dictionary card) never covers an open breakdown or the panel it came from: it goes beside it. Breakdown panels can be dragged and stay put until closed; a click outside closes them. _Why: owner's ask, 2026-12-16._
 - The word pop-up stays while the mouse is on the word or the pop-up, and closes by itself once it has been off both for a moment (Kotoba Mine: 1.5 s, changeable; "only when you click" is a setting). _Why: owner's ask, 2027-01-02._
 - Quick translation (V / Shift+V) is the light version of the breakdown: only the English, in a small box beside the line, nothing else in it. _Why: owner's ask, 2027-01-02._
+- A line's English never stays on screen unasked: V shows it once, Shift+V (Kotoba Mine) shows it whenever a line is hovered, inside the word pop-up. Modes that stop on a word (prime + i+1, Shift+M) open its pop-up by themselves. _Why: owner's ask, 2027-01-01._
 - Short banners (toasts: card made, errors) show at the top middle of the video in Kotoba Mine, never in a corner. _Why: owner's ask, 2026-12-23, the bottom right was easy to miss._
 - Keep the top bar slim: new things go into an existing menu before they get a new button.
   _Why: his asks in Kotoba Mine 0.15.1, 0.16.4, 0.17.1, 0.20.1._
